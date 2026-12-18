@@ -6,6 +6,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AUTH_TEXT } from '../../../domain/index.ts';
 import { api, type AuthOptions, type User } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
+import { Logo } from '../components/Logo.tsx';
 import { useSession } from '../session.tsx';
 
 type Phase = 'loading' | 'ready' | 'waiting' | 'expired' | 'error' | 'off';
@@ -210,12 +211,25 @@ export function LoginPage() {
 
   return (
     <div className="login">
+      <section className="login__brand" aria-label={AUTH_TEXT.title}>
+        <div className="login__brand-head">
+          <Logo size={56} />
+          <span className="login__wordmark">{AUTH_TEXT.title}</span>
+        </div>
+        <p className="login__tagline">{AUTH_TEXT.subtitle}</p>
+        <ul className="login__features" role="list">
+          {AUTH_TEXT.features.map((f) => (
+            <li key={f}>
+              <Icon name="check" size={18} />
+              {f}
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <div className="login__card">
-        <span className="brand__mark brand__mark--lg" aria-hidden="true">
-          <Icon name="box" size={28} />
-        </span>
-        <h1 className="login__title">{AUTH_TEXT.title}</h1>
-        <p className="login__sub">{AUTH_TEXT.subtitle}</p>
+        <h1 className="login__title">{AUTH_TEXT.heading}</h1>
+        <p className="login__sub">{AUTH_TEXT.lead}</p>
 
         {(phase === 'loading' || phase === 'ready') && telegramLink(AUTH_TEXT.telegramButton, true)}
 
@@ -316,8 +330,8 @@ function QrCode({ text }: { text: string }) {
   const full = qr.size + quiet * 2;
   return (
     <svg className="login__qr" viewBox={`${-quiet} ${-quiet} ${full} ${full}`} shapeRendering="crispEdges" role="img" aria-label="QR">
-      <rect x={-quiet} y={-quiet} width={full} height={full} fill="#fff" />
-      <path d={qr.d} fill="#000" />
+      <rect x={-quiet} y={-quiet} width={full} height={full} className="login__qr-bg" />
+      <path d={qr.d} className="login__qr-ink" />
     </svg>
   );
 }

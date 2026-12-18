@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Stock } from '../../../domain/index.ts';
-import { num } from '../format.ts';
 import { Icon } from './Icon.tsx';
 
 export function Loading({ label = 'Yuklanmoqda…' }: { label?: string }) {
@@ -57,36 +55,6 @@ export function Empty({ title, children, action }: { title: string; children?: R
       {children && <p className="empty__text">{children}</p>}
       {action}
     </div>
-  );
-}
-
-/**
- * Omborda / Yetkazishda / Uzumda / Jami. `transit` berilsa (Uzum do'koni) — "Yetkazishda" ham ko'rsatiladi,
- * "Uzumda" esa faqat sotuvdagisi bo'ladi.
- */
-export function StockFigures({ stock, transit, size = 'md' }: { stock: Stock; transit?: number; size?: 'md' | 'lg' }) {
-  const withTransit = transit !== undefined;
-  return (
-    <dl className={`figures figures--${size}${withTransit ? ' figures--4' : ''}`}>
-      <div className="figure figure--own">
-        <dt>Omborda</dt>
-        <dd>{num(stock.own)}</dd>
-      </div>
-      {withTransit && (
-        <div className={`figure figure--transit${transit > 0 ? ' is-active' : ''}`}>
-          <dt>Yetkazishda</dt>
-          <dd>{num(transit)}</dd>
-        </div>
-      )}
-      <div className="figure figure--uzum">
-        <dt>Uzumda</dt>
-        <dd>{num(stock.uzum - (transit ?? 0))}</dd>
-      </div>
-      <div className="figure figure--total">
-        <dt>Jami</dt>
-        <dd>{num(stock.total)}</dd>
-      </div>
-    </dl>
   );
 }
 

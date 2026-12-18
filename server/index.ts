@@ -21,7 +21,7 @@ if (existsSync(dist)) {
 }
 
 const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) => {
-  console.log(`Ombor hisobi ishga tushdi: http://localhost:${port}`);
+  console.log(`Slotbox ishga tushdi: http://localhost:${port}`);
   if (!existsSync(dist)) console.log("Interfeys uchun: npm run dev (yoki avval npm run build)");
   if (container.devLogin) console.log(`Botsiz lokal kirish yoqilgan (DEV_LOGIN_TELEGRAM_ID). Faqat o'z kompyuteringizda ishlating.`);
   if (!config.slotboxLinkSecret) console.log("SLOTBOX_LINK_SECRET berilmagan — Telegram orqali kirish bot tasdig'ini qabul qilmaydi.");

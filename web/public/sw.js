@@ -1,5 +1,5 @@
 // Oddiy service worker: ilova qobig'ini keshlaydi, ma'lumotlar (API) har doim tarmoqdan olinadi.
-const CACHE = 'ombor-v1';
+const CACHE = 'slotbox-v1';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg'])));

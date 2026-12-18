@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { AUTH_TEXT, formatDateLabel, UZUM_KEY_TEXT, USER_TEXT } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
-import { PageHeader } from '../components/Layout.tsx';
+import { initialOf, PageHeader } from '../components/Layout.tsx';
 import { ShopSwitcher } from '../components/ShopSwitcher.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { ConfirmDialog, ErrorBox, SkeletonList } from '../components/ui.tsx';
@@ -24,10 +24,16 @@ export function ProfilePage() {
       <PageHeader title="Profil" />
 
       <section className="profile-user" aria-label="Hisob">
-        <span className="profile-user__avatar" aria-hidden="true">
-          {name.trim().charAt(0).toUpperCase()}
+        <span className="avatar avatar--lg" aria-hidden="true">
+          {initialOf(name)}
         </span>
-        <span className="profile-user__name">{name}</span>
+        <span className="profile-user__text">
+          <span className="profile-user__name">{name}</span>
+          <span className="profile-user__hint">
+            <Icon name="telegram" size={16} />
+            {user?.username ? `@${user.username}` : USER_TEXT.viaTelegram}
+          </span>
+        </span>
       </section>
 
       <ShopSwitcher />

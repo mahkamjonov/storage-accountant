@@ -91,12 +91,20 @@ export function describeMovement(m: Movement): string {
 export const USER_TEXT = {
   defaultShopName: "Mening do'konim",
   fallbackName: 'Sotuvchi',
+  viaTelegram: 'Telegram orqali kirilgan',
   logout: 'Chiqish',
 };
 
 export const AUTH_TEXT = {
-  title: 'Ombor hisobi',
+  title: 'Slotbox',
   subtitle: 'Omborim va Uzumdagi qoldiq bir joyda',
+  heading: 'Hisobingizga kiring',
+  lead: "Parol kerak emas — Telegram'dagi Slotbox boti tasdiqlaydi.",
+  features: [
+    "Yo'ldagi tovar nakladnoy bo'yicha o'zi hisoblanadi",
+    "Nakladnoy, sotuv va qaytarishlar Uzumdan o'zi yoziladi",
+    'Telefonda ham, kompyuterda ham qulay',
+  ],
   telegramButton: 'Telegram orqali kirish',
   starting: 'Ochilmoqda…',
   waitingTitle: "Telegram'da tasdiqlang…",

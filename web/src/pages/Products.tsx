@@ -100,6 +100,9 @@ export function ProductsPage() {
     return sorted(searching ? matching.filter((v) => matchesVariant(p, v, query) || matchesVariant(p, null, query)) : matching, sort);
   };
 
+  // Ustun sarlavhalari faqat ro'yxat ko'rinishida (qo'shish rejimida ustunlar yo'q).
+  const showHead = !adding && !(state.loading && !state.data) && !state.error && visible.length > 0;
+
   const filled = Object.entries(qty).filter(([, v]) => Number(v) > 0);
   const addedTotal = filled.reduce((n, [, v]) => n + Number(v), 0);
 
@@ -164,22 +167,47 @@ export function ProductsPage() {
         }
       />
 
-      <SearchInput value={query} onChange={setQuery} placeholder="Nom, rang, o'lcham yoki artikul" />
+      {/* Qidiruv, toifalar va ustun sarlavhalari — ro'yxat surilganda tepada qoladi. */}
+      <div className="products-toolbar">
+        <SearchInput value={query} onChange={setQuery} placeholder="Nom, rang, o'lcham yoki artikul" />
 
-      <div className="chips" role="tablist" aria-label="Toifalar">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            role="tab"
-            aria-selected={category === c.id}
-            className={`chip-tab chip-tab--${c.id}${category === c.id ? ' is-active' : ''}`}
-            onClick={() => setCategory(c.id)}
-          >
-            {c.label}
-            <span className="chip-tab__count">{num(counts[c.id])}</span>
-          </button>
-        ))}
+        <div className="chips" role="tablist" aria-label="Toifalar">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={category === c.id}
+              className={`chip-tab chip-tab--${c.id}${category === c.id ? ' is-active' : ''}`}
+              onClick={() => setCategory(c.id)}
+            >
+              {c.label}
+              <span className="chip-tab__count">{num(counts[c.id])}</span>
+            </button>
+          ))}
+        </div>
+
+        {showHead && (
+          <div className={`table-head${showTransit ? ' table-head--4' : ''}`} role="toolbar" aria-label="Saralash">
+            <span className="table-head__name">Mahsulot</span>
+            {columns.map((c) => {
+              const active = sort?.key === c.key;
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  className={`sort-btn${active ? ' is-active' : ''}`}
+                  onClick={() => cycleSort(c.key)}
+                  aria-label={`${c.label} bo'yicha saralash`}
+                  aria-pressed={active}
+                >
+                  <Icon name={active ? (sort!.dir === 'desc' ? 'sort-desc' : 'sort-asc') : 'sort'} size={13} />
+                  {c.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {state.loading && !state.data ? (
@@ -208,57 +236,32 @@ export function ProductsPage() {
         ) : (
           <Empty title="Bu yerda hozircha mahsulot yo'q" />
         )
+      ) : adding ? (
+        <ul className="cards" role="list">
+          {visible.map((p) => (
+            <AddCard key={p.id} product={p} variants={skusFor(p)} shopName={allShops ? shopName.get(p.shopId) : undefined} qty={qty} onQty={setQty} />
+          ))}
+        </ul>
       ) : (
-        <>
-          <div className={`table-head${showTransit ? ' table-head--4' : ''}`} role="toolbar" aria-label="Saralash">
-            <span className="table-head__name">Mahsulot</span>
-            {columns.map((c) => {
-              const active = sort?.key === c.key;
-              return (
-                <button
-                  key={c.key}
-                  type="button"
-                  className={`sort-btn${active ? ' is-active' : ''}`}
-                  onClick={() => cycleSort(c.key)}
-                  aria-label={`${c.label} bo'yicha saralash`}
-                  aria-pressed={active}
-                >
-                  <Icon name={active ? (sort!.dir === 'desc' ? 'sort-desc' : 'sort-asc') : 'sort'} size={13} />
-                  {c.label}
-                </button>
-              );
-            })}
-            <span className="row-menu-spacer" aria-hidden="true" />
-          </div>
-
-          {adding ? (
-            <ul className="cards" role="list">
-              {visible.map((p) => (
-                <AddCard key={p.id} product={p} variants={skusFor(p)} shopName={allShops ? shopName.get(p.shopId) : undefined} qty={qty} onQty={setQty} />
-              ))}
-            </ul>
-          ) : (
-            <ul className="cards" role="list">
-              {visible.map((p) => {
-                const matching = variantsIn(p, category);
-                const filtered = category !== 'all' || searching;
-                return (
-                  <ProductCard
-                    key={p.id}
-                    product={p}
-                    variants={skusFor(p)}
-                    // Toifa yoki qidiruvda mos SKU'lar darrov ko'rinadi.
-                    open={open.has(p.id) !== (filtered && p.variants.length > 1)}
-                    shopName={allShops ? shopName.get(p.shopId) : undefined}
-                    categoryMeta={category !== 'all' && p.variants.length > 1 ? `${matching.length} ta SKU ${categoryMeta}` : undefined}
-                    transit={showTransit}
-                    onToggle={() => toggle(p.id)}
-                  />
-                );
-              })}
-            </ul>
-          )}
-        </>
+        <ul className="cards" role="list">
+          {visible.map((p) => {
+            const matching = variantsIn(p, category);
+            const filtered = category !== 'all' || searching;
+            return (
+              <ProductCard
+                key={p.id}
+                product={p}
+                variants={skusFor(p)}
+                // Toifa yoki qidiruvda mos SKU'lar darrov ko'rinadi.
+                open={open.has(p.id) !== (filtered && p.variants.length > 1)}
+                shopName={allShops ? shopName.get(p.shopId) : undefined}
+                categoryMeta={category !== 'all' && p.variants.length > 1 ? `${matching.length} ta SKU ${categoryMeta}` : undefined}
+                transit={showTransit}
+                onToggle={() => toggle(p.id)}
+              />
+            );
+          })}
+        </ul>
       )}
 
       {adding && (

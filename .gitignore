@@ -7,3 +7,4 @@ data/.encryption-key
 .env
 .claude/
 .netlify/
+.hallmark/

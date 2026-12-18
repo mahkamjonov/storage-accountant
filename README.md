@@ -2,6 +2,9 @@
 
 Uzum Market sotuvchisi uchun ombor hisobi. Har bir harakat alohida yozuv bo'lib saqlanadi, qoldiqni esa ilova o'zi hisoblaydi. Qoldiq hech qachon qo'lda tahrirlanmaydi va bazada alohida saqlanmaydi.
 
+- **Kirish — Telegram orqali**: "Telegram orqali kirish" → Slotbox botida (@slotboxuz_bot) "✅ Kirish" → sayt o'zi ochiladi. Login va parol yo'q.
+- **Har kim faqat o'z do'konlarini ko'radi.** Uzum'ni har kim o'zi ulaydi: Profil → "Uzum'ni ulash" → o'z Uzum API kaliti. Bir Uzum do'koni ikki odamning kaliti bilan ochilsa — ikkalasi ham o'sha do'konni ko'radi.
+
 - **Sotuvchi faqat "Omborga qo'shish"ni bosadi.** Kartochkani tanlaydi va uning barcha rang/o'lchamlari uchun sonlarni bitta ekranda yozadi. Ombordagi sonni to'g'rilash — har bir qator oxiridagi "⋮" menyusida **Sonini tahrirlash**: son shu joyning o'zida maydonga aylanadi, Enter yoki "Saqlash" bilan yoziladi.
 - **Asosiy sahifa — Mahsulotlar**: har bir mahsulot va SKU'dan qayerda nechta borligi (Omborda / Yetkazishda / Uzumda / Jami); ustun nomini bossangiz — ko'pidan kamiga yoki kamidan ko'piga saralanadi. Toifalar sonlari bilan: Barchasi, Tugayapti, Qolmaganlar, Yetkazishdagilar. Sarlavha ostida do'kon tanlanadi: yuqorida marketplace logolari (Uzum; Ozon va Wildberries — tez orada), ostida o'sha marketplace do'konlari yoki "Barcha do'konlar". **Omborga qo'shish** shu sahifaning o'zida: tugma bosilganda har bir SKU yonida son maydoni chiqadi, pastdagi "Saqlash" bilan hammasi bir martada yoziladi. Marketplace'ga ulanmagan do'konlar (masalan, "Mening do'konim") ro'yxatda ko'rinmaydi, ma'lumoti o'chmaydi.
 - **Ko'rinish**: Profilda Avto / Yorug' / Qorong'i.
@@ -31,10 +34,9 @@ npm run dev
 
 Brauzerda **http://localhost:5173** manzilini oching.
 
-| | |
-|---|---|
-| Login | `sotuvchi` |
-| Parol | `ombor2026` |
+**Lokal kompyuterda kirish.** Lokal serverga Slotbox boti ulana olmaydi, shuning uchun botsiz kirish bor: `.env` fayliga o'z Telegram ID'ingizni yozing — `DEV_LOGIN_TELEGRAM_ID=123456789` (faqat raqam). Kirish sahifasida **"Lokal kirish"** tugmasi chiqadi. Bu tugma faqat lokal kompyuterda ishlaydi: Netlify'da va `NODE_ENV=production` bo'lsa hech qachon yoqilmaydi.
+
+Eski lokal bazadagi do'konlar birinchi ishga tushishda shu ID'li foydalanuvchiga biriktiriladi (yoki `OWNER_TELEGRAM_ID` berilgan bo'lsa — unga).
 
 `npm run seed` buyrug'i bazaga 4 ta namunaviy kartochka (variantlari bilan) va bir nechta harakat qo'shadi (baza bo'sh bo'lsagina). "Hoodie oversize — Qora · L" varianti qabul mezonidagi stsenariy: keldi 100 → jo'natdim 30 → sotildi 5 → qaytdi 2, natija 72 / 23 / 95.
 
@@ -42,7 +44,7 @@ Oldingi versiyadagi baza avtomatik yangi tuzilmaga o'tkaziladi: har bir eski mah
 
 ### Sozlamalar (`.env`)
 
-Login, parol va portni o'zgartirish uchun `.env.example` faylidan nusxa olib, `.env` nomi bilan saqlang:
+Sozlamalarni o'zgartirish uchun `.env.example` faylidan nusxa olib, `.env` nomi bilan saqlang:
 
 ```bash
 cp .env.example .env
@@ -50,17 +52,21 @@ cp .env.example .env
 
 | O'zgaruvchi | Ma'nosi | Standart |
 |---|---|---|
-| `APP_LOGIN`, `APP_PASSWORD` | Kirish uchun login va parol | `sotuvchi` / `ombor2026` |
+| `DEV_LOGIN_TELEGRAM_ID` | Faqat lokal: botsiz kirish (shu Telegram ID'li foydalanuvchi sifatida) | — |
+| `OWNER_TELEGRAM_ID` | Egasining Telegram ID'si: eski do'konlar unga biriktiriladi | lokal SQLite'da — `DEV_LOGIN_TELEGRAM_ID` |
+| `TELEGRAM_BOT_USERNAME` | Kirishni tasdiqlaydigan bot | `slotboxuz_bot` |
+| `SLOTBOX_LINK_SECRET` | Bot bilan umumiy maxfiy kalit (bot tasdig'ining imzosi) | — |
+| `SESSION_SECRET`, `ENCRYPTION_KEY` | Sessiya imzosi va Uzum kalitlarini shifrlash kaliti | lokal: `DATA_DIR` ichida o'zi yaratiladi |
 | `APP_PORT` | Server porti | `8787` |
-| `DATA_DIR` | Baza fayli va sessiya kaliti papkasi | `data` |
+| `DATA_DIR` | Baza fayli, sessiya va shifrlash kalitlari papkasi | `data` |
 | `DATABASE_URL` | Postgres manzili (masalan, Neon). Berilsa — Postgres ishlatiladi | — |
 | `DB_DRIVER` | Adapterni majburlash: `sqlite` yoki `postgres` | `DATABASE_URL` bo'lsa `postgres`, aks holda `sqlite` |
 | `SECURE_COOKIES` | HTTPS orqali ishlatilsa `1` | `0` |
-| `UZUM_API_KEY` | Uzum Seller API kaliti. Bo'sh bo'lsa — integratsiya o'chiq | — |
-| `UZUM_SHOP_IDS` | Faqat shu do'konlar (vergul bilan). Bo'sh — kalitning barcha do'konlari | — |
+| `UZUM_API_KEY` | Eski: bir marta egasining Uzum kaliti sifatida shifrlab saqlanadi, keyin kerak emas | — |
+| `UZUM_SHOP_IDS` | Eski: faqat shu do'konlar (vergul bilan); o'tishda egasining kalitiga yoziladi | — |
 | `UZUM_SYNC_MINUTES` | Uzumdan avtomatik yangilash oralig'i, daqiqa (`0` — faqat qo'lda) | `15` |
 
-> Ilovani internetga chiqarishdan oldin `APP_PASSWORD`ni albatta o'zgartiring.
+> Lokal kompyuter `DATABASE_URL` orqali Netlify bilan umumiy bazaga ulansa, `.env`da `ENCRYPTION_KEY` Netlify'dagi bilan bir xil bo'lishi shart (aks holda server ishga tushmaydi) va eski do'konlar faqat `OWNER_TELEGRAM_ID`ga biriktiriladi.
 
 ### Telefonda ochish
 
@@ -97,13 +103,17 @@ Netlify'da ilova shunday ishlaydi:
 | O'zgaruvchi | Qiymat |
 |---|---|
 | `DATABASE_URL` | Neon'dan nusxalangan ulanish manzili (`postgresql://...`) |
-| `APP_LOGIN` | Kirish logini (masalan, `sotuvchi`) |
-| `APP_PASSWORD` | **Kuchli parol** — sayt internetda ochiq. Kiritilmasa, ilova ishga tushmaydi |
 | `SESSION_SECRET` | Kamida 32 belgili tasodifiy qator (masalan, [1password.com/password-generator](https://1password.com/password-generator) dan) |
-| `UZUM_API_KEY` | Uzum Seller API kaliti |
+| `ENCRYPTION_KEY` | Foydalanuvchilarning Uzum kalitlarini bazada shifrlash kaliti: kamida 32 belgili **boshqa** tasodifiy qator. **Keyin o'zgartirmang** — o'zgarsa, saqlangan kalitlar ochilmaydi va har kim kalitini qayta kiritadi |
+| `SLOTBOX_LINK_SECRET` | Slotbox boti bilan umumiy maxfiy kalit — botdagi bilan aynan bir xil |
+| `OWNER_TELEGRAM_ID` | Egasining Telegram ID'si (faqat raqam). Bazadagi eski do'konlar birinchi ishga tushishda shu odamga biriktiriladi |
+| `TELEGRAM_BOT_USERNAME` | `slotboxuz_bot` (berilmasa ham shu) |
+| `UZUM_API_KEY` | Ixtiyoriy, eski: berilgan bo'lsa, bir marta egasining kaliti sifatida shifrlab saqlanadi. Keyin o'chirib qo'ysa bo'ladi |
+
+Birinchi beshtasi (`DATABASE_URL` … `OWNER_TELEGRAM_ID`) bo'lmasa, API ishga tushmaydi va qaysi biri yetishmayotganini aytadi — ularni **yangi versiyani joylashdan oldin** kiriting.
 
 4. **Qayta joylang**: **Deploys → Trigger deploy → Deploy site**. Tayyor: `https://<sayt-nomi>.netlify.app`.
-5. Saytga kiring → **Profil** → **Hozir yangilash**. Kartochkalar SKU'lari bilan o'zi qo'shiladi → keyin omborimdagi sonlarni **Sanab tuzatish** bilan kiriting.
+5. Saytga **Telegram orqali** kiring → **Profil** → **Uzum'ni ulash** (yoki eski `UZUM_API_KEY` bo'lsa — u allaqachon ulangan) → **Yangilash**. Kartochkalar SKU'lari bilan o'zi qo'shiladi → keyin omborimdagi sonlarni **Sanab tuzatish** bilan kiriting.
 
 Shundan keyin GitHub'dagi `main` tarmog'iga har bir push saytni avtomatik yangilaydi.
 
@@ -122,7 +132,10 @@ npm test
 - `domain/stock.test.ts` — qoldiq hisoblash logikasi (sof funksiyalar), qabul mezonidagi stsenariy ham shu yerda.
 - `server/services/inventory.test.ts` — biznes oqimlari. **Bir xil testlar har bir saqlash adapteri uchun** (xotira, SQLite va Postgres) ishga tushadi. Postgres testlari PGlite bilan — tashqi server kerak emas.
 - `server/integrations/uzum/sync.test.ts` — Uzum sinxronlash soxta Uzum API bilan: nakladnoy → omborimdan ayirish, takrorlanmaslik, bekor qilish, son o'zgarishi, kutilayotgan yozuv, avtomatik import.
-- `server/http/app.test.ts` — API: kirish, himoya, xato javoblari.
+- `server/http/app.test.ts` — API: Telegram orqali kirish (imzo, eski `ts`, muddati o'tgan/ishlatilgan/noma'lum kod, brauzer cookie'sisiz tasdiq hech kimni kiritmaydi, bir martalik), har bir yo'lda foydalanuvchilar bir-birining ma'lumotini ko'rmasligi va o'zgartira olmasligi, xato javoblari.
+- `server/storage/repository.test.ts` — foydalanuvchilar, a'zolik, kirish so'rovlari, Uzum kalitlari — har bir adapterda.
+- `server/services/multiUserMigration.test.ts` — eski ma'lumotning egaga o'tishi (hech narsa yo'qolmaydi, bir marta), eski SQLite fayl va Postgres sxemasini yangilash.
+- `server/auth/secretBox.test.ts` — Uzum kalitlarini shifrlash (AES-256-GCM).
 
 ## Tuzilma
 
@@ -139,8 +152,10 @@ server/
   storage/sqlite/       SQLite adapteri (lokal kompyuterda)
   storage/postgres/     Postgres adapteri (Netlify / Neon); drayverlar: pg (server), PGlite (testlar)
   storage/memory/       Xotiradagi adapter (testlar va namuna uchun)
-  auth/                 Avtorizatsiya interfeysi, bitta akkauntli provayder, sessiya
+  auth/                 Telegram orqali kirish (telegramLogin), foydalanuvchilar, sessiya, kalitlarni shifrlash (secretBox)
   services/inventory.ts Biznes oqimlari — faqat Repository interfeysini biladi
+  services/userInventory.ts  Foydalanuvchi nomidan: har bir o'qish/yozish faqat uning do'konlari bilan
+  services/multiUserMigration.ts  Ko'p foydalanuvchiga bir martalik o'tish (eski do'konlar egaga)
   integrations/uzum/    Uzum: API mijozi (client), javoblarni o'girish (mapping — sof), sinxronlash (sync)
   uzum-check.ts         Uzum ulanishini tekshirish skripti (faqat o'qiydi)
   http/app.ts           API yo'llari
@@ -153,7 +168,7 @@ netlify.toml            Netlify build va yo'naltirish sozlamalari
 Qatlamlar bir-birini shunday ko'radi:
 
 ```
-web  →  HTTP API  →  InventoryService  →  Repository (interfeys)  ←  SqliteRepository / PostgresRepository
+web  →  HTTP API  →  UserInventory  →  InventoryService  →  Repository (interfeys)  ←  SqliteRepository / PostgresRepository
                              ↓
                     domain (sof funksiyalar)
 ```
@@ -179,17 +194,24 @@ Boshqa hech qaysi fayl (servis, API, interfeys) o'zgarmaydi.
 
 ## Avtorizatsiya
 
-`server/auth/authProvider.ts` — interfeys (`authenticate`, `getUser`). Hozir `SingleAccountProvider` ishlatiladi: bitta akkaunt, login va parol `.env` dan. Sessiya imzolangan cookie'da saqlanadi (`server/auth/session.ts`), serverda holat yo'q.
+Kirish — Telegram orqali, Slotbox boti (@slotboxuz_bot, alohida loyiha) tasdiqlaydi. Bot bilan kelishuv (o'zgartirmang — bot shunga qurilgan):
 
-Ko'p foydalanuvchili tizimga o'tishda: bazadagi foydalanuvchilar jadvaliga tayanadigan yangi provayder yozib, `container.ts` dagi `createAuthProvider()` da almashtirish kifoya. Ma'lumotlarni foydalanuvchiga bog'lash uchun mahsulot va harakatlarga egasi (`ownerId`) maydoni qo'shiladi va `Repository` metodlariga uzatiladi.
+1. Brauzer `POST /api/auth/telegram/start` → `{ code, botUrl, expiresAt }`. Kod — 24 tasodifiy bayt (32 belgi, base64url), 5 daqiqa amal qiladi, bir martalik. Alohida maxfiy qator faqat shu brauzerning HttpOnly cookie'siga yoziladi — kirishni faqat shu brauzer yakunlay oladi. So'rovlar bazada saqlanadi (Netlify'da xotira yo'q).
+2. Odam `https://t.me/slotboxuz_bot?start=login_<kod>` ni ochadi, botda "✅ Kirish"ni bosadi.
+3. Bot `POST /api/auth/telegram/confirm` yuboradi, `X-Slotbox-Signature: sha256=<HMAC-SHA256(SLOTBOX_LINK_SECRET, xom tana)>`. Tana: `code`, `telegram_id`, `first_name`, `last_name`, `username`, `language`, `ts`. Tekshiriladi: imzo (doimiy vaqtda), `ts` serverdan 120 soniyadan ko'p farq qilmasin, kod mavjud, muddati o'tmagan va hali tasdiqlanmagan. Javoblar: `200 {"ok":true}`, `401 bad_signature` (imzo noto'g'ri yoki `ts` eski), `400 bad_request`, `410 expired` (noma'lum, muddati o'tgan yoki ishlatilgan kod).
+4. Brauzer har 2 soniyada `GET /api/auth/telegram/status` so'raydi (cookie bilan) → `pending` / `ok` / `expired`. `ok` bo'lsa — oddiy sessiya cookie'si beriladi (`server/auth/session.ts`) va so'rov o'chiriladi.
+
+Foydalanuvchilar `users` jadvalida (Telegram ID bo'yicha bitta). Ma'lumotlar avvalgidek do'kon bo'yicha, kim qaysi do'konga kirishi — `shop_members` jadvalida. Kirgandan keyingi har bir API yo'li `server/services/userInventory.ts` orqali ishlaydi: boshqaning do'koni, kartochkasi, varianti yoki yozuvi so'ralsa — "topilmadi" (borligi ham oshkor qilinmaydi). Qo'lda ochilgan do'kon (masalan, "Mening do'konim") ochgan odamniki.
+
+Ko'p foydalanuvchiga o'tish avtomatik va bir marta (`server/services/multiUserMigration.ts`): faqat yangi jadvallar qo'shiladi, hech narsa o'chirilmaydi; eski do'konlarning hammasi `OWNER_TELEGRAM_ID` egasiga biriktiriladi, `UZUM_API_KEY` berilgan bo'lsa — u egasining kaliti sifatida shifrlab saqlanadi.
 
 ## Uzum Market bilan bog'lanish
 
 ### Ulash
 
-1. Uzum sotuvchi kabinetida **Sozlamalar → API kalitlari** bo'limidan kalit yarating.
-2. `.env` fayliga yozing: `UZUM_API_KEY=kalitingiz`. Kalitni hech kimga yubormang.
-3. Avval ulanishni tekshiring. Bu buyruq faqat o'qiydi, hech narsa yozmaydi:
+1. Uzum sotuvchi kabinetida **Sozlamalar → API kalitlari** bo'limidan kalit yarating. Kalitni hech kimga yubormang.
+2. Saytda: **Profil → Uzum'ni ulash** → kalitni qo'ying → **Ulash**. Server kalitni Uzum'da tekshiradi, do'konlaringizni o'qiydi va sizni ularga a'zo qiladi. Kalit bazada shifrlangan holda saqlanadi (AES-256-GCM, `ENCRYPTION_KEY`), brauzerga hech qachon qaytarilmaydi va logga yozilmaydi. Uzum kalitni keyinroq rad etsa, Profilda yangi kalit so'raladi.
+3. (Ixtiyoriy) Kalitni kompyuterda tekshirish: `.env`ga `UZUM_API_KEY=kalitingiz` yozib, quyidagini ishga tushiring. Bu buyruq faqat o'qiydi, hech narsa yozmaydi:
 
 ```bash
 npm run uzum:tekshir
@@ -201,7 +223,7 @@ Windows PowerShell "running scripts is disabled" desa, `npm` o'rniga `npm.cmd` y
 npm.cmd run uzum:tekshir
 ```
 
-4. Serverni qayta ishga tushiring. Ilova ishga tushganda va har 15 daqiqada Uzumdan yangilaydi. "Uzum" sahifasidagi **Hozir yangilash** tugmasi bilan qo'lda ham yangilash mumkin.
+4. Ilova ishga tushganda va har 15 daqiqada (Netlify'da — har 20 daqiqada) har bir ulangan kalit bilan navbatma-navbat Uzumdan yangilaydi. Profildagi **Yangilash** tugmasi bilan qo'lda ham yangilash mumkin.
 5. Har bir Uzum do'koni ilovada alohida do'kon bo'lib paydo bo'ladi, kartochkalari esa rang, o'lcham, kodlari va Uzumdagi qoldig'i bilan **o'zi qo'shiladi** — hech narsa bosish shart emas. Keyin omborimdagi sonlarni "Sanab tuzatish" bilan kiriting.
 
 ### Do'konlar
@@ -261,7 +283,7 @@ Hali taxmin bo'lib qolgan qoidalar (o'zgartirish kerak bo'lsa, faqat `server/int
 
 ## Keyinchalik qo'shiladiganlar
 
-Hali yo'q: shtrix-kod skaneri, Telegram bot, jamoa (ko'p foydalanuvchi), narx va foyda hisobi, "yo'lda" holati, hisobot grafiklari, omborimdagi qoldiqni Uzumdagi FBS qoldig'iga avtomatik yuborish (`POST /v2/fbs/sku/stocks`). Ular uchun joy tayyor:
+Hali yo'q: shtrix-kod skaneri, Telegram botda ombor bo'limlari (hozir bot faqat kirishni tasdiqlaydi), do'konga odam taklif qilish, narx va foyda hisobi, "yo'lda" holati, hisobot grafiklari, omborimdagi qoldiqni Uzumdagi FBS qoldig'iga avtomatik yuborish (`POST /v2/fbs/sku/stocks`). Ular uchun joy tayyor:
 
 - Yangi harakat turi (masalan, "yo'lda") — `domain/types.ts` dagi `MovementType` va `domain/stock.ts` dagi `movementEffect` ga qo'shiladi; qolgan hisob-kitob o'zi ishlaydi.
 - Telegram bot — `InventoryService` ni chaqiradigan yangi kirish nuqtasi (`server/http` yonida), biznes qoidalari takrorlanmaydi.

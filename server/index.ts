@@ -8,6 +8,7 @@ import { createContainer } from './container.ts';
 import { createApp } from './http/app.ts';
 
 const container = await createContainer();
+await container.ready();
 const app = new Hono();
 app.route('/', createApp({ ...container, secureCookies: config.secureCookies, syncBudgetMs: config.syncBudgetMs }));
 
@@ -22,23 +23,22 @@ if (existsSync(dist)) {
 const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) => {
   console.log(`Ombor hisobi ishga tushdi: http://localhost:${port}`);
   if (!existsSync(dist)) console.log("Interfeys uchun: npm run dev (yoki avval npm run build)");
-  if (config.usingDefaultPassword) {
-    console.warn(`Diqqat: standart login/parol ishlatilmoqda (${config.login} / ${config.password}). .env faylida APP_PASSWORD ni o'zgartiring.`);
-  }
+  if (container.devLogin) console.log(`Botsiz lokal kirish yoqilgan (DEV_LOGIN_TELEGRAM_ID). Faqat o'z kompyuteringizda ishlating.`);
+  if (!config.slotboxLinkSecret) console.log("SLOTBOX_LINK_SECRET berilmagan — Telegram orqali kirish bot tasdig'ini qabul qilmaydi.");
 });
 
-// Uzum bilan avtomatik yangilash
+// Uzum bilan avtomatik yangilash: har bir foydalanuvchining ulangan kaliti bilan navbatma-navbat.
 let timer: NodeJS.Timeout | undefined;
 if (container.uzum.configured) {
   const run = () =>
     container.uzum
-      .sync()
-      .then((r) => console.log(`Uzum yangilandi: ${r.documents} hujjat, ${r.changes.applied} yangi yozuv, ${r.changes.pending} kutilmoqda, ${r.changes.unmatched} bog'lanmagan.`))
+      .syncAll()
+      .then((r) => {
+        if (r.keys > 0) console.log(`Uzum yangilandi: ${r.synced} ta kalit${r.errors ? `, ${r.errors} tasida xato` : ''}.`);
+      })
       .catch((err: Error) => console.error(`Uzum yangilashda xato: ${err.message}`));
   setTimeout(run, 3000);
   if (config.uzumSyncMinutes > 0) timer = setInterval(run, config.uzumSyncMinutes * 60_000);
-} else {
-  console.log("Uzum ulanmagan: .env fayliga UZUM_API_KEY yozilsa, avtomatik yangilanadi.");
 }
 
 function shutdown() {

@@ -3,6 +3,7 @@ web/dist
 data/*.db
 data/*.db-*
 data/.session-secret
+data/.encryption-key
 .env
 .claude/
 .netlify/

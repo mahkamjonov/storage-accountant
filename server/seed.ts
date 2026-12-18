@@ -1,8 +1,11 @@
 // Namunaviy ma'lumotlar: 4 ta kartochka (variantlari bilan) va bir nechta harakat. Baza bo'sh bo'lsagina qo'shadi.
 import { buildVariantMatrix, suggestCode, todayIso } from '../domain/index.ts';
+import { config } from './config.ts';
 import { createContainer } from './container.ts';
+import { UserInventory } from './services/userInventory.ts';
 
-const { inventory, repo } = await createContainer();
+const { inventory, repo, ready } = await createContainer();
+await ready();
 
 function daysAgo(n: number): string {
   const d = new Date();
@@ -15,7 +18,16 @@ function variants(base: string, characteristics: { name: string; values: string[
 }
 
 async function main() {
-  const shop = (await inventory.listShops())[0]!.id;
+  // Namuna botsiz lokal kirish (yoki egasi) foydalanuvchisining do'koniga qo'shiladi.
+  const telegramId = config.devLoginTelegramId ?? config.ownerTelegramId;
+  if (!telegramId) {
+    console.log(".env fayliga DEV_LOGIN_TELEGRAM_ID=1 yozing (lokal kirish uchun), keyin qaytadan ishga tushiring.");
+    return;
+  }
+  const user =
+    (await repo.findUserByTelegramId(telegramId)) ??
+    (await repo.saveTelegramUser({ telegramId, firstName: 'Dasturchi', lastName: null, username: null, language: 'uz' }));
+  const shop = (await new UserInventory(repo, inventory, user.id).listShops())[0]!.id;
   const existing = await inventory.listProducts(shop, { includeArchived: true });
   if (existing.length > 0) {
     console.log(`Bazada allaqachon ${existing.length} ta mahsulot bor — namuna qo'shilmadi.`);

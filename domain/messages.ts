@@ -85,3 +85,57 @@ export function describeMovement(m: Movement): string {
   if (m.type === 'written_off' && m.location) return LOCATION_LABEL[m.location];
   return TYPE_HINT[m.type];
 }
+
+// ---------- Kirish (Telegram orqali) va foydalanuvchi ----------
+
+export const USER_TEXT = {
+  defaultShopName: "Mening do'konim",
+  fallbackName: 'Sotuvchi',
+  logout: 'Chiqish',
+};
+
+export const AUTH_TEXT = {
+  title: 'Ombor hisobi',
+  subtitle: 'Omborim va Uzumdagi qoldiq bir joyda',
+  telegramButton: 'Telegram orqali kirish',
+  starting: 'Ochilmoqda…',
+  waitingTitle: "Telegram'da tasdiqlang…",
+  waitingHint: "Botda «✅ Kirish» tugmasini bosing — sahifa o'zi ochiladi.",
+  openTelegram: "Telegram'ni ochish",
+  qrHint: 'Yoki telefoningizda QR kodni skanerlang',
+  expired: "Vaqt tugadi. Qaytadan urinib ko'ring.",
+  retry: 'Qaytadan',
+  cancel: 'Bekor qilish',
+  devLogin: 'Lokal kirish (faqat dasturchi uchun)',
+  notConfigured: "Telegram orqali kirish hali sozlanmagan. Birozdan keyin qayta urinib ko'ring.",
+  unauthorized: 'Davom etish uchun tizimga kiring.',
+};
+
+export const UZUM_KEY_TEXT = {
+  sectionTitle: 'Uzum Market',
+  connectTitle: "Uzum'ni ulash",
+  connectHint: "Ulangandan keyin nakladnoylar, sotuv va qaytarishlar o'zi yoziladi.",
+  steps: [
+    "Uzum sotuvchi kabinetida «Sozlamalar → API kalitlari» bo'limidan kalit yarating.",
+    "Kalitni nusxalab, pastdagi maydonga qo'ying va «Ulash»ni bosing.",
+  ],
+  keyLabel: 'Uzum API kaliti',
+  connectButton: 'Ulash',
+  connecting: 'Tekshirilmoqda…',
+  keySafe: "Kalit shifrlangan holda saqlanadi va hech kimga ko'rsatilmaydi.",
+  connected: (shops: number) => `Ulandi: ${shops} ta do'kon. Mahsulotlar yuklanmoqda…`,
+  keyRequired: 'Uzum API kalitini kiriting.',
+  keyTooLong: "Kalit juda uzun. Uzum kabinetidan qaytadan nusxalang.",
+  keyRejected: 'Uzum bu kalitni qabul qilmadi. Kalitni tekshiring yoki kabinetda yangisini yarating.',
+  noShops: "Bu kalit bilan Uzum'da do'kon topilmadi.",
+  notConnected: "Uzum ulanmagan. Profilda «Uzum'ni ulash» orqali kalitingizni kiriting.",
+  invalid: 'Uzum kalitingizni qabul qilmayapti. Yangi kalit kiriting.',
+  keyUnreadable: 'Saqlangan kalitni ochib bo\'lmadi. Kalitni qayta kiriting.',
+  replaceKey: 'Kalitni almashtirish',
+  disconnect: "Uzum'ni uzish",
+  disconnectConfirm:
+    "Uzum uzilsinmi? Uzum do'konlari ro'yxatingizdan yo'qoladi, ma'lumotlar o'chmaydi. Kalitni qayta kiritsangiz — qaytadi.",
+  disconnected: 'Uzum uzildi',
+  shopNotLinked: "Bu do'kon Uzumga bog'lanmagan. Yuqorida Uzum do'konini tanlang.",
+  linkedShops: (names: string) => `Do'konlar: ${names}`,
+};

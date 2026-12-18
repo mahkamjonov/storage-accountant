@@ -1,0 +1,162 @@
+// Ko'p foydalanuvchi uchun saqlash qatlami: bir xil testlar har bir adapterda (xotira, SQLite, Postgres).
+import { afterEach, describe, expect, it } from 'vitest';
+import type { UzumSku } from '../../domain/index.ts';
+import { adapters, makeUser } from '../testing.ts';
+import type { Repository } from './repository.ts';
+
+function sku(skuId: number, shopId: number, title = `SKU-${skuId}`): UzumSku {
+  return {
+    skuId,
+    shopId,
+    productId: skuId * 10,
+    productTitle: title,
+    skuTitle: title,
+    article: null,
+    sellerSkuCode: null,
+    barcode: null,
+    characteristics: null,
+    image: null,
+    quantityActive: 1,
+    archived: false,
+    updatedAt: '2026-10-01T00:00:00.000Z',
+  };
+}
+
+describe.each(adapters)("Saqlash: foydalanuvchilar va a'zolik (%s)", (_name, makeRepo) => {
+  let repo: Repository;
+  afterEach(async () => {
+    await repo?.close?.();
+  });
+
+  it('foydalanuvchi Telegram ID bo\'yicha bitta: qayta kirsa — ismi va tili yangilanadi', async () => {
+    repo = await makeRepo();
+    const first = await makeUser(repo, 8_000_000_001, 'Ali');
+    const again = await repo.saveTelegramUser({ telegramId: 8_000_000_001, firstName: 'Alisher', lastName: 'K', username: 'ali', language: 'ru' });
+    expect(again.id).toBe(first.id);
+    expect(again).toMatchObject({ telegramId: 8_000_000_001, firstName: 'Alisher', lastName: 'K', username: 'ali', language: 'ru' });
+    expect(await repo.getUser(first.id)).toMatchObject({ firstName: 'Alisher' });
+    expect(await repo.findUserByTelegramId(1)).toBeNull();
+  });
+
+  it("do'konlar a'zolik bo'yicha; 'owner' a'zolik 'uzum'ga tushmaydi", async () => {
+    repo = await makeRepo();
+    const a = await makeUser(repo, 1);
+    const b = await makeUser(repo, 2);
+    const s1 = await repo.createShop({ name: 'Bir' });
+    const s2 = await repo.createShop({ name: 'Ikki', uzumShopId: 7 });
+    await repo.addShopMember({ shopId: s1.id, userId: a.id, source: 'owner' });
+    await repo.addShopMember({ shopId: s2.id, userId: a.id, source: 'uzum' });
+    await repo.addShopMember({ shopId: s2.id, userId: b.id, source: 'uzum' });
+    await repo.addShopMember({ shopId: s1.id, userId: a.id, source: 'uzum' }); // o'zgarmaydi
+
+    expect((await repo.listShops({ userId: a.id })).map((s) => s.name)).toEqual(['Bir', 'Ikki']);
+    expect((await repo.listShops({ userId: b.id })).map((s) => s.name)).toEqual(['Ikki']);
+    expect(await repo.listShops({ userId: 'yoq' })).toEqual([]);
+    expect(await repo.listShops()).toHaveLength(2);
+    const sources = Object.fromEntries((await repo.listMemberships(a.id)).map((m) => [m.shopId, m.source]));
+    expect(sources).toEqual({ [s1.id]: 'owner', [s2.id]: 'uzum' });
+
+    await repo.addShopMember({ shopId: s2.id, userId: a.id, source: 'owner' }); // ko'tariladi
+    expect((await repo.listMemberships(a.id)).find((m) => m.shopId === s2.id)!.source).toBe('owner');
+
+    await repo.removeShopMember(s2.id, b.id);
+    expect(await repo.listShops({ userId: b.id })).toEqual([]);
+  });
+
+  it("yozuvlarning do'koni aniqlanadi (kartochka, variant, harakat)", async () => {
+    repo = await makeRepo();
+    const s1 = await repo.createShop({ name: 'Bir' });
+    const s2 = await repo.createShop({ name: 'Ikki' });
+    const p1 = await repo.createProduct({ shopId: s1.id, name: 'A', lowStockThreshold: 1 });
+    const p2 = await repo.createProduct({ shopId: s2.id, name: 'B', lowStockThreshold: 1 });
+    const v1 = await repo.createVariant({ productId: p1.id, code: 'A-1', attributes: [] });
+    const v2 = await repo.createVariant({ productId: p2.id, code: 'B-1', attributes: [] });
+    const m2 = await repo.insertMovement({
+      variantId: v2.id,
+      type: 'received',
+      quantity: 1,
+      location: null,
+      direction: null,
+      countedQuantity: null,
+      note: null,
+      date: '2026-10-01',
+    });
+    expect(Object.fromEntries(await repo.shopIdsOf('product', [p1.id, p2.id, 'yoq']))).toEqual({ [p1.id]: s1.id, [p2.id]: s2.id });
+    expect(Object.fromEntries(await repo.shopIdsOf('variant', [v1.id, v2.id]))).toEqual({ [v1.id]: s1.id, [v2.id]: s2.id });
+    expect(Object.fromEntries(await repo.shopIdsOf('movement', [m2.id, 'yoq']))).toEqual({ [m2.id]: s2.id });
+    expect((await repo.shopIdsOf('variant', [])).size).toBe(0);
+  });
+
+  it("kirish so'rovi faqat bir marta tasdiqlanadi va o'chiriladi", async () => {
+    repo = await makeRepo();
+    const u = await makeUser(repo, 5);
+    await repo.createLoginRequest({ code: 'c'.repeat(32), pollHash: 'h1', expiresAt: '2026-10-01T10:05:00.000Z', createdAt: '2026-10-01T10:00:00.000Z' });
+    await repo.createLoginRequest({ code: 'd'.repeat(32), pollHash: 'h2', expiresAt: '2026-10-01T09:00:00.000Z', createdAt: '2026-10-01T08:55:00.000Z' });
+    expect(await repo.findLoginRequestByPoll('h1')).toMatchObject({ code: 'c'.repeat(32), userId: null, confirmedAt: null });
+    expect(await repo.confirmLoginRequest('c'.repeat(32), u.id, '2026-10-01T10:01:00.000Z')).toBe(true);
+    expect(await repo.confirmLoginRequest('c'.repeat(32), u.id, '2026-10-01T10:02:00.000Z')).toBe(false);
+    expect(await repo.confirmLoginRequest('yoq', u.id, '2026-10-01T10:02:00.000Z')).toBe(false);
+    expect(await repo.getLoginRequest('c'.repeat(32))).toMatchObject({ userId: u.id, confirmedAt: '2026-10-01T10:01:00.000Z' });
+
+    await repo.deleteLoginRequestsExpiredBefore('2026-10-01T10:00:00.000Z');
+    expect(await repo.getLoginRequest('d'.repeat(32))).toBeNull();
+    expect(await repo.getLoginRequest('c'.repeat(32))).not.toBeNull();
+    await repo.deleteLoginRequest('c'.repeat(32));
+    expect(await repo.findLoginRequestByPoll('h1')).toBeNull();
+  });
+
+  it('Uzum kaliti: har kimda bitta, almashtirilsa yangi id bilan', async () => {
+    repo = await makeRepo();
+    const a = await makeUser(repo, 1);
+    const b = await makeUser(repo, 2);
+    const k1 = await repo.saveUzumKey(a.id, 'shifr-1');
+    const k2 = await repo.saveUzumKey(a.id, 'shifr-2');
+    await repo.saveUzumKey(b.id, 'shifr-b');
+    expect(k2.id).not.toBe(k1.id);
+    expect((await repo.getUzumKey(a.id))!.secret).toBe('shifr-2');
+    expect((await repo.listUzumKeys()).map((k) => k.secret).sort()).toEqual(['shifr-2', 'shifr-b']);
+
+    await repo.setUzumKeyInvalid(k2.id, '2026-10-01T00:00:00.000Z');
+    expect((await repo.getUzumKey(a.id))!.invalidAt).toBe('2026-10-01T00:00:00.000Z');
+    await repo.deleteUzumKey(a.id);
+    expect(await repo.getUzumKey(a.id)).toBeNull();
+    expect(await repo.getUzumKey(b.id)).not.toBeNull();
+  });
+
+  it("Uzum katalogi faqat berilgan do'konlar bo'yicha almashtiriladi", async () => {
+    repo = await makeRepo();
+    await repo.replaceUzumSkus([7], [sku(1, 7), sku(2, 7)]);
+    await repo.replaceUzumSkus([9], [sku(3, 9)]);
+    await repo.replaceUzumSkus([7], [sku(2, 7, 'Yangi')]);
+    expect((await repo.listUzumSkus()).map((s) => s.skuId).sort()).toEqual([2, 3]);
+    expect((await repo.listUzumSkus({ uzumShopIds: [7] })).map((s) => s.productTitle)).toEqual(['Yangi']);
+    expect(await repo.listUzumSkus({ uzumShopIds: [] })).toEqual([]);
+  });
+
+  it("Uzum hodisalari do'konlar bo'yicha (do'koni noma'lumlari alohida)", async () => {
+    repo = await makeRepo();
+    const base = {
+      kind: 'sold' as const,
+      location: null,
+      uzumSkuId: null,
+      skuTitle: null,
+      sellerSkuCode: null,
+      productTitle: null,
+      quantity: 1,
+      date: '2026-10-01',
+      label: 'Buyurtma',
+      status: 'unmatched' as const,
+      reason: null,
+      variantId: null,
+      movementId: null,
+    };
+    await repo.saveUzumEvent({ ...base, externalRef: 'a', uzumShopId: 7 });
+    await repo.saveUzumEvent({ ...base, externalRef: 'b', uzumShopId: 9 });
+    await repo.saveUzumEvent({ ...base, externalRef: 'c', uzumShopId: null });
+    const refs = async (f: Parameters<Repository['listUzumEvents']>[0]) => (await repo.listUzumEvents(f)).map((e) => e.externalRef).sort();
+    expect(await refs({ uzumShopIds: [7] })).toEqual(['a']);
+    expect(await refs({ uzumShopIds: [7], withoutShop: true })).toEqual(['a', 'c']);
+    expect(await refs({ uzumShopIds: [] })).toEqual([]);
+    expect(await refs({})).toEqual(['a', 'b', 'c']);
+  });
+});

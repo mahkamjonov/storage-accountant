@@ -10,14 +10,21 @@ import {
   type Variant,
 } from '../../../domain/index.ts';
 import type {
+  AppUser,
   ArchivedFilter,
+  LoginRequest,
+  MembershipSource,
   MovementFilter,
   NewMovement,
   NewProduct,
   NewShop,
   NewVariant,
+  OwnedKind,
   ProductPatch,
   Repository,
+  ShopMembership,
+  StoredUzumKey,
+  TelegramProfile,
   UzumEventFilter,
   UzumEventInput,
   VariantPatch,
@@ -41,6 +48,12 @@ interface State {
   uzumSkus: UzumSku[];
   uzumEvents: Map<string, UzumEvent>;
   settings: Map<string, string | null>;
+  users: Map<string, AppUser>;
+  /** "<shopId>|<userId>" → a'zolik */
+  members: Map<string, ShopMembership>;
+  loginRequests: Map<string, LoginRequest>;
+  /** userId → kalit */
+  uzumKeys: Map<string, StoredUzumKey>;
 }
 
 export class MemoryRepository implements Repository {
@@ -52,6 +65,10 @@ export class MemoryRepository implements Repository {
     uzumSkus: [],
     uzumEvents: new Map(),
     settings: new Map(),
+    users: new Map(),
+    members: new Map(),
+    loginRequests: new Map(),
+    uzumKeys: new Map(),
   };
   private queue: Promise<unknown> = Promise.resolve();
   private lastTimestamp = 0;
@@ -79,8 +96,9 @@ export class MemoryRepository implements Repository {
 
   // ---------- Do'konlar ----------
 
-  async listShops(): Promise<Shop[]> {
-    return [...this.s.shops.values()].map(clone);
+  async listShops(filter: { userId?: string } = {}): Promise<Shop[]> {
+    const mine = filter.userId !== undefined ? new Set(this.membershipsOf(filter.userId).map((m) => m.shopId)) : null;
+    return [...this.s.shops.values()].filter((s) => !mine || mine.has(s.id)).map(clone);
   }
 
   async getShop(id: string): Promise<Shop | null> {
@@ -243,14 +261,35 @@ export class MemoryRepository implements Repository {
     return this.getMovement(id);
   }
 
-  // ---------- Uzum ----------
-
-  async replaceUzumSkus(skus: UzumSku[]): Promise<void> {
-    this.s.uzumSkus = clone(skus);
+  async shopIdsOf(kind: OwnedKind, ids: string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    for (const id of ids) {
+      let shopId: string | undefined;
+      if (kind === 'product') shopId = this.s.products.get(id)?.shopId;
+      else if (kind === 'variant') {
+        const v = this.s.variants.get(id);
+        shopId = v ? this.shopOf(v) : undefined;
+      } else {
+        const m = this.s.movements.get(id);
+        const v = m ? this.s.variants.get(m.variantId) : undefined;
+        shopId = v ? this.shopOf(v) : undefined;
+      }
+      if (shopId) result.set(id, shopId);
+    }
+    return result;
   }
 
-  async listUzumSkus(): Promise<UzumSku[]> {
-    return clone(this.s.uzumSkus);
+  // ---------- Uzum ----------
+
+  async replaceUzumSkus(uzumShopIds: number[], skus: UzumSku[]): Promise<void> {
+    const replaced = new Set([...uzumShopIds, ...skus.map((s) => s.shopId)]);
+    const incoming = new Set(skus.map((s) => s.skuId));
+    this.s.uzumSkus = [...this.s.uzumSkus.filter((s) => !replaced.has(s.shopId) && !incoming.has(s.skuId)), ...clone(skus)];
+  }
+
+  async listUzumSkus(filter: { uzumShopIds?: number[] } = {}): Promise<UzumSku[]> {
+    const list = filter.uzumShopIds ? this.s.uzumSkus.filter((s) => filter.uzumShopIds!.includes(s.shopId)) : this.s.uzumSkus;
+    return clone(list).sort((a, b) => a.productTitle.localeCompare(b.productTitle) || a.skuTitle.localeCompare(b.skuTitle));
   }
 
   async getUzumEvent(externalRef: string): Promise<UzumEvent | null> {
@@ -263,6 +302,11 @@ export class MemoryRepository implements Repository {
       .filter((e) => !filter.statuses?.length || filter.statuses.includes(e.status))
       .filter((e) => !filter.variantId || e.variantId === filter.variantId)
       .filter((e) => filter.uzumShopId === undefined || e.uzumShopId === filter.uzumShopId)
+      .filter(
+        (e) =>
+          !filter.uzumShopIds ||
+          (e.uzumShopId !== null ? filter.uzumShopIds.includes(e.uzumShopId) : filter.withoutShop === true),
+      )
       .sort(compareMovements);
     return (filter.limit !== undefined ? list.slice(0, filter.limit) : list).map(clone);
   }
@@ -288,6 +332,120 @@ export class MemoryRepository implements Repository {
 
   async setSetting(key: string, value: string | null): Promise<void> {
     this.s.settings.set(key, value);
+  }
+
+  // ---------- Foydalanuvchilar ----------
+
+  async getUser(id: string): Promise<AppUser | null> {
+    const u = this.s.users.get(id);
+    return u ? clone(u) : null;
+  }
+
+  async findUserByTelegramId(telegramId: number): Promise<AppUser | null> {
+    const u = [...this.s.users.values()].find((x) => x.telegramId === telegramId);
+    return u ? clone(u) : null;
+  }
+
+  async saveTelegramUser(profile: TelegramProfile): Promise<AppUser> {
+    const existing = [...this.s.users.values()].find((x) => x.telegramId === profile.telegramId);
+    const now = this.now();
+    const user: AppUser = existing
+      ? { ...existing, ...profile, updatedAt: now }
+      : { id: randomUUID(), ...profile, createdAt: now, updatedAt: now };
+    this.s.users.set(user.id, user);
+    return clone(user);
+  }
+
+  // ---------- Do'kon a'zoligi ----------
+
+  private membershipsOf(userId: string): ShopMembership[] {
+    return [...this.s.members.values()].filter((m) => m.userId === userId);
+  }
+
+  async listMemberships(userId: string): Promise<ShopMembership[]> {
+    return this.membershipsOf(userId).map(clone);
+  }
+
+  async addShopMember(input: { shopId: string; userId: string; source: MembershipSource }): Promise<void> {
+    if (!this.s.shops.has(input.shopId)) throw new Error(`Unknown shop ${input.shopId}`);
+    if (!this.s.users.has(input.userId)) throw new Error(`Unknown user ${input.userId}`);
+    const key = `${input.shopId}|${input.userId}`;
+    const existing = this.s.members.get(key);
+    if (existing) {
+      if (input.source === 'owner') this.s.members.set(key, { ...existing, source: 'owner' });
+      return;
+    }
+    this.s.members.set(key, { ...input, createdAt: this.now() });
+  }
+
+  async removeShopMember(shopId: string, userId: string): Promise<void> {
+    this.s.members.delete(`${shopId}|${userId}`);
+  }
+
+  // ---------- Kirish so'rovlari ----------
+
+  async createLoginRequest(input: Omit<LoginRequest, 'userId' | 'confirmedAt'>): Promise<void> {
+    if (this.s.loginRequests.has(input.code)) throw new Error('UNIQUE constraint failed: login_requests.code');
+    if ([...this.s.loginRequests.values()].some((r) => r.pollHash === input.pollHash)) {
+      throw new Error('UNIQUE constraint failed: login_requests.poll_hash');
+    }
+    this.s.loginRequests.set(input.code, { ...input, userId: null, confirmedAt: null });
+  }
+
+  async getLoginRequest(code: string): Promise<LoginRequest | null> {
+    const r = this.s.loginRequests.get(code);
+    return r ? clone(r) : null;
+  }
+
+  async findLoginRequestByPoll(pollHash: string): Promise<LoginRequest | null> {
+    const r = [...this.s.loginRequests.values()].find((x) => x.pollHash === pollHash);
+    return r ? clone(r) : null;
+  }
+
+  async confirmLoginRequest(code: string, userId: string, confirmedAt: string): Promise<boolean> {
+    const r = this.s.loginRequests.get(code);
+    if (!r || r.userId !== null) return false;
+    this.s.loginRequests.set(code, { ...r, userId, confirmedAt });
+    return true;
+  }
+
+  async deleteLoginRequest(code: string): Promise<void> {
+    this.s.loginRequests.delete(code);
+  }
+
+  async deleteLoginRequestsExpiredBefore(at: string): Promise<void> {
+    for (const [code, r] of this.s.loginRequests) if (r.expiresAt < at) this.s.loginRequests.delete(code);
+  }
+
+  // ---------- Uzum kalitlari ----------
+
+  async getUzumKey(userId: string): Promise<StoredUzumKey | null> {
+    const k = this.s.uzumKeys.get(userId);
+    return k ? clone(k) : null;
+  }
+
+  async listUzumKeys(): Promise<StoredUzumKey[]> {
+    return [...this.s.uzumKeys.values()]
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+      .map(clone);
+  }
+
+  async saveUzumKey(userId: string, secret: string): Promise<StoredUzumKey> {
+    if (!this.s.users.has(userId)) throw new Error(`Unknown user ${userId}`);
+    const now = this.now();
+    const key: StoredUzumKey = { id: randomUUID(), userId, secret, invalidAt: null, createdAt: now, updatedAt: now };
+    this.s.uzumKeys.set(userId, key);
+    return clone(key);
+  }
+
+  async deleteUzumKey(userId: string): Promise<void> {
+    this.s.uzumKeys.delete(userId);
+  }
+
+  async setUzumKeyInvalid(id: string, invalidAt: string | null): Promise<void> {
+    for (const [userId, k] of this.s.uzumKeys) {
+      if (k.id === id) this.s.uzumKeys.set(userId, { ...k, invalidAt, updatedAt: this.now() });
+    }
   }
 
   // ---------- Tranzaksiya ----------

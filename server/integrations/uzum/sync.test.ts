@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { adapters } from '../../testing.ts';
+import { adapters, expectAppError, makeUser, testBox } from '../../testing.ts';
 import { InventoryService } from '../../services/inventory.ts';
 import type { Repository } from '../../storage/repository.ts';
-import type { RawFbsOrder, RawInvoice, RawOrderItem, RawProductCard, RawReturn, UzumApi } from './client.ts';
+import { UzumApiError, type RawFbsOrder, type RawInvoice, type RawOrderItem, type RawProductCard, type RawReturn, type RawShop, type UzumApi } from './client.ts';
 import { invoiceEvents, mapCatalog, orderEvent, parseCharacteristics, parseUzumDate, returnEvents } from './mapping.ts';
 import { UzumSyncService } from './sync.ts';
 
@@ -14,9 +14,13 @@ class FakeUzum implements UzumApi {
   orders: RawOrderItem[] = [];
   fbs: RawFbsOrder[] = [];
   calls = 0;
+  shopList: RawShop[] = [{ id: 7, name: "Do'kon" }];
+  /** Uzum kalitni rad etadi (401). */
+  rejectKey = false;
 
   async shops() {
-    return [{ id: 7, name: 'Do\'kon' }];
+    if (this.rejectKey) throw new UzumApiError(401, 'Uzum API kaliti qabul qilinmadi.');
+    return this.shopList;
   }
   async productsPage(_shopId: number, page: number, size: number) {
     this.calls++;
@@ -138,9 +142,10 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     repo = await makeRepo();
     const inventory = new InventoryService(repo);
     const fake = new FakeUzum();
-    const uzum = new UzumSyncService(repo, inventory, fake, { now: () => NOW });
+    const uzum = new UzumSyncService(repo, inventory, { apiFor: () => fake, box: testBox(), now: () => NOW });
     // Ilovadagi do'kon Uzumdagi 7-do'kon bilan bog'langan.
     const shop = await repo.createShop({ name: "Do'kon", uzumShopId: 7 });
+    const user = await makeUser(repo, 1001);
     // Sotuvchining kartochkasi: Hoodie, 2 variant, artikullar Uzumdagi bilan bir xil.
     const hoodie = await inventory.createProduct(shop.id, {
       name: 'Hoodie',
@@ -155,14 +160,17 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
       const p = await inventory.getProduct(hoodie.id);
       return Object.fromEntries(p.variants.map((v) => [v.code, v.stock]));
     };
-    return { inventory, uzum, fake, shop, qora: qora!, oq: oq!, stock };
+    // Sotuvchi Profilda o'z Uzum kalitini ulaydi.
+    await uzum.connect(user.id, 'test-uzum-key');
+    const sync = (opts?: { budgetMs?: number }) => uzum.sync(user.id, opts);
+    return { inventory, uzum, fake, shop, user, sync, qora: qora!, oq: oq!, stock };
   }
 
   it('Uzumda nakladnoy yaratilsa, omborimdan avtomatik ayiriladi (artikul bo\'yicha tanib olinadi)', async () => {
-    const { uzum, fake, stock, inventory, qora, shop } = await setup();
+    const { uzum, fake, stock, inventory, qora, shop, sync, user } = await setup();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }, { skuId: 12, qty: 4 }])];
 
-    const report = await uzum.sync();
+    const report = await sync();
     expect(report.linked).toBe(2);
     expect(report.changes.applied).toBe(2);
     expect(await stock()).toEqual({
@@ -175,20 +183,20 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
   });
 
   it('qayta yangilashda ikki marta yozilmaydi', async () => {
-    const { uzum, fake, stock, shop } = await setup();
+    const { uzum, fake, stock, shop, sync, user } = await setup();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }])];
-    await uzum.sync();
-    const second = await uzum.sync();
+    await sync();
+    const second = await sync();
     expect(second.changes.applied).toBe(0);
     expect((await stock())['HOODIE-QORA']!.own).toBe(70);
   });
 
   it('Uzumda nakladnoy bekor qilinsa, yozuv ham bekor qilinadi (tarixda qoladi)', async () => {
-    const { uzum, fake, stock, inventory, qora, shop } = await setup();
+    const { uzum, fake, stock, inventory, qora, shop, sync, user } = await setup();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }])];
-    await uzum.sync();
+    await sync();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }], 'CANCELED')];
-    const r = await uzum.sync();
+    const r = await sync();
     expect(r.changes.cancelled).toBe(1);
     expect((await stock())['HOODIE-QORA']!.own).toBe(100);
     const history = await inventory.listMovements({ variantId: qora.id, types: ['to_uzum'] });
@@ -197,18 +205,18 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
   });
 
   it('Uzumda son o\'zgarsa, eski yozuv bekor qilinib yangisi yoziladi', async () => {
-    const { uzum, fake, stock, shop } = await setup();
+    const { uzum, fake, stock, shop, sync, user } = await setup();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }])];
-    await uzum.sync();
+    await sync();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 25 }])];
-    await uzum.sync();
+    await sync();
     expect((await stock())['HOODIE-QORA']).toEqual({ own: 75, uzum: 25, total: 100 });
   });
 
   it('omborda yetarli bo\'lmasa — qoldiq manfiy bo\'lmaydi, hodisa kutadi va qoldiq to\'g\'rilangach o\'zi yoziladi', async () => {
-    const { uzum, fake, stock, inventory, oq, shop } = await setup();
+    const { uzum, fake, stock, inventory, oq, shop, sync, user } = await setup();
     fake.invoices = [invoice(1, [{ skuId: 12, qty: 15 }])]; // omborda 10 ta
-    const r = await uzum.sync();
+    const r = await sync();
     expect(r.changes.pending).toBe(1);
     expect((await stock())['hoodie-oq']!.own).toBe(10);
     const [pending] = await uzum.listEvents(shop, ['pending']);
@@ -221,87 +229,87 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
   });
 
   it("ilovada yo'q Uzum SKU'si avtomatik qo'shiladi va uning hujjatlari yoziladi", async () => {
-    const { uzum, fake, inventory, shop } = await setup();
+    const { uzum, fake, inventory, shop, sync, user } = await setup();
     // Uzumda yangi kartochka paydo bo'ldi, ilovada esa yo'q
     fake.cards.push(card(700, 'Kepka', [{ skuId: 31, code: 'KEPKA-QORA', chars: 'Qora', qty: 5 }]));
-    await uzum.sync(); // birinchi yangilash: import (Uzumda 5 ta)
+    await sync(); // birinchi yangilash: import (Uzumda 5 ta)
     fake.invoices = [invoice(2, [{ skuId: 31, qty: 3 }])];
     const kepka = (await inventory.listProducts(shop.id)).find((p) => p.uzumProductId === 700)!;
     await inventory.recordMovement({ variantId: kepka.variants[0]!.id, type: 'received', quantity: 10 });
-    await uzum.sync(); // nakladnoy: omborimdan 3 ta Uzumga
+    await sync(); // nakladnoy: omborimdan 3 ta Uzumga
     const after = await inventory.getProduct(kepka.id);
     expect(after.stock).toEqual({ own: 7, uzum: 8, total: 15 });
     expect(await uzum.listEvents(shop, ['unmatched'])).toHaveLength(0);
   });
 
   it('sotuv va yakunlangan qaytarish yoziladi', async () => {
-    const { uzum, fake, stock, shop } = await setup();
+    const { uzum, fake, stock, shop, sync, user } = await setup();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }])];
     fake.orders = [{ id: 900, orderId: 77, shopId: 7, amount: 3, status: 'TO_WITHDRAW', sellerSkuCode: 'HOODIE-QORA', skuTitle: 'HOODIE-QORA', date: NOW.getTime() }];
     fake.returns = [{ id: 5, status: 'COMPLETED', type: 'RETURN', completedDate: '2026-10-01T11:00:00', returnItems: [{ id: 1, skuId: 11, amount: 2 }] }];
-    await uzum.sync();
+    await sync();
     expect((await stock())['HOODIE-QORA']).toEqual({ own: 72, uzum: 25, total: 97 });
   });
 
   it('qo\'lda bekor qilingan avtomatik yozuv qayta yozilmaydi', async () => {
-    const { uzum, fake, stock, inventory, qora, shop } = await setup();
+    const { uzum, fake, stock, inventory, qora, shop, sync, user } = await setup();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }])];
-    await uzum.sync();
+    await sync();
     const [m] = await inventory.listMovements({ variantId: qora.id, types: ['to_uzum'] });
     await inventory.voidMovement(m!.id);
-    await uzum.sync();
+    await sync();
     expect((await stock())['HOODIE-QORA']!.own).toBe(100);
     expect(await uzum.listEvents(shop, ['ignored'])).toHaveLength(1);
   });
 
   it('boshlang\'ich sanadan oldingi hujjatlar hisobga olinmaydi', async () => {
-    const { uzum, fake, stock, shop } = await setup();
+    const { uzum, fake, stock, shop, sync, user } = await setup();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }], 'ACCEPTED', '2026-09-20T09:00:00')];
-    await uzum.sync(); // birinchi ulanish — syncFrom = bugun
-    expect((await uzum.status(shop)).syncFrom).toBe('2026-10-01');
+    await sync(); // birinchi ulanish — syncFrom = bugun
+    expect((await uzum.status(user.id, shop)).syncFrom).toBe('2026-10-01');
     expect((await stock())['HOODIE-QORA']!.own).toBe(100);
   });
 
   it("nakladnoy yozilgan, lekin Uzumda hali sotuvga chiqmagan son — Yetkazishda", async () => {
-    const { uzum, fake, inventory, shop } = await setup();
+    const { uzum, fake, inventory, shop, sync, user } = await setup();
     fake.cards.push(card(800, 'Parda', [{ skuId: 41, code: 'PARDA-1', qty: 2 }]));
-    await uzum.sync(); // import: Uzumda 2 ta sotuvda
+    await sync(); // import: Uzumda 2 ta sotuvda
     const parda = () => inventory.listProducts(shop.id).then((ps) => ps.find((p) => p.uzumProductId === 800)!);
     await inventory.recordMovement({ variantId: (await parda()).variants[0]!.id, type: 'received', quantity: 10 });
 
     fake.invoices = [invoice(5, [{ skuId: 41, qty: 4 }])];
-    await uzum.sync(); // nakladnoy: omborimdan 4 ta chiqdi, Uzum hali qabul qilmagan
+    await sync(); // nakladnoy: omborimdan 4 ta chiqdi, Uzum hali qabul qilmagan
     let v = (await parda()).variants[0]!;
     expect(v.stock).toEqual({ own: 6, uzum: 6, total: 12 });
     expect(v.transit).toBe(4);
 
     // Uzumdagi sotuvdagi son o'zgarmasa ham, hisob nakladnoy bo'yicha: hali qabul qilinmagan — Yetkazishda
     fake.cards[fake.cards.length - 1]!.skuList![0]!.quantityActive = 0;
-    await uzum.sync();
+    await sync();
     expect((await parda()).variants[0]!.transit).toBe(4);
 
     fake.invoices = [invoice(5, [{ skuId: 41, qty: 4 }], 'ACCEPTED')]; // Uzum qabul qildi — endi "Uzumda"
-    await uzum.sync();
+    await sync();
     v = (await parda()).variants[0]!;
     expect(v.transit).toBe(0);
     expect((await parda()).transit).toBe(0);
   });
 
   it("Uzumda arxivga olingan SKU va kartochka ro'yxatda ko'rinmaydi (bazadan o'chmaydi)", async () => {
-    const { uzum, fake, inventory, shop } = await setup();
+    const { uzum, fake, inventory, shop, sync, user } = await setup();
     const c = card(900, 'Eski parda', [
       { skuId: 51, code: 'ESKI-1', chars: 'Qora', qty: 0 },
       { skuId: 52, code: 'ESKI-2', chars: 'Oq', qty: 1 },
     ]);
     fake.cards.push(c);
-    await uzum.sync(); // ikkalasi ham import qilinadi
+    await sync(); // ikkalasi ham import qilinadi
     c.skuList![0]!.archived = true; // keyin Uzumda biri arxivga olindi
-    await uzum.sync();
+    await sync();
     const listed = (await inventory.listProducts(shop.id)).find((p) => p.uzumProductId === 900)!;
     expect(listed.variants.map((v) => v.code)).toEqual(['ESKI-2']);
 
     c.skuList![1]!.archived = true;
-    await uzum.sync();
+    await sync();
     expect((await inventory.listProducts(shop.id)).find((p) => p.uzumProductId === 900)).toBeUndefined();
     const all = (await inventory.listProducts(shop.id, { includeArchived: true })).find((p) => p.uzumProductId === 900)!;
     expect(all.variants).toHaveLength(2);
@@ -309,22 +317,22 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     // Uzum kartochkaning o'zini "Arxiv" holatiga o'tkazsa (SKU'lar belgilanmagan bo'lsa ham) — ko'rinmaydi
     const tyul = card(901, 'Tyul', [{ skuId: 61, code: 'TYUL-1', qty: 3 }]);
     fake.cards.push(tyul);
-    await uzum.sync();
+    await sync();
     expect((await inventory.listProducts(shop.id)).some((p) => p.uzumProductId === 901)).toBe(true);
     tyul.status = { value: 'ARCHIVED' };
-    await uzum.sync();
+    await sync();
     expect((await inventory.listProducts(shop.id)).some((p) => p.uzumProductId === 901)).toBe(false);
   });
 
   it("do'kon ulanganda Uzum katalogi o'zi import qilinadi: kartochka, SKU'lar va Uzumdagi qoldiq", async () => {
-    const { uzum, fake, inventory, shop } = await setup();
+    const { uzum, fake, inventory, shop, sync, user } = await setup();
     fake.cards.push(
       card(600, 'Erkaklar sport kostyumi', [
         { skuId: 21, code: 'DINAMUZ-JORDAN-БЕЖЕВ-L', chars: 'Цвет: Бежевый, Размер одежды: L', qty: 8 },
         { skuId: 22, code: 'DINAMUZ-JORDAN-БЕЖЕВ-M', chars: 'Цвет: Бежевый, Размер одежды: M', qty: 0 },
       ]),
     );
-    const report = await uzum.sync();
+    const report = await sync();
     expect(report.imported).toBe(2);
 
     const imported = (await inventory.listProducts(shop.id)).find((p) => p.uzumProductId === 600)!;
@@ -336,7 +344,7 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
 
     // Uzumda shu kartochkaga yangi o'lcham qo'shildi — o'sha kartochkaga qo'shiladi, ikkinchi nusxa ochilmaydi
     fake.cards[1]!.skuList!.push({ skuId: 23, skuTitle: 'DINAMUZ-JORDAN-БЕЖЕВ-XL', sellerItemCode: 'DINAMUZ-JORDAN-БЕЖЕВ-XL', characteristics: 'Цвет: Бежевый, Размер одежды: XL', quantityActive: 4 });
-    const again = await uzum.sync();
+    const again = await sync();
     expect(again.imported).toBe(1);
     const cards = (await inventory.listProducts(shop.id)).filter((p) => p.uzumProductId === 600);
     expect(cards).toHaveLength(1);
@@ -344,51 +352,51 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
   });
 
   it("FBS buyurtma omborimdan ayiriladi; bekor qilinsa qaytadi; sotuvlar ro'yxatida takrorlanmaydi", async () => {
-    const { uzum, fake, stock } = await setup();
+    const { uzum, fake, stock, sync, user } = await setup();
     const item = { id: 1, orderId: 555, shopId: 7, amount: 2, status: 'PROCESSING', skuTitle: 'HOODIE-QORA', date: NOW.getTime() };
     fake.fbs = [{ id: 555, status: 'CREATED', scheme: 'FBS', shopId: 7, dateCreated: NOW.getTime(), orderItems: [item] }];
     fake.orders = [item]; // xuddi shu buyurtma sotuvlar ro'yxatida ham bor
-    await uzum.sync();
+    await sync();
     expect((await stock())['HOODIE-QORA']).toEqual({ own: 98, uzum: 0, total: 98 });
 
     fake.fbs = [{ ...fake.fbs[0]!, status: 'CANCELED' }];
     fake.orders = [];
-    await uzum.sync();
+    await sync();
     expect((await stock())['HOODIE-QORA']).toEqual({ own: 100, uzum: 0, total: 100 });
   });
 
   it("boshqa do'kondagi bir xil artikul aralashmaydi", async () => {
-    const { uzum, fake, stock, inventory } = await setup();
+    const { uzum, fake, stock, inventory, sync, user } = await setup();
     const other = await repo.createShop({ name: 'Boshqa', uzumShopId: 8 });
     const twin = await inventory.createProduct(other.id, { name: 'Hoodie', variants: [{ code: 'HOODIE-QORA', initialOwn: 50 }] });
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }])]; // 7-do'kon nakladnoyi
-    await uzum.sync();
+    await sync();
     expect((await stock())['HOODIE-QORA']!.own).toBe(70);
     expect((await inventory.getProduct(twin.id)).stock.own).toBe(50);
   });
 
   it('vaqt cheklangan bo’lsa, yangilash bosqichma-bosqich davom etadi va natija bir xil', async () => {
-    const { uzum, fake, stock } = await setup();
+    const { uzum, fake, stock, sync, user } = await setup();
     fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }])];
     // Juda kichik vaqt: har chaqiruvda faqat bitta bosqich
     let calls = 0;
-    let report = await uzum.sync({ budgetMs: 0 });
+    let report = await sync({ budgetMs: 0 });
     calls++;
     while (!report.done && calls < 20) {
-      report = await uzum.sync({ budgetMs: 0 });
+      report = await sync({ budgetMs: 0 });
       calls++;
     }
     expect(report.done).toBe(true);
     expect(calls).toBeGreaterThan(1);
     expect((await stock())['HOODIE-QORA']!.own).toBe(70);
     // Keyingi to'liq aylana hech narsani takrorlamaydi
-    const again = await uzum.sync();
+    const again = await sync();
     expect(again.done).toBe(true);
     expect((await stock())['HOODIE-QORA']!.own).toBe(70);
   });
 
   it("qaytarishlar: har safar boshidan varaqlanmaydi, lekin yangi va kech yakunlanganlar yo'qolmaydi", async () => {
-    const { uzum, fake, stock, inventory, qora } = await setup();
+    const { uzum, fake, stock, inventory, qora, sync, user } = await setup();
     await inventory.recordMovement({ variantId: qora.id, type: 'to_uzum', quantity: 50 });
     // 120 ta eski (yakunlangan, boshlang'ich sanadan oldin) qaytarish — eskidan yangiga
     const old = Array.from({ length: 120 }, (_, i) => ({
@@ -402,21 +410,206 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     // 30-qaytarish hali yakunlanmagan (1-sahifada)
     old[29] = { ...old[29]!, status: 'CREATED', completedDate: undefined as unknown as string };
     fake.returns = old;
-    await uzum.sync();
+    await sync();
     expect(fake.returnsPageCalls).toEqual([0, 1, 2]);
 
     // Ikkinchi safar: yakunlanmagan qaytarish bor sahifadan (0) boshlanadi; keyin u yakunlanadi
     fake.returnsPageCalls = [];
     fake.returns[29] = { ...fake.returns[29]!, status: 'COMPLETED', completedDate: '2026-10-01T11:00:00' };
     fake.returns.push({ id: 500, status: 'COMPLETED', type: 'RETURN', dateCreated: '2026-10-01T09:00:00', completedDate: '2026-10-01T10:00:00', returnItems: [{ id: 1, skuId: 11, amount: 2 }] });
-    await uzum.sync();
+    await sync();
     expect(fake.returnsPageCalls[0]).toBe(0);
     expect((await stock())['HOODIE-QORA']).toMatchObject({ own: 53, uzum: 47 }); // 1 (kech yakunlangan) + 2 (yangi)
 
     // Uchinchi safar: ochiq qaytarish qolmadi — oxirgi sahifadan boshlanadi
     fake.returnsPageCalls = [];
-    await uzum.sync();
+    await sync();
     expect(fake.returnsPageCalls[0]).toBe(2);
     expect((await stock())['HOODIE-QORA']).toMatchObject({ own: 53, uzum: 47 });
+  });
+});
+
+describe.each(adapters)("Uzum: har kimning o'z kaliti (%s)", (_name, makeRepo) => {
+  let repo: Repository;
+  afterEach(async () => {
+    await repo?.close?.();
+  });
+
+  /** Ikki sotuvchi, har biri o'z soxta Uzum hisobi bilan (kalit bo'yicha tanlanadi). */
+  async function setup() {
+    repo = await makeRepo();
+    const inventory = new InventoryService(repo);
+    const fakes: Record<string, FakeUzum> = { 'key-a': new FakeUzum(), 'key-b': new FakeUzum() };
+    const box = testBox();
+    const uzum = new UzumSyncService(repo, inventory, { apiFor: (k) => fakes[k] ?? new FakeUzum(), box, now: () => NOW });
+    const a = await makeUser(repo, 2001, 'Ali');
+    const b = await makeUser(repo, 2002, 'Bek');
+    const shopsOf = async (userId: string) => (await repo.listShops({ userId })).map((s) => s.uzumShopId);
+    return { inventory, uzum, fakes, box, a, b, shopsOf };
+  }
+
+  it("kalit tekshiriladi, shifrlab saqlanadi va foydalanuvchi o'sha Uzum do'konlariga a'zo bo'ladi", async () => {
+    const { uzum, fakes, box, a, b, shopsOf } = await setup();
+    fakes['key-a']!.shopList = [{ id: 7, name: 'Ali do\'koni' }, { id: 8, name: 'Ali 2' }];
+    const { shops } = await uzum.connect(a.id, '  key-a  ');
+    expect(shops.map((s) => s.uzumShopId).sort()).toEqual([7, 8]);
+    expect((await shopsOf(a.id)).sort()).toEqual([7, 8]);
+    expect(await shopsOf(b.id)).toEqual([]);
+
+    const stored = (await repo.getUzumKey(a.id))!;
+    expect(stored.secret).not.toContain('key-a');
+    expect(box.open(stored.secret, a.id)).toBe('key-a');
+    const status = await uzum.status(a.id, null);
+    expect(status).toMatchObject({ available: true, configured: true, invalid: false });
+    expect(JSON.stringify(status)).not.toContain('key-a');
+    expect((await uzum.status(b.id, null)).configured).toBe(false);
+  });
+
+  it('noto\'g\'ri kalit saqlanmaydi', async () => {
+    const { uzum, fakes, a } = await setup();
+    fakes['key-a']!.rejectKey = true;
+    await expectAppError(uzum.connect(a.id, 'key-a'), 'KEY_REJECTED');
+    await expectAppError(uzum.connect(a.id, '   '), 'KEY_REQUIRED');
+    fakes['key-a']!.rejectKey = false;
+    fakes['key-a']!.shopList = [];
+    await expectAppError(uzum.connect(a.id, 'key-a'), 'NO_SHOPS');
+    expect(await repo.getUzumKey(a.id)).toBeNull();
+  });
+
+  it("ikki kishining kaliti bir do'konni ochsa — ikkalasi a'zo, hujjat bir marta yoziladi", async () => {
+    const { uzum, fakes, inventory, a, b, shopsOf } = await setup();
+    for (const f of Object.values(fakes)) {
+      f.cards = [card(500, 'Hoodie', [{ skuId: 11, code: 'HOODIE-QORA', qty: 0 }])];
+    }
+    await uzum.connect(a.id, 'key-a');
+    await uzum.connect(b.id, 'key-b');
+    expect(await shopsOf(a.id)).toEqual([7]);
+    expect(await shopsOf(b.id)).toEqual([7]);
+    expect(await repo.listShops()).toHaveLength(1);
+
+    await uzum.sync(a.id); // import
+    const shop = (await repo.findShopByUzumId(7))!;
+    const variant = (await inventory.listProducts(shop.id))[0]!.variants[0]!;
+    await inventory.recordMovement({ variantId: variant.id, type: 'received', quantity: 50 });
+
+    for (const f of Object.values(fakes)) f.invoices = [invoice(1, [{ skuId: 11, qty: 30 }])];
+    await uzum.sync(a.id);
+    await uzum.sync(b.id);
+    expect((await inventory.getProduct(variant.productId)).stock).toEqual({ own: 20, uzum: 30, total: 50 });
+    expect(await inventory.listMovements({ variantId: variant.id, types: ['to_uzum'] })).toHaveLength(1);
+  });
+
+  it("bir kishining katalogi boshqasinikini o'chirmaydi", async () => {
+    const { uzum, fakes, a, b } = await setup();
+    fakes['key-a']!.shopList = [{ id: 7, name: 'A' }];
+    fakes['key-a']!.cards = [card(500, 'Hoodie', [{ skuId: 11, code: 'H-1', qty: 3 }])];
+    fakes['key-b']!.shopList = [{ id: 9, name: 'B' }];
+    fakes['key-b']!.cards = [card(900, 'Kepka', [{ skuId: 91, code: 'K-1', qty: 4 }])];
+    await uzum.connect(a.id, 'key-a');
+    await uzum.connect(b.id, 'key-b');
+    await uzum.sync(a.id);
+    await uzum.sync(b.id);
+    await uzum.sync(a.id);
+    expect((await repo.listUzumSkus()).map((s) => [s.shopId, s.skuId]).sort()).toEqual([
+      [7, 11],
+      [9, 91],
+    ]);
+    // Har kim faqat o'z do'konini ko'radi.
+    expect((await repo.listShops({ userId: a.id })).map((s) => s.uzumShopId)).toEqual([7]);
+    expect((await repo.listShops({ userId: b.id })).map((s) => s.uzumShopId)).toEqual([9]);
+  });
+
+  it("Uzum kalitni rad etsa — kalit to'xtatiladi va Uzum orqali olingan a'zolik olib tashlanadi", async () => {
+    const { uzum, fakes, a, b, shopsOf } = await setup();
+    await uzum.connect(a.id, 'key-a');
+    await uzum.connect(b.id, 'key-b');
+    // A — bu do'konning egasi (masalan, ko'p foydalanuvchiga o'tishdan oldingi ma'lumotlar)
+    await repo.addShopMember({ shopId: (await repo.findShopByUzumId(7))!.id, userId: a.id, source: 'owner' });
+
+    fakes['key-b']!.rejectKey = true;
+    await expectAppError(uzum.sync(b.id), 'UZUM_KEY_INVALID');
+    expect(await shopsOf(b.id)).toEqual([]);
+    expect((await uzum.status(b.id, null)).invalid).toBe(true);
+    await expectAppError(uzum.sync(b.id), 'UZUM_KEY_INVALID');
+
+    fakes['key-a']!.rejectKey = true;
+    await expectAppError(uzum.sync(a.id), 'UZUM_KEY_INVALID');
+    expect(await shopsOf(a.id)).toEqual([7]); // egasi sifatida a'zoligi qoladi
+
+    // Rejali yangilash rad etilgan kalitlarni o'tkazib yuboradi; yangi kalit kiritilsa — qayta ishlaydi.
+    expect((await uzum.syncAll()).keys).toBe(0);
+    fakes['key-b']!.rejectKey = false;
+    await uzum.connect(b.id, 'key-b');
+    expect(await shopsOf(b.id)).toEqual([7]);
+    expect((await uzum.sync(b.id)).done).toBe(true);
+  });
+
+  it("Uzum do'konni kalitdan olib tashlasa — a'zolik ham o'chadi", async () => {
+    const { uzum, fakes, a, shopsOf } = await setup();
+    fakes['key-a']!.shopList = [{ id: 7, name: 'A' }, { id: 8, name: 'A2' }];
+    await uzum.connect(a.id, 'key-a');
+    fakes['key-a']!.shopList = [{ id: 7, name: 'A' }];
+    await uzum.sync(a.id);
+    expect(await shopsOf(a.id)).toEqual([7]);
+  });
+
+  it("Uzum uzilsa — do'konlar ro'yxatdan yo'qoladi, ma'lumot o'chmaydi; qayta ulansa qaytadi", async () => {
+    const { uzum, inventory, a, shopsOf } = await setup();
+    await uzum.connect(a.id, 'key-a');
+    const shop = (await repo.findShopByUzumId(7))!;
+    const p = await inventory.createProduct(shop.id, { name: 'Futbolka', variants: [{ code: 'F-1', initialOwn: 5 }] });
+    await uzum.disconnect(a.id);
+    expect(await repo.getUzumKey(a.id)).toBeNull();
+    expect(await shopsOf(a.id)).toEqual([]);
+    expect((await inventory.getProduct(p.id)).stock.own).toBe(5);
+    await expectAppError(uzum.sync(a.id), 'UZUM_NOT_CONNECTED');
+    await uzum.connect(a.id, 'key-a');
+    expect(await shopsOf(a.id)).toEqual([7]);
+  });
+
+  it("kalit almashtirilsa, hisob boshlangan sana saqlanadi", async () => {
+    const { uzum, a } = await setup();
+    await uzum.connect(a.id, 'key-a');
+    await uzum.setSyncFrom(a.id, '2026-09-01');
+    await uzum.connect(a.id, 'key-a');
+    expect((await uzum.status(a.id, null)).syncFrom).toBe('2026-09-01');
+  });
+
+  it("rejali yangilash barcha kalitlarni navbatma-navbat yangilaydi; vaqt tugasa keyingi safar davom etadi", async () => {
+    const { uzum, fakes, a, b } = await setup();
+    fakes['key-a']!.shopList = [{ id: 7, name: 'A' }];
+    fakes['key-b']!.shopList = [{ id: 9, name: 'B' }];
+    await uzum.connect(a.id, 'key-a');
+    await uzum.connect(b.id, 'key-b');
+
+    const all = await uzum.syncAll();
+    expect(all).toMatchObject({ keys: 2, synced: 2, errors: 0, done: true });
+    expect((await uzum.status(a.id, null)).lastSyncAt).not.toBeNull();
+    expect((await uzum.status(b.id, null)).lastSyncAt).not.toBeNull();
+
+    // Juda kam vaqt: har chaqiruvda bitta bosqich. Hamma kalitlar baribir oxiriga yetadi.
+    let calls = 0;
+    let synced = 0;
+    while (synced < 2 && calls < 40) {
+      synced += (await uzum.syncAll({ budgetMs: 0 })).synced;
+      calls++;
+    }
+    expect(synced).toBe(2);
+    expect(calls).toBeGreaterThan(2);
+  });
+
+  it("bir kalitdagi xato boshqalarini to'xtatmaydi", async () => {
+    const { uzum, fakes, a, b } = await setup();
+    fakes['key-a']!.shopList = [{ id: 7, name: 'A' }];
+    fakes['key-b']!.shopList = [{ id: 9, name: 'B' }];
+    await uzum.connect(a.id, 'key-a');
+    await uzum.connect(b.id, 'key-b');
+    fakes['key-a']!.invoicesPage = async () => {
+      throw new UzumApiError(500, 'Uzum ishlamayapti');
+    };
+    const r = await uzum.syncAll();
+    expect(r).toMatchObject({ keys: 2, synced: 1, errors: 1 });
+    expect((await uzum.status(a.id, null)).lastError).toContain('Uzum ishlamayapti');
+    expect((await uzum.status(b.id, null)).lastError).toBeNull();
   });
 });

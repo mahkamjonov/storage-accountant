@@ -217,9 +217,16 @@ export class InventoryService {
     shopId?: string,
     hideUzumArchived = false,
   ): Promise<ProductWithStock[]> {
+    // Uzum ma'lumoti (qoldiq, rasm) faqat shu do'konning Uzumdagi do'konidan olinadi.
+    const shop = shopId ? await this.repo.getShop(shopId) : null;
+    const skus = !shopId
+      ? this.repo.listUzumSkus()
+      : shop?.uzumShopId != null
+        ? this.repo.listUzumSkus({ uzumShopIds: [shop.uzumShopId] })
+        : Promise.resolve([]);
     const [variants, uzumSkus, transit] = await Promise.all([
       this.repo.listVariants({ includeArchived: includeArchivedVariants, shopId }),
-      this.repo.listUzumSkus(),
+      skus,
       transitBySku(this.repo),
     ]);
     const movements = await this.repo.listMovements({ variantIds: variants.map((v) => v.id) });
@@ -293,7 +300,10 @@ export class InventoryService {
 
   // ---------- Do'konlar ----------
 
-  /** Do'konlar ro'yxati. Hali birorta bo'lmasa — bitta "Mening do'konim" yaratiladi. */
+  /**
+   * Barcha do'konlar (foydalanuvchidan qat'i nazar — faqat testlar va ichki ishlar uchun; HTTP qatlami UserInventory'ni
+   * ishlatadi). Hali birorta bo'lmasa — bitta "Mening do'konim" yaratiladi.
+   */
   async listShops(): Promise<ShopWithStats[]> {
     let shops = await this.repo.listShops();
     if (shops.length === 0) {
@@ -304,12 +314,6 @@ export class InventoryService {
     }
     const products = await this.repo.listProducts();
     return shops.map((s) => ({ ...s, productCount: products.filter((p) => p.shopId === s.id).length }));
-  }
-
-  /** So'ralgan do'kon; topilmasa — birinchisi. */
-  async resolveShop(id: string | null | undefined): Promise<Shop> {
-    const shops = await this.listShops();
-    return shops.find((s) => s.id === id) ?? shops[0]!;
   }
 
   async renameShop(id: string, name: unknown): Promise<Shop> {
@@ -325,15 +329,6 @@ export class InventoryService {
   async listProducts(shopId: string, opts: { includeArchived?: boolean } = {}): Promise<ProductWithStock[]> {
     const products = await this.repo.listProducts({ includeArchived: opts.includeArchived, shopId });
     return this.assemble(products, false, shopId, !opts.includeArchived);
-  }
-
-  /** Barcha do'konlarning mahsulotlari (do'konlar tartibida). Marketplace do'konlari bo'lsa — faqat ular. */
-  async listAllProducts(): Promise<ProductWithStock[]> {
-    const all = await this.listShops();
-    const linked = all.filter((s) => s.uzumShopId != null);
-    const shops = linked.length ? linked : all;
-    const lists = await Promise.all(shops.map((s) => this.listProducts(s.id)));
-    return lists.flat();
   }
 
   async getProduct(id: string): Promise<ProductWithStock> {

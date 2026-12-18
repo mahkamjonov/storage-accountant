@@ -67,6 +67,65 @@ export interface ArchivedFilter {
   shopId?: string;
 }
 
+// ---------- Foydalanuvchilar (Telegram orqali kiradi) ----------
+
+export type UserLanguage = 'uz' | 'ru';
+
+/** Ilova foydalanuvchisi. Har bir Telegram akkaunti — bitta foydalanuvchi. */
+export interface AppUser {
+  id: string;
+  telegramId: number;
+  firstName: string;
+  lastName: string | null;
+  username: string | null;
+  language: UserLanguage;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TelegramProfile = Pick<AppUser, 'telegramId' | 'firstName' | 'lastName' | 'username' | 'language'>;
+
+/**
+ * Do'kon a'zoligi: foydalanuvchi shu do'konni ko'radi va o'zgartiradi.
+ * - owner — o'zi ochgan do'kon (yoki ko'p foydalanuvchiga o'tishdan oldingi ma'lumotlar egasi)
+ * - uzum  — Uzum API kaliti shu do'konni ochadi (kalit o'chsa yoki do'konni ochmay qo'ysa — a'zolik ham o'chadi)
+ */
+export type MembershipSource = 'owner' | 'uzum';
+
+export interface ShopMembership {
+  shopId: string;
+  userId: string;
+  source: MembershipSource;
+  createdAt: string;
+}
+
+/** Telegram orqali kirish so'rovi: brauzer yaratadi, bot tasdiqlaydi, brauzer kirib bo'lgach o'chiriladi. */
+export interface LoginRequest {
+  code: string;
+  /** Brauzer cookie'sidagi maxfiy qatorning SHA-256 xeshi (hex). */
+  pollHash: string;
+  expiresAt: string;
+  /** Bot tasdiqlagan foydalanuvchi; tasdiqlanmagan bo'lsa — null. */
+  userId: string | null;
+  confirmedAt: string | null;
+  createdAt: string;
+}
+
+/** Foydalanuvchining Uzum API kaliti — faqat shifrlangan holda saqlanadi. */
+export interface StoredUzumKey {
+  id: string;
+  userId: string;
+  /** AES-256-GCM bilan shifrlangan kalit (server/auth/secretBox.ts). */
+  secret: string;
+  /** Uzum kalitni rad etgan vaqt (401/403); null — ishlaydi. */
+  invalidAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Qaysi yozuvning do'konini aniqlash (huquqni tekshirish uchun). */
+export type OwnedKind = 'product' | 'variant' | 'movement';
+
 export type UzumEventInput = Omit<UzumEvent, 'id' | 'createdAt' | 'updatedAt'>;
 
 export interface UzumEventFilter {
@@ -74,12 +133,16 @@ export interface UzumEventFilter {
   variantId?: string;
   /** Uzumdagi do'kon bo'yicha. */
   uzumShopId?: number;
+  /** Shu Uzum do'konlaridan biriniki. `withoutShop` — do'koni noma'lum hodisalar ham. */
+  uzumShopIds?: number[];
+  withoutShop?: boolean;
   limit?: number;
 }
 
 export interface Repository {
   // Do'konlar
-  listShops(): Promise<Shop[]>;
+  /** `userId` berilsa — faqat shu foydalanuvchi a'zo bo'lgan do'konlar. */
+  listShops(filter?: { userId?: string }): Promise<Shop[]>;
   getShop(id: string): Promise<Shop | null>;
   findShopByUzumId(uzumShopId: number): Promise<Shop | null>;
   createShop(input: NewShop): Promise<Shop>;
@@ -108,9 +171,12 @@ export interface Repository {
   /** Yagona ruxsat etilgan o'zgarish: bekor qilingan vaqtni belgilash. */
   voidMovement(id: string, voidedAt: string): Promise<Movement | null>;
 
-  // Uzum katalogi (oxirgi yangilashdagi holat — butunlay almashtiriladi)
-  replaceUzumSkus(skus: UzumSku[]): Promise<void>;
-  listUzumSkus(): Promise<UzumSku[]>;
+  /** Yozuvlar (kartochka, variant yoki harakat) qaysi do'konga tegishli: id → do'kon id. Topilmaganlar natijada bo'lmaydi. */
+  shopIdsOf(kind: OwnedKind, ids: string[]): Promise<Map<string, string>>;
+
+  // Uzum katalogi (oxirgi yangilashdagi holat). Faqat berilgan Uzum do'konlarining SKU'lari almashtiriladi.
+  replaceUzumSkus(uzumShopIds: number[], skus: UzumSku[]): Promise<void>;
+  listUzumSkus(filter?: { uzumShopIds?: number[] }): Promise<UzumSku[]>;
 
   // Uzum hodisalari
   getUzumEvent(externalRef: string): Promise<UzumEvent | null>;
@@ -121,6 +187,36 @@ export interface Repository {
   // Sozlamalar (kalit → qiymat)
   getSetting(key: string): Promise<string | null>;
   setSetting(key: string, value: string | null): Promise<void>;
+
+  // Foydalanuvchilar
+  getUser(id: string): Promise<AppUser | null>;
+  findUserByTelegramId(telegramId: number): Promise<AppUser | null>;
+  /** Telegram ID bo'yicha qo'shadi yoki ism, username va tilni yangilaydi. */
+  saveTelegramUser(profile: TelegramProfile): Promise<AppUser>;
+
+  // Do'kon a'zoligi
+  listMemberships(userId: string): Promise<ShopMembership[]>;
+  /** A'zo qiladi. Allaqachon a'zo bo'lsa: 'owner' berilsa — 'owner' bo'ladi; 'owner' hech qachon 'uzum'ga tushmaydi. */
+  addShopMember(input: { shopId: string; userId: string; source: MembershipSource }): Promise<void>;
+  removeShopMember(shopId: string, userId: string): Promise<void>;
+
+  // Telegram orqali kirish so'rovlari
+  createLoginRequest(input: Omit<LoginRequest, 'userId' | 'confirmedAt'>): Promise<void>;
+  getLoginRequest(code: string): Promise<LoginRequest | null>;
+  findLoginRequestByPoll(pollHash: string): Promise<LoginRequest | null>;
+  /** Faqat hali tasdiqlanmagan so'rovni tasdiqlaydi. Tasdiqlangan bo'lsa — true. */
+  confirmLoginRequest(code: string, userId: string, confirmedAt: string): Promise<boolean>;
+  deleteLoginRequest(code: string): Promise<void>;
+  /** Muddati shu vaqtdan oldin tugagan so'rovlarni o'chiradi. */
+  deleteLoginRequestsExpiredBefore(at: string): Promise<void>;
+
+  // Uzum API kalitlari (har bir foydalanuvchida bittadan)
+  getUzumKey(userId: string): Promise<StoredUzumKey | null>;
+  listUzumKeys(): Promise<StoredUzumKey[]>;
+  /** Foydalanuvchining kalitini almashtiradi (yangi id bilan). */
+  saveUzumKey(userId: string, secret: string): Promise<StoredUzumKey>;
+  deleteUzumKey(userId: string): Promise<void>;
+  setUzumKeyInvalid(id: string, invalidAt: string | null): Promise<void>;
 
   /**
    * `fn` ichidagi o'qish va yozishlar bir butun bo'lib bajariladi (tekshirish + yozish orasida

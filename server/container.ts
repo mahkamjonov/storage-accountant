@@ -1,11 +1,13 @@
 // Bog'lash nuqtasi: qaysi adapter, qaysi avtorizatsiya va qaysi Uzum mijozi ishlatilishi faqat shu yerda hal qilinadi.
+import { RepositoryAuthProvider } from './auth/authProvider.ts';
+import { SecretBox } from './auth/secretBox.ts';
 import { SessionSigner } from './auth/session.ts';
-import { SingleAccountProvider } from './auth/singleAccountProvider.ts';
-import type { AuthProvider } from './auth/authProvider.ts';
+import { TelegramLogin } from './auth/telegramLogin.ts';
 import { config } from './config.ts';
 import { HttpUzumApi } from './integrations/uzum/client.ts';
 import { UzumSyncService } from './integrations/uzum/sync.ts';
 import { InventoryService } from './services/inventory.ts';
+import { migrateToMultiUser } from './services/multiUserMigration.ts';
 import type { Repository } from './storage/repository.ts';
 
 /** Adapterlar faqat kerak bo'lganda yuklanadi (Netlify'da SQLite moduli umuman kerak emas). */
@@ -26,20 +28,42 @@ export async function createRepository(): Promise<Repository> {
   }
 }
 
-export function createAuthProvider(): AuthProvider {
-  return new SingleAccountProvider(config.login, config.password);
-}
-
 export async function createContainer() {
   const repo = await createRepository();
+  const box = new SecretBox(config.encryptionKey);
   const inventory = new InventoryService(repo);
-  const uzumApi = config.uzumApiKey ? new HttpUzumApi(config.uzumApiKey, config.uzumApiUrl) : null;
+  const devLogin = config.devLoginTelegramId ? { telegramId: config.devLoginTelegramId } : null;
+
+  // Ko'p foydalanuvchiga bir martalik o'tish — birinchi so'rovda (bazaga ulanib bo'lmasa, keyingi so'rovda qayta urinadi).
+  let migrated: Promise<void> | null = null;
+  const ready = () =>
+    (migrated ??= migrateToMultiUser(repo, {
+      // Lokal kompyuterda egasi ko'rsatilmasa — botsiz kirish foydalanuvchisi.
+      ownerTelegramId: config.ownerTelegramId ?? devLogin?.telegramId ?? null,
+      legacyUzumKey: config.uzumApiKey,
+      legacyShopIds: config.uzumShopIds,
+      box,
+    })
+      .then((result) => {
+        if (result === 'migrated') console.log("Ko'p foydalanuvchiga o'tildi: mavjud do'konlar egasiga biriktirildi.");
+        if (result === 'waiting-for-owner') {
+          console.warn("Diqqat: OWNER_TELEGRAM_ID berilmagan — mavjud do'konlar hali hech kimga biriktirilmagan.");
+        }
+      })
+      .catch((err: unknown) => {
+        migrated = null;
+        throw err;
+      }));
+
   return {
     repo,
     inventory,
-    uzum: new UzumSyncService(repo, inventory, uzumApi, { shopIds: config.uzumShopIds }),
-    auth: createAuthProvider(),
+    uzum: new UzumSyncService(repo, inventory, { apiFor: (apiKey) => new HttpUzumApi(apiKey, config.uzumApiUrl), box }),
+    auth: new RepositoryAuthProvider(repo),
     sessions: new SessionSigner(config.sessionSecret),
+    telegram: new TelegramLogin(repo, { botUsername: config.telegramBotUsername, linkSecret: config.slotboxLinkSecret }),
+    devLogin,
+    ready,
   };
 }
 

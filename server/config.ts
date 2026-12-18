@@ -6,9 +6,6 @@ import { cleanDatabaseUrl } from './dbUrl.ts';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
-const DEFAULT_LOGIN = 'sotuvchi';
-const DEFAULT_PASSWORD = 'ombor2026';
-
 /**
  * Netlify Functions (yoki boshqa serverless) — doimiy disk yo'q, sayt internetda ochiq.
  * Netlify funksiyasi ishlayotganda `NETLIFY` o'zgaruvchisi yo'q (u faqat build paytida bor), shuning uchun
@@ -23,11 +20,19 @@ const dataDir = resolve(process.env.DATA_DIR ?? 'data');
 const rawDatabaseUrl = process.env.DATABASE_URL || process.env.NETLIFY_DATABASE_URL || null;
 const databaseUrl = rawDatabaseUrl ? cleanDatabaseUrl(rawDatabaseUrl) : null;
 
+/** Musbat butun son (Telegram ID) yoki null. */
+function positiveInt(value: string | undefined): number | null {
+  const n = Number(value?.trim());
+  return value && Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
 // Serverless'da noto'g'ri sozlangan holda ishga tushmaymiz — yetishmayotganlarning hammasini bir xabarda aytamiz.
 if (serverless) {
   const missing: string[] = [];
-  if (!process.env.APP_PASSWORD) missing.push('APP_PASSWORD (kirish paroli)');
   if (!process.env.SESSION_SECRET) missing.push('SESSION_SECRET (kamida 32 belgili tasodifiy qator)');
+  if ((process.env.ENCRYPTION_KEY ?? '').length < 32) missing.push('ENCRYPTION_KEY (Uzum kalitlarini shifrlash uchun, kamida 32 belgili tasodifiy qator)');
+  if (!process.env.SLOTBOX_LINK_SECRET) missing.push('SLOTBOX_LINK_SECRET (Slotbox boti bilan umumiy maxfiy kalit)');
+  if (!positiveInt(process.env.OWNER_TELEGRAM_ID)) missing.push("OWNER_TELEGRAM_ID (egasining Telegram ID'si, faqat raqam)");
   if (!rawDatabaseUrl) missing.push('DATABASE_URL (Postgres manzili — neon.tech dan bepul)');
   else if (!databaseUrl) missing.push("to'g'ri DATABASE_URL — u postgresql:// bilan boshlanishi kerak");
   if (missing.length) {
@@ -37,10 +42,14 @@ if (serverless) {
   }
 }
 
-function sessionSecret(): string {
-  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
-  // Lokal: birinchi ishga tushishda yaratiladi va saqlanadi — server qayta ishga tushsa ham sessiya saqlanib qoladi.
-  const file = resolve(dataDir, '.session-secret');
+/**
+ * Maxfiy qator sozlamadan; lokal kompyuterda berilmasa — birinchi ishga tushishda yaratiladi va `DATA_DIR`da saqlanadi
+ * (server qayta ishga tushsa ham sessiyalar va shifrlangan kalitlar ishlayveradi).
+ */
+function localSecret(envName: string, fileName: string): string {
+  const fromEnv = process.env[envName];
+  if (fromEnv) return fromEnv;
+  const file = resolve(dataDir, fileName);
   if (existsSync(file)) return readFileSync(file, 'utf8').trim();
   mkdirSync(dirname(file), { recursive: true });
   const secret = randomBytes(32).toString('hex');
@@ -57,16 +66,29 @@ export const config = {
   dbDriver: serverless ? 'postgres' : (process.env.DB_DRIVER ?? (databaseUrl ? 'postgres' : 'sqlite')),
   databaseUrl,
   sqlitePath: resolve(process.env.SQLITE_PATH ?? resolve(dataDir, 'ombor.db')),
-  login: process.env.APP_LOGIN ?? DEFAULT_LOGIN,
-  password: process.env.APP_PASSWORD || DEFAULT_PASSWORD,
-  usingDefaultPassword: !process.env.APP_PASSWORD,
-  sessionSecret: sessionSecret(),
+  sessionSecret: localSecret('SESSION_SECRET', '.session-secret'),
+  /** Foydalanuvchilarning Uzum API kalitlarini bazada shifrlash kaliti (AES-256-GCM). */
+  encryptionKey: localSecret('ENCRYPTION_KEY', '.encryption-key'),
   secureCookies: serverless || process.env.SECURE_COOKIES === '1',
-  /** Uzum Seller OpenAPI kaliti (Uzum kabineti → Sozlamalar → API kalitlari). Bo'sh bo'lsa — integratsiya o'chiq. */
+  /** Telegram orqali kirish: bot nomi (t.me/<bot>?start=login_<kod>). */
+  telegramBotUsername: (process.env.TELEGRAM_BOT_USERNAME ?? 'slotboxuz_bot').trim().replace(/^@/, '') || null,
+  /** Bot bilan umumiy maxfiy kalit: bot tasdig'ining imzosi shu bilan tekshiriladi. */
+  slotboxLinkSecret: process.env.SLOTBOX_LINK_SECRET || null,
+  /** Egasining Telegram ID'si: ko'p foydalanuvchiga o'tishda mavjud barcha do'konlar unga tegishli bo'ladi. */
+  ownerTelegramId: positiveInt(process.env.OWNER_TELEGRAM_ID),
+  /**
+   * Faqat lokal ishlab chiqish: botsiz kirish (shu Telegram ID'li foydalanuvchi sifatida). Netlify'da va
+   * NODE_ENV=production bo'lsa hech qachon yoqilmaydi.
+   */
+  devLoginTelegramId: serverless || process.env.NODE_ENV === 'production' ? null : positiveInt(process.env.DEV_LOGIN_TELEGRAM_ID),
+  /**
+   * Eski yagona Uzum kaliti. Faqat bir martalik o'tish uchun: egasining kaliti sifatida shifrlab saqlanadi.
+   * Keyin har kim kalitini Profil → "Uzum'ni ulash"da kiritadi.
+   */
   uzumApiKey: process.env.UZUM_API_KEY?.trim() || null,
   /** Faqat sinov uchun: Uzum API manzilini almashtirish (soxta server). */
   uzumApiUrl: process.env.UZUM_API_URL?.trim() || undefined,
-  /** Ixtiyoriy: faqat shu do'konlar (vergul bilan). Bo'sh bo'lsa — kalitga tegishli barcha do'konlar. */
+  /** Eski: faqat shu do'konlar (vergul bilan). O'tishda egasining kalitiga yoziladi. */
   uzumShopIds: (process.env.UZUM_SHOP_IDS ?? '')
     .split(',')
     .map((s) => Number(s.trim()))

@@ -1,25 +1,38 @@
 // HTTP API. Servis va avtorizatsiya qatlamlariga tayanadi, bazani bilmaydi.
+// Kirgandan keyingi har bir yo'l faqat UserInventory orqali ishlaydi: foydalanuvchi faqat o'z do'konlarini ko'radi va o'zgartiradi.
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { isIsoDate, MOVEMENT_TYPES, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
+import { AUTH_TEXT, isIsoDate, MOVEMENT_TYPES, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
-import type { AuthProvider, User } from '../auth/authProvider.ts';
+import { toPublicUser, type AuthProvider, type User } from '../auth/authProvider.ts';
 import type { SessionSigner } from '../auth/session.ts';
+import { LOGIN_TTL_MS, PICKUP_GRACE_MS, type TelegramLogin } from '../auth/telegramLogin.ts';
 import { AppError, type InventoryService } from '../services/inventory.ts';
+import { UserInventory } from '../services/userInventory.ts';
+import type { Repository } from '../storage/repository.ts';
 
 const COOKIE = 'ombor_session';
+/** Telegram orqali kirishni faqat shu brauzer yakunlay oladi: maxfiy qator shu cookie'da. */
+const LOGIN_COOKIE = 'ombor_login';
+const LOGIN_COOKIE_PATH = '/api/auth/telegram';
 
 export interface AppDeps {
+  repo: Repository;
   inventory: InventoryService;
   uzum: UzumSyncService;
   auth: AuthProvider;
   sessions: SessionSigner;
+  telegram: TelegramLogin;
+  /** Faqat lokal ishlab chiqish: botsiz kirish. Netlify'da har doim null. */
+  devLogin?: { telegramId: number } | null;
+  /** Bazadagi bir martalik tayyorgarlik (ko'p foydalanuvchiga o'tish) — har so'rovdan oldin kutiladi. */
+  ready?: () => Promise<void>;
   secureCookies?: boolean;
   /** Bitta "Hozir yangilash" so'rovi uchun vaqt (ms). Serverless'da cheklangan — qolgani keyingi so'rovda. */
   syncBudgetMs?: number;
 }
 
-type Env = { Variables: { user: User; shop: Shop } };
+type Env = { Variables: { user: User; shop: Shop; inv: UserInventory } };
 
 async function readJson(c: Context): Promise<Record<string, unknown>> {
   try {
@@ -50,8 +63,17 @@ function intParam(value: string | undefined, fallback: number, max: number): num
 }
 
 export function createApp(deps: AppDeps) {
-  const { inventory, uzum, auth, sessions } = deps;
+  const { repo, inventory, uzum, auth, sessions, telegram } = deps;
   const app = new Hono<Env>().basePath('/api');
+
+  const sessionCookie = (c: Context, userId: string) =>
+    setCookie(c, COOKIE, sessions.issue(userId), {
+      httpOnly: true,
+      sameSite: 'Lax',
+      secure: deps.secureCookies ?? false,
+      path: '/',
+      maxAge: Math.floor(sessions.maxAgeMs / 1000),
+    });
 
   app.onError((err, c) => {
     if (err instanceof AppError) return c.json({ error: { code: err.code, message: err.message } }, err.status);
@@ -68,15 +90,35 @@ export function createApp(deps: AppDeps) {
     );
   });
 
+  // API javoblari keshlanmaydi (kirish holati, qoldiq — doim yangi).
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'no-store');
+  });
+
   // Holatni tekshirish (kirishsiz): server ishlayaptimi va bazaga ulanadimi.
   app.get('/health', async (c) => {
     try {
-      const shops = await inventory.listShops();
-      return c.json({ ok: true, db: 'ok', shops: shops.length });
+      await repo.getSetting('schema.version');
+      return c.json({ ok: true, db: 'ok' });
     } catch (err) {
       console.error(err);
       return c.json({ ok: false, db: databaseProblem(err) ?? (err instanceof Error ? err.message : String(err)) }, 503);
     }
+  });
+
+  // Bazadagi bir martalik tayyorgarlik tugaguncha hech qaysi so'rov bajarilmaydi.
+  app.use('*', async (_c, next) => {
+    await deps.ready?.();
+    await next();
+  });
+
+  // Bot tasdig'i (Slotbox boti chaqiradi). Javoblar bot bilan kelishilgan ko'rinishda: {"ok":...}.
+  // Imzo xom tana baytlari ustidan tekshiriladi, shuning uchun JSON tekshiruvidan oldin.
+  app.post('/auth/telegram/confirm', async (c) => {
+    const raw = new Uint8Array(await c.req.arrayBuffer());
+    const result = await telegram.confirm(raw, c.req.header('x-slotbox-signature'));
+    return c.json(result.body, result.status);
   });
 
   // O'zgartiruvchi so'rovlar faqat JSON bo'lishi kerak: boshqa saytdan oddiy forma orqali yuborib bo'lmaydi.
@@ -91,23 +133,42 @@ export function createApp(deps: AppDeps) {
 
   // ---------- Kirish ----------
 
-  app.post('/auth/login', async (c) => {
-    const body = await readJson(c);
-    const login = typeof body.login === 'string' ? body.login : '';
-    const password = typeof body.password === 'string' ? body.password : '';
-    const user = await auth.authenticate(login, password);
-    if (!user) {
-      await new Promise((r) => setTimeout(r, 400));
-      throw new AppError(401, 'BAD_CREDENTIALS', "Login yoki parol mos kelmadi. Tekshirib, qaytadan kiriting.");
-    }
-    setCookie(c, COOKIE, sessions.issue(user.id), {
+  /** Kirish sahifasi uchun: qaysi usullar yoqilgan. */
+  app.get('/auth/options', (c) => c.json({ telegram: telegram.enabled, devLogin: Boolean(deps.devLogin) }));
+
+  app.post('/auth/telegram/start', async (c) => {
+    if (!telegram.enabled) throw new AppError(503, 'TELEGRAM_NOT_CONFIGURED', AUTH_TEXT.notConfigured);
+    const { pollSecret, ...request } = await telegram.start();
+    setCookie(c, LOGIN_COOKIE, pollSecret, {
       httpOnly: true,
       sameSite: 'Lax',
       secure: deps.secureCookies ?? false,
-      path: '/',
-      maxAge: Math.floor(sessions.maxAgeMs / 1000),
+      path: LOGIN_COOKIE_PATH,
+      maxAge: Math.floor((LOGIN_TTL_MS + PICKUP_GRACE_MS) / 1000),
     });
-    return c.json({ user });
+    return c.json(request);
+  });
+
+  app.get('/auth/telegram/status', async (c) => {
+    const result = await telegram.poll(getCookie(c, LOGIN_COOKIE));
+    if (result.status === 'pending') return c.json(result);
+    deleteCookie(c, LOGIN_COOKIE, { path: LOGIN_COOKIE_PATH });
+    if (result.status === 'expired') return c.json(result);
+    const user = await auth.getUser(result.userId);
+    if (!user) return c.json({ status: 'expired' });
+    sessionCookie(c, user.id);
+    return c.json({ status: 'ok', user });
+  });
+
+  // Faqat lokal ishlab chiqish (DEV_LOGIN_TELEGRAM_ID, Netlify'da emas): botsiz kirish.
+  app.post('/auth/dev-login', async (c) => {
+    if (!deps.devLogin) throw new AppError(404, 'NOT_FOUND', 'Topilmadi.');
+    const telegramId = deps.devLogin.telegramId;
+    const user =
+      (await repo.findUserByTelegramId(telegramId)) ??
+      (await repo.saveTelegramUser({ telegramId, firstName: 'Dasturchi', lastName: null, username: null, language: 'uz' }));
+    sessionCookie(c, user.id);
+    return c.json({ user: toPublicUser(user) });
   });
 
   app.post('/auth/logout', (c) => {
@@ -119,33 +180,36 @@ export function createApp(deps: AppDeps) {
   app.use('*', async (c, next) => {
     const session = sessions.verify(getCookie(c, COOKIE));
     const user = session ? await auth.getUser(session.uid) : null;
-    if (!user) throw new AppError(401, 'UNAUTHORIZED', 'Davom etish uchun tizimga kiring.');
+    if (!user) throw new AppError(401, 'UNAUTHORIZED', AUTH_TEXT.unauthorized);
     c.set('user', user);
+    c.set('inv', new UserInventory(repo, inventory, user.id));
     await next();
   });
 
   app.get('/auth/me', (c) => c.json({ user: c.get('user') }));
 
-  // Joriy do'kon: interfeys har so'rovda "X-Shop-Id" sarlavhasini yuboradi. Bo'lmasa yoki topilmasa — birinchi do'kon.
+  // Joriy do'kon: interfeys har so'rovda "X-Shop-Id" sarlavhasini yuboradi. Bo'lmasa yoki foydalanuvchiniki bo'lmasa —
+  // uning birinchi do'koni.
   app.use('*', async (c, next) => {
-    c.set('shop', await inventory.resolveShop(c.req.header('x-shop-id')));
+    c.set('shop', await c.get('inv').resolveShop(c.req.header('x-shop-id')));
     await next();
   });
 
   // ---------- Do'konlar ----------
 
-  app.get('/shops', async (c) => c.json({ shops: await inventory.listShops(), current: c.get('shop').id }));
+  app.get('/shops', async (c) => c.json({ shops: await c.get('inv').listShops(), current: c.get('shop').id }));
 
   app.patch('/shops/:id', async (c) => {
     const { name } = await readJson(c);
-    return c.json({ shop: await inventory.renameShop(c.req.param('id'), name) });
+    return c.json({ shop: await c.get('inv').renameShop(c.req.param('id'), name) });
   });
 
   // ---------- Bosh sahifa ----------
 
   app.get('/overview', async (c) => {
     const shop = c.get('shop');
-    const [overview, uzumToday] = await Promise.all([inventory.overview(shop.id), inventory.uzumToday(shop.id)]);
+    const inv = c.get('inv');
+    const [overview, uzumToday] = await Promise.all([inv.overview(shop.id), inv.uzumToday(shop.id)]);
     return c.json({ ...overview, uzumToday });
   });
 
@@ -153,30 +217,30 @@ export function createApp(deps: AppDeps) {
 
   app.get('/products', async (c) => {
     // ?all=1 — barcha do'konlar mahsulotlari bitta ro'yxatda.
-    if (c.req.query('all') === '1') return c.json({ products: await inventory.listAllProducts() });
-    const products = await inventory.listProducts(c.get('shop').id, { includeArchived: c.req.query('archived') === '1' });
+    if (c.req.query('all') === '1') return c.json({ products: await c.get('inv').listAllProducts() });
+    const products = await c.get('inv').listProducts(c.get('shop').id, { includeArchived: c.req.query('archived') === '1' });
     return c.json({ products });
   });
 
   app.post('/products', async (c) => {
-    const product = await inventory.createProduct(c.get('shop').id, await readJson(c));
+    const product = await c.get('inv').createProduct(c.get('shop').id, await readJson(c));
     return c.json({ product }, 201);
   });
 
-  app.get('/products/:id', async (c) => c.json({ product: await inventory.getProduct(c.req.param('id')) }));
+  app.get('/products/:id', async (c) => c.json({ product: await c.get('inv').getProduct(c.req.param('id')) }));
 
   app.patch('/products/:id', async (c) => {
-    const product = await inventory.updateProduct(c.req.param('id'), await readJson(c));
+    const product = await c.get('inv').updateProduct(c.req.param('id'), await readJson(c));
     return c.json({ product });
   });
 
   app.post('/products/:id/variants', async (c) => {
-    const product = await inventory.addVariant(c.req.param('id'), await readJson(c));
+    const product = await c.get('inv').addVariant(c.req.param('id'), await readJson(c));
     return c.json({ product }, 201);
   });
 
   app.patch('/variants/:id', async (c) => {
-    const product = await inventory.updateVariant(c.req.param('id'), await readJson(c));
+    const product = await c.get('inv').updateVariant(c.req.param('id'), await readJson(c));
     return c.json({ product });
   });
 
@@ -189,7 +253,7 @@ export function createApp(deps: AppDeps) {
     const limit = intParam(c.req.query('limit'), 50, 200);
     const offset = intParam(c.req.query('offset'), 0, Number.MAX_SAFE_INTEGER);
     // Keyingi sahifa bormi — bittasini ortiq so'rab bilamiz.
-    const rows = await inventory.listMovements({
+    const rows = await c.get('inv').listMovements({
       shopId: c.get('shop').id,
       productId: c.req.query('productId') || undefined,
       variantId: c.req.query('variantId') || undefined,
@@ -200,30 +264,44 @@ export function createApp(deps: AppDeps) {
     return c.json({ movements: rows.slice(0, limit), hasMore: rows.length > limit });
   });
 
-  app.post('/movements', async (c) => c.json(await inventory.recordMovement(await readJson(c)), 201));
+  app.post('/movements', async (c) => c.json(await c.get('inv').recordMovement(await readJson(c)), 201));
 
-  app.post('/movements/batch', async (c) => c.json(await inventory.recordBatch(await readJson(c)), 201));
+  app.post('/movements/batch', async (c) => c.json(await c.get('inv').recordBatch(await readJson(c)), 201));
 
   app.post('/movements/void', async (c) => {
     const { ids } = await readJson(c);
-    return c.json(await inventory.voidBatch(ids));
+    return c.json(await c.get('inv').voidBatch(ids));
   });
 
-  app.post('/movements/:id/void', async (c) => c.json(await inventory.voidMovement(c.req.param('id'))));
+  app.post('/movements/:id/void', async (c) => c.json(await c.get('inv').voidMovement(c.req.param('id'))));
 
   // ---------- Uzum ----------
 
-  app.get('/uzum/status', async (c) => c.json(await uzum.status(c.get('shop'))));
+  app.get('/uzum/status', async (c) => c.json(await uzum.status(c.get('user').id, c.get('shop'))));
 
-  app.post('/uzum/sync', async (c) =>
-    c.json({ report: await uzum.sync({ budgetMs: deps.syncBudgetMs }), status: await uzum.status(c.get('shop')) }),
-  );
+  app.post('/uzum/sync', async (c) => {
+    const userId = c.get('user').id;
+    const report = await uzum.sync(userId, { budgetMs: deps.syncBudgetMs });
+    return c.json({ report, status: await uzum.status(userId, c.get('shop')) });
+  });
 
   app.put('/uzum/sync-from', async (c) => {
     const { date } = await readJson(c);
     if (!isIsoDate(date)) throw new AppError(400, 'INVALID_DATE', "Sanani to'g'ri tanlang.");
-    await uzum.setSyncFrom(date);
-    return c.json(await uzum.status(c.get('shop')));
+    await uzum.setSyncFrom(c.get('user').id, date);
+    return c.json(await uzum.status(c.get('user').id, c.get('shop')));
+  });
+
+  // O'z Uzum API kalitini ulash (yoki almashtirish). Kalit faqat shifrlangan holda saqlanadi va qaytarilmaydi.
+  app.put('/uzum/key', async (c) => {
+    const { apiKey } = await readJson(c);
+    const { shops } = await uzum.connect(c.get('user').id, apiKey);
+    return c.json({ shops, status: await uzum.status(c.get('user').id, c.get('shop')) });
+  });
+
+  app.delete('/uzum/key', async (c) => {
+    await uzum.disconnect(c.get('user').id);
+    return c.json({ ok: true });
   });
 
   app.get('/uzum/events', async (c) => {

@@ -91,8 +91,12 @@ export type UzumEventDraft = Pick<
 };
 
 export interface UzumStatus {
-  /** API kaliti sozlanganmi. */
+  /** Serverda Uzum integratsiyasi yoqilganmi (kalit ulash mumkinmi). */
+  available: boolean;
+  /** Foydalanuvchi o'z Uzum API kalitini ulaganmi. */
   configured: boolean;
+  /** Uzum kalitni rad etdi — yangi kalit kiritish kerak. */
+  invalid: boolean;
   shopIds: number[];
   /** Shu sanadan boshlab hujjatlar hisobga olinadi. */
   syncFrom: string | null;

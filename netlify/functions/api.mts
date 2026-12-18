@@ -12,7 +12,8 @@ async function load(): Promise<Handler> {
   const { getContainer } = await import('../../server/container.ts');
   const { createApp } = await import('../../server/http/app.ts');
   const container = await getContainer();
-  const app = createApp({ ...container, secureCookies: config.secureCookies, syncBudgetMs: config.syncBudgetMs });
+  // Botsiz kirish Netlify'da hech qachon yoqilmaydi (sozlamada ham o'chiq, bu yerda yana bir bor).
+  const app = createApp({ ...container, devLogin: null, secureCookies: config.secureCookies, syncBudgetMs: config.syncBudgetMs });
   return (req) => app.fetch(req);
 }
 
@@ -22,7 +23,7 @@ export default async (req: Request): Promise<Response> => {
     handler ??= load();
     return await (await handler)(req);
   } catch (err) {
-    // Sozlama yetishmasa (masalan, APP_PASSWORD), sababini kirish sahifasida ko'rsatamiz.
+    // Sozlama yetishmasa (masalan, SLOTBOX_LINK_SECRET), sababini kirish sahifasida ko'rsatamiz.
     const message = err instanceof Error ? err.message : String(err);
     console.error(err);
     return Response.json({ error: { code: 'SERVER_CONFIG', message: `Server sozlanmagan: ${message}` } }, { status: 500 });

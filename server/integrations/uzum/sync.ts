@@ -2,6 +2,10 @@
 // Har bir hujjat qatori bitta "hodisa" (UzumEvent) — takrorlanmas kalit bilan, shuning uchun ikki marta yozilmaydi.
 // Har bir Uzum do'koni ilovada alohida do'kon: kartochkalar, artikullar va qoldiq aralashmaydi.
 // Qoldiq qoidalari bu yerda ham amal qiladi: yozib bo'lmasa, hodisa "kutilmoqda" bo'lib turadi va sababi saqlanadi.
+//
+// Har bir foydalanuvchi o'z Uzum API kalitini ulaydi (shifrlangan holda saqlanadi). Kalit ochadigan Uzum do'konlari
+// ilovada do'kon bo'ladi va foydalanuvchi ularga a'zo bo'ladi. Ikki kishining kaliti bir do'konni ochsa — ikkalasi a'zo,
+// ma'lumot bitta. Yangilash har bir kalit uchun alohida bosqichma-bosqich ketadi (sozlamalari `uzum.k.<kalit id>.*`).
 import {
   applyEffect,
   checkVoid,
@@ -21,11 +25,13 @@ import {
   type UzumSku,
   type UzumStatus,
   type Variant,
+  UZUM_KEY_TEXT,
 } from '../../../domain/index.ts';
+import type { SecretBox } from '../../auth/secretBox.ts';
 import { AppError, type InventoryService } from '../../services/inventory.ts';
-import type { Repository, UzumEventInput } from '../../storage/repository.ts';
+import type { Repository, StoredUzumKey, UzumEventFilter, UzumEventInput } from '../../storage/repository.ts';
 import { OPEN_INVOICES_KEY, readOpenInvoices } from './transit.ts';
-import { FBS_STATUSES, UzumApiError, type RawFbsOrder, type RawInvoice, type UzumApi } from './client.ts';
+import { FBS_STATUSES, UzumApiError, type RawFbsOrder, type RawInvoice, type RawShop, type UzumApi } from './client.ts';
 import {
   candidateCodes,
   fbsOrderEvents,
@@ -40,23 +46,55 @@ import {
   returnEvents,
 } from './mapping.ts';
 
-const KEY = {
+/** Har bir Uzum kaliti uchun alohida sozlamalar. */
+export function keySettings(keyId: string) {
+  const p = `uzum.k.${keyId}.`;
+  return {
+    /** Shu sanadan boshlab hujjatlar hisobga olinadi. */
+    syncFrom: `${p}syncFrom`,
+    lastSyncAt: `${p}lastSyncAt`,
+    lastError: `${p}lastError`,
+    /** Keyingi bajariladigan bosqich (bosqichli yangilash uchun). */
+    stage: `${p}stage`,
+    /** Yangilash qulfi: shu vaqtgacha (ms) shu kalit bilan boshqa yangilash boshlanmaydi. */
+    lock: `${p}lockUntil`,
+    fbsOrderIds: `${p}fbsOrderIds`,
+    /** Qaytarishlar ro'yxatini shu sahifadan o'qish (eskidan yangiga tartiblangan). */
+    returnsFrom: `${p}returnsFrom`,
+    /** Oxirgi yangilashda Uzum qaytargan do'konlar (keyingi bosqichlar shu ro'yxat bilan ishlaydi). */
+    shopIds: `${p}shopIds`,
+    /** Ixtiyoriy: faqat shu Uzum do'konlari (eski UZUM_SHOP_IDS sozlamasidan). */
+    shopFilter: `${p}shopFilter`,
+  };
+}
+export type KeySettings = ReturnType<typeof keySettings>;
+
+/** Bitta kalitli davrdagi sozlamalar — ko'p foydalanuvchiga o'tishda egasining kalitiga ko'chiriladi. */
+export const LEGACY_SETTINGS: Partial<Record<keyof KeySettings, string>> = {
   syncFrom: 'uzum.syncFrom',
   lastSyncAt: 'uzum.lastSyncAt',
-  lastError: 'uzum.lastError',
-  fingerprint: (kind: string, id: number) => `uzum.fp.${kind}.${id}`,
-  /** Keyingi bajariladigan bosqich (bosqichli yangilash uchun). */
   stage: 'uzum.stage',
-  /** Yangilash qulfi: shu vaqtgacha (ms) boshqa yangilash boshlanmaydi. */
-  lock: 'uzum.lockUntil',
   fbsOrderIds: 'uzum.fbsOrderIds',
-  /** Qaytarishlar ro'yxatini shu sahifadan o'qish (eskidan yangiga tartiblangan). */
   returnsFrom: 'uzum.returnsFrom',
-  /** Oxirgi yangilashda Uzum qaytargan do'konlar (keyingi bosqichlar shu ro'yxat bilan ishlaydi). */
   shopIds: 'uzum.shopIds',
+};
+
+/** Barcha kalitlar uchun umumiy: Uzum hujjatlari id'lari global, shuning uchun bir hujjat bir marta o'qiladi. */
+const GLOBAL = {
+  fingerprint: (kind: string, id: number) => `uzum.fp.${kind}.${id}`,
   /** Uzum hali qabul qilmagan nakladnoylar: { invoiceId: { skuId: son } } — "Yetkazishda" shundan hisoblanadi. */
   openInvoices: OPEN_INVOICES_KEY,
+  /** Rejali yangilash qaysi kalitdan davom etadi. */
+  cursor: 'uzum.cursor',
 };
+
+/** Bitta kalit bilan yangilash konteksti. */
+interface KeyRun {
+  keyId: string;
+  userId: string;
+  api: UzumApi;
+  s: KeySettings;
+}
 
 /** Yangilash bosqichlari tartibi. */
 const STAGES = ['shops', 'catalog', 'invoices', 'returns', 'fbs', 'orders', 'reprocess'] as const;
@@ -80,6 +118,27 @@ export interface SyncReport {
   /** Uzumdan avtomatik qo'shilgan SKU'lar soni. */
   imported: number;
 }
+
+export interface SyncAllReport {
+  /** Ishlaydigan kalitlar soni. */
+  keys: number;
+  /** Shu chaqiruvda aylanasi tugagan kalitlar. */
+  synced: number;
+  errors: number;
+  /** Hamma kalitlar aylanib chiqildimi (aks holda keyingi chaqiruv davom ettiradi). */
+  done: boolean;
+}
+
+export interface UzumSyncOptions {
+  /** Kalit bo'yicha Uzum API mijozi. Berilmasa — integratsiya o'chiq. */
+  apiFor?: ((apiKey: string) => UzumApi) | null;
+  /** Kalitlarni shifrlash. Berilmasa — integratsiya o'chiq. */
+  box?: SecretBox | null;
+  now?: () => Date;
+}
+
+/** Uzum holati: foydalanuvchi kaliti va tanlangan do'kon bo'yicha. */
+export type UzumUserStatus = UzumStatus & { shopLinked: boolean };
 
 interface Catalog {
   byId: Map<number, UzumSku>;
@@ -162,127 +221,283 @@ function pendingReason(d: UzumEventDraft, error: RuleError, before: Stock): stri
 }
 
 export class UzumSyncService {
-  private running = false;
+  /** Hozir yangilanayotgan kalitlar. */
+  private running = new Set<string>();
 
   constructor(
     private readonly repo: Repository,
     private readonly inventory: InventoryService,
-    private readonly api: UzumApi | null,
-    private readonly opts: { shopIds?: number[]; now?: () => Date } = {},
+    private readonly opts: UzumSyncOptions = {},
   ) {
     // Sotuvchi qoldiqni to'g'irlasa — shu variant bo'yicha kutilayotgan hodisalarni darhol qayta urinamiz.
     inventory.onStockChanged((variantIds) => this.retryPending(variantIds));
   }
 
+  /** Serverda Uzum integratsiyasi yoqilganmi (kalitlarni saqlash va ishlatish mumkinmi). */
   get configured(): boolean {
-    return this.api !== null;
+    return Boolean(this.opts.apiFor && this.opts.box);
   }
 
   private now(): Date {
     return this.opts.now?.() ?? new Date();
   }
 
+  private requireConfigured(): { apiFor: (apiKey: string) => UzumApi; box: SecretBox } {
+    if (!this.opts.apiFor || !this.opts.box) {
+      throw new AppError(503, 'UZUM_NOT_CONFIGURED', 'Uzum integratsiyasi serverda sozlanmagan (ENCRYPTION_KEY).');
+    }
+    return { apiFor: this.opts.apiFor, box: this.opts.box };
+  }
+
   // ---------- Holat ----------
 
-  /** Ilovadagi do'kon uchun Uzum holati. */
-  async status(shop?: Shop | null): Promise<UzumStatus & { shopLinked: boolean }> {
+  /** Foydalanuvchining Uzum holati (kaliti bo'yicha) va tanlangan do'kon hodisalari soni. */
+  async status(userId: string, shop?: Shop | null): Promise<UzumUserStatus> {
     const counts = emptyCounts();
-    const filter = shop?.uzumShopId != null ? { uzumShopId: shop.uzumShopId } : {};
-    if (!shop || shop.uzumShopId !== null) for (const e of await this.repo.listUzumEvents(filter)) counts[e.status] += 1;
-    const shops = await this.repo.listShops();
+    if (shop?.uzumShopId != null) for (const e of await this.repo.listUzumEvents({ uzumShopId: shop.uzumShopId })) counts[e.status] += 1;
+    const key = await this.repo.getUzumKey(userId);
+    const get = async (name: keyof KeySettings) => (key ? this.repo.getSetting(keySettings(key.id)[name]) : null);
     return {
-      configured: this.configured,
-      shopIds: shops.map((s) => s.uzumShopId).filter((x): x is number => x !== null),
+      available: this.configured,
+      configured: key !== null,
+      invalid: key?.invalidAt != null,
+      shopIds: JSON.parse((await get('shopIds')) ?? '[]') as number[],
       shopLinked: shop ? shop.uzumShopId !== null : false,
-      syncFrom: await this.repo.getSetting(KEY.syncFrom),
-      lastSyncAt: await this.repo.getSetting(KEY.lastSyncAt),
-      lastError: await this.repo.getSetting(KEY.lastError),
-      running: this.running,
+      syncFrom: await get('syncFrom'),
+      lastSyncAt: await get('lastSyncAt'),
+      lastError: await get('lastError'),
+      running: key ? this.running.has(key.id) : false,
       counts,
     };
   }
 
-  async setSyncFrom(date: string): Promise<void> {
-    await this.repo.setSetting(KEY.syncFrom, date);
+  async setSyncFrom(userId: string, date: string): Promise<void> {
+    const key = await this.requireKey(userId);
+    await this.repo.setSetting(keySettings(key.id).syncFrom, date);
+  }
+
+  // ---------- Kalitni ulash va uzish ----------
+
+  private async requireKey(userId: string): Promise<StoredUzumKey> {
+    const key = await this.repo.getUzumKey(userId);
+    if (!key) throw new AppError(409, 'UZUM_NOT_CONNECTED', UZUM_KEY_TEXT.notConnected);
+    return key;
+  }
+
+  /**
+   * Foydalanuvchining Uzum kaliti: Uzum'dan do'konlarini o'qib tekshiradi, shifrlab saqlaydi va foydalanuvchini shu
+   * do'konlarga a'zo qiladi. Oldingi kaliti bo'lsa — almashtiriladi. Kalit hech qayerga yozilmaydi va qaytarilmaydi.
+   */
+  async connect(userId: string, apiKey: unknown): Promise<{ shops: Shop[] }> {
+    const { apiFor, box } = this.requireConfigured();
+    if (typeof apiKey !== 'string' || apiKey.trim() === '') throw new AppError(400, 'KEY_REQUIRED', UZUM_KEY_TEXT.keyRequired);
+    const plain = apiKey.trim();
+    if (plain.length > 1000) throw new AppError(400, 'KEY_TOO_LONG', UZUM_KEY_TEXT.keyTooLong);
+
+    let uzumShops: RawShop[];
+    try {
+      uzumShops = await apiFor(plain).shops();
+    } catch (err) {
+      if (err instanceof UzumApiError && (err.status === 401 || err.status === 403)) throw new AppError(400, 'KEY_REJECTED', UZUM_KEY_TEXT.keyRejected);
+      if (err instanceof UzumApiError) throw new AppError(502, 'UZUM_UNAVAILABLE', err.message);
+      throw err;
+    }
+    if (uzumShops.length === 0) throw new AppError(400, 'NO_SHOPS', UZUM_KEY_TEXT.noShops);
+
+    const previous = await this.repo.getUzumKey(userId);
+    const previousSyncFrom = previous ? await this.repo.getSetting(keySettings(previous.id).syncFrom) : null;
+    const stored = await this.repo.transaction(async (tx) => {
+      const saved = await tx.saveUzumKey(userId, box.seal(plain, userId));
+      await this.linkShops(tx, userId, uzumShops);
+      return saved;
+    });
+    if (previous) await this.clearKeySettings(previous.id);
+    const s = keySettings(stored.id);
+    // Kalit almashtirilsa, hisob boshlangan sana saqlanadi (oradagi hujjatlar yo'qolmasin).
+    if (previousSyncFrom) await this.repo.setSetting(s.syncFrom, previousSyncFrom);
+    await this.repo.setSetting(s.shopIds, JSON.stringify(uzumShops.map((u) => u.id)));
+    const ids = new Set(uzumShops.map((u) => u.id));
+    return { shops: (await this.repo.listShops({ userId })).filter((x) => x.uzumShopId !== null && ids.has(x.uzumShopId)) };
+  }
+
+  /** Kalitni o'chiradi va Uzum orqali olingan a'zoliklarni bekor qiladi. Ma'lumotlar o'chmaydi. */
+  async disconnect(userId: string): Promise<void> {
+    const key = await this.repo.getUzumKey(userId);
+    await this.repo.transaction(async (tx) => {
+      await tx.deleteUzumKey(userId);
+      await this.dropUzumMemberships(tx, userId, new Set());
+    });
+    if (key) await this.clearKeySettings(key.id);
+  }
+
+  /** Uzum do'konlarini ilovadagi do'konlarga bog'laydi (yo'q bo'lsa — ochadi) va foydalanuvchini a'zo qiladi. */
+  private async linkShops(tx: Repository, userId: string, uzumShops: RawShop[]): Promise<void> {
+    for (const u of uzumShops) {
+      const name = u.name?.trim() || `Do'kon ${u.id}`;
+      let shop = await tx.findShopByUzumId(u.id);
+      if (!shop) shop = await tx.createShop({ name, uzumShopId: u.id });
+      else if (shop.name !== name) await tx.updateShop(shop.id, { name });
+      await tx.addShopMember({ shopId: shop.id, userId, source: 'uzum' });
+    }
+    await this.dropUzumMemberships(tx, userId, new Set(uzumShops.map((u) => u.id)));
+  }
+
+  /** Kalit endi ochmaydigan Uzum do'konlaridan a'zolikni olib tashlaydi ('owner' a'zolikka tegmaydi). */
+  private async dropUzumMemberships(tx: Repository, userId: string, keep: Set<number>): Promise<void> {
+    for (const m of await tx.listMemberships(userId)) {
+      if (m.source !== 'uzum') continue;
+      const shop = await tx.getShop(m.shopId);
+      if (!shop || shop.uzumShopId === null || !keep.has(shop.uzumShopId)) await tx.removeShopMember(m.shopId, userId);
+    }
+  }
+
+  private async clearKeySettings(keyId: string): Promise<void> {
+    for (const name of Object.values(keySettings(keyId))) await this.repo.setSetting(name, null);
   }
 
   // ---------- To'liq sinxronlash (bosqichma-bosqich) ----------
 
+  /** Foydalanuvchining kaliti bilan yangilash ("Hozir yangilash" tugmasi). */
+  async sync(userId: string, opts: { budgetMs?: number } = {}): Promise<SyncReport> {
+    this.requireConfigured();
+    const key = await this.requireKey(userId);
+    if (key.invalidAt) throw new AppError(409, 'UZUM_KEY_INVALID', UZUM_KEY_TEXT.invalid);
+    return this.syncKey(key, opts);
+  }
+
   /**
-   * Uzumdan yangilash. `budgetMs` — shu chaqiruv uchun vaqt: Netlify funksiyalari vaqt bilan cheklangan, shuning uchun
-   * yangilash bosqichlarga bo'lingan. Vaqt tugasa — to'xtaydi, keyingi chaqiruv to'xtagan bosqichdan davom etadi.
-   * `done: true` — to'liq aylana tugadi. Lokal serverda vaqt cheklovi yo'q — hammasi bir martada.
+   * Barcha ishlaydigan kalitlar bilan navbatma-navbat yangilash (rejali funksiya). Vaqt tugasa, keyingi chaqiruv
+   * to'xtagan kalitdan (va uning to'xtagan bosqichidan) davom etadi. Bitta kalitdagi xato boshqalarini to'xtatmaydi.
    */
-  async sync(opts: { budgetMs?: number } = {}): Promise<SyncReport> {
-    const api = this.api;
-    if (!api) {
-      throw new AppError(503, 'UZUM_NOT_CONFIGURED', "Uzum ulanmagan. UZUM_API_KEY sozlamasini kiriting va serverni qayta ishga tushiring.");
-    }
+  async syncAll(opts: { budgetMs?: number } = {}): Promise<SyncAllReport> {
+    const report: SyncAllReport = { keys: 0, synced: 0, errors: 0, done: true };
+    if (!this.configured) return report;
+    const keys = (await this.repo.listUzumKeys()).filter((k) => !k.invalidAt);
+    report.keys = keys.length;
+    if (keys.length === 0) return report;
     const budget = opts.budgetMs ?? Infinity;
     const started = Date.now();
-    await this.acquireLock(budget);
-    this.running = true;
+    const cursor = await this.repo.getSetting(GLOBAL.cursor);
+    const first = Math.max(0, keys.findIndex((k) => k.id === cursor));
+    let next = first;
+    for (let n = 0; n < keys.length; n++) {
+      const i = (first + n) % keys.length;
+      const elapsed = Date.now() - started;
+      if (n > 0 && elapsed >= budget * 0.6) {
+        next = i;
+        report.done = false;
+        break;
+      }
+      const key = keys[i]!;
+      next = (i + 1) % keys.length;
+      try {
+        const r = await this.syncKey(key, { budgetMs: budget - elapsed });
+        if (!r.done) {
+          next = i; // shu kalit keyingi safar to'xtagan bosqichidan davom etadi
+          report.done = false;
+          break;
+        }
+        report.synced += 1;
+      } catch (err) {
+        report.errors += 1;
+        console.error(`Uzum (kalit ${key.id.slice(0, 8)}): ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    await this.repo.setSetting(GLOBAL.cursor, keys[next]!.id);
+    return report;
+  }
+
+  /**
+   * Bitta kalit bilan yangilash. `budgetMs` — shu chaqiruv uchun vaqt: Netlify funksiyalari vaqt bilan cheklangan,
+   * shuning uchun yangilash bosqichlarga bo'lingan. Vaqt tugasa — to'xtaydi, keyingi chaqiruv to'xtagan bosqichdan
+   * davom etadi. `done: true` — to'liq aylana tugadi. Lokal serverda vaqt cheklovi yo'q — hammasi bir martada.
+   */
+  private async syncKey(key: StoredUzumKey, opts: { budgetMs?: number } = {}): Promise<SyncReport> {
+    const { apiFor, box } = this.requireConfigured();
+    const s = keySettings(key.id);
+    let plain: string;
+    try {
+      plain = box.open(key.secret, key.userId);
+    } catch {
+      await this.repo.setSetting(s.lastError, UZUM_KEY_TEXT.keyUnreadable);
+      throw new AppError(409, 'UZUM_KEY_UNREADABLE', UZUM_KEY_TEXT.keyUnreadable);
+    }
+    const run: KeyRun = { keyId: key.id, userId: key.userId, api: apiFor(plain), s };
+
+    const budget = opts.budgetMs ?? Infinity;
+    const started = Date.now();
+    await this.acquireLock(run, budget);
+    this.running.add(key.id);
     const startedAt = this.now().toISOString();
     const report: SyncReport = { startedAt, finishedAt: startedAt, catalogSkus: 0, linked: 0, documents: 0, changes: emptyCounts(), done: false, imported: 0 };
     try {
-      let stage = Number((await this.repo.getSetting(KEY.stage)) ?? 0) || 0;
+      let stage = Number((await this.repo.getSetting(s.stage)) ?? 0) || 0;
       if (stage >= STAGES.length) stage = 0;
       let ran = 0;
       while (stage < STAGES.length) {
         // Har chaqiruvda kamida bitta bosqich; keyingisi faqat vaqt yetarli bo'lsa.
         if (ran > 0 && Date.now() - started >= budget * 0.6) break;
-        await this.runStage(api, STAGES[stage]!, report);
+        await this.runStage(run, STAGES[stage]!, report);
         stage += 1;
         ran += 1;
-        await this.repo.setSetting(KEY.stage, String(stage));
+        await this.repo.setSetting(s.stage, String(stage));
       }
       report.finishedAt = this.now().toISOString();
       if (stage >= STAGES.length) {
         report.done = true;
-        await this.repo.setSetting(KEY.stage, '0');
-        await this.repo.setSetting(KEY.lastSyncAt, report.finishedAt);
+        await this.repo.setSetting(s.stage, '0');
+        await this.repo.setSetting(s.lastSyncAt, report.finishedAt);
       }
-      await this.repo.setSetting(KEY.lastError, null);
+      await this.repo.setSetting(s.lastError, null);
       return report;
     } catch (err) {
       const message = err instanceof UzumApiError || err instanceof AppError ? err.message : `Kutilmagan xato: ${String(err)}`;
-      await this.repo.setSetting(KEY.lastError, message);
+      await this.repo.setSetting(s.lastError, message);
       throw err instanceof AppError ? err : new AppError(502, 'UZUM_SYNC_FAILED', message);
     } finally {
-      this.running = false;
-      await this.repo.setSetting(KEY.lock, null);
+      this.running.delete(key.id);
+      await this.repo.setSetting(s.lock, null);
     }
   }
 
-  /** Bir vaqtda faqat bitta yangilash (bir nechta server nusxasi bo'lsa ham). Qulf muddati o'tsa — bo'shaydi. */
-  private async acquireLock(budget: number): Promise<void> {
+  /** Bitta kalit bilan bir vaqtda faqat bitta yangilash (bir nechta server nusxasi bo'lsa ham). Qulf muddati o'tsa — bo'shaydi. */
+  private async acquireLock(run: KeyRun, budget: number): Promise<void> {
     const ttl = Number.isFinite(budget) ? budget + 60_000 : 30 * 60_000;
     await this.repo.transaction(async (tx) => {
-      const until = Number((await tx.getSetting(KEY.lock)) ?? 0);
-      if (this.running || until > Date.now()) {
-        throw new AppError(409, 'SYNC_RUNNING', "Yangilash allaqachon ketyapti. Bir ozdan keyin qarang.");
+      const until = Number((await tx.getSetting(run.s.lock)) ?? 0);
+      if (this.running.has(run.keyId) || until > Date.now()) {
+        throw new AppError(409, 'SYNC_RUNNING', 'Yangilash allaqachon ketyapti. Bir ozdan keyin qarang.');
       }
-      await tx.setSetting(KEY.lock, String(Date.now() + ttl));
+      await tx.setSetting(run.s.lock, String(Date.now() + ttl));
     });
   }
 
-  private async syncFrom(): Promise<string> {
-    let syncFrom = await this.repo.getSetting(KEY.syncFrom);
+  /** Uzum kalitni rad etdi: kalit ishlamaydi deb belgilanadi va u orqali olingan a'zoliklar bekor qilinadi. */
+  private async revokeKey(run: KeyRun): Promise<void> {
+    await this.repo.transaction(async (tx) => {
+      await tx.setUzumKeyInvalid(run.keyId, this.now().toISOString());
+      await this.dropUzumMemberships(tx, run.userId, new Set());
+    });
+  }
+
+  private async syncFrom(run: KeyRun): Promise<string> {
+    let syncFrom = await this.repo.getSetting(run.s.syncFrom);
     if (!syncFrom) {
       // Birinchi ulanish: shu kundan boshlab hisoblanadi (eski hujjatlar ikki marta hisoblanmasligi uchun).
       syncFrom = todayIso(this.now());
-      await this.repo.setSetting(KEY.syncFrom, syncFrom);
+      await this.repo.setSetting(run.s.syncFrom, syncFrom);
     }
     return syncFrom;
   }
 
-  /** Uzum'ning o'zi oxirgi marta qaytargan do'konlar ("shops" bosqichida saqlanadi). */
-  private async uzumShopIds(): Promise<number[]> {
-    return JSON.parse((await this.repo.getSetting(KEY.shopIds)) ?? '[]') as number[];
+  /** Uzum'ning o'zi shu kalit uchun oxirgi marta qaytargan do'konlar ("shops" bosqichida saqlanadi). */
+  private async uzumShopIds(run: KeyRun): Promise<number[]> {
+    return JSON.parse((await this.repo.getSetting(run.s.shopIds)) ?? '[]') as number[];
   }
 
-  private async runStage(api: UzumApi, stage: Stage, report: SyncReport): Promise<void> {
-    const syncFrom = await this.syncFrom();
+  private async runStage(run: KeyRun, stage: Stage, report: SyncReport): Promise<void> {
+    const api = run.api;
+    const syncFrom = await this.syncFrom(run);
     const track = (status: UzumEventStatus | null) => {
       if (status) report.changes[status] += 1;
     };
@@ -293,18 +508,26 @@ export class UzumSyncService {
     switch (stage) {
       // 1. Do'konlar: har bir Uzum do'koni — ilovada alohida do'kon
       case 'shops': {
-        let uzumShops = await api.shops();
-        if (this.opts.shopIds?.length) uzumShops = uzumShops.filter((s) => this.opts.shopIds!.includes(s.id));
-        if (uzumShops.length === 0) throw new AppError(502, 'NO_SHOPS', "Uzum'da do'kon topilmadi. API kaliti to'g'ri do'konga tegishlimi?");
-        await this.repo.transaction(async (tx) => {
-          for (const u of uzumShops) {
-            const name = u.name?.trim() || `Do'kon ${u.id}`;
-            const local = await tx.findShopByUzumId(u.id);
-            if (!local) await tx.createShop({ name, uzumShopId: u.id });
-            else if (local.name !== name) await tx.updateShop(local.id, { name });
+        let uzumShops: RawShop[];
+        try {
+          uzumShops = await api.shops();
+        } catch (err) {
+          if (err instanceof UzumApiError && (err.status === 401 || err.status === 403)) {
+            await this.revokeKey(run);
+            throw new AppError(409, 'UZUM_KEY_INVALID', UZUM_KEY_TEXT.invalid);
           }
+          throw err;
+        }
+        const filter = JSON.parse((await this.repo.getSetting(run.s.shopFilter)) ?? '[]') as number[];
+        if (filter.length) uzumShops = uzumShops.filter((s) => filter.includes(s.id));
+        await this.repo.transaction(async (tx) => {
+          // Yangilash paytida kalit uzilgan yoki almashtirilgan bo'lsa — a'zolikni qayta tiklamaymiz.
+          const current = await tx.getUzumKey(run.userId);
+          if (current?.id !== run.keyId) throw new AppError(409, 'UZUM_KEY_CHANGED', "Uzum kaliti o'zgardi. Qaytadan yangilang.");
+          await this.linkShops(tx, run.userId, uzumShops);
         });
-        await this.repo.setSetting(KEY.shopIds, JSON.stringify(uzumShops.map((s) => s.id)));
+        if (uzumShops.length === 0) throw new AppError(502, 'NO_SHOPS', "Uzum'da do'kon topilmadi. API kaliti to'g'ri do'konga tegishlimi?");
+        await this.repo.setSetting(run.s.shopIds, JSON.stringify(uzumShops.map((s) => s.id)));
         return;
       }
 
@@ -312,7 +535,8 @@ export class UzumSyncService {
       case 'catalog': {
         const skus: UzumSku[] = [];
         const nowIso = now.toISOString();
-        for (const shopId of await this.uzumShopIds()) {
+        const shopIds = await this.uzumShopIds(run);
+        for (const shopId of shopIds) {
           const cards = [];
           for (let page = 0; page < PAGE_LIMIT; page++) {
             const { productList, totalProductsAmount } = await api.productsPage(shopId, page, PRODUCT_PAGE_SIZE);
@@ -323,9 +547,9 @@ export class UzumSyncService {
           // Bitta SKU ikki marta kelmasin (sahifalar orasida yoki do'konlar orasida).
           for (const sku of mapCatalog(cards, shopId, nowIso)) if (!skus.some((x) => x.skuId === sku.skuId)) skus.push(sku);
         }
-        await this.repo.transaction((tx) => tx.replaceUzumSkus(skus));
+        await this.repo.transaction((tx) => tx.replaceUzumSkus(shopIds, skus));
         report.catalogSkus = skus.length;
-        const catalog = buildCatalog(skus, await this.repo.listShops());
+        const catalog = buildCatalog(skus, await this.shopsOf(shopIds));
         report.linked += await this.autoLink(skus, catalog);
         // Uzumdagi kartochkalar ilovaga o'zi qo'shiladi (yangi do'kon ulanganda ham, Uzumda yangi SKU paydo bo'lganda ham).
         for (const shop of catalog.shops.values()) {
@@ -337,21 +561,21 @@ export class UzumSyncService {
 
       // 3. Yetkazib berish nakladnoylari (FBO) → "Uzumga jo'natdim"
       case 'invoices': {
-        const catalog = await this.loadCatalog();
-        const shopIds = await this.uzumShopIds();
+        const shopIds = await this.uzumShopIds(run);
+        const catalog = await this.loadCatalog(shopIds);
         for (let page = 0; page < PAGE_LIMIT; page++) {
           const invoices = await api.invoicesPage(page, DOC_PAGE_SIZE);
           const inRange = invoices.filter((inv) => (parseUzumDate(inv.dateCreated) ?? '9999') >= syncFrom);
           for (const inv of inRange) {
             if (typeof inv.shopId === 'number' && !shopIds.includes(inv.shopId)) continue;
             const fp = this.invoiceFingerprint(inv);
-            if ((await this.repo.getSetting(KEY.fingerprint('invoice', inv.id))) === fp) continue;
+            if ((await this.repo.getSetting(GLOBAL.fingerprint('invoice', inv.id))) === fp) continue;
             const products = inv.productForInvoiceDto?.length
               ? inv.productForInvoiceDto
               : await api.invoiceProducts(inv.shopId ?? shopIds[0]!, inv.id);
             for (const d of invoiceEvents(inv, products)) track(await this.processDraft(d, catalog));
             await this.setOpenInvoice(inv.id, invoiceInTransit(inv) ? invoiceSkuQuantities(products) : null);
-            await this.repo.setSetting(KEY.fingerprint('invoice', inv.id), fp);
+            await this.repo.setSetting(GLOBAL.fingerprint('invoice', inv.id), fp);
             report.documents += 1;
           }
           if (invoices.length < DOC_PAGE_SIZE || this.olderPage(invoices.map((i) => ({ id: i.id, date: i.dateCreated })), syncFrom)) break;
@@ -361,10 +585,10 @@ export class UzumSyncService {
 
       // 4. Qaytarish nakladnoylari (Uzum omboridan sotuvchiga) → "Qaytdi"
       case 'returns': {
-        const catalog = await this.loadCatalog();
+        const catalog = await this.loadCatalog(await this.uzumShopIds(run));
         // Ro'yxat eskidan yangiga: har safar boshidan varaqlamaymiz. Yakunlanmagan qaytarish bor eng birinchi sahifadan
         // (yoki oxirgi sahifadan) boshlaymiz — yangi va hali yopilmaganlar shu yerda.
-        const startPage = Number((await this.repo.getSetting(KEY.returnsFrom)) ?? 0) || 0;
+        const startPage = Number((await this.repo.getSetting(run.s.returnsFrom)) ?? 0) || 0;
         let firstOpen: number | null = null;
         let lastNonEmpty = startPage;
         for (let page = startPage; page < startPage + PAGE_LIMIT; page++) {
@@ -376,9 +600,9 @@ export class UzumSyncService {
             const date = parseUzumDate(ret.completedDate) ?? parseUzumDate(ret.dateCreated) ?? '9999';
             if (date < syncFrom || drafts === null) continue;
             const fp = `${ret.status}|${ret.completedDate}|${ret.canceledDate}|${ret.returnItems?.length ?? 0}`;
-            if ((await this.repo.getSetting(KEY.fingerprint('return', ret.id))) === fp) continue;
+            if ((await this.repo.getSetting(GLOBAL.fingerprint('return', ret.id))) === fp) continue;
             for (const d of drafts) track(await this.processDraft(d, catalog));
-            await this.repo.setSetting(KEY.fingerprint('return', ret.id), fp);
+            await this.repo.setSetting(GLOBAL.fingerprint('return', ret.id), fp);
             report.documents += 1;
           }
           if (returns.length < DOC_PAGE_SIZE) break;
@@ -387,14 +611,14 @@ export class UzumSyncService {
         }
         // Boshlang'ich sahifadan hech narsa kelmasa (ro'yxat qisqargan) — keyingi safar boshidan.
         const next = lastNonEmpty === startPage && startPage > 0 ? 0 : Math.min(firstOpen ?? lastNonEmpty, lastNonEmpty);
-        await this.repo.setSetting(KEY.returnsFrom, String(next));
+        await this.repo.setSetting(run.s.returnsFrom, String(next));
         return;
       }
 
       // 5. FBS/DBS buyurtmalar → "Sotildi (FBS)": omborimdan
       case 'fbs': {
-        const catalog = await this.loadCatalog();
-        const shopIds = await this.uzumShopIds();
+        const shopIds = await this.uzumShopIds(run);
+        const catalog = await this.loadCatalog(shopIds);
         const fbsOrderIds = new Set<number>();
         const fbsOrders: RawFbsOrder[] = [];
         for (const status of FBS_STATUSES) {
@@ -414,15 +638,15 @@ export class UzumSyncService {
           report.documents += 1;
         }
         // Keyingi bosqich (sotuvlar ro'yxati) shu buyurtmalarni ikkinchi marta hisoblamasligi uchun.
-        await this.repo.setSetting(KEY.fbsOrderIds, JSON.stringify([...fbsOrderIds]));
+        await this.repo.setSetting(run.s.fbsOrderIds, JSON.stringify([...fbsOrderIds]));
         return;
       }
 
       // 6. Sotuvlar ro'yxati → "Sotildi": Uzum omboridan (FBS buyurtmalar oldingi bosqichda hisoblangan)
       case 'orders': {
-        const catalog = await this.loadCatalog();
-        const shopIds = await this.uzumShopIds();
-        const fbsOrderIds = new Set<number>(JSON.parse((await this.repo.getSetting(KEY.fbsOrderIds)) ?? '[]'));
+        const shopIds = await this.uzumShopIds(run);
+        const catalog = await this.loadCatalog(shopIds);
+        const fbsOrderIds = new Set<number>(JSON.parse((await this.repo.getSetting(run.s.fbsOrderIds)) ?? '[]'));
         for (let page = 0; page < PAGE_LIMIT * 5; page++) {
           const { orderItems, totalElements } = await api.ordersPage({ shopIds, dateFrom, dateTo: now.getTime(), page, size: DOC_PAGE_SIZE });
           const fbo = orderItems.filter((o) => !fbsOrderIds.has(o.orderId ?? o.id));
@@ -439,7 +663,8 @@ export class UzumSyncService {
 
       // 7. Oldin bog'lanmagan yoki kutilayotganlarni qayta urinish (katalog yangilangan bo'lishi mumkin)
       case 'reprocess': {
-        for (const status of await this.reprocessStored(['unmatched', 'pending'])) track(status);
+        const scope = { uzumShopIds: await this.uzumShopIds(run), withoutShop: true };
+        for (const status of await this.reprocessStored(['unmatched', 'pending'], scope)) track(status);
         return;
       }
     }
@@ -447,11 +672,14 @@ export class UzumSyncService {
 
   /** Ochiq (Uzum hali qabul qilmagan) nakladnoylar ro'yxatini yangilaydi. `skus` null — nakladnoy yopildi. */
   private async setOpenInvoice(invoiceId: number, skus: Record<string, number> | null): Promise<void> {
-    const open = await readOpenInvoices(this.repo);
-    if (skus && Object.keys(skus).length > 0) open[String(invoiceId)] = skus;
-    else if (String(invoiceId) in open) delete open[String(invoiceId)];
-    else return;
-    await this.repo.setSetting(KEY.openInvoices, JSON.stringify(open));
+    // Bir nechta kalit bir vaqtda yangilashi mumkin — o'qish va yozish bitta tranzaksiyada.
+    await this.repo.transaction(async (tx) => {
+      const open = await readOpenInvoices(tx);
+      if (skus && Object.keys(skus).length > 0) open[String(invoiceId)] = skus;
+      else if (String(invoiceId) in open) delete open[String(invoiceId)];
+      else return;
+      await tx.setSetting(GLOBAL.openInvoices, JSON.stringify(open));
+    });
   }
 
   private invoiceFingerprint(inv: RawInvoice): string {
@@ -645,26 +873,38 @@ export class UzumSyncService {
     });
   }
 
-  private async loadCatalog(): Promise<Catalog> {
-    return buildCatalog(await this.repo.listUzumSkus(), await this.repo.listShops());
+  /** Ilovadagi do'konlar — shu Uzum do'konlariga bog'langanlari. */
+  private async shopsOf(uzumShopIds: number[]): Promise<Shop[]> {
+    const shops = await Promise.all(uzumShopIds.map((id) => this.repo.findShopByUzumId(id)));
+    return shops.filter((s): s is Shop => s !== null);
   }
 
-  /** Saqlangan hodisalarni (eski sanadan boshlab) qayta qo'llaydi. */
-  private async reprocessStored(statuses: UzumEventStatus[], catalog?: Catalog, variantIds?: string[]): Promise<(UzumEventStatus | null)[]> {
-    let events = await this.repo.listUzumEvents({ statuses });
-    if (variantIds) {
-      const ids = new Set(variantIds);
+  /** Faqat shu Uzum do'konlarining katalogi (boshqa foydalanuvchilarning do'konlari aralashmaydi). */
+  private async loadCatalog(uzumShopIds: number[]): Promise<Catalog> {
+    return buildCatalog(await this.repo.listUzumSkus({ uzumShopIds }), await this.shopsOf(uzumShopIds));
+  }
+
+  /** Saqlangan hodisalarni (eski sanadan boshlab) qayta qo'llaydi. `scope` — qaysi do'konlarniki yoki qaysi variantlarniki. */
+  private async reprocessStored(
+    statuses: UzumEventStatus[],
+    scope: Pick<UzumEventFilter, 'uzumShopIds' | 'withoutShop'> & { variantIds?: string[] },
+    catalog?: Catalog,
+  ): Promise<(UzumEventStatus | null)[]> {
+    let events = await this.repo.listUzumEvents({ statuses, uzumShopIds: scope.uzumShopIds, withoutShop: scope.withoutShop });
+    if (scope.variantIds) {
+      const ids = new Set(scope.variantIds);
       events = events.filter((e) => e.variantId !== null && ids.has(e.variantId));
     }
     if (events.length === 0) return [];
-    const cat = catalog ?? (await this.loadCatalog());
+    const cat = catalog ?? (await this.loadCatalog([...new Set(events.map((e) => e.uzumShopId).filter((x): x is number => x !== null))]));
     const results: (UzumEventStatus | null)[] = [];
     for (const e of events.reverse()) results.push(await this.processDraft(eventToDraft(e), cat));
     return results;
   }
 
   async retryPending(variantIds: string[]): Promise<void> {
-    await this.reprocessStored(['pending'], undefined, variantIds);
+    if (variantIds.length === 0) return;
+    await this.reprocessStored(['pending'], { variantIds });
   }
 
   // ---------- Sotuvchi amallari (joriy do'kon bo'yicha) ----------
@@ -676,7 +916,7 @@ export class UzumSyncService {
 
   async catalog(shop: Shop): Promise<(UzumSku & { variantId: string | null })[]> {
     if (shop.uzumShopId === null) return [];
-    const skus = (await this.repo.listUzumSkus()).filter((s) => s.shopId === shop.uzumShopId);
+    const skus = await this.repo.listUzumSkus({ uzumShopIds: [shop.uzumShopId] });
     const variants = await this.repo.listVariants({ includeArchived: true, shopId: shop.id });
     const bySku = new Map(variants.filter((v) => v.uzumSkuId !== null).map((v) => [v.uzumSkuId!, v.id]));
     return skus.map((s) => ({ ...s, variantId: bySku.get(s.skuId) ?? null }));
@@ -688,7 +928,8 @@ export class UzumSyncService {
    */
   async importFromUzum(shop: Shop, uzumProductIds?: number[]): Promise<{ products: number; variants: number }> {
     if (shop.uzumShopId === null) throw new AppError(409, 'SHOP_NOT_LINKED', "Bu do'kon Uzumga bog'lanmagan.");
-    const skus = (await this.repo.listUzumSkus()).filter((s) => s.shopId === shop.uzumShopId);
+    const uzumShopId = shop.uzumShopId;
+    const skus = await this.repo.listUzumSkus({ uzumShopIds: [uzumShopId] });
     const groups = new Map<number, UzumSku[]>();
     for (const s of skus) {
       if (s.archived) continue;
@@ -755,16 +996,17 @@ export class UzumSyncService {
     // Import qilingan SKU'larning eski Uzum-ombori hodisalari (sotuv, jo'natish) Uzumdagi qoldiqqa allaqachon kirgan.
     // FBS sotuvlar esa omborimga tegishli — ular import qoldig'iga kirmaydi, shuning uchun qayta qo'llanadi.
     if (importedSkuIds.length) {
-      const catalog = await this.loadCatalog();
+      const scope = { uzumShopIds: [uzumShopId], withoutShop: true };
+      const catalog = await this.loadCatalog([uzumShopId]);
       const ids = new Set(importedSkuIds);
-      for (const e of await this.repo.listUzumEvents({ statuses: ['unmatched'] })) {
+      for (const e of await this.repo.listUzumEvents({ statuses: ['unmatched'], ...scope })) {
         const sku = catalogSku(e, catalog);
         if (!sku || !ids.has(sku.skuId) || e.location === 'own') continue;
         const variant = await this.repo.findVariantByUzumSku(sku.skuId);
         const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = e;
         await this.repo.saveUzumEvent({ ...rest, status: 'ignored', reason: 'Uzumdan import qilingan qoldiqqa kiritilgan', variantId: variant?.id ?? null });
       }
-      await this.reprocessStored(['unmatched'], catalog);
+      await this.reprocessStored(['unmatched'], scope, catalog);
     }
     return result;
   }

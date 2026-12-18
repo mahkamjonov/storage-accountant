@@ -15,14 +15,22 @@ import {
   type Variant,
 } from '../../../domain/index.ts';
 import type {
+  AppUser,
   ArchivedFilter,
+  LoginRequest,
+  MembershipSource,
   MovementFilter,
   NewMovement,
   NewProduct,
   NewShop,
   NewVariant,
+  OwnedKind,
   ProductPatch,
   Repository,
+  ShopMembership,
+  StoredUzumKey,
+  TelegramProfile,
+  UserLanguage,
   UzumEventFilter,
   UzumEventInput,
   VariantPatch,
@@ -189,6 +197,43 @@ const MIGRATIONS: Migration[] = [
     db.prepare('UPDATE products SET shop_id = ?').run(id);
     db.prepare('UPDATE variants SET shop_id = ?').run(id);
   },
+  // 4 — ko'p foydalanuvchi: Telegram orqali kirish, do'kon a'zoligi, har kimning o'z Uzum kaliti (faqat yangi jadvallar)
+  `
+  CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    telegram_id INTEGER NOT NULL UNIQUE,
+    first_name TEXT NOT NULL,
+    last_name TEXT,
+    username TEXT,
+    language TEXT NOT NULL DEFAULT 'uz',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE shop_members (
+    shop_id TEXT NOT NULL REFERENCES shops(id),
+    user_id TEXT NOT NULL REFERENCES users(id),
+    source TEXT NOT NULL CHECK (source IN ('owner','uzum')),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (shop_id, user_id)
+  );
+  CREATE INDEX shop_members_user ON shop_members(user_id);
+  CREATE TABLE login_requests (
+    code TEXT PRIMARY KEY,
+    poll_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    user_id TEXT REFERENCES users(id),
+    confirmed_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE uzum_keys (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL UNIQUE REFERENCES users(id),
+    secret TEXT NOT NULL,
+    invalid_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];
 
 const nullableString = (v: SQLInputValue | undefined) => (v === null || v === undefined ? null : String(v));
@@ -289,6 +334,52 @@ function toUzumEvent(r: Row): UzumEvent {
   };
 }
 
+function toUser(r: Row): AppUser {
+  return {
+    id: String(r.id),
+    telegramId: Number(r.telegram_id),
+    firstName: String(r.first_name),
+    lastName: nullableString(r.last_name),
+    username: nullableString(r.username),
+    language: (r.language === 'ru' ? 'ru' : 'uz') as UserLanguage,
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  };
+}
+
+function toMembership(r: Row): ShopMembership {
+  return {
+    shopId: String(r.shop_id),
+    userId: String(r.user_id),
+    source: r.source as MembershipSource,
+    createdAt: String(r.created_at),
+  };
+}
+
+function toLoginRequest(r: Row): LoginRequest {
+  return {
+    code: String(r.code),
+    pollHash: String(r.poll_hash),
+    expiresAt: String(r.expires_at),
+    userId: nullableString(r.user_id),
+    confirmedAt: nullableString(r.confirmed_at),
+    createdAt: String(r.created_at),
+  };
+}
+
+function toUzumKey(r: Row): StoredUzumKey {
+  return {
+    id: String(r.id),
+    userId: String(r.user_id),
+    secret: String(r.secret),
+    invalidAt: nullableString(r.invalid_at),
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  };
+}
+
+const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(',');
+
 /** Patch'dagi aniqlangan maydonlardan "col = ?" ro'yxati. */
 function buildSet(columns: Record<string, (v: unknown) => SQLInputValue>, patch: Record<string, unknown>) {
   const sets: string[] = [];
@@ -339,7 +430,11 @@ export class SqliteRepository implements Repository {
 
   // ---------- Do'konlar ----------
 
-  async listShops(): Promise<Shop[]> {
+  async listShops(filter: { userId?: string } = {}): Promise<Shop[]> {
+    if (filter.userId !== undefined) {
+      const sql = `SELECT s.* FROM shops s JOIN shop_members m ON m.shop_id = s.id WHERE m.user_id = ? ORDER BY s.created_at, s.rowid`;
+      return (this.db.prepare(sql).all(filter.userId) as Row[]).map(toShop);
+    }
     return (this.db.prepare('SELECT * FROM shops ORDER BY created_at, rowid').all() as Row[]).map(toShop);
   }
 
@@ -537,13 +632,36 @@ export class SqliteRepository implements Repository {
     return this.getMovement(id);
   }
 
+  async shopIdsOf(kind: OwnedKind, ids: string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    const sql = {
+      product: 'SELECT id, shop_id FROM products WHERE id IN',
+      variant: 'SELECT v.id AS id, p.shop_id AS shop_id FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id IN',
+      movement:
+        'SELECT m.id AS id, p.shop_id AS shop_id FROM movements m JOIN variants v ON v.id = m.variant_id JOIN products p ON p.id = v.product_id WHERE m.id IN',
+    }[kind];
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      for (const r of this.db.prepare(`${sql} (${placeholders(chunk.length)})`).all(...chunk) as Row[]) {
+        if (r.shop_id !== null && r.shop_id !== undefined) result.set(String(r.id), String(r.shop_id));
+      }
+    }
+    return result;
+  }
+
   // ---------- Uzum ----------
 
-  async replaceUzumSkus(skus: UzumSku[]): Promise<void> {
-    this.db.prepare('DELETE FROM uzum_skus').run();
+  async replaceUzumSkus(uzumShopIds: number[], skus: UzumSku[]): Promise<void> {
+    const shopIds = [...new Set([...uzumShopIds, ...skus.map((s) => s.shopId)])];
+    if (shopIds.length) this.db.prepare(`DELETE FROM uzum_skus WHERE shop_id IN (${placeholders(shopIds.length)})`).run(...shopIds);
     const insert = this.db.prepare(
       `INSERT INTO uzum_skus (sku_id, shop_id, product_id, product_title, sku_title, article, seller_sku_code, barcode, characteristics, image, quantity_active, archived, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(sku_id) DO UPDATE SET
+         shop_id = excluded.shop_id, product_id = excluded.product_id, product_title = excluded.product_title,
+         sku_title = excluded.sku_title, article = excluded.article, seller_sku_code = excluded.seller_sku_code,
+         barcode = excluded.barcode, characteristics = excluded.characteristics, image = excluded.image,
+         quantity_active = excluded.quantity_active, archived = excluded.archived, updated_at = excluded.updated_at`,
     );
     for (const s of skus) {
       insert.run(
@@ -564,7 +682,12 @@ export class SqliteRepository implements Repository {
     }
   }
 
-  async listUzumSkus(): Promise<UzumSku[]> {
+  async listUzumSkus(filter: { uzumShopIds?: number[] } = {}): Promise<UzumSku[]> {
+    if (filter.uzumShopIds) {
+      if (filter.uzumShopIds.length === 0) return [];
+      const sql = `SELECT * FROM uzum_skus WHERE shop_id IN (${placeholders(filter.uzumShopIds.length)}) ORDER BY product_title, sku_title`;
+      return (this.db.prepare(sql).all(...filter.uzumShopIds) as Row[]).map(toUzumSku);
+    }
     return (this.db.prepare('SELECT * FROM uzum_skus ORDER BY product_title, sku_title').all() as Row[]).map(toUzumSku);
   }
 
@@ -587,6 +710,15 @@ export class SqliteRepository implements Repository {
     if (filter.uzumShopId !== undefined) {
       where.push('uzum_shop_id = ?');
       values.push(filter.uzumShopId);
+    }
+    if (filter.uzumShopIds) {
+      const parts: string[] = [];
+      if (filter.uzumShopIds.length) {
+        parts.push(`uzum_shop_id IN (${placeholders(filter.uzumShopIds.length)})`);
+        values.push(...filter.uzumShopIds);
+      }
+      if (filter.withoutShop) parts.push('uzum_shop_id IS NULL');
+      where.push(parts.length ? `(${parts.join(' OR ')})` : '0');
     }
     let sql = `SELECT * FROM uzum_events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY date DESC, created_at DESC`;
     if (filter.limit !== undefined) {
@@ -644,6 +776,112 @@ export class SqliteRepository implements Repository {
     this.db
       .prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
       .run(key, value);
+  }
+
+  // ---------- Foydalanuvchilar ----------
+
+  async getUser(id: string): Promise<AppUser | null> {
+    const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row | undefined;
+    return row ? toUser(row) : null;
+  }
+
+  async findUserByTelegramId(telegramId: number): Promise<AppUser | null> {
+    const row = this.db.prepare('SELECT * FROM users WHERE telegram_id = ?').get(telegramId) as Row | undefined;
+    return row ? toUser(row) : null;
+  }
+
+  async saveTelegramUser(profile: TelegramProfile): Promise<AppUser> {
+    const now = this.now();
+    this.db
+      .prepare(
+        `INSERT INTO users (id, telegram_id, first_name, last_name, username, language, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(telegram_id) DO UPDATE SET
+           first_name = excluded.first_name, last_name = excluded.last_name, username = excluded.username,
+           language = excluded.language, updated_at = excluded.updated_at`,
+      )
+      .run(randomUUID(), profile.telegramId, profile.firstName, profile.lastName, profile.username, profile.language, now, now);
+    return (await this.findUserByTelegramId(profile.telegramId))!;
+  }
+
+  // ---------- Do'kon a'zoligi ----------
+
+  async listMemberships(userId: string): Promise<ShopMembership[]> {
+    return (this.db.prepare('SELECT * FROM shop_members WHERE user_id = ? ORDER BY created_at').all(userId) as Row[]).map(toMembership);
+  }
+
+  async addShopMember(input: { shopId: string; userId: string; source: MembershipSource }): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO shop_members (shop_id, user_id, source, created_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(shop_id, user_id) DO UPDATE SET source = 'owner' WHERE excluded.source = 'owner'`,
+      )
+      .run(input.shopId, input.userId, input.source, this.now());
+  }
+
+  async removeShopMember(shopId: string, userId: string): Promise<void> {
+    this.db.prepare('DELETE FROM shop_members WHERE shop_id = ? AND user_id = ?').run(shopId, userId);
+  }
+
+  // ---------- Kirish so'rovlari ----------
+
+  async createLoginRequest(input: Omit<LoginRequest, 'userId' | 'confirmedAt'>): Promise<void> {
+    this.db
+      .prepare('INSERT INTO login_requests (code, poll_hash, expires_at, user_id, confirmed_at, created_at) VALUES (?, ?, ?, NULL, NULL, ?)')
+      .run(input.code, input.pollHash, input.expiresAt, input.createdAt);
+  }
+
+  async getLoginRequest(code: string): Promise<LoginRequest | null> {
+    const row = this.db.prepare('SELECT * FROM login_requests WHERE code = ?').get(code) as Row | undefined;
+    return row ? toLoginRequest(row) : null;
+  }
+
+  async findLoginRequestByPoll(pollHash: string): Promise<LoginRequest | null> {
+    const row = this.db.prepare('SELECT * FROM login_requests WHERE poll_hash = ?').get(pollHash) as Row | undefined;
+    return row ? toLoginRequest(row) : null;
+  }
+
+  async confirmLoginRequest(code: string, userId: string, confirmedAt: string): Promise<boolean> {
+    const r = this.db
+      .prepare('UPDATE login_requests SET user_id = ?, confirmed_at = ? WHERE code = ? AND user_id IS NULL')
+      .run(userId, confirmedAt, code);
+    return Number(r.changes) === 1;
+  }
+
+  async deleteLoginRequest(code: string): Promise<void> {
+    this.db.prepare('DELETE FROM login_requests WHERE code = ?').run(code);
+  }
+
+  async deleteLoginRequestsExpiredBefore(at: string): Promise<void> {
+    this.db.prepare('DELETE FROM login_requests WHERE expires_at < ?').run(at);
+  }
+
+  // ---------- Uzum kalitlari ----------
+
+  async getUzumKey(userId: string): Promise<StoredUzumKey | null> {
+    const row = this.db.prepare('SELECT * FROM uzum_keys WHERE user_id = ?').get(userId) as Row | undefined;
+    return row ? toUzumKey(row) : null;
+  }
+
+  async listUzumKeys(): Promise<StoredUzumKey[]> {
+    return (this.db.prepare('SELECT * FROM uzum_keys ORDER BY created_at, id').all() as Row[]).map(toUzumKey);
+  }
+
+  async saveUzumKey(userId: string, secret: string): Promise<StoredUzumKey> {
+    const now = this.now();
+    this.db.prepare('DELETE FROM uzum_keys WHERE user_id = ?').run(userId);
+    this.db
+      .prepare('INSERT INTO uzum_keys (id, user_id, secret, invalid_at, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?)')
+      .run(randomUUID(), userId, secret, now, now);
+    return (await this.getUzumKey(userId))!;
+  }
+
+  async deleteUzumKey(userId: string): Promise<void> {
+    this.db.prepare('DELETE FROM uzum_keys WHERE user_id = ?').run(userId);
+  }
+
+  async setUzumKeyInvalid(id: string, invalidAt: string | null): Promise<void> {
+    this.db.prepare('UPDATE uzum_keys SET invalid_at = ?, updated_at = ? WHERE id = ?').run(invalidAt, this.now(), id);
   }
 
   // ---------- Tranzaksiya ----------

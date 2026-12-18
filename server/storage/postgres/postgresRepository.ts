@@ -13,14 +13,21 @@ import {
   type Variant,
 } from '../../../domain/index.ts';
 import type {
+  AppUser,
   ArchivedFilter,
+  LoginRequest,
+  MembershipSource,
   MovementFilter,
   NewMovement,
   NewProduct,
   NewShop,
   NewVariant,
+  OwnedKind,
   ProductPatch,
   Repository,
+  ShopMembership,
+  StoredUzumKey,
+  TelegramProfile,
   UzumEventFilter,
   UzumEventInput,
   VariantPatch,
@@ -39,7 +46,7 @@ export interface PgDriver extends SqlClient {
 
 type Row = Record<string, unknown>;
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS shops (
@@ -136,6 +143,44 @@ CREATE TABLE IF NOT EXISTS uzum_events (
 CREATE INDEX IF NOT EXISTS uzum_events_status ON uzum_events(status);
 
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  telegram_id BIGINT NOT NULL UNIQUE,
+  first_name TEXT NOT NULL,
+  last_name TEXT,
+  username TEXT,
+  language TEXT NOT NULL DEFAULT 'uz',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS shop_members (
+  shop_id TEXT NOT NULL REFERENCES shops(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  source TEXT NOT NULL CHECK (source IN ('owner','uzum')),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (shop_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS shop_members_user ON shop_members(user_id);
+
+CREATE TABLE IF NOT EXISTS login_requests (
+  code TEXT PRIMARY KEY,
+  poll_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  user_id TEXT REFERENCES users(id),
+  confirmed_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS uzum_keys (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL UNIQUE REFERENCES users(id),
+  secret TEXT NOT NULL,
+  invalid_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;
 
 const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
@@ -237,6 +282,50 @@ function toUzumEvent(r: Row): UzumEvent {
   };
 }
 
+function toUser(r: Row): AppUser {
+  return {
+    id: String(r.id),
+    telegramId: Number(r.telegram_id),
+    firstName: String(r.first_name),
+    lastName: str(r.last_name),
+    username: str(r.username),
+    language: r.language === 'ru' ? 'ru' : 'uz',
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  };
+}
+
+function toMembership(r: Row): ShopMembership {
+  return {
+    shopId: String(r.shop_id),
+    userId: String(r.user_id),
+    source: r.source as MembershipSource,
+    createdAt: String(r.created_at),
+  };
+}
+
+function toLoginRequest(r: Row): LoginRequest {
+  return {
+    code: String(r.code),
+    pollHash: String(r.poll_hash),
+    expiresAt: String(r.expires_at),
+    userId: str(r.user_id),
+    confirmedAt: str(r.confirmed_at),
+    createdAt: String(r.created_at),
+  };
+}
+
+function toUzumKey(r: Row): StoredUzumKey {
+  return {
+    id: String(r.id),
+    userId: String(r.user_id),
+    secret: String(r.secret),
+    invalidAt: str(r.invalid_at),
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  };
+}
+
 /** $1, $2 ... belgilari bilan WHERE yasovchi. */
 class Params {
   values: unknown[] = [];
@@ -278,7 +367,9 @@ export class PostgresRepository implements Repository {
         // Bir vaqtda ishga tushgan bir nechta funksiya bir-biriga xalaqit bermasin.
         await c.query('SELECT pg_advisory_xact_lock(7710001)');
         for (const stmt of SCHEMA.split(';').map((s) => s.trim()).filter(Boolean)) await c.query(stmt);
-        await c.query(`INSERT INTO settings (key, value) VALUES ('schema.version', $1) ON CONFLICT (key) DO NOTHING`, [String(SCHEMA_VERSION)]);
+        await c.query(`INSERT INTO settings (key, value) VALUES ('schema.version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [
+          String(SCHEMA_VERSION),
+        ]);
       });
     })().catch((err) => {
       this.migrated = null;
@@ -315,7 +406,11 @@ export class PostgresRepository implements Repository {
 
   // ---------- Do'konlar ----------
 
-  async listShops(): Promise<Shop[]> {
+  async listShops(filter: { userId?: string } = {}): Promise<Shop[]> {
+    if (filter.userId !== undefined) {
+      const sql = 'SELECT s.* FROM shops s JOIN shop_members m ON m.shop_id = s.id WHERE m.user_id = $1 ORDER BY s.created_at, s.id';
+      return (await this.q(sql, [filter.userId])).map(toShop);
+    }
     return (await this.q('SELECT * FROM shops ORDER BY created_at, id')).map(toShop);
   }
 
@@ -486,10 +581,24 @@ export class PostgresRepository implements Repository {
     return this.getMovement(id);
   }
 
+  async shopIdsOf(kind: OwnedKind, ids: string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    if (ids.length === 0) return result;
+    const sql = {
+      product: 'SELECT id, shop_id FROM products WHERE id = ANY($1)',
+      variant: 'SELECT v.id AS id, p.shop_id AS shop_id FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ANY($1)',
+      movement:
+        'SELECT m.id AS id, p.shop_id AS shop_id FROM movements m JOIN variants v ON v.id = m.variant_id JOIN products p ON p.id = v.product_id WHERE m.id = ANY($1)',
+    }[kind];
+    for (const r of await this.q(sql, [ids])) if (r.shop_id != null) result.set(String(r.id), String(r.shop_id));
+    return result;
+  }
+
   // ---------- Uzum ----------
 
-  async replaceUzumSkus(skus: UzumSku[]): Promise<void> {
-    await this.q('DELETE FROM uzum_skus');
+  async replaceUzumSkus(uzumShopIds: number[], skus: UzumSku[]): Promise<void> {
+    const shopIds = [...new Set([...uzumShopIds, ...skus.map((s) => s.shopId)])];
+    if (shopIds.length) await this.q('DELETE FROM uzum_skus WHERE shop_id = ANY($1)', [shopIds]);
     // Bo'laklab yoziladi — yuzlab SKU bitta so'rovda.
     for (let i = 0; i < skus.length; i += 200) {
       const p = new Params();
@@ -513,13 +622,22 @@ export class PostgresRepository implements Repository {
       );
       await this.q(
         `INSERT INTO uzum_skus (sku_id, shop_id, product_id, product_title, sku_title, article, seller_sku_code, barcode, characteristics, image, quantity_active, archived, updated_at)
-         VALUES ${rows.join(',')}`,
+         VALUES ${rows.join(',')}
+         ON CONFLICT (sku_id) DO UPDATE SET
+           shop_id = EXCLUDED.shop_id, product_id = EXCLUDED.product_id, product_title = EXCLUDED.product_title,
+           sku_title = EXCLUDED.sku_title, article = EXCLUDED.article, seller_sku_code = EXCLUDED.seller_sku_code,
+           barcode = EXCLUDED.barcode, characteristics = EXCLUDED.characteristics, image = EXCLUDED.image,
+           quantity_active = EXCLUDED.quantity_active, archived = EXCLUDED.archived, updated_at = EXCLUDED.updated_at`,
         p.values,
       );
     }
   }
 
-  async listUzumSkus(): Promise<UzumSku[]> {
+  async listUzumSkus(filter: { uzumShopIds?: number[] } = {}): Promise<UzumSku[]> {
+    if (filter.uzumShopIds) {
+      if (filter.uzumShopIds.length === 0) return [];
+      return (await this.q('SELECT * FROM uzum_skus WHERE shop_id = ANY($1) ORDER BY product_title, sku_title', [filter.uzumShopIds])).map(toUzumSku);
+    }
     return (await this.q('SELECT * FROM uzum_skus ORDER BY product_title, sku_title')).map(toUzumSku);
   }
 
@@ -534,6 +652,12 @@ export class PostgresRepository implements Repository {
     if (filter.statuses?.length) where.push(`status = ANY(${p.add(filter.statuses)})`);
     if (filter.variantId) where.push(`variant_id = ${p.add(filter.variantId)}`);
     if (filter.uzumShopId !== undefined) where.push(`uzum_shop_id = ${p.add(filter.uzumShopId)}`);
+    if (filter.uzumShopIds) {
+      const parts: string[] = [];
+      if (filter.uzumShopIds.length) parts.push(`uzum_shop_id = ANY(${p.add(filter.uzumShopIds)})`);
+      if (filter.withoutShop) parts.push('uzum_shop_id IS NULL');
+      where.push(parts.length ? `(${parts.join(' OR ')})` : 'FALSE');
+    }
     let sql = `SELECT * FROM uzum_events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY date DESC, created_at DESC`;
     if (filter.limit !== undefined) sql += ` LIMIT ${p.add(filter.limit)}`;
     return (await this.q(sql, p.values)).map(toUzumEvent);
@@ -582,6 +706,115 @@ export class PostgresRepository implements Repository {
 
   async setSetting(key: string, value: string | null): Promise<void> {
     await this.q('INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [key, value]);
+  }
+
+  // ---------- Foydalanuvchilar ----------
+
+  async getUser(id: string): Promise<AppUser | null> {
+    const r = await this.one('SELECT * FROM users WHERE id = $1', [id]);
+    return r ? toUser(r) : null;
+  }
+
+  async findUserByTelegramId(telegramId: number): Promise<AppUser | null> {
+    const r = await this.one('SELECT * FROM users WHERE telegram_id = $1', [telegramId]);
+    return r ? toUser(r) : null;
+  }
+
+  async saveTelegramUser(profile: TelegramProfile): Promise<AppUser> {
+    const now = this.now();
+    await this.q(
+      `INSERT INTO users (id, telegram_id, first_name, last_name, username, language, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+       ON CONFLICT (telegram_id) DO UPDATE SET
+         first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, username = EXCLUDED.username,
+         language = EXCLUDED.language, updated_at = EXCLUDED.updated_at`,
+      [randomUUID(), profile.telegramId, profile.firstName, profile.lastName, profile.username, profile.language, now],
+    );
+    return (await this.findUserByTelegramId(profile.telegramId))!;
+  }
+
+  // ---------- Do'kon a'zoligi ----------
+
+  async listMemberships(userId: string): Promise<ShopMembership[]> {
+    return (await this.q('SELECT * FROM shop_members WHERE user_id = $1 ORDER BY created_at', [userId])).map(toMembership);
+  }
+
+  async addShopMember(input: { shopId: string; userId: string; source: MembershipSource }): Promise<void> {
+    await this.q(
+      `INSERT INTO shop_members (shop_id, user_id, source, created_at) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (shop_id, user_id) DO UPDATE SET source = 'owner' WHERE EXCLUDED.source = 'owner'`,
+      [input.shopId, input.userId, input.source, this.now()],
+    );
+  }
+
+  async removeShopMember(shopId: string, userId: string): Promise<void> {
+    await this.q('DELETE FROM shop_members WHERE shop_id = $1 AND user_id = $2', [shopId, userId]);
+  }
+
+  // ---------- Kirish so'rovlari ----------
+
+  async createLoginRequest(input: Omit<LoginRequest, 'userId' | 'confirmedAt'>): Promise<void> {
+    await this.q(
+      'INSERT INTO login_requests (code, poll_hash, expires_at, user_id, confirmed_at, created_at) VALUES ($1, $2, $3, NULL, NULL, $4)',
+      [input.code, input.pollHash, input.expiresAt, input.createdAt],
+    );
+  }
+
+  async getLoginRequest(code: string): Promise<LoginRequest | null> {
+    const r = await this.one('SELECT * FROM login_requests WHERE code = $1', [code]);
+    return r ? toLoginRequest(r) : null;
+  }
+
+  async findLoginRequestByPoll(pollHash: string): Promise<LoginRequest | null> {
+    const r = await this.one('SELECT * FROM login_requests WHERE poll_hash = $1', [pollHash]);
+    return r ? toLoginRequest(r) : null;
+  }
+
+  async confirmLoginRequest(code: string, userId: string, confirmedAt: string): Promise<boolean> {
+    const rows = await this.q(
+      'UPDATE login_requests SET user_id = $1, confirmed_at = $2 WHERE code = $3 AND user_id IS NULL RETURNING code',
+      [userId, confirmedAt, code],
+    );
+    return rows.length === 1;
+  }
+
+  async deleteLoginRequest(code: string): Promise<void> {
+    await this.q('DELETE FROM login_requests WHERE code = $1', [code]);
+  }
+
+  async deleteLoginRequestsExpiredBefore(at: string): Promise<void> {
+    await this.q('DELETE FROM login_requests WHERE expires_at < $1', [at]);
+  }
+
+  // ---------- Uzum kalitlari ----------
+
+  async getUzumKey(userId: string): Promise<StoredUzumKey | null> {
+    const r = await this.one('SELECT * FROM uzum_keys WHERE user_id = $1', [userId]);
+    return r ? toUzumKey(r) : null;
+  }
+
+  async listUzumKeys(): Promise<StoredUzumKey[]> {
+    return (await this.q('SELECT * FROM uzum_keys ORDER BY created_at, id')).map(toUzumKey);
+  }
+
+  async saveUzumKey(userId: string, secret: string): Promise<StoredUzumKey> {
+    const now = this.now();
+    await this.q('DELETE FROM uzum_keys WHERE user_id = $1', [userId]);
+    await this.q('INSERT INTO uzum_keys (id, user_id, secret, invalid_at, created_at, updated_at) VALUES ($1, $2, $3, NULL, $4, $4)', [
+      randomUUID(),
+      userId,
+      secret,
+      now,
+    ]);
+    return (await this.getUzumKey(userId))!;
+  }
+
+  async deleteUzumKey(userId: string): Promise<void> {
+    await this.q('DELETE FROM uzum_keys WHERE user_id = $1', [userId]);
+  }
+
+  async setUzumKeyInvalid(id: string, invalidAt: string | null): Promise<void> {
+    await this.q('UPDATE uzum_keys SET invalid_at = $1, updated_at = $2 WHERE id = $3', [invalidAt, this.now(), id]);
   }
 
   // ---------- Tranzaksiya ----------

@@ -1,5 +1,6 @@
-// Mahsulotlar — asosiy sahifa: do'kon tanlash, qidiruv, holat bo'yicha toifalar, ustunlar bo'yicha saralash
-// va shu sahifaning o'zida "Omborga qo'shish" (har bir SKU yoniga son yoziladi, bitta tugma bilan saqlanadi).
+// Mahsulotlar — asosiy sahifa (boshqaruv paneli):
+// tepada umumiy ko'rsatkichlar, ostida qidiruv va holat bo'yicha filtr, keyin jadval — har bir kartochka va SKU qayerda nechta,
+// holati (yetarli / tugayapti / qolmagan). Shu sahifaning o'zida "Omborga qo'shish" va ombordagi sonni tahrirlash.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProductWithStock, Stock, VariantWithStock } from '../../../domain/index.ts';
@@ -10,10 +11,11 @@ import { matchesVariant } from '../components/ProductPicker.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Empty, ErrorBox, SearchInput, SkeletonList, Thumb } from '../components/ui.tsx';
-import { num, variantName } from '../format.ts';
+import { num, timeAgo, variantName } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { ACTION_LABEL, MAIN_TYPE } from '../movementUi.ts';
 import { useShop } from '../shop.tsx';
+import { useUzumSync } from '../uzumSync.ts';
 
 type Category = 'all' | 'low' | 'out' | 'transit';
 
@@ -27,17 +29,18 @@ const MATCH: Record<Exclude<Category, 'all'>, (v: VariantWithStock) => boolean> 
 const CATEGORIES: { id: Category; label: string; meta: string }[] = [
   { id: 'all', label: 'Barchasi', meta: '' },
   { id: 'low', label: 'Tugayapti', meta: 'tugayapti' },
-  { id: 'out', label: 'Qolmaganlar', meta: 'qolmagan' },
-  { id: 'transit', label: 'Yetkazishdagilar', meta: 'yetkazishda' },
+  { id: 'out', label: 'Qolmagan', meta: 'qolmagan' },
+  { id: 'transit', label: 'Yetkazishda', meta: 'yetkazishda' },
 ];
 
-type SortKey = 'own' | 'transit' | 'uzum' | 'total';
+type NumKey = 'own' | 'transit' | 'uzum' | 'total';
+type SortKey = 'name' | NumKey;
 interface Sort {
   key: SortKey;
   dir: 'desc' | 'asc';
 }
 
-const COLUMNS: { key: SortKey; label: string }[] = [
+const COLUMNS: { key: NumKey; label: string }[] = [
   { key: 'own', label: 'Omborda' },
   { key: 'transit', label: 'Yetkazishda' },
   { key: 'uzum', label: 'Uzumda' },
@@ -45,24 +48,59 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 ];
 
 /** Ustundagi son: "Uzumda" — sotuvdagisi (yetkazishdagisiz). */
-function valueOf(x: { stock: Stock; transit: number }, key: SortKey): number {
+function valueOf(x: { stock: Stock; transit: number }, key: NumKey): number {
   if (key === 'transit') return x.transit;
   if (key === 'uzum') return x.stock.uzum - x.transit;
   return x.stock[key];
 }
 
-function sorted<T extends { stock: Stock; transit: number }>(list: T[], sort: Sort | null): T[] {
+const collator = new Intl.Collator('uz', { sensitivity: 'base', numeric: true });
+
+function sorted<T extends { stock: Stock; transit: number }>(list: T[], sort: Sort | null, nameOf: (x: T) => string): T[] {
   if (!sort) return list;
   const sign = sort.dir === 'desc' ? -1 : 1;
-  return [...list].sort((a, b) => sign * (valueOf(a, sort.key) - valueOf(b, sort.key)));
+  const key = sort.key;
+  return [...list].sort((a, b) =>
+    key === 'name' ? sign * collator.compare(nameOf(a), nameOf(b)) : sign * (valueOf(a, key) - valueOf(b, key)),
+  );
 }
 
 function variantsIn(p: ProductWithStock, category: Category): VariantWithStock[] {
   return category === 'all' ? p.variants : p.variants.filter(MATCH[category]);
 }
 
+// ---------- Holat ----------
+
+type Tone = 'ok' | 'warn' | 'danger';
+interface Status {
+  tone: Tone;
+  label: string;
+}
+
+/** SKU yoki kartochkaning holati. Kartochkada — nechta SKU muammoli ekani. */
+function statusOf(variants: VariantWithStock[]): Status {
+  const out = variants.filter(MATCH.out).length;
+  const low = variants.filter(MATCH.low).length;
+  if (variants.length > 0 && out === variants.length) return { tone: 'danger', label: 'Qolmagan' };
+  if (variants.length <= 1) return low ? { tone: 'warn', label: 'Tugayapti' } : { tone: 'ok', label: 'Yetarli' };
+  if (out) return { tone: 'danger', label: `${out} ta qolmagan` };
+  if (low) return { tone: 'warn', label: `${low} ta tugayapti` };
+  return { tone: 'ok', label: 'Yetarli' };
+}
+
+function StatusBadge({ status, className = '' }: { status: Status; className?: string }) {
+  return (
+    <span className={`status status--${status.tone} ${className}`.trim()}>
+      <span className="status__dot" aria-hidden="true" />
+      {status.label}
+    </span>
+  );
+}
+
+// ---------- Sahifa ----------
+
 export function ProductsPage() {
-  const { shops, uzumLinked, allShops } = useShop();
+  const { shop, shops, uzumLinked, allShops } = useShop();
   const toast = useToast();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category>('all');
@@ -73,6 +111,11 @@ export function ProductsPage() {
   const [qty, setQty] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const state = useAsync(() => api.products({ all: allShops }), [allShops]);
+  const uzum = useAsync(() => (uzumLinked || allShops ? api.uzumStatus() : Promise.resolve(null)), [shop?.id, uzumLinked, allShops]);
+  const { syncing, sync } = useUzumSync(() => {
+    uzum.reload();
+    state.reload();
+  });
   const products = useMemo(() => state.data?.products ?? [], [state.data]);
   const shopName = useMemo(() => new Map(shops.map((s) => [s.id, s.name])), [shops]);
   // "Yetkazishda" ustuni Uzum do'konlarida (barcha do'konlar ko'rinishida — Uzum do'koni bo'lsa).
@@ -93,15 +136,21 @@ export function ProductsPage() {
   const visible = sorted(
     products.filter((p) => variantsIn(p, category).length > 0 && matchesVariant(p, null, query)),
     sort,
+    (p) => p.name,
   );
   const categoryMeta = CATEGORIES.find((c) => c.id === category)!.meta;
   const skusFor = (p: ProductWithStock) => {
     const matching = variantsIn(p, category);
-    return sorted(searching ? matching.filter((v) => matchesVariant(p, v, query) || matchesVariant(p, null, query)) : matching, sort);
+    return sorted(
+      searching ? matching.filter((v) => matchesVariant(p, v, query) || matchesVariant(p, null, query)) : matching,
+      sort,
+      (v) => variantName(v),
+    );
   };
 
+  const loaded = !(state.loading && !state.data) && !state.error;
   // Ustun sarlavhalari faqat ro'yxat ko'rinishida (qo'shish rejimida ustunlar yo'q).
-  const showHead = !adding && !(state.loading && !state.data) && !state.error && visible.length > 0;
+  const showHead = !adding && loaded && visible.length > 0;
 
   const filled = Object.entries(qty).filter(([, v]) => Number(v) > 0);
   const addedTotal = filled.reduce((n, [, v]) => n + Number(v), 0);
@@ -115,8 +164,11 @@ export function ProductsPage() {
     });
   }
 
+  /** Raqamlar: avval ko'pidan, nom: avval A dan. Uchinchi bosishda saralash o'chadi. */
   function cycleSort(key: SortKey) {
-    setSort((s) => (s?.key !== key ? { key, dir: 'desc' } : s.dir === 'desc' ? { key, dir: 'asc' } : null));
+    const first = key === 'name' ? 'asc' : 'desc';
+    const second = first === 'asc' ? 'desc' : 'asc';
+    setSort((s) => (s?.key !== key ? { key, dir: first } : s.dir === first ? { key, dir: second } : null));
   }
 
   function stopAdding() {
@@ -152,44 +204,94 @@ export function ProductsPage() {
     }
   }
 
+  const sortIcon = (key: SortKey): IconName => (sort?.key !== key ? 'sort' : sort.dir === 'desc' ? 'sort-desc' : 'sort-asc');
+  const uzumStatus = uzum.data;
+
   return (
     <div className={`page products-page${adding ? ' is-adding' : ''}`}>
       <PageHeader
         title="Mahsulotlar"
-        subtitle={<ScopePicker />}
+        subtitle={
+          <div className="page-meta">
+            <ScopePicker />
+            {uzumStatus?.configured && (
+              <span className={`sync-note${uzumStatus.lastError ? ' is-error' : ''}`}>
+                {syncing || uzumStatus.running ? (
+                  'Uzum: yangilanmoqda…'
+                ) : uzumStatus.lastError ? (
+                  <Link to="/profil">Uzum bilan bog'lanishda muammo</Link>
+                ) : uzumStatus.lastSyncAt ? (
+                  `Uzum: ${timeAgo(uzumStatus.lastSyncAt)} yangilandi`
+                ) : (
+                  'Uzum: hali yangilanmagan'
+                )}
+              </span>
+            )}
+          </div>
+        }
         actions={
           !adding && (
-            <button type="button" className="btn btn--primary btn--sm" onClick={() => setAdding(true)} disabled={products.length === 0}>
-              <Icon name="plus" size={20} />
-              {ACTION_LABEL[MAIN_TYPE]}
-            </button>
+            <>
+              {uzumStatus?.configured && (
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={sync}
+                  disabled={syncing || uzumStatus.running}
+                  aria-label="Uzum'dan yangilash"
+                >
+                  <Icon name="sync" size={16} className={syncing ? 'spin' : undefined} />
+                  <span className="btn__label">Yangilash</span>
+                </button>
+              )}
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => setAdding(true)} disabled={products.length === 0}>
+                <Icon name="plus" size={16} />
+                {ACTION_LABEL[MAIN_TYPE]}
+              </button>
+            </>
           )
         }
       />
 
-      {/* Qidiruv, toifalar va ustun sarlavhalari — ro'yxat surilganda tepada qoladi. */}
-      <div className="products-toolbar">
-        <SearchInput value={query} onChange={setQuery} placeholder="Nom, rang, o'lcham yoki artikul" />
+      {loaded && products.length > 0 && !adding && (
+        <Overview products={products} transit={showTransit} active={category} onPick={(c) => setCategory((cur) => (cur === c ? 'all' : c))} />
+      )}
 
-        <div className="chips" role="tablist" aria-label="Toifalar">
-          {CATEGORIES.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              role="tab"
-              aria-selected={category === c.id}
-              className={`chip-tab chip-tab--${c.id}${category === c.id ? ' is-active' : ''}`}
-              onClick={() => setCategory(c.id)}
-            >
-              {c.label}
-              <span className="chip-tab__count">{num(counts[c.id])}</span>
-            </button>
-          ))}
+      {/* Qidiruv, filtr va ustun sarlavhalari — ro'yxat surilganda tepada qoladi. */}
+      <div className="products-toolbar">
+        <div className="toolbar-row">
+          <SearchInput value={query} onChange={setQuery} placeholder="Nom, rang, o'lcham yoki artikul" />
+          <div className="segmented" role="tablist" aria-label="Holat bo'yicha">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={category === c.id}
+                className={`segmented__option segmented__option--${c.id}${category === c.id ? ' is-active' : ''}`}
+                onClick={() => setCategory(c.id)}
+              >
+                {c.id !== 'all' && <span className="segmented__dot" aria-hidden="true" />}
+                {c.label}
+                <span className="segmented__count">{num(counts[c.id])}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         {showHead && (
           <div className={`table-head${showTransit ? ' table-head--4' : ''}`} role="toolbar" aria-label="Saralash">
-            <span className="table-head__name">Mahsulot</span>
+            <button
+              type="button"
+              className={`sort-btn sort-btn--name${sort?.key === 'name' ? ' is-active' : ''}`}
+              onClick={() => cycleSort('name')}
+              aria-label="Nomi bo'yicha saralash"
+              aria-pressed={sort?.key === 'name'}
+            >
+              Mahsulot
+              <Icon name={sortIcon('name')} size={12} />
+            </button>
+            <span className="table-head__status">Holat</span>
             {columns.map((c) => {
               const active = sort?.key === c.key;
               return (
@@ -201,7 +303,7 @@ export function ProductsPage() {
                   aria-label={`${c.label} bo'yicha saralash`}
                   aria-pressed={active}
                 >
-                  <Icon name={active ? (sort!.dir === 'desc' ? 'sort-desc' : 'sort-asc') : 'sort'} size={13} />
+                  <Icon name={sortIcon(c.key)} size={12} />
                   {c.label}
                 </button>
               );
@@ -211,7 +313,7 @@ export function ProductsPage() {
       </div>
 
       {state.loading && !state.data ? (
-        <SkeletonList rows={5} />
+        <SkeletonList rows={6} />
       ) : state.error ? (
         <ErrorBox error={state.error} onRetry={state.reload} />
       ) : products.length === 0 ? (
@@ -222,7 +324,7 @@ export function ProductsPage() {
             title="Hali mahsulot yo'q"
             action={
               <Link to="/mahsulotlar/yangi" className="btn btn--primary">
-                <Icon name="plus" size={20} />
+                <Icon name="plus" size={18} />
                 Mahsulot qo'shish
               </Link>
             }
@@ -232,9 +334,16 @@ export function ProductsPage() {
         )
       ) : visible.length === 0 ? (
         searching ? (
-          <Empty title={`"${query}" topilmadi`}>Boshqacha yozib ko'ring.</Empty>
+          <Empty title={`"${query}" bo'yicha hech narsa topilmadi`}>Nomning bir qismini yoki artikulni yozib ko'ring.</Empty>
         ) : (
-          <Empty title="Bu yerda hozircha mahsulot yo'q" />
+          <Empty
+            title="Bu holatda mahsulot yo'q"
+            action={
+              <button type="button" className="btn btn--secondary btn--sm" onClick={() => setCategory('all')}>
+                Barchasini ko'rsatish
+              </button>
+            }
+          />
         )
       ) : adding ? (
         <ul className="cards" role="list">
@@ -243,7 +352,7 @@ export function ProductsPage() {
           ))}
         </ul>
       ) : (
-        <ul className="cards" role="list">
+        <ul className="cards cards--table" role="list">
           {visible.map((p) => {
             const matching = variantsIn(p, category);
             const filtered = category !== 'all' || searching;
@@ -264,22 +373,30 @@ export function ProductsPage() {
         </ul>
       )}
 
+      {loaded && visible.length > 0 && !adding && (
+        <p className="list-foot">
+          {visible.length === products.length ? `${num(products.length)} ta kartochka` : `${num(visible.length)} / ${num(products.length)} ta kartochka`}
+          {' · '}
+          {num(visible.reduce((n, p) => n + p.variants.length, 0))} ta SKU
+        </p>
+      )}
+
       {adding && (
         <div className="add-bar" role="region" aria-label="Omborga qo'shish">
           <span className="add-bar__text">
             {filled.length ? (
               <>
-                {filled.length} ta SKU · <b>+{num(addedTotal)}</b>
+                {filled.length} ta SKU · <b>+{num(addedTotal)}</b> dona
               </>
             ) : (
-              'Kelgan sonlarni yozing'
+              'Kelgan sonlarni SKU yoniga yozing'
             )}
           </span>
           <button type="button" className="btn btn--ghost btn--sm" onClick={stopAdding} disabled={saving}>
             Bekor
           </button>
           <button type="button" className="btn btn--primary btn--sm" onClick={saveAdded} disabled={!filled.length || saving}>
-            <Icon name="check" size={18} />
+            <Icon name="check" size={16} />
             {saving ? 'Saqlanmoqda…' : 'Saqlash'}
           </button>
         </div>
@@ -288,28 +405,104 @@ export function ProductsPage() {
   );
 }
 
+// ---------- Umumiy ko'rsatkichlar ----------
+
+/** Tanlangan do'kon(lar) bo'yicha jami: nechta dona qayerda va nechta SKU e'tibor talab qiladi. */
+function Overview({
+  products,
+  transit,
+  active,
+  onPick,
+}: {
+  products: ProductWithStock[];
+  transit: boolean;
+  active: Category;
+  onPick: (c: Category) => void;
+}) {
+  const t = useMemo(() => {
+    let own = 0;
+    let moving = 0;
+    let onSale = 0;
+    let skus = 0;
+    let low = 0;
+    let out = 0;
+    for (const p of products) {
+      for (const v of p.variants) {
+        skus += 1;
+        own += v.stock.own;
+        moving += v.transit;
+        onSale += v.stock.uzum - v.transit;
+        if (MATCH.low(v)) low += 1;
+        if (MATCH.out(v)) out += 1;
+      }
+    }
+    return { own, moving, onSale, skus, low, out };
+  }, [products]);
+
+  return (
+    <section className={`kpis${transit ? ' kpis--4' : ''}`} aria-label="Umumiy ko'rsatkichlar">
+      <div className="kpi">
+        <span className="kpi__label">Omborimda</span>
+        <span className="kpi__value">{num(t.own)}</span>
+        <span className="kpi__hint">dona · {num(t.skus)} ta SKU</span>
+      </div>
+      {transit && (
+        <div className="kpi">
+          <span className="kpi__label">Yetkazishda</span>
+          <span className="kpi__value">{num(t.moving)}</span>
+          <span className="kpi__hint">dona · yo'lda</span>
+        </div>
+      )}
+      <div className="kpi">
+        <span className="kpi__label">Uzumda sotuvda</span>
+        <span className="kpi__value">{num(t.onSale)}</span>
+        <span className="kpi__hint">dona · Uzum omborida</span>
+      </div>
+      <div className="kpi">
+        <span className="kpi__label">E'tibor talab</span>
+        <span className="kpi__value">
+          {num(t.low + t.out)}
+          <span className="kpi__unit">SKU</span>
+        </span>
+        <span className="kpi__links">
+          <button
+            type="button"
+            className={`kpi__link kpi__link--warn${active === 'low' ? ' is-active' : ''}`}
+            onClick={() => onPick('low')}
+            disabled={!t.low}
+          >
+            {num(t.low)} tugayapti
+          </button>
+          <button
+            type="button"
+            className={`kpi__link kpi__link--danger${active === 'out' ? ' is-active' : ''}`}
+            onClick={() => onPick('out')}
+            disabled={!t.out}
+          >
+            {num(t.out)} qolmagan
+          </button>
+        </span>
+      </div>
+    </section>
+  );
+}
+
+// ---------- Jadval qatorlari ----------
+
 /** `transit` — "Yetkazishda" ustuni; "Uzumda" esa sotuvdagisi. `ownSlot` — "Omborda" o'rnida tahrirlash maydoni. */
-function Numbers({ stock, transit, low, ownSlot }: { stock: Stock; transit: number | null; low?: boolean; ownSlot?: ReactNode }) {
+function Numbers({ stock, transit, ownSlot }: { stock: Stock; transit: number | null; ownSlot?: ReactNode }) {
+  const cell = (key: NumKey, label: string, value: number, slot?: ReactNode) => (
+    <span className={`num-cell num-cell--${key}${value === 0 && !slot ? ' is-zero' : ''}`}>
+      <small>{label}</small>
+      {slot ?? num(value)}
+    </span>
+  );
   return (
     <span className={`product-row__nums${transit !== null ? ' product-row__nums--4' : ''}`}>
-      <span className="num-cell num-cell--own">
-        <small>Omborda</small>
-        {ownSlot ?? num(stock.own)}
-      </span>
-      {transit !== null && (
-        <span className={`num-cell num-cell--transit${transit > 0 ? ' is-active' : ''}`}>
-          <small>Yetkazishda</small>
-          {num(transit)}
-        </span>
-      )}
-      <span className="num-cell num-cell--uzum">
-        <small>Uzumda</small>
-        {num(stock.uzum - (transit ?? 0))}
-      </span>
-      <span className={`num-cell num-cell--total${low ? ' is-low' : ''}`}>
-        <small>Jami</small>
-        {num(stock.total)}
-      </span>
+      {cell('own', 'Omborda', stock.own, ownSlot)}
+      {transit !== null && cell('transit', 'Yetkazishda', transit)}
+      {cell('uzum', 'Uzumda', stock.uzum - (transit ?? 0))}
+      {cell('total', 'Jami', stock.total)}
     </span>
   );
 }
@@ -339,10 +532,11 @@ function ProductCard({
   const [saving, setSaving] = useState(false);
   const single = p.variants.length <= 1;
   const shown = open || (edit !== null && !single);
-  const lowCount = p.variants.filter(MATCH.low).length;
+  const status = statusOf(p.variants);
+  const only = p.variants[0];
   const defaultMeta = single
-    ? (p.variants[0]?.attributes.length ? variantName(p.variants[0]) : '') || null
-    : `${p.variants.length} ta SKU${lowCount ? ` · ${lowCount} tasi tugayapti` : ''}`;
+    ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') || null
+    : `${p.variants.length} ta SKU`;
   const metaText = [shopName, categoryMeta ?? defaultMeta].filter(Boolean).join(' · ');
 
   function startEdit(list: VariantWithStock[]) {
@@ -413,28 +607,34 @@ function ProductCard({
     );
   }
 
-  const editItem = (list: VariantWithStock[]) => [{ label: 'Sonini tahrirlash', icon: 'edit' as const, run: () => startEdit(list) }];
+  const editItem = (list: VariantWithStock[]) => [{ label: 'Ombordagi sonni tahrirlash', icon: 'edit' as const, run: () => startEdit(list) }];
 
   const head = (
     <>
       <span className="row__lead">
         <span className={`card-item__chevron${shown ? ' is-open' : ''}`} aria-hidden="true">
-          {!single && <Icon name="expand" size={18} />}
+          {!single && <Icon name="expand" size={16} />}
         </span>
         <Thumb src={p.image} />
         <span className="row__main">
-          <span className="row__title">
+          <span className="row__title" title={p.name}>
             <span className="clamp-2">{p.name}</span>
           </span>
-          {metaText && <span className="row__meta">{metaText}</span>}
+          <span className="row__meta">
+            {metaText && <span className="row__meta-text">{metaText}</span>}
+            <StatusBadge status={status} className="status--inline" />
+          </span>
         </span>
       </span>
-      <Numbers stock={p.stock} transit={transit ? p.transit : null} low={p.low} ownSlot={single && p.variants[0] ? field(p.variants[0]) : undefined} />
+      <span className="status-cell">
+        <StatusBadge status={status} />
+      </span>
+      <Numbers stock={p.stock} transit={transit ? p.transit : null} ownSlot={single && only ? field(only) : undefined} />
     </>
   );
 
   return (
-    <li className={`card-item${edit ? ' is-editing' : ''}`}>
+    <li className={`card-item${edit ? ' is-editing' : ''}${shown && !single ? ' is-open' : ''}`}>
       <div className="card-item__head">
         {/* Kartochka bosilsa — faqat SKU'lari ochiladi/yopiladi. Bitta SKU'li kartochka bosilmaydi. */}
         {single ? (
@@ -448,35 +648,44 @@ function ProductCard({
       </div>
       {shown && !single && (
         <ul className="variant-rows" role="list">
-          {variants.map((v) => (
-            <li key={v.id} className="variant-rows__item">
-              <div className="row product-row variant-row">
-                <span className="row__lead">
-                  <Thumb src={v.image} />
-                  <span className="row__main">
-                    <span className="row__title">
-                      <span className="clamp-2">{variantName(v)}</span>
+          {variants.map((v) => {
+            const vs = statusOf([v]);
+            return (
+              <li key={v.id} className="variant-rows__item">
+                <div className="row product-row variant-row">
+                  <span className="row__lead">
+                    <Thumb src={v.image} />
+                    <span className="row__main">
+                      <span className="row__title" title={variantName(v)}>
+                        <span className="clamp-2">{variantName(v)}</span>
+                      </span>
+                      <span className="row__meta">
+                        {v.code && <span className="row__code">{v.code}</span>}
+                        <StatusBadge status={vs} className="status--inline" />
+                      </span>
                     </span>
-                    {v.code && <span className="row__meta">{v.code}</span>}
                   </span>
-                </span>
-                <Numbers stock={v.stock} transit={transit ? v.transit : null} low={v.low} ownSlot={field(v)} />
-              </div>
-              <RowMenu label={variantName(v)} items={editItem([v])} />
-            </li>
-          ))}
+                  <span className="status-cell">
+                    <StatusBadge status={vs} />
+                  </span>
+                  <Numbers stock={v.stock} transit={transit ? v.transit : null} ownSlot={field(v)} />
+                </div>
+                <RowMenu label={variantName(v)} items={editItem([v])} />
+              </li>
+            );
+          })}
         </ul>
       )}
       {edit && (
         <div className="card-edit-bar">
           <span className="card-edit-bar__text">
-            {changed.length ? `${changed.length} ta SKU o'zgaradi` : 'Ombordagi sonni yozing'}
+            {changed.length ? `${changed.length} ta SKU o'zgaradi` : 'Ombordagi haqiqiy sonni yozing'}
           </span>
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEdit(null)} disabled={saving}>
             Bekor
           </button>
           <button type="button" className="btn btn--primary btn--sm" onClick={save} disabled={saving}>
-            <Icon name="check" size={18} />
+            <Icon name="check" size={16} />
             {saving ? 'Saqlanmoqda…' : 'Saqlash'}
           </button>
         </div>
@@ -518,7 +727,7 @@ function RowMenu({ label, items }: { label: string; items: { label: string; icon
           setPos(pos ? null : { top: r.bottom + 4, right: window.innerWidth - r.right });
         }}
       >
-        <Icon name="more" size={20} />
+        <Icon name="more" size={18} />
       </button>
       {pos && (
         <>
@@ -536,7 +745,7 @@ function RowMenu({ label, items }: { label: string; items: { label: string; icon
                   it.run();
                 }}
               >
-                <Icon name={it.icon} size={18} />
+                <Icon name={it.icon} size={16} />
                 {it.label}
               </button>
             ))}
@@ -575,7 +784,7 @@ function AddCard({
       <div className="add-card__head">
         <Thumb src={p.image} />
         <span className="row__main">
-          <span className="row__title">
+          <span className="row__title" title={p.name}>
             <span className="clamp-2">{p.name}</span>
           </span>
           {shopName && <span className="row__meta">{shopName}</span>}
@@ -591,7 +800,10 @@ function AddCard({
                 {!single && <Thumb src={v.image} />}
                 <span className="add-row__text">
                   <span className="add-row__name">{label}</span>
-                  <span className="add-row__now">Omborda {num(v.stock.own)}</span>
+                  <span className="add-row__now">
+                    Hozir omborda: {num(v.stock.own)}
+                    {v.code ? ` · ${v.code}` : ''}
+                  </span>
                 </span>
                 <input
                   className="add-row__input"

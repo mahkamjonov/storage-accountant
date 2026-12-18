@@ -10,29 +10,41 @@ Manba: brend fayllari «10 · Slotbox chipta, binafsha va sariq» (logotip, rang
 - Ilova sahifalari: Workbench — chapda menyu (kompyuter) / pastki tablar (telefon), o'ngda ish maydoni.
 - Kirish sahifasi: ikki ustun — chapda binafsha brend bloki, o'ngda kirish kartasi (telefonda ustma-ust).
 
-## Ranglar
-| Token | Qiymat | Qayerda |
-|---|---|---|
-| `--color-primary` | #6C1DF5 binafsha | asosiy tugmalar, tanlangan toifa, faol tab, fokus |
-| `--color-accent` | #FFE600 sariq | logotip, tanlangan toifa soni, faol menyu belgisi, tun panelidagi asosiy amal, avatar |
-| `--color-night` | #1F0B52 tun | kompyuterdagi menyu, toast, "Omborga qo'shish" pastki paneli |
-| `--color-paper` | #F7F3FF | sahifa foni |
-| `--color-sunken` / `--color-primary-soft` | #EFE7FF | tanlangan qator, ichki fon |
-| `--color-rule` | #DDD2F5 | chiziqlar, chegaralar |
-| `--color-ink-2` | #4B3F7A | ikkinchi darajali matn |
+## Ohang
+Sotuvchi o'zini katta kompaniya boshqaruv panelida his qilishi kerak: sokin neytral fon, to'q siyoh, rang — faqat ma'no uchun.
+Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha — faol holat va fokusda.
 
-Sariq — kam ishlatiladigan "signal" rang: matn rangi sifatida oq fonda ishlatilmaydi (o'qilmaydi), faqat fon yoki belgi sifatida, ustida tun rangidagi matn bilan.
-Holat ranglari: `--color-warn` (tugayapti, yo'lda), `--color-danger` (qolmagan, xato), `--color-ok` (ulangan).
-Qorong'i ko'rinish — o'sha tokenlarning tungi qiymatlari (`tokens.css`).
+## Ranglar
+| Token | Qayerda |
+|---|---|
+| `--color-paper` / `--color-surface` | sahifa foni (deyarli oq kulrang) / jadval va kartalar (oq) |
+| `--color-sunken` / `--color-hover` | jadval sarlavhasi, faol menyu, segment foni / qator ustiga kelganda |
+| `--color-rule` | barcha chiziqlar |
+| `--color-ink` … `--color-ink-4` | matn darajalari; `ink-4` — nol qiymatlar (nollar ko'zga tashlanmaydi) |
+| `--color-primary` | asosiy tugma — brend "tun" rangi (to'q siyoh) |
+| `--color-accent` (#6C1DF5) | faol menyu ikonkasi, fokus halqasi, tahrirlanayotgan maydon |
+| `--color-brand-yellow` | faqat logotip |
+| `--color-brand-night` | kirish sahifasidagi brend bloki |
+| `--color-inverse` | toast va pastki "Saqlash" paneli |
+| `--color-ok / warn / danger / info` | holat: yetarli / tugayapti / qolmagan / yetkazishda — yumshoq fonli "badge" |
+
+"Yetarli" holati rangsiz (faqat yashil nuqta) — ko'z faqat muammoga tushadi.
 
 ## Shriftlar
-- Sarlavhalar, logotip yozuvi: **Outfit** (600–700), tik (kursiv yo'q).
-- Matn, mahsulot nomlari, raqamlar: **Inter**, raqamlar bir xil kenglikda (`tabular-nums`).
-- Mahsulot nomlari kirillda ham bo'ladi — shuning uchun ular Inter'da (Outfit'da kirill yo'q).
+- Hammasi **Inter**: sarlavhalar 600–650, matn 400–500, raqamlar `tabular-nums`.
+- **Outfit** — faqat "Slotbox" yozuvida (logotip bilan).
+- Sarlavhalar tik, kursiv yo'q.
+
+## Mahsulotlar sahifasi
+1. Sarlavha: nom, do'kon tanlash, "Uzum: N daqiqa oldin yangilandi"; o'ngda "Yangilash" va "Omborga qo'shish".
+2. Ko'rsatkichlar: Omborimda · Yetkazishda · Uzumda sotuvda · E'tibor talab (tugayapti / qolmagan — bosilsa filtr).
+3. Qidiruv + holat filtri (segmentli boshqaruv) — surilganda tepada qoladi.
+4. Jadval: Mahsulot · Holat · Omborda · Yetkazishda · Uzumda · Jami; sarlavha qatori jadvalga yopishgan, ustun nomi bosilsa saralanadi.
+5. Pastda: "N ta kartochka · M ta SKU".
 
 ## Oraliq va shakl
 - 4 pt shkala: `--space-2xs` (4) … `--space-2xl` (48). Faqat tokenlar.
-- Burchaklar: 10 / 14 / 20 / 28 px; tugmalar 14, kartalar 20, oynalar 28, "pill" — toifalar va do'kon tugmasi.
+- Burchaklar kichik: 4–14 px; tugmalar 8, jadval va kartalar 10, oynalar 14.
 - Bosiladigan joy kamida 44–48 px.
 
 ## Harakat
@@ -43,5 +55,5 @@ Qorong'i ko'rinish — o'sha tokenlarning tungi qiymatlari (`tokens.css`).
 - Telefon (< 600): raqamlar nom ostida, yorliqlari bilan; qidiruv va toifalar tepada yopishib turadi.
 - 600+: raqamlar nom bilan bir chiziqdan boshlanadi.
 - Jadval (raqamlar nom yonida): 880–959 px va 1180 px dan keng ekranlarda — nomga yetarli joy bo'lganda.
-- 960+: chap menyu (tun rangida), pastida hisob → Profil.
+- 960+: chap menyu (oq, ingichka chegara bilan), pastida hisob → Profil.
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.

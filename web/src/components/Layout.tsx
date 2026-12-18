@@ -32,7 +32,7 @@ export function Layout() {
     <div className={`shell${focus ? ' shell--focus' : ''}`}>
       <aside className="sidebar" aria-label="Asosiy menyu">
         <Link to="/" className="brand" aria-label="Slotbox — bosh sahifa">
-          <Logo size={40} />
+          <Logo size={32} />
           <span className="brand__name">Slotbox</span>
         </Link>
         <nav className="sidebar__nav">

@@ -11,6 +11,7 @@ import { ConfirmDialog, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { timeAgo } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useSession } from '../session.tsx';
+import { useUzumSync } from '../uzumSync.ts';
 import { useShop } from '../shop.tsx';
 import { applyTheme, readTheme, type Theme } from '../theme.ts';
 
@@ -103,7 +104,7 @@ function UzumConnection() {
   const { shops, shop } = useShop();
   // Holat joriy do'kon bo'yicha (bog'langanmi) — do'kon almashsa qayta yuklanadi.
   const status = useAsync(() => api.uzumStatus(), [shop?.id]);
-  const [syncing, setSyncing] = useState(false);
+  const { syncing, sync } = useUzumSync(status.reload);
   const [replacing, setReplacing] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const s = status.data;
@@ -112,28 +113,6 @@ function UzumConnection() {
   if (status.error) return <ErrorBox error={status.error} onRetry={status.reload} />;
   if (!s) return null;
   if (!s.available) return <p className="profile-row__hint">{UZUM_KEY_TEXT.unavailable}</p>;
-
-  async function sync() {
-    setSyncing(true);
-    try {
-      // Serverda bitta so'rov vaqt bilan cheklangan bo'lishi mumkin (Netlify) — tugaguncha davom ettiramiz.
-      let imported = 0;
-      let applied = 0;
-      for (let i = 0; i < 20; i++) {
-        const { report } = await api.uzumSync();
-        imported += report.imported;
-        applied += report.changes.applied;
-        if (report.done) break;
-      }
-      const parts = [imported && `${imported} ta yangi SKU`, applied && `${applied} ta yangi yozuv`].filter(Boolean);
-      toast.show({ tone: 'ok', message: parts.length ? `Yangilandi: ${parts.join(', ')}` : 'Yangilandi' });
-    } catch (err) {
-      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setSyncing(false);
-      status.reload();
-    }
-  }
 
   if (!s.configured || s.invalid || replacing) {
     return (

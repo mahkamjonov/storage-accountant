@@ -1,22 +1,23 @@
-// Profil: hisob, do'kon tanlash, Uzum bilan bog'lanish (yangilash, hisob boshlangan sana) va chiqish. Faqat sozlamalar.
-import { useState } from 'react';
+// Profil: hisob, do'kon tanlash, o'z Uzum kalitini ulash (yangilash, hisob boshlangan sana) va chiqish. Faqat sozlamalar.
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { formatDateLabel } from '../../../domain/index.ts';
+import { AUTH_TEXT, formatDateLabel, UZUM_KEY_TEXT, USER_TEXT } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
 import { PageHeader } from '../components/Layout.tsx';
 import { ShopSwitcher } from '../components/ShopSwitcher.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { ErrorBox, SkeletonList } from '../components/ui.tsx';
+import { ConfirmDialog, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { timeAgo } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useSession } from '../session.tsx';
+import { useShop } from '../shop.tsx';
 import { applyTheme, readTheme, type Theme } from '../theme.ts';
 
 export function ProfilePage() {
   const { user, logout } = useSession();
   const navigate = useNavigate();
-  const name = user?.displayName || 'Sotuvchi';
+  const name = user?.displayName || USER_TEXT.fallbackName;
 
   return (
     <div className="page profile">
@@ -33,7 +34,7 @@ export function ProfilePage() {
 
       <section className="profile-group" aria-labelledby="uzum-title">
         <h2 id="uzum-title" className="profile-group__title">
-          Uzum Market
+          {UZUM_KEY_TEXT.sectionTitle}
         </h2>
         <UzumConnection />
       </section>
@@ -54,7 +55,7 @@ export function ProfilePage() {
         }}
       >
         <Icon name="logout" size={20} />
-        Chiqish
+        {USER_TEXT.logout}
       </button>
     </div>
   );
@@ -93,20 +94,18 @@ function ThemePicker() {
 
 function UzumConnection() {
   const toast = useToast();
-  const status = useAsync(() => api.uzumStatus(), []);
+  const { shops, shop } = useShop();
+  // Holat joriy do'kon bo'yicha (bog'langanmi) — do'kon almashsa qayta yuklanadi.
+  const status = useAsync(() => api.uzumStatus(), [shop?.id]);
   const [syncing, setSyncing] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const s = status.data;
 
   if (status.loading && !s) return <SkeletonList rows={2} />;
   if (status.error) return <ErrorBox error={status.error} onRetry={status.reload} />;
-  if (!s?.configured) return <NotConfigured />;
-  if (!s.shopLinked) {
-    return (
-      <div className="profile-card">
-        <p className="profile-row__hint">Bu do'kon Uzumga bog'lanmagan. Yuqorida Uzum do'konini tanlang.</p>
-      </div>
-    );
-  }
+  if (!s) return null;
+  if (!s.available) return <p className="profile-row__hint">{UZUM_KEY_TEXT.unavailable}</p>;
 
   async function sync() {
     setSyncing(true);
@@ -130,24 +129,158 @@ function UzumConnection() {
     }
   }
 
+  if (!s.configured || s.invalid || replacing) {
+    return (
+      <ConnectForm
+        invalid={s.invalid && !replacing}
+        onCancel={replacing ? () => setReplacing(false) : undefined}
+        onConnected={(count) => {
+          setReplacing(false);
+          toast.show({ tone: 'ok', message: UZUM_KEY_TEXT.connected(count) });
+          status.reload();
+          // Kalit ulangach mahsulotlar va hujjatlar darhol yuklanadi.
+          void sync();
+        }}
+      />
+    );
+  }
+
   const busy = syncing || s.running;
+  const linkedNames = shops.filter((x) => x.uzumShopId != null && s.shopIds.includes(x.uzumShopId)).map((x) => x.name);
+  return (
+    <>
+      <div className="profile-card">
+        <div className="profile-row">
+          <span className={`profile-row__icon ${s.lastError ? 'is-error' : 'is-ok'}`} aria-hidden="true">
+            <Icon name={s.lastError ? 'written_off' : 'check'} size={18} />
+          </span>
+          <span className="profile-row__text">
+            <span className="profile-row__title">{s.lastError ? "Bog'lanishda muammo" : "Bog'langan"}</span>
+            <span className="profile-row__hint">
+              {busy ? 'Yangilanmoqda…' : s.lastSyncAt ? `Yangilandi ${timeAgo(s.lastSyncAt)}` : 'Hali yangilanmagan'}
+            </span>
+            {linkedNames.length > 0 && <span className="profile-row__hint">{UZUM_KEY_TEXT.linkedShops(linkedNames.join(', '))}</span>}
+          </span>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={sync} disabled={busy}>
+            <Icon name="sync" size={18} className={busy ? 'spin' : undefined} />
+            Yangilash
+          </button>
+        </div>
+        {s.lastError && <p className="profile-card__error">{s.lastError}</p>}
+        {!s.shopLinked && <p className="profile-row__hint">{UZUM_KEY_TEXT.shopNotLinked}</p>}
+        <SyncFrom value={s.syncFrom} onSaved={status.reload} />
+        <div className="profile-row uzum-key-actions">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setReplacing(true)}>
+            <Icon name="edit" size={18} />
+            {UZUM_KEY_TEXT.replaceKey}
+          </button>
+          <button type="button" className="btn btn--ghost btn--sm uzum-key-actions__danger" onClick={() => setConfirmDisconnect(true)}>
+            <Icon name="close" size={18} />
+            {UZUM_KEY_TEXT.disconnect}
+          </button>
+        </div>
+      </div>
+      <ConfirmDialog
+        open={confirmDisconnect}
+        title={`${UZUM_KEY_TEXT.disconnect}?`}
+        confirmLabel={UZUM_KEY_TEXT.disconnect}
+        danger
+        onClose={() => setConfirmDisconnect(false)}
+        onConfirm={async () => {
+          await api.uzumDisconnect();
+          setConfirmDisconnect(false);
+          toast.show({ tone: 'ok', message: UZUM_KEY_TEXT.disconnected });
+          status.reload();
+        }}
+      >
+        <p>{UZUM_KEY_TEXT.disconnectConfirm}</p>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+/** O'z Uzum API kalitini kiritish. Kalit serverda tekshiriladi va shifrlab saqlanadi; brauzerga qaytarilmaydi. */
+function ConnectForm({
+  invalid,
+  onCancel,
+  onConnected,
+}: {
+  invalid: boolean;
+  onCancel?: () => void;
+  onConnected: (shops: number) => void;
+}) {
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const value = key.trim();
+    if (!value) {
+      setError(UZUM_KEY_TEXT.keyRequired);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.uzumConnect(value);
+      setKey('');
+      onConnected(r.shops.length);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="profile-card">
-      <div className="profile-row">
-        <span className={`profile-row__icon ${s.lastError ? 'is-error' : 'is-ok'}`} aria-hidden="true">
-          <Icon name={s.lastError ? 'written_off' : 'check'} size={18} />
-        </span>
-        <span className="profile-row__text">
-          <span className="profile-row__title">{s.lastError ? "Bog'lanishda muammo" : "Bog'langan"}</span>
-          <span className="profile-row__hint">{busy ? 'Yangilanmoqda…' : s.lastSyncAt ? `Yangilandi ${timeAgo(s.lastSyncAt)}` : 'Hali yangilanmagan'}</span>
-        </span>
-        <button type="button" className="btn btn--secondary btn--sm" onClick={sync} disabled={busy}>
-          <Icon name="sync" size={18} className={busy ? 'spin' : undefined} />
-          Yangilash
-        </button>
-      </div>
-      {s.lastError && <p className="profile-card__error">{s.lastError}</p>}
-      <SyncFrom value={s.syncFrom} onSaved={status.reload} />
+      <form className="setup uzum-connect" onSubmit={submit} noValidate>
+        <p className="profile-row__title">{UZUM_KEY_TEXT.connectTitle}</p>
+        {invalid ? (
+          <p className="notice notice--error" role="alert">
+            {UZUM_KEY_TEXT.invalid}
+          </p>
+        ) : (
+          <p className="profile-row__hint">{UZUM_KEY_TEXT.connectHint}</p>
+        )}
+        <ol className="steps">
+          {UZUM_KEY_TEXT.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <div className="field">
+          <label htmlFor="uzum-key" className="field-label">
+            {UZUM_KEY_TEXT.keyLabel}
+          </label>
+          <input
+            id="uzum-key"
+            className="input"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+          />
+          <span className="field-hint">{UZUM_KEY_TEXT.keySafe}</span>
+        </div>
+        {error && (
+          <p className="notice notice--error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="row-actions">
+          <button type="submit" className="btn btn--primary" disabled={busy}>
+            {busy ? UZUM_KEY_TEXT.connecting : UZUM_KEY_TEXT.connectButton}
+          </button>
+          {onCancel && (
+            <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={busy}>
+              {AUTH_TEXT.cancel}
+            </button>
+          )}
+        </div>
+      </form>
     </div>
   );
 }
@@ -172,8 +305,8 @@ function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => voi
       {editing && (
         <div className="profile-row__editor">
           <p className="profile-row__hint">
-            Shu sanadan oldingi Uzum hujjatlari hisobga olinmaydi. Oldinga surish yozilganlarni o'chirmaydi; orqaga surish eski hujjatlarni ham
-            yozadi.
+            Shu sanadan oldingi Uzum hujjatlari hisobga olinmaydi. Oldinga surish yozilganlarni o'chirmaydi; orqaga surish eski hujjatlarni
+            ham yozadi.
           </p>
           <div className="row-actions">
             <input type="date" className="input input--short" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -196,25 +329,6 @@ function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => voi
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function NotConfigured() {
-  return (
-    <div className="profile-card setup">
-      <p className="profile-row__title">Uzum hali ulanmagan</p>
-      <p className="profile-row__hint">Ulangandan keyin nakladnoylar, sotuv va qaytarishlar o'zi yoziladi.</p>
-      <ol className="steps">
-        <li>
-          Uzum sotuvchi kabinetida <b>Sozlamalar → API kalitlari</b> bo'limidan kalit yarating.
-        </li>
-        <li>
-          Netlify'da: <b>Site configuration → Environment variables</b> → <code>UZUM_API_KEY</code> qo'shing.
-        </li>
-        <li>Saytni qayta joylang (Deploys → Trigger deploy).</li>
-      </ol>
-      <p className="profile-row__hint">Kalitni hech kimga yubormang.</p>
     </div>
   );
 }

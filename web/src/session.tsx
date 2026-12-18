@@ -5,7 +5,8 @@ import { api, setUnauthorizedHandler, type User } from './api.ts';
 interface SessionValue {
   user: User | null;
   checking: boolean;
-  login: (login: string, password: string) => Promise<void>;
+  /** Kirish tugadi (server sessiya cookie'sini allaqachon bergan). */
+  signedIn: (user: User) => void;
   logout: () => Promise<void>;
 }
 
@@ -24,17 +25,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .finally(() => setChecking(false));
   }, []);
 
-  const login = useCallback(async (login: string, password: string) => {
-    const r = await api.login(login, password);
-    setUser(r.user);
-  }, []);
+  const signedIn = useCallback((u: User) => setUser(u), []);
 
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, checking, login, logout }), [user, checking, login, logout]);
+  const value = useMemo(() => ({ user, checking, signedIn, logout }), [user, checking, signedIn, logout]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

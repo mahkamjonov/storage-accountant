@@ -138,4 +138,5 @@ export const UZUM_KEY_TEXT = {
   disconnected: 'Uzum uzildi',
   shopNotLinked: "Bu do'kon Uzumga bog'lanmagan. Yuqorida Uzum do'konini tanlang.",
   linkedShops: (names: string) => `Do'konlar: ${names}`,
+  unavailable: "Uzum'ni ulash hozircha ishlamayapti. Birozdan keyin qayta urinib ko'ring.",
 };

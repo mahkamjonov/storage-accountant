@@ -5,6 +5,7 @@ import type {
   Movement,
   MovementType,
   ProductWithStock,
+  Shop,
   ShopWithStats,
   Stock,
   UzumEvent,
@@ -15,9 +16,29 @@ import type {
 
 export interface User {
   id: string;
-  login: string;
+  telegramId: number;
   displayName: string;
+  username: string | null;
+  language: 'uz' | 'ru';
 }
+
+/** Kirish sahifasi uchun: qaysi usullar yoqilgan. */
+export interface AuthOptions {
+  telegram: boolean;
+  /** Faqat lokal ishlab chiqishda: botsiz kirish. */
+  devLogin: boolean;
+}
+
+export interface TelegramStart {
+  code: string;
+  botUrl: string;
+  expiresAt: string;
+}
+
+export type TelegramStatus =
+  | { status: 'pending'; botUrl: string; expiresAt: string }
+  | { status: 'ok'; user: User }
+  | { status: 'expired' };
 
 export class ApiError extends Error {
   constructor(
@@ -57,7 +78,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
   if (!res.ok) {
-    if (res.status === 401 && path !== '/auth/login') onUnauthorized();
+    if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized();
     throw new ApiError(
       res.status,
       data?.error?.code ?? 'UNKNOWN',
@@ -144,7 +165,10 @@ const id = (s: string) => encodeURIComponent(s);
 
 export const api = {
   me: () => request<{ user: User }>('GET', '/auth/me'),
-  login: (login: string, password: string) => request<{ user: User }>('POST', '/auth/login', { login, password }),
+  authOptions: () => request<AuthOptions>('GET', '/auth/options'),
+  telegramStart: () => request<TelegramStart>('POST', '/auth/telegram/start'),
+  telegramStatus: () => request<TelegramStatus>('GET', '/auth/telegram/status'),
+  devLogin: () => request<{ user: User }>('POST', '/auth/dev-login'),
   logout: () => request<{ ok: true }>('POST', '/auth/logout'),
 
   shops: () => request<{ shops: ShopWithStats[]; current: string }>('GET', '/shops'),
@@ -180,6 +204,9 @@ export const api = {
   uzumStatus: () => request<UzumShopStatus>('GET', '/uzum/status'),
   uzumSync: () => request<{ report: SyncReport; status: UzumShopStatus }>('POST', '/uzum/sync'),
   uzumSetSyncFrom: (date: string) => request<UzumShopStatus>('PUT', '/uzum/sync-from', { date }),
+  /** O'z Uzum API kalitini ulash yoki almashtirish. Kalit serverda shifrlanadi va qaytarilmaydi. */
+  uzumConnect: (apiKey: string) => request<{ shops: Shop[]; status: UzumShopStatus }>('PUT', '/uzum/key', { apiKey }),
+  uzumDisconnect: () => request<{ ok: true }>('DELETE', '/uzum/key'),
   uzumEvents: (statuses?: UzumEventStatus[], limit?: number) =>
     request<{ events: UzumEvent[] }>(
       'GET',

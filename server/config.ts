@@ -57,6 +57,12 @@ function localSecret(envName: string, fileName: string): string {
   return secret;
 }
 
+// Postgres (masalan, Netlify bilan umumiy Neon bazasi) lokal kompyuterdan ishlatilsa, Uzum kalitlari Netlify'dagi bilan bir xil
+// kalit bilan shifrlanishi kerak — aks holda bir tomonda saqlangan kalitni ikkinchi tomon ocholmaydi.
+if (!serverless && (process.env.DB_DRIVER ?? (databaseUrl ? 'postgres' : 'sqlite')) === 'postgres' && !process.env.ENCRYPTION_KEY) {
+  throw new Error("Postgres bilan ishlash uchun .env'da ENCRYPTION_KEY kerak (Netlify'dagi bilan bir xil). Lokal sinov uchun DB_DRIVER=sqlite qo'ying.");
+}
+
 export const config = {
   serverless,
   // PORT emas: ko'p muhitlar (va Vite) PORT'ni o'zlari band qiladi.

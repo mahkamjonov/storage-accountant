@@ -115,6 +115,22 @@ describe.each(adapters)("Ko'p foydalanuvchiga o'tish (%s)", (_name, makeRepo) =>
     expect(testBox().open((await repo.getUzumKey(owner.id))!.secret, owner.id)).toBe('egasining-yangi-kaliti');
   });
 
+  it("egasi kutilayotganda boshqalar ochgan do'konlar keyin egaga berilmaydi", async () => {
+    repo = await makeRepo();
+    const { local } = await legacyData(repo);
+    expect(await migrateToMultiUser(repo, { ownerTelegramId: null, legacyUzumKey: null, box: null })).toBe('waiting-for-owner');
+    const other = await makeUser(repo, 42);
+    const theirs = await repo.createShop({ name: 'Begona' });
+    await repo.addShopMember({ shopId: theirs.id, userId: other.id, source: 'owner' });
+
+    expect(await migrateToMultiUser(repo, { ownerTelegramId: OWNER, legacyUzumKey: null, box: null })).toBe('migrated');
+    const owner = (await repo.findUserByTelegramId(OWNER))!;
+    const ownerShops = (await repo.listShops({ userId: owner.id })).map((s) => s.id);
+    expect(ownerShops).toContain(local.id);
+    expect(ownerShops).not.toContain(theirs.id);
+    expect((await repo.listShopMembers(theirs.id)).map((m) => m.userId)).toEqual([other.id]);
+  });
+
   it("bo'sh baza ham o'tadi (do'konlar yo'q)", async () => {
     repo = await makeRepo();
     expect(await migrateToMultiUser(repo, { ownerTelegramId: OWNER, legacyUzumKey: null, box: null })).toBe('migrated');

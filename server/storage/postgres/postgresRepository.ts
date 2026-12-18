@@ -739,6 +739,10 @@ export class PostgresRepository implements Repository {
     return (await this.q('SELECT * FROM shop_members WHERE user_id = $1 ORDER BY created_at', [userId])).map(toMembership);
   }
 
+  async listShopMembers(shopId: string): Promise<ShopMembership[]> {
+    return (await this.q('SELECT * FROM shop_members WHERE shop_id = $1 ORDER BY created_at', [shopId])).map(toMembership);
+  }
+
   async addShopMember(input: { shopId: string; userId: string; source: MembershipSource }): Promise<void> {
     await this.q(
       `INSERT INTO shop_members (shop_id, user_id, source, created_at) VALUES ($1, $2, $3, $4)

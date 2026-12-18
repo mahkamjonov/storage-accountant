@@ -810,6 +810,10 @@ export class SqliteRepository implements Repository {
     return (this.db.prepare('SELECT * FROM shop_members WHERE user_id = ? ORDER BY created_at').all(userId) as Row[]).map(toMembership);
   }
 
+  async listShopMembers(shopId: string): Promise<ShopMembership[]> {
+    return (this.db.prepare('SELECT * FROM shop_members WHERE shop_id = ? ORDER BY created_at').all(shopId) as Row[]).map(toMembership);
+  }
+
   async addShopMember(input: { shopId: string; userId: string; source: MembershipSource }): Promise<void> {
     this.db
       .prepare(

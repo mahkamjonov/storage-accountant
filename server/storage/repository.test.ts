@@ -59,6 +59,10 @@ describe.each(adapters)("Saqlash: foydalanuvchilar va a'zolik (%s)", (_name, mak
     await repo.addShopMember({ shopId: s2.id, userId: a.id, source: 'owner' }); // ko'tariladi
     expect((await repo.listMemberships(a.id)).find((m) => m.shopId === s2.id)!.source).toBe('owner');
 
+    expect((await repo.listShopMembers(s2.id)).map((m) => m.userId).sort()).toEqual([a.id, b.id].sort());
+    const s3 = await repo.createShop({ name: 'Uch' });
+    expect(await repo.listShopMembers(s3.id)).toEqual([]);
+
     await repo.removeShopMember(s2.id, b.id);
     expect(await repo.listShops({ userId: b.id })).toEqual([]);
   });

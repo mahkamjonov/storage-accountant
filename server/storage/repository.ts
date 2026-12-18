@@ -196,6 +196,8 @@ export interface Repository {
 
   // Do'kon a'zoligi
   listMemberships(userId: string): Promise<ShopMembership[]>;
+  /** Do'kon a'zolari (bo'sh — hali hech kimga tegishli emas, ya'ni ko'p foydalanuvchidan oldin yaratilgan). */
+  listShopMembers(shopId: string): Promise<ShopMembership[]>;
   /** A'zo qiladi. Allaqachon a'zo bo'lsa: 'owner' berilsa — 'owner' bo'ladi; 'owner' hech qachon 'uzum'ga tushmaydi. */
   addShopMember(input: { shopId: string; userId: string; source: MembershipSource }): Promise<void>;
   removeShopMember(shopId: string, userId: string): Promise<void>;

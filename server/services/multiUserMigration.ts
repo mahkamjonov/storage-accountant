@@ -1,6 +1,6 @@
 // Ko'p foydalanuvchiga bir martalik o'tish (ma'lumot qo'shadi, hech narsani o'chirmaydi).
 // Jadvallar adapterlarning o'z sxemasida yaratiladi; bu yerda — ma'lumotlar:
-// - mavjud barcha do'konlar OWNER_TELEGRAM_ID egasiga (shu Telegram ID'li foydalanuvchiga) a'zolik bo'ladi;
+// - mavjud (hali hech kimga tegishli bo'lmagan) barcha do'konlar OWNER_TELEGRAM_ID egasiga (shu Telegram ID'li foydalanuvchiga) a'zolik bo'ladi;
 // - UZUM_API_KEY berilgan bo'lsa — u egasining kaliti sifatida shifrlab saqlanadi va eski yangilash sozlamalari
 //   (hisob boshlangan sana va h.k.) shu kalitga ko'chiriladi.
 // Bajarilgani `migration.multiUser` sozlamasida belgilanadi — keyingi ishga tushishlarda hech narsa qilmaydi.
@@ -35,7 +35,10 @@ export async function migrateToMultiUser(repo: Repository, opts: MultiUserMigrat
       (await tx.findUserByTelegramId(telegramId)) ??
       (await tx.saveTelegramUser({ telegramId, firstName: USER_TEXT.fallbackName, lastName: null, username: null, language: 'uz' }));
 
-    for (const shop of await tx.listShops()) await tx.addShopMember({ shopId: shop.id, userId: owner.id, source: 'owner' });
+    // Faqat hali hech kimga tegishli bo'lmagan (ko'p foydalanuvchidan oldingi) do'konlar — boshqalar ochgan do'konlarga tegilmaydi.
+    for (const shop of await tx.listShops()) {
+      if ((await tx.listShopMembers(shop.id)).length === 0) await tx.addShopMember({ shopId: shop.id, userId: owner.id, source: 'owner' });
+    }
 
     if (opts.legacyUzumKey && opts.box && !(await tx.getUzumKey(owner.id))) {
       const key = await tx.saveUzumKey(owner.id, opts.box.seal(opts.legacyUzumKey, owner.id));

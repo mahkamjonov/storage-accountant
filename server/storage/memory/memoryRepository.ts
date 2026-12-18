@@ -366,6 +366,10 @@ export class MemoryRepository implements Repository {
     return this.membershipsOf(userId).map(clone);
   }
 
+  async listShopMembers(shopId: string): Promise<ShopMembership[]> {
+    return [...this.s.members.values()].filter((m) => m.shopId === shopId).map(clone);
+  }
+
   async addShopMember(input: { shopId: string; userId: string; source: MembershipSource }): Promise<void> {
     if (!this.s.shops.has(input.shopId)) throw new Error(`Unknown shop ${input.shopId}`);
     if (!this.s.users.has(input.userId)) throw new Error(`Unknown user ${input.userId}`);

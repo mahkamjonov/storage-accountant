@@ -38,8 +38,8 @@ export async function createContainer() {
   let migrated: Promise<void> | null = null;
   const ready = () =>
     (migrated ??= migrateToMultiUser(repo, {
-      // Lokal kompyuterda egasi ko'rsatilmasa — botsiz kirish foydalanuvchisi.
-      ownerTelegramId: config.ownerTelegramId ?? devLogin?.telegramId ?? null,
+      // Lokal SQLite'da egasi ko'rsatilmasa — botsiz kirish foydalanuvchisi. Postgres (masalan, jonli Neon) bilan — faqat OWNER_TELEGRAM_ID.
+      ownerTelegramId: config.ownerTelegramId ?? (config.dbDriver === 'sqlite' ? (devLogin?.telegramId ?? null) : null),
       legacyUzumKey: config.uzumApiKey,
       legacyShopIds: config.uzumShopIds,
       box,

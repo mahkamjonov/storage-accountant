@@ -57,3 +57,8 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 - Jadval (raqamlar nom yonida): 880–959 px va 1180 px dan keng ekranlarda — nomga yetarli joy bo'lganda.
 - 960+: chap menyu (oq, ingichka chegara bilan), pastida hisob → Profil.
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
+
+## Profil sahifasi
+- Sozlamalar ko'rinishi: har bir bo'lim — chapda nomi va izohi (900px+), o'ngda karta; telefonda ustma-ust.
+- Bo'limlar: Hisob (avatar, Telegram, Chiqish) · Uzum Market (holat, oxirgi yangilanish, raqamlar, do'konlar ro'yxati, hisob sanasi, API kaliti) · Ko'rinish.
+- Xavfli amal ("Uzum'ni uzish") asosiy kartadan alohida, tasdiqlash oynasi bilan.

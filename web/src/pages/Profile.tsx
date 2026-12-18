@@ -1,123 +1,148 @@
-// Profil: hisob, do'kon tanlash, o'z Uzum kalitini ulash (yangilash, hisob boshlangan sana) va chiqish. Faqat sozlamalar.
-import { useState, type FormEvent } from 'react';
+// Profil — sozlamalar sahifasi: hisob, Uzum Market ulanishi (holat, do'konlar, hisob sanasi, kalit) va ko'rinish.
+// Kompyuterda har bir bo'lim: chapda nomi va izohi, o'ngda karta. Telefonda — ustma-ust.
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AUTH_TEXT, formatDateLabel, UZUM_KEY_TEXT, USER_TEXT } from '../../../domain/index.ts';
-import { api } from '../api.ts';
-import { Icon } from '../components/Icon.tsx';
+import { api, type UzumShopStatus } from '../api.ts';
+import { Icon, type IconName } from '../components/Icon.tsx';
 import { initialOf, PageHeader } from '../components/Layout.tsx';
-import { ShopSwitcher } from '../components/ShopSwitcher.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { ConfirmDialog, ErrorBox, SkeletonList } from '../components/ui.tsx';
-import { timeAgo } from '../format.ts';
+import { num, timeAgo } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useSession } from '../session.tsx';
-import { useUzumSync } from '../uzumSync.ts';
 import { useShop } from '../shop.tsx';
 import { applyTheme, readTheme, type Theme } from '../theme.ts';
+import { useUzumSync } from '../uzumSync.ts';
+
+const UZUM_LOGO = '/marketplaces/uzum.png';
 
 export function ProfilePage() {
-  const { user, logout } = useSession();
-  const navigate = useNavigate();
-  const name = user?.displayName || USER_TEXT.fallbackName;
-
   return (
-    <div className="page profile">
-      <PageHeader title="Profil" />
-
-      <section className="profile-user" aria-label="Hisob">
-        <span className="avatar avatar--lg" aria-hidden="true">
-          {initialOf(name)}
-        </span>
-        <span className="profile-user__text">
-          <span className="profile-user__name">{name}</span>
-          <span className="profile-user__hint">
-            <Icon name="telegram" size={16} />
-            {user?.username ? `@${user.username}` : USER_TEXT.viaTelegram}
-          </span>
-        </span>
-      </section>
-
-      <ShopSwitcher />
-
-      <section className="profile-group" aria-labelledby="uzum-title">
-        <h2 id="uzum-title" className="profile-group__title">
-          {UZUM_KEY_TEXT.sectionTitle}
-        </h2>
-        <UzumConnection />
-      </section>
-
-      <section className="profile-group" aria-labelledby="theme-title">
-        <h2 id="theme-title" className="profile-group__title">
-          Ko'rinish
-        </h2>
-        <ThemePicker />
-      </section>
-
-      <button
-        type="button"
-        className="profile-logout"
-        onClick={async () => {
-          await logout();
-          navigate('/kirish');
-        }}
+    <div className="page settings">
+      <PageHeader title="Profil" subtitle="Hisob, Uzum Market ulanishi va ko'rinish" />
+      <Section id="account" title="Hisob" description="Telegram orqali kirasiz — parol kerak emas.">
+        <AccountCard />
+      </Section>
+      <Section
+        id="uzum"
+        title={UZUM_KEY_TEXT.sectionTitle}
+        description="Nakladnoy, sotuv va qaytarishlar Uzumdan o'zi yoziladi. Kalit shifrlangan holda saqlanadi."
       >
-        <Icon name="logout" size={20} />
-        {USER_TEXT.logout}
-      </button>
+        <UzumConnection />
+      </Section>
+      <Section id="theme" title="Ko'rinish" description="«Avto» — telefon yoki kompyuter sozlamasiga qarab.">
+        <ThemePicker />
+      </Section>
     </div>
   );
 }
 
-const THEMES: { id: Theme; label: string; icon: 'sync' | 'sun' | 'moon' }[] = [
+/** Bo'lim: kompyuterda chapda nomi va izohi, o'ngda mazmuni. */
+function Section({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
+  return (
+    <section className="settings-section" aria-labelledby={`${id}-title`}>
+      <header className="settings-section__head">
+        <h2 id={`${id}-title`} className="settings-section__title">
+          {title}
+        </h2>
+        <p className="settings-section__desc">{description}</p>
+      </header>
+      <div className="settings-section__body">{children}</div>
+    </section>
+  );
+}
+
+// ---------- Hisob ----------
+
+function AccountCard() {
+  const { user, logout } = useSession();
+  const navigate = useNavigate();
+  const name = user?.displayName || USER_TEXT.fallbackName;
+  return (
+    <div className="panel">
+      <div className="account">
+        <span className="avatar avatar--lg" aria-hidden="true">
+          {initialOf(name)}
+        </span>
+        <span className="account__text">
+          <span className="account__name">{name}</span>
+          <span className="account__meta">
+            <Icon name="telegram" size={14} />
+            {user?.username ? `@${user.username}` : USER_TEXT.viaTelegram}
+          </span>
+        </span>
+        <button
+          type="button"
+          className="btn btn--secondary btn--sm account__logout"
+          onClick={async () => {
+            await logout();
+            navigate('/kirish');
+          }}
+        >
+          <Icon name="logout" size={16} />
+          {USER_TEXT.logout}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Ko'rinish ----------
+
+const THEMES: { id: Theme; label: string; icon: IconName }[] = [
   { id: 'system', label: 'Avto', icon: 'sync' },
   { id: 'light', label: "Yorug'", icon: 'sun' },
   { id: 'dark', label: "Qorong'i", icon: 'moon' },
 ];
 
-/** Yorug' / qorong'i ko'rinish. "Avto" — telefon yoki kompyuter sozlamasi bo'yicha. */
 function ThemePicker() {
   const [theme, setTheme] = useState<Theme>(() => readTheme());
   return (
-    <div className="theme-picker" role="radiogroup" aria-label="Ko'rinish">
-      {THEMES.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          role="radio"
-          aria-checked={theme === t.id}
-          className={`theme-picker__option${theme === t.id ? ' is-active' : ''}`}
-          onClick={() => {
-            applyTheme(t.id);
-            setTheme(t.id);
-          }}
-        >
-          <Icon name={t.icon} size={18} />
-          {t.label}
-        </button>
-      ))}
+    <div className="panel panel--pad">
+      <div className="segmented segmented--fill" role="radiogroup" aria-label="Ko'rinish">
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="radio"
+            aria-checked={theme === t.id}
+            className={`segmented__option${theme === t.id ? ' is-active' : ''}`}
+            onClick={() => {
+              applyTheme(t.id);
+              setTheme(t.id);
+            }}
+          >
+            <Icon name={t.icon} size={16} />
+            {t.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 
+// ---------- Uzum Market ----------
+
 function UzumConnection() {
   const toast = useToast();
-  const { shops, shop } = useShop();
-  // Holat joriy do'kon bo'yicha (bog'langanmi) — do'kon almashsa qayta yuklanadi.
+  const { shop } = useShop();
   const status = useAsync(() => api.uzumStatus(), [shop?.id]);
   const { syncing, sync } = useUzumSync(status.reload);
   const [replacing, setReplacing] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const s = status.data;
 
-  if (status.loading && !s) return <SkeletonList rows={2} />;
+  if (status.loading && !s) return <SkeletonList rows={3} />;
   if (status.error) return <ErrorBox error={status.error} onRetry={status.reload} />;
   if (!s) return null;
-  if (!s.available) return <p className="profile-row__hint">{UZUM_KEY_TEXT.unavailable}</p>;
+  if (!s.available) return <p className="panel panel--pad notice--muted">{UZUM_KEY_TEXT.unavailable}</p>;
 
   if (!s.configured || s.invalid || replacing) {
     return (
       <ConnectForm
         invalid={s.invalid && !replacing}
+        replacing={replacing}
         onCancel={replacing ? () => setReplacing(false) : undefined}
         onConnected={(count) => {
           setReplacing(false);
@@ -131,40 +156,47 @@ function UzumConnection() {
   }
 
   const busy = syncing || s.running;
-  const linkedNames = shops.filter((x) => x.uzumShopId != null && s.shopIds.includes(x.uzumShopId)).map((x) => x.name);
   return (
     <>
-      <div className="profile-card">
-        <div className="profile-row">
-          <span className={`profile-row__icon ${s.lastError ? 'is-error' : 'is-ok'}`} aria-hidden="true">
-            <Icon name={s.lastError ? 'written_off' : 'check'} size={18} />
-          </span>
-          <span className="profile-row__text">
-            <span className="profile-row__title">{s.lastError ? "Bog'lanishda muammo" : "Bog'langan"}</span>
-            <span className="profile-row__hint">
-              {busy ? 'Yangilanmoqda…' : s.lastSyncAt ? `Yangilandi ${timeAgo(s.lastSyncAt)}` : 'Hali yangilanmagan'}
-            </span>
-            {linkedNames.length > 0 && <span className="profile-row__hint">{UZUM_KEY_TEXT.linkedShops(linkedNames.join(', '))}</span>}
-          </span>
-          <button type="button" className="btn btn--secondary btn--sm" onClick={sync} disabled={busy}>
-            <Icon name="sync" size={18} className={busy ? 'spin' : undefined} />
-            Yangilash
-          </button>
-        </div>
-        {s.lastError && <p className="profile-card__error">{s.lastError}</p>}
-        {!s.shopLinked && <p className="profile-row__hint">{UZUM_KEY_TEXT.shopNotLinked}</p>}
-        <SyncFrom value={s.syncFrom} onSaved={status.reload} />
-        <div className="profile-row uzum-key-actions">
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setReplacing(true)}>
-            <Icon name="edit" size={18} />
-            {UZUM_KEY_TEXT.replaceKey}
-          </button>
-          <button type="button" className="btn btn--ghost btn--sm uzum-key-actions__danger" onClick={() => setConfirmDisconnect(true)}>
-            <Icon name="close" size={18} />
-            {UZUM_KEY_TEXT.disconnect}
-          </button>
-        </div>
+      <div className="panel">
+        <UzumHeader status={s} busy={busy} onSync={sync} />
+        {s.lastError && (
+          <p className="panel__alert" role="alert">
+            <Icon name="close" size={14} />
+            {s.lastError}
+          </p>
+        )}
+        <UzumStats status={s} />
+        <LinkedShops status={s} />
+        <dl className="setting-list">
+          <SyncFrom value={s.syncFrom} onSaved={status.reload} />
+          <div className="setting">
+            <dt className="setting__label">API kaliti</dt>
+            <dd className="setting__value">
+              <span className="setting__mono" aria-label="Kalit yashirilgan">
+                ••••••••••••
+              </span>
+              <span className="setting__hint">{UZUM_KEY_TEXT.keySafe}</span>
+            </dd>
+            <dd className="setting__action">
+              <button type="button" className="btn btn--secondary btn--sm" onClick={() => setReplacing(true)}>
+                Almashtirish
+              </button>
+            </dd>
+          </div>
+        </dl>
       </div>
+
+      <div className="danger-zone">
+        <span className="danger-zone__text">
+          <span className="danger-zone__title">{UZUM_KEY_TEXT.disconnect}</span>
+          <span className="danger-zone__hint">Do'konlar ro'yxatdan yo'qoladi, ma'lumotlar o'chmaydi.</span>
+        </span>
+        <button type="button" className="btn btn--danger-outline btn--sm" onClick={() => setConfirmDisconnect(true)}>
+          Uzish
+        </button>
+      </div>
+
       <ConfirmDialog
         open={confirmDisconnect}
         title={`${UZUM_KEY_TEXT.disconnect}?`}
@@ -184,13 +216,150 @@ function UzumConnection() {
   );
 }
 
+function UzumHeader({ status: s, busy, onSync }: { status: UzumShopStatus; busy: boolean; onSync: () => void }) {
+  const tone = s.lastError ? 'danger' : 'ok';
+  return (
+    <div className="integration">
+      <img src={UZUM_LOGO} alt="" className="integration__logo" />
+      <span className="integration__text">
+        <span className="integration__name">
+          Uzum Market
+          <span className={`status status--${tone === 'ok' ? 'connected' : 'danger'}`}>
+            <span className="status__dot" aria-hidden="true" />
+            {s.lastError ? "Bog'lanishda muammo" : 'Ulangan'}
+          </span>
+        </span>
+        <span className="integration__meta">
+          {busy ? 'Yangilanmoqda…' : s.lastSyncAt ? `Oxirgi yangilanish: ${timeAgo(s.lastSyncAt)}` : 'Hali yangilanmagan'}
+        </span>
+      </span>
+      <button type="button" className="btn btn--secondary btn--sm integration__action" onClick={onSync} disabled={busy} aria-label="Uzum'dan yangilash">
+        <Icon name="sync" size={16} className={busy ? 'spin' : undefined} />
+        <span className="btn__label">Yangilash</span>
+      </button>
+    </div>
+  );
+}
+
+/** Uzumdan kelgan hujjatlar: nechtasi yozildi, nechtasi kutmoqda. */
+function UzumStats({ status: s }: { status: UzumShopStatus }) {
+  const waiting = s.counts.pending + s.counts.unmatched;
+  return (
+    <div className="stat-row">
+      <div className="stat">
+        <span className="stat__value">{num(s.shopIds.length)}</span>
+        <span className="stat__label">Do'konlar</span>
+      </div>
+      <div className="stat">
+        <span className="stat__value">{num(s.counts.applied)}</span>
+        <span className="stat__label">Yozilgan hujjatlar</span>
+      </div>
+      <div className="stat">
+        <span className={`stat__value${waiting ? ' is-warn' : ''}`}>{num(waiting)}</span>
+        <span className="stat__label">Kutilmoqda</span>
+      </div>
+    </div>
+  );
+}
+
+/** Ulangan Uzum do'konlari: bosilsa — shu do'kon tanlanadi. */
+function LinkedShops({ status: s }: { status: UzumShopStatus }) {
+  const { shops, shop, select, allShops } = useShop();
+  const linked = shops.filter((x) => x.uzumShopId != null && s.shopIds.includes(x.uzumShopId));
+  if (!linked.length) return <p className="panel__note">{UZUM_KEY_TEXT.shopNotLinked}</p>;
+  return (
+    <div className="shop-list">
+      <p className="shop-list__title">Do'konlar</p>
+      <ul role="list">
+        {linked.map((x) => {
+          const current = !allShops && x.id === shop?.id;
+          return (
+            <li key={x.id}>
+              <button type="button" className={`shop-list__item${current ? ' is-current' : ''}`} onClick={() => select(x.id)} aria-current={current}>
+                <Icon name="store" size={16} />
+                <span className="shop-list__name">{x.name}</span>
+                <span className="shop-list__count">{x.productCount ? `${num(x.productCount)} ta mahsulot` : "Mahsulot yo'q"}</span>
+                {current && <span className="shop-list__badge">Tanlangan</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => void }) {
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const [date, setDate] = useState(value ?? '');
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await api.uzumSetSyncFrom(date);
+      toast.show({ tone: 'ok', message: 'Sana saqlandi' });
+      setEditing(false);
+      onSaved();
+    } catch (err) {
+      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className={`setting${editing ? ' is-editing' : ''}`}>
+      <dt className="setting__label">Hisob boshlangan sana</dt>
+      <dd className="setting__value">
+        {editing ? (
+          <>
+            <input type="date" className="input input--short" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Hisob boshlangan sana" />
+            <span className="setting__hint">
+              Shu sanadan oldingi hujjatlar hisobga olinmaydi. Oldinga surish yozilganlarni o'chirmaydi; orqaga surish eski hujjatlarni ham yozadi.
+            </span>
+          </>
+        ) : (
+          <span>{value ? formatDateLabel(value) : 'Belgilanmagan'}</span>
+        )}
+      </dd>
+      <dd className="setting__action">
+        {editing ? (
+          <>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(false)} disabled={saving}>
+              Bekor
+            </button>
+            <button type="button" className="btn btn--primary btn--sm" onClick={save} disabled={saving || !date}>
+              {saving ? 'Saqlanmoqda…' : 'Saqlash'}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            onClick={() => {
+              setDate(value ?? '');
+              setEditing(true);
+            }}
+          >
+            O'zgartirish
+          </button>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 /** O'z Uzum API kalitini kiritish. Kalit serverda tekshiriladi va shifrlab saqlanadi; brauzerga qaytarilmaydi. */
 function ConnectForm({
   invalid,
+  replacing,
   onCancel,
   onConnected,
 }: {
   invalid: boolean;
+  replacing: boolean;
   onCancel?: () => void;
   onConnected: (shops: number) => void;
 }) {
@@ -219,19 +388,28 @@ function ConnectForm({
   }
 
   return (
-    <div className="profile-card">
-      <form className="setup uzum-connect" onSubmit={submit} noValidate>
-        <p className="profile-row__title">{UZUM_KEY_TEXT.connectTitle}</p>
-        {invalid ? (
+    <form className="panel" onSubmit={submit} noValidate>
+      <div className="integration">
+        <img src={UZUM_LOGO} alt="" className="integration__logo" />
+        <span className="integration__text">
+          <span className="integration__name">{replacing ? UZUM_KEY_TEXT.replaceKey : UZUM_KEY_TEXT.connectTitle}</span>
+          <span className="integration__meta">{UZUM_KEY_TEXT.connectHint}</span>
+        </span>
+      </div>
+      <div className="connect">
+        {invalid && (
           <p className="notice notice--error" role="alert">
             {UZUM_KEY_TEXT.invalid}
           </p>
-        ) : (
-          <p className="profile-row__hint">{UZUM_KEY_TEXT.connectHint}</p>
         )}
-        <ol className="steps">
-          {UZUM_KEY_TEXT.steps.map((step) => (
-            <li key={step}>{step}</li>
+        <ol className="connect__steps">
+          {UZUM_KEY_TEXT.steps.map((step, i) => (
+            <li key={step}>
+              <span className="connect__num" aria-hidden="true">
+                {i + 1}
+              </span>
+              {step}
+            </li>
           ))}
         </ol>
         <div className="field">
@@ -255,65 +433,17 @@ function ConnectForm({
             {error}
           </p>
         )}
-        <div className="row-actions">
-          <button type="submit" className="btn btn--primary" disabled={busy}>
-            {busy ? UZUM_KEY_TEXT.connecting : UZUM_KEY_TEXT.connectButton}
+      </div>
+      <div className="panel__footer">
+        {onCancel && (
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onCancel} disabled={busy}>
+            {AUTH_TEXT.cancel}
           </button>
-          {onCancel && (
-            <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={busy}>
-              {AUTH_TEXT.cancel}
-            </button>
-          )}
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => void }) {
-  const toast = useToast();
-  const [editing, setEditing] = useState(false);
-  const [date, setDate] = useState(value ?? '');
-
-  return (
-    <div className="profile-row profile-row--stack">
-      <button type="button" className="profile-row__button" onClick={() => setEditing((e) => !e)} aria-expanded={editing}>
-        <span className="profile-row__icon" aria-hidden="true">
-          <Icon name="calendar" size={18} />
-        </span>
-        <span className="profile-row__text">
-          <span className="profile-row__title">Hisob boshlangan sana</span>
-          <span className="profile-row__hint">{value ? formatDateLabel(value) : 'Belgilanmagan'}</span>
-        </span>
-        <Icon name="expand" size={18} className={`profile-row__chevron${editing ? ' is-open' : ''}`} />
-      </button>
-      {editing && (
-        <div className="profile-row__editor">
-          <p className="profile-row__hint">
-            Shu sanadan oldingi Uzum hujjatlari hisobga olinmaydi. Oldinga surish yozilganlarni o'chirmaydi; orqaga surish eski hujjatlarni
-            ham yozadi.
-          </p>
-          <div className="row-actions">
-            <input type="date" className="input input--short" value={date} onChange={(e) => setDate(e.target.value)} />
-            <button
-              type="button"
-              className="btn btn--primary btn--sm"
-              onClick={async () => {
-                try {
-                  await api.uzumSetSyncFrom(date);
-                  toast.show({ tone: 'ok', message: 'Sana saqlandi' });
-                  setEditing(false);
-                  onSaved();
-                } catch (err) {
-                  toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
-                }
-              }}
-            >
-              Saqlash
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+        <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
+          {busy ? UZUM_KEY_TEXT.connecting : UZUM_KEY_TEXT.connectButton}
+        </button>
+      </div>
+    </form>
   );
 }

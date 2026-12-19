@@ -40,11 +40,15 @@ interface Sort {
   dir: 'desc' | 'asc';
 }
 
-const COLUMNS: { key: NumKey; label: string }[] = [
-  { key: 'own', label: 'Omborda' },
-  { key: 'transit', label: 'Yetkazishda' },
-  { key: 'uzum', label: 'Uzumda' },
-  { key: 'total', label: 'Jami' },
+/**
+ * Ustunlar. `head` — jadval sarlavhasi (Uzum ustunlari "Uzum omborida" guruhi ostida), `short` — tor ekrandagi yorliq.
+ * own / transit / uzum — har birining o'z rangi bor: sarlavha ostidagi chiziq va "Jami" yonidagi taqsimot chizig'i bir xil rangda.
+ */
+const COLUMNS: { key: NumKey; head: string; short: string; full: string }[] = [
+  { key: 'own', head: 'Omborimda', short: 'Omborda', full: 'Mening omborimda' },
+  { key: 'transit', head: "Yo'lda", short: "Yo'lda", full: "Uzumga yo'lda" },
+  { key: 'uzum', head: 'Sotuvda', short: 'Uzumda', full: 'Uzumda sotuvda' },
+  { key: 'total', head: 'Jami', short: 'Jami', full: 'Jami' },
 ];
 
 /** Ustundagi son: "Uzumda" — sotuvdagisi (yetkazishdagisiz). */
@@ -88,13 +92,10 @@ function statusOf(variants: VariantWithStock[]): Status {
   return { tone: 'ok', label: 'Yetarli' };
 }
 
-function StatusBadge({ status, className = '' }: { status: Status; className?: string }) {
-  return (
-    <span className={`status status--${status.tone} ${className}`.trim()}>
-      <span className="status__dot" aria-hidden="true" />
-      {status.label}
-    </span>
-  );
+/** Faqat muammo bo'lsa ko'rinadi ("Yetarli" — shovqin, ko'rsatilmaydi). */
+function StatusBadge({ status }: { status: Status }) {
+  if (status.tone === 'ok') return null;
+  return <span className={`status status--${status.tone}`}>{status.label}</span>;
 }
 
 // ---------- Sahifa ----------
@@ -271,7 +272,6 @@ export function ProductsPage() {
                 className={`segmented__option segmented__option--${c.id}${category === c.id ? ' is-active' : ''}`}
                 onClick={() => setCategory(c.id)}
               >
-                {c.id !== 'all' && <span className="segmented__dot" aria-hidden="true" />}
                 {c.label}
                 <span className="segmented__count">{num(counts[c.id])}</span>
               </button>
@@ -291,20 +291,21 @@ export function ProductsPage() {
               Mahsulot
               <Icon name={sortIcon('name')} size={12} />
             </button>
-            <span className="table-head__status">Holat</span>
+            {showTransit && <span className="table-head__group">Uzum omborida</span>}
             {columns.map((c) => {
               const active = sort?.key === c.key;
               return (
                 <button
                   key={c.key}
                   type="button"
-                  className={`sort-btn${active ? ' is-active' : ''}`}
+                  className={`sort-btn sort-btn--${c.key}${active ? ' is-active' : ''}`}
                   onClick={() => cycleSort(c.key)}
-                  aria-label={`${c.label} bo'yicha saralash`}
+                  aria-label={`${c.full} bo'yicha saralash`}
                   aria-pressed={active}
                 >
                   <Icon name={sortIcon(c.key)} size={12} />
-                  {c.label}
+                  <span className="sort-btn__label sort-btn__label--wide">{c.key === 'uzum' && !showTransit ? 'Uzumda' : c.head}</span>
+                  <span className="sort-btn__label sort-btn__label--narrow">{c.short}</span>
                 </button>
               );
             })}
@@ -489,20 +490,57 @@ function Overview({
 
 // ---------- Jadval qatorlari ----------
 
-/** `transit` — "Yetkazishda" ustuni; "Uzumda" esa sotuvdagisi. `ownSlot` — "Omborda" o'rnida tahrirlash maydoni. */
-function Numbers({ stock, transit, ownSlot }: { stock: Stock; transit: number | null; ownSlot?: ReactNode }) {
-  const cell = (key: NumKey, label: string, value: number, slot?: ReactNode) => (
+/** Nol — chiziqcha: ko'zga faqat bor narsa tashlanadi. */
+function Value({ n }: { n: number }) {
+  if (n !== 0) return <>{num(n)}</>;
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="visually-hidden">0</span>
+    </>
+  );
+}
+
+/** Qoldiq qayerda: omborimda / Uzumga yo'lda / Uzumda sotuvda — ulushlari bitta ingichka chiziqda. */
+function StockMix({ own, transit, sale }: { own: number; transit: number; sale: number }) {
+  const parts = [
+    ['own', Math.max(own, 0)],
+    ['transit', Math.max(transit, 0)],
+    ['uzum', Math.max(sale, 0)],
+  ] as const;
+  return (
+    <span className="mix" aria-hidden="true">
+      {parts.map(([key, n]) => n > 0 && <span key={key} className={`mix__part mix__part--${key}`} style={{ flexGrow: n }} />)}
+    </span>
+  );
+}
+
+/**
+ * `transit` — "Yo'lda" ustuni (Uzum do'konida); "Uzumda" — sotuvdagisi. `ownSlot` — "Omborimda" o'rnida tahrirlash maydoni.
+ * `tone` — "Jami" rangi: qolmagan — qizil, tugayapti — sariq.
+ */
+function Numbers({ stock, transit, tone, ownSlot }: { stock: Stock; transit: number | null; tone: Tone; ownSlot?: ReactNode }) {
+  const sale = stock.uzum - (transit ?? 0);
+  const label = (key: NumKey) => {
+    const c = COLUMNS.find((x) => x.key === key)!;
+    return transit === null && key === 'uzum' ? 'Uzumda' : c.short;
+  };
+  const cell = (key: Exclude<NumKey, 'total'>, value: number, slot?: ReactNode) => (
     <span className={`num-cell num-cell--${key}${value === 0 && !slot ? ' is-zero' : ''}`}>
-      <small>{label}</small>
-      {slot ?? num(value)}
+      <small>{label(key)}</small>
+      <span className="num-cell__value">{slot ?? <Value n={value} />}</span>
     </span>
   );
   return (
     <span className={`product-row__nums${transit !== null ? ' product-row__nums--4' : ''}`}>
-      {cell('own', 'Omborda', stock.own, ownSlot)}
-      {transit !== null && cell('transit', 'Yetkazishda', transit)}
-      {cell('uzum', 'Uzumda', stock.uzum - (transit ?? 0))}
-      {cell('total', 'Jami', stock.total)}
+      {cell('own', stock.own, ownSlot)}
+      {transit !== null && cell('transit', transit)}
+      {cell('uzum', sale)}
+      <span className={`num-cell num-cell--total num-cell--${tone}`}>
+        <small>Jami</small>
+        <span className="num-cell__value">{num(stock.total)}</span>
+        {stock.total > 0 && <StockMix own={stock.own} transit={transit ?? 0} sale={sale} />}
+      </span>
     </span>
   );
 }
@@ -621,15 +659,18 @@ function ProductCard({
             <span className="clamp-2">{p.name}</span>
           </span>
           <span className="row__meta">
+            <StatusBadge status={status} />
             {metaText && <span className="row__meta-text">{metaText}</span>}
-            <StatusBadge status={status} className="status--inline" />
           </span>
         </span>
       </span>
-      <span className="status-cell">
-        <StatusBadge status={status} />
-      </span>
-      <Numbers stock={p.stock} transit={transit ? p.transit : null} ownSlot={single && only ? field(only) : undefined} />
+      <Numbers
+        stock={p.stock}
+        transit={transit ? p.transit : null}
+        // Ko'p SKU'li kartochkada "Jami" faqat hammasi tugaganda qizil — qisman muammo nom ostida yoziladi.
+        tone={single || status.label === 'Qolmagan' ? status.tone : 'ok'}
+        ownSlot={single && only ? field(only) : undefined}
+      />
     </>
   );
 
@@ -660,15 +701,12 @@ function ProductCard({
                         <span className="clamp-2">{variantName(v)}</span>
                       </span>
                       <span className="row__meta">
+                        <StatusBadge status={vs} />
                         {v.code && <span className="row__code">{v.code}</span>}
-                        <StatusBadge status={vs} className="status--inline" />
                       </span>
                     </span>
                   </span>
-                  <span className="status-cell">
-                    <StatusBadge status={vs} />
-                  </span>
-                  <Numbers stock={v.stock} transit={transit ? v.transit : null} ownSlot={field(v)} />
+                  <Numbers stock={v.stock} transit={transit ? v.transit : null} tone={vs.tone} ownSlot={field(v)} />
                 </div>
                 <RowMenu label={variantName(v)} items={editItem([v])} />
               </li>

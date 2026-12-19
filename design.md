@@ -28,7 +28,7 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 | `--color-inverse` | toast va pastki "Saqlash" paneli |
 | `--color-ok / warn / danger / info` | holat: yetarli / tugayapti / qolmagan / yetkazishda — yumshoq fonli "badge" |
 
-"Yetarli" holati rangsiz (faqat yashil nuqta) — ko'z faqat muammoga tushadi.
+"Yetarli" holati umuman ko'rsatilmaydi — ko'z faqat muammoga tushadi. Rangli nuqtalar ishlatilmaydi.
 
 ## Shriftlar
 - Hammasi **Inter**: sarlavhalar 600–650, matn 400–500, raqamlar `tabular-nums`.
@@ -39,7 +39,11 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 1. Sarlavha: nom, do'kon tanlash, "Uzum: N daqiqa oldin yangilandi"; o'ngda "Yangilash" va "Omborga qo'shish".
 2. Ko'rsatkichlar: Omborimda · Yetkazishda · Uzumda sotuvda · E'tibor talab (tugayapti / qolmagan — bosilsa filtr).
 3. Qidiruv + holat filtri (segmentli boshqaruv) — surilganda tepada qoladi.
-4. Jadval: Mahsulot · Holat · Omborda · Yetkazishda · Uzumda · Jami; sarlavha qatori jadvalga yopishgan, ustun nomi bosilsa saralanadi.
+4. Jadval: Mahsulot · Omborimda · **Uzum omborida** (Yo'lda · Sotuvda) · Jami; sarlavha qatori jadvalga yopishgan, ustun nomi bosilsa saralanadi.
+   - Har bir joyning rangi bor (`--color-stock-own / -transit / -sale`): ustun nomi ostidagi chiziq va "Jami" ostidagi taqsimot chizig'i shu ranglarda — qoldiq qayerda turgani bir qarashda ko'rinadi.
+   - Nol — "—" (ko'zga faqat bor narsa tashlanadi). "Jami" alohida ajratilgan, qolmagan — qizil, tugayapti — sariq.
+   - Holat alohida ustun emas: faqat muammo bo'lsa, nom ostida ("Qolmagan", "3 ta tugayapti"). Rangli nuqtalar ishlatilmaydi.
+   - Qator ustiga kelganda butun qator yoritiladi.
 5. Pastda: "N ta kartochka · M ta SKU".
 
 ## Oraliq va shakl

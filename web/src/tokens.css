@@ -60,6 +60,10 @@
   --color-focus: oklch(50.9% 0.275 288);
   --color-overlay: oklch(20% 0.02 286 / 0.4);
   --color-skeleton: oklch(94.5% 0.004 286);
+  /* Qoldiq qayerda: ustun sarlavhasi osti va "Jami" yonidagi taqsimot chizig'i. Yorug'lik bo'yicha farqlanadi. */
+  --color-stock-own: oklch(30% 0.07 286);
+  --color-stock-transit: oklch(80% 0.09 292);
+  --color-stock-sale: oklch(50.9% 0.275 288);
   --color-qr-bg: oklch(100% 0 0);
   --color-qr-ink: oklch(0% 0 0);
 
@@ -103,8 +107,8 @@
   --control-h: 36px;
   --tabbar-h: 60px;
   --sidebar-w: 232px;
-  --num-col: 92px;
-  --status-col: 120px;
+  --num-col: 96px;
+  --total-col: 116px;
   --row-menu-w: 32px;
   --thumb-w: 30px;
   --thumb-h: 40px;
@@ -160,6 +164,9 @@
     --color-focus: oklch(72% 0.17 290);
     --color-overlay: oklch(5% 0 0 / 0.6);
     --color-skeleton: oklch(24% 0.008 286);
+    --color-stock-own: oklch(88% 0.01 286);
+    --color-stock-transit: oklch(46% 0.11 290);
+    --color-stock-sale: oklch(68% 0.19 290);
     --shadow-xs: 0 1px 2px oklch(0% 0 0 / 0.3);
     --shadow-raise: 0 1px 2px oklch(0% 0 0 / 0.35);
     --shadow-float: 0 12px 32px oklch(0% 0 0 / 0.5);
@@ -201,6 +208,9 @@
   --color-focus: oklch(72% 0.17 290);
   --color-overlay: oklch(5% 0 0 / 0.6);
   --color-skeleton: oklch(24% 0.008 286);
+  --color-stock-own: oklch(88% 0.01 286);
+  --color-stock-transit: oklch(46% 0.11 290);
+  --color-stock-sale: oklch(68% 0.19 290);
   --shadow-xs: 0 1px 2px oklch(0% 0 0 / 0.3);
   --shadow-raise: 0 1px 2px oklch(0% 0 0 / 0.35);
   --shadow-float: 0 12px 32px oklch(0% 0 0 / 0.5);

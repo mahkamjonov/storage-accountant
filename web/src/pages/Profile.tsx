@@ -225,7 +225,6 @@ function UzumHeader({ status: s, busy, onSync }: { status: UzumShopStatus; busy:
         <span className="integration__name">
           Uzum Market
           <span className={`status status--${tone === 'ok' ? 'connected' : 'danger'}`}>
-            <span className="status__dot" aria-hidden="true" />
             {s.lastError ? "Bog'lanishda muammo" : 'Ulangan'}
           </span>
         </span>

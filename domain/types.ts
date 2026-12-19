@@ -110,6 +110,20 @@ export interface Stock {
 /** Qoldiqqa ta'sir qiladigan maydonlar. */
 export type MovementEffectInput = Pick<Movement, 'type' | 'quantity' | 'location' | 'direction'>;
 
+/** "Qachon tugaydi" prognozi (domain/forecast.ts). */
+export interface Forecast {
+  /** Davrdagi sotuv, dona. */
+  sold: number;
+  /** Davr uzunligi, kun (7–30). */
+  days: number;
+  /** O'rtacha kunlik sotuv. */
+  perDay: number;
+  /** Jami qoldiq (omborim + Uzum) necha kunga yetadi. null — davrda sotilmagan. */
+  daysLeft: number | null;
+  /** Uzumda sotuvdagisi necha kunga yetadi. null — davrda sotilmagan. */
+  uzumDaysLeft: number | null;
+}
+
 export interface VariantWithStock extends Variant {
   stock: Stock;
   /** Qoldiq "tugab qolmoqda" chegarasidan oshmaydi. */
@@ -125,6 +139,8 @@ export interface VariantWithStock extends Variant {
   transit: number;
   /** SKU'ning Uzumdagi rasmi (bo'lmasa — kartochka rasmi). */
   image: string | null;
+  /** Sotuv tezligi va qachon tugashi. */
+  forecast: Forecast;
 }
 
 /** Kartochka, uning variantlari va hisoblangan qoldig'i (API javobi). */
@@ -139,4 +155,6 @@ export interface ProductWithStock extends Product {
   image: string | null;
   /** Variantlardagi "Yetkazishda" yig'indisi. */
   transit: number;
+  /** Kunlik sotuv — SKU'lar yig'indisi; "qachon tugaydi" — eng tez tugaydigan SKU bo'yicha. */
+  forecast: Forecast;
 }

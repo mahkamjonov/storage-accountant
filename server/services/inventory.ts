@@ -3,6 +3,7 @@ import {
   adjustmentFromCount,
   allowsLocation,
   checkVoid,
+  combineForecasts,
   computeStock,
   EMPTY_STOCK,
   formatRuleError,
@@ -16,6 +17,7 @@ import {
   normalizeCode,
   normalizeDraft,
   previewMovement,
+  salesForecast,
   sumStocks,
   todayIso,
   uzumThumbUrl,
@@ -191,7 +193,11 @@ type StockListener = (variantIds: string[]) => Promise<void>;
 export class InventoryService {
   private listeners: StockListener[] = [];
 
-  constructor(private readonly repo: Repository) {}
+  constructor(
+    private readonly repo: Repository,
+    /** Prognoz uchun "bugun" (testlarda almashtiriladi). */
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   /** Qoldiq o'zgarganda chaqiriladi (masalan, kutilayotgan Uzum hodisalarini qayta urinish uchun). */
   onStockChanged(listener: StockListener): void {
@@ -254,6 +260,7 @@ export class InventoryService {
       else variantsByProduct.set(v.productId, [v]);
     }
 
+    const today = todayIso(this.now());
     const result: ProductWithStock[] = [];
     for (const p of products) {
       const all = variantsByProduct.get(p.id) ?? [];
@@ -268,6 +275,8 @@ export class InventoryService {
         const stock = computeStock(moves);
         const lastMovementAt = latest(moves);
         const uzumReported = v.uzumSkuId !== null ? (uzumQty.get(v.uzumSkuId) ?? null) : null;
+        // Uzum hali qabul qilmagan nakladnoylardagi son (ilovadagi Uzumdagi qoldiqdan oshmaydi).
+        const inTransit = v.uzumSkuId !== null ? Math.min(transit.get(v.uzumSkuId) ?? 0, Math.max(0, stock.uzum)) : 0;
         return {
           ...v,
           stock,
@@ -275,9 +284,9 @@ export class InventoryService {
           low: !v.archived && lastMovementAt !== null && isLowStock(stock, p.lowStockThreshold),
           lastMovementAt,
           uzumReported,
-          // Uzum hali qabul qilmagan nakladnoylardagi son (ilovadagi Uzumdagi qoldiqdan oshmaydi).
-          transit: v.uzumSkuId !== null ? Math.min(transit.get(v.uzumSkuId) ?? 0, Math.max(0, stock.uzum)) : 0,
+          transit: inTransit,
           image: (v.uzumSkuId !== null ? imageBySku.get(v.uzumSkuId) : undefined) ?? productImage,
+          forecast: salesForecast(moves, stock, inTransit, today),
         };
       });
       const active = vs.filter((v) => !v.archived);
@@ -293,6 +302,7 @@ export class InventoryService {
         lastMovementAt,
         image: productImage,
         transit: active.reduce((n, v) => n + v.transit, 0),
+        forecast: combineForecasts(active),
       });
     }
     return result;

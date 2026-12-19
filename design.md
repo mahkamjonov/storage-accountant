@@ -46,6 +46,9 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
    - Qator ustiga kelganda butun qator yoritiladi.
    - Nom ustuni eng ko'pi `--name-col` (440px), o'ngida chegara; raqamlar nomning darhol yonida, ortiqcha joy jadval oxiriga ketadi — ko'z nomdan raqamgacha uzoq yo'l bosmaydi (Uzum kabinetidagi kabi).
    - Rasm 42×56 (3:4), SKU qatorlari kartochka bilan bir xil ustunlarda.
+   - **Tugaydi** ustuni: oxirgi 30 kunlik sotuv bo'yicha qoldiq necha kunga yetadi ("~6 kun", ostida "1,2/kun"). 7 kungacha — qizil, 14 kungacha — sariq. Kartochkada — eng tez tugaydigan SKU bo'yicha. Saralash: avval eng tez tugaydigani.
+   - "Uzumga jo'nating" (ko'k belgi): Uzumdagi qoldiq bir haftada tugaydi, omborimda bor va yo'lda hech narsa yo'q.
+   - Filtrda "14 kunda tugaydi", "E'tibor talab"da "N tez tugaydi".
 5. Pastda: "N ta kartochka · M ta SKU".
 
 ## Oraliq va shakl
@@ -68,3 +71,8 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 - Sozlamalar ko'rinishi: har bir bo'lim — chapda nomi va izohi (900px+), o'ngda karta; telefonda ustma-ust.
 - Bo'limlar: Hisob (avatar, Telegram, Chiqish) · Uzum Market (holat, oxirgi yangilanish, raqamlar, do'konlar ro'yxati, hisob sanasi, API kaliti) · Ko'rinish.
 - Xavfli amal ("Uzum'ni uzish") asosiy kartadan alohida, tasdiqlash oynasi bilan.
+
+## Bildirishnomalar (Profil)
+- Panel: Telegram belgisi, "Kunlik hisobot", holati ("Har kuni 09:00 da"), o'ngda yoqish/o'chirish tugmasi (`.switch`).
+- Sozlamalar: yuborish vaqti (06:00–22:00, Toshkent), ogohlantirish (7/14/21/30 kun). Pastda — oxirgi yuborilgan vaqt va "Hozir yuborish".
+- Xabar: "Tugadi (sotilayotgan edi)", "Uzumga jo'nating", "N kun ichida tugaydi" bo'limlari; aytadigan gap bo'lmasa, rejali xabar yuborilmaydi.

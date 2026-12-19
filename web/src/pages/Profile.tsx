@@ -1,9 +1,9 @@
-// Profil — sozlamalar sahifasi: hisob, Uzum Market ulanishi (holat, do'konlar, hisob sanasi, kalit) va ko'rinish.
+// Profil — sozlamalar sahifasi: hisob, Uzum Market ulanishi (holat, do'konlar, hisob sanasi, kalit), Telegram bildirishnomalari va ko'rinish.
 // Kompyuterda har bir bo'lim: chapda nomi va izohi, o'ngda karta. Telefonda — ustma-ust.
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AUTH_TEXT, formatDateLabel, UZUM_KEY_TEXT, USER_TEXT } from '../../../domain/index.ts';
-import { api, type UzumShopStatus } from '../api.ts';
+import { api, type NotifyStatus, type UzumShopStatus } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { initialOf, PageHeader } from '../components/Layout.tsx';
 import { useToast } from '../components/Toast.tsx';
@@ -20,7 +20,7 @@ const UZUM_LOGO = '/marketplaces/uzum.png';
 export function ProfilePage() {
   return (
     <div className="page settings">
-      <PageHeader title="Profil" subtitle="Hisob, Uzum Market ulanishi va ko'rinish" />
+      <PageHeader title="Profil" subtitle="Hisob, Uzum Market ulanishi, bildirishnomalar va ko'rinish" />
       <Section id="account" title="Hisob" description="Telegram orqali kirasiz — parol kerak emas.">
         <AccountCard />
       </Section>
@@ -30,6 +30,13 @@ export function ProfilePage() {
         description="Nakladnoy, sotuv va qaytarishlar Uzumdan o'zi yoziladi. Kalit shifrlangan holda saqlanadi."
       >
         <UzumConnection />
+      </Section>
+      <Section
+        id="notify"
+        title="Bildirishnomalar"
+        description="Har kuni Slotbox botidan qisqa hisobot: nima tugadi, nima tez orada tugaydi va nimani Uzumga jo'natish vaqti keldi."
+      >
+        <Notifications />
       </Section>
       <Section id="theme" title="Ko'rinish" description="«Avto» — telefon yoki kompyuter sozlamasiga qarab.">
         <ThemePicker />
@@ -118,6 +125,140 @@ function ThemePicker() {
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ---------- Telegram bildirishnomalari ----------
+
+const HOURS = Array.from({ length: 17 }, (_, i) => i + 6);
+const DAY_OPTIONS = [7, 14, 21, 30];
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+
+function Notifications() {
+  const toast = useToast();
+  const state = useAsync(() => api.notifications(), []);
+  const [saved, setSaved] = useState<NotifyStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const s = saved ?? state.data;
+
+  if (state.loading && !s) return <SkeletonList rows={2} />;
+  if (state.error && !s) return <ErrorBox error={state.error} onRetry={state.reload} />;
+  if (!s) return null;
+
+  async function save(patch: Partial<Pick<NotifyStatus, 'enabled' | 'hour' | 'days'>>) {
+    setBusy(true);
+    try {
+      const next = await api.saveNotifications(patch);
+      setSaved(next);
+      if (patch.enabled === true) toast.show({ tone: 'ok', message: `Yoqildi: har kuni ${hh(next.hour)} da` });
+    } catch (err) {
+      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function test() {
+    setTesting(true);
+    try {
+      setSaved(await api.testNotification());
+      toast.show({ tone: 'ok', message: "Hisobot Telegram'ga yuborildi" });
+    } catch (err) {
+      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
+      state.reload();
+      setSaved(null);
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  const off = !s.available;
+  return (
+    <div className="panel">
+      <div className="integration">
+        <span className="integration__icon" aria-hidden="true">
+          <Icon name="telegram" size={20} />
+        </span>
+        <span className="integration__text">
+          <span className="integration__name">Kunlik hisobot</span>
+          <span className="integration__meta">
+            {off ? 'Hozircha mavjud emas' : s.enabled ? `Har kuni ${hh(s.hour)} da, Slotbox botidan` : "O'chiq"}
+          </span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={s.enabled}
+          aria-label="Kunlik hisobot"
+          className="switch"
+          disabled={off || busy}
+          onClick={() => save({ enabled: !s.enabled })}
+        >
+          <span className="switch__thumb" />
+        </button>
+      </div>
+      {off && <p className="panel__note">Telegram bildirishnomalari serverda hali yoqilmagan (bot tokeni kerak).</p>}
+      {!off && s.lastError && (
+        <p className="panel__alert" role="alert">
+          <Icon name="close" size={14} />
+          {s.lastError}
+        </p>
+      )}
+      {!off && (
+        <dl className="setting-list">
+          <div className="setting">
+            <dt className="setting__label">Yuborish vaqti</dt>
+            <dd className="setting__value">
+              <select
+                className="input input--short"
+                value={s.hour}
+                disabled={busy}
+                aria-label="Yuborish vaqti"
+                onChange={(e) => save({ hour: Number(e.target.value) })}
+              >
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {hh(h)}
+                  </option>
+                ))}
+              </select>
+              <span className="setting__hint">Toshkent vaqti. Aytadigan gap bo'lmasa, xabar yuborilmaydi.</span>
+            </dd>
+          </div>
+          <div className="setting">
+            <dt className="setting__label">Ogohlantirish</dt>
+            <dd className="setting__value">
+              <select
+                className="input input--short"
+                value={s.days}
+                disabled={busy}
+                aria-label="Necha kun ichida tugaydiganlar"
+                onChange={(e) => save({ days: Number(e.target.value) })}
+              >
+                {DAY_OPTIONS.map((d) => (
+                  <option key={d} value={d}>
+                    {d} kun
+                  </option>
+                ))}
+              </select>
+              <span className="setting__hint">Shuncha kun ichida tugaydigan mahsulotlar haqida. Oxirgi 30 kunlik sotuv bo'yicha.</span>
+            </dd>
+          </div>
+        </dl>
+      )}
+      {!off && (
+        <div className="panel__footer">
+          <span className="panel__footer-text">
+            {s.lastSentAt ? `Oxirgi hisobot: ${timeAgo(s.lastSentAt)}` : 'Hali yuborilmagan'}
+          </span>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={test} disabled={testing}>
+            <Icon name="telegram" size={16} />
+            {testing ? 'Yuborilmoqda…' : 'Hozir yuborish'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

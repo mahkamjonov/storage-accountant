@@ -1956,10 +1956,12 @@ body:has(.shell--focus) .toast-region {
 
 .product-row .row__meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-3xs) var(--space-xs);
   min-width: 0;
   font-size: var(--text-xs);
+  white-space: normal;
 }
 
 .product-row .row__meta:empty {
@@ -2039,6 +2041,11 @@ body:has(.shell--focus) .toast-region {
   color: var(--color-danger);
 }
 
+.status--info {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
 /* Raqamlar: tor ekranda nom ostida, har biri yorlig'i bilan */
 .product-row__nums {
   display: grid;
@@ -2108,6 +2115,38 @@ body:has(.shell--focus) .toast-region {
   color: var(--color-danger);
 }
 
+/* "Tugaydi": tor ekranda raqamlar ostida alohida qator — "Tugaydi ~6 kun · 1/kun" */
+.num-cell--days {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-xs);
+  padding-top: var(--space-2xs);
+  border-top: 1px solid var(--color-rule);
+}
+
+.num-cell--days small {
+  padding: 0;
+}
+
+.num-cell--days .num-cell__value {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.num-cell__approx {
+  margin-right: 1px;
+  color: var(--color-ink-3);
+  font-weight: 400;
+}
+
+.num-cell__sub {
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+
 /* Qoldiq taqsimoti: omborimda / yo'lda / sotuvda ulushlari */
 .mix {
   display: flex;
@@ -2158,12 +2197,12 @@ body:has(.shell--focus) .toast-region {
 }
 
 /* Jadval ko'rinishi — faqat mahsulot nomiga yetarli joy bo'lganda (chap menyu 960px dan boshlab joy egallaydi). */
-@media (min-width: 880px) and (max-width: 959.98px), (min-width: 1180px) {
+@media (min-width: 900px) and (max-width: 959.98px), (min-width: 1260px) {
   /* Ustunlar: nom — eng ko'pi --name-col, raqamlar darrov uning yonida; ortiqcha joy oxirgi bo'sh ustunga ketadi.
    * Sarlavha va qatorlar bir xil shablonni ishlatadi — ustunlar aniq bir chiziqda turadi. */
   .products-page {
-    --table-cols: minmax(240px, var(--name-col)) repeat(2, var(--num-col)) var(--total-col) minmax(0, 1fr);
-    --table-cols-4: minmax(240px, var(--name-col)) repeat(3, var(--num-col)) var(--total-col) minmax(0, 1fr);
+    --table-cols: minmax(220px, var(--name-col)) repeat(2, var(--num-col)) var(--total-col) var(--days-col) minmax(0, 1fr);
+    --table-cols-4: minmax(220px, var(--name-col)) repeat(3, var(--num-col)) var(--total-col) var(--days-col) minmax(0, 1fr);
   }
 
   .products-toolbar:has(.table-head) {
@@ -2180,7 +2219,7 @@ body:has(.shell--focus) .toast-region {
   .table-head {
     display: grid;
     grid-template-columns: var(--table-cols);
-    column-gap: var(--space-md);
+    column-gap: var(--space-sm);
     align-items: end;
     padding: var(--space-xs) calc(var(--space-sm) + var(--row-menu-w) + var(--space-2xs) + 1px) 0
       calc(var(--space-md) + 1px);
@@ -2256,7 +2295,7 @@ body:has(.shell--focus) .toast-region {
   .product-row {
     display: grid;
     grid-template-columns: var(--table-cols);
-    column-gap: var(--space-md);
+    column-gap: var(--space-sm);
     padding-block: 0;
   }
 
@@ -2305,6 +2344,20 @@ body:has(.shell--focus) .toast-region {
 
   .num-cell--own:has(.own-input) {
     align-items: flex-end;
+  }
+
+  .num-cell--days {
+    grid-column: auto;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .num-cell--days .num-cell__value {
+    font-size: var(--text-base);
+    font-weight: 600;
   }
 }
 
@@ -2683,6 +2736,74 @@ body:has(.shell--focus) .toast-region {
 .status--connected {
   background: var(--color-ok-soft);
   color: var(--color-ok);
+}
+
+/* Rasmsiz integratsiya belgisi (masalan, Telegram) — logo o'lchamida */
+.integration__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+
+.panel__footer-text {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  font-size: var(--text-sm);
+  color: var(--color-ink-3);
+}
+
+/* Yoqish/o'chirish tugmasi */
+.switch {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-rule-strong);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+  transition: transform var(--dur-med) var(--ease-out);
+}
+
+.switch[aria-checked='true'] {
+  background: var(--color-accent);
+}
+
+.switch[aria-checked='true'] .switch__thumb {
+  transform: translateX(18px);
+}
+
+.switch:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.switch:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 /* Raqamlar qatori */

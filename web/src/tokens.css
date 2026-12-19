@@ -107,9 +107,10 @@
   --control-h: 36px;
   --tabbar-h: 60px;
   --sidebar-w: 232px;
-  --name-col: 440px; /* jadvalda nom ustunining eng katta kengligi: raqamlar nomdan uzoqlashmasin */
-  --num-col: 108px;
-  --total-col: 124px;
+  --name-col: 420px; /* jadvalda nom ustunining eng katta kengligi: raqamlar nomdan uzoqlashmasin */
+  --num-col: 100px;
+  --total-col: 116px;
+  --days-col: 96px;
   --row-menu-w: 32px;
   --thumb-w: 42px;
   --thumb-h: 56px;

@@ -8,6 +8,7 @@ import { toPublicUser, type AuthProvider, type User } from '../auth/authProvider
 import type { SessionSigner } from '../auth/session.ts';
 import { LOGIN_TTL_MS, PICKUP_GRACE_MS, type TelegramLogin } from '../auth/telegramLogin.ts';
 import { AppError, type InventoryService } from '../services/inventory.ts';
+import type { NotificationService } from '../services/notifications.ts';
 import { UserInventory } from '../services/userInventory.ts';
 import type { Repository } from '../storage/repository.ts';
 
@@ -23,6 +24,8 @@ export interface AppDeps {
   auth: AuthProvider;
   sessions: SessionSigner;
   telegram: TelegramLogin;
+  /** Telegram bildirishnomalari (berilmasa — o'chiq). */
+  notifications?: NotificationService;
   /** Faqat lokal ishlab chiqish: botsiz kirish. Netlify'da har doim null. */
   devLogin?: { telegramId: number } | null;
   /** Bazadagi bir martalik tayyorgarlik (ko'p foydalanuvchiga o'tish) — har so'rovdan oldin kutiladi. */
@@ -309,6 +312,19 @@ export function createApp(deps: AppDeps) {
     const limit = intParam(c.req.query('limit'), 100, 500);
     return c.json({ events: await uzum.listEvents(c.get('shop'), statuses.length ? statuses : undefined, limit) });
   });
+
+  // ---------- Telegram bildirishnomalari ----------
+
+  const notifications = () => {
+    if (!deps.notifications) throw new AppError(503, 'TELEGRAM_NOT_CONFIGURED', 'Telegram bildirishnomalari serverda sozlanmagan.');
+    return deps.notifications;
+  };
+
+  app.get('/notifications', async (c) => c.json(await notifications().status(c.get('user').id)));
+
+  app.put('/notifications', async (c) => c.json(await notifications().save(c.get('user').id, await readJson(c))));
+
+  app.post('/notifications/test', async (c) => c.json(await notifications().sendNow(c.get('user').id)));
 
   app.notFound((c) => c.json({ error: { code: 'NOT_FOUND', message: 'Topilmadi.' } }, 404));
 

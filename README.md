@@ -57,6 +57,8 @@ cp .env.example .env
 | `OWNER_TELEGRAM_ID` | Egasining Telegram ID'si: eski do'konlar unga biriktiriladi | lokal SQLite'da — `DEV_LOGIN_TELEGRAM_ID` |
 | `TELEGRAM_BOT_USERNAME` | Kirishni tasdiqlaydigan bot | `slotboxuz_bot` |
 | `SLOTBOX_LINK_SECRET` | Bot bilan umumiy maxfiy kalit (bot tasdig'ining imzosi) | — |
+| `TELEGRAM_BOT_TOKEN` | Kunlik Telegram hisoboti uchun o'sha Slotbox botining tokeni. Ilova faqat xabar yuboradi (`sendMessage`), botning o'z dasturiga xalaqit bermaydi | — (bildirishnomalar o'chiq) |
+| `APP_URL` | Xabardagi "Slotbox'da ochish" havolasi uchun sayt manzili | Netlify'da — `URL` |
 | `SESSION_SECRET`, `ENCRYPTION_KEY` | Sessiya imzosi va Uzum kalitlarini shifrlash kaliti | lokal: `DATA_DIR` ichida o'zi yaratiladi |
 | `APP_PORT` | Server porti | `8787` |
 | `DATA_DIR` | Baza fayli, sessiya va shifrlash kalitlari papkasi | `data` |
@@ -110,6 +112,7 @@ Netlify'da ilova shunday ishlaydi:
 | `OWNER_TELEGRAM_ID` | Egasining Telegram ID'si (faqat raqam). Bazadagi eski do'konlar birinchi ishga tushishda shu odamga biriktiriladi |
 | `TELEGRAM_BOT_USERNAME` | `slotboxuz_bot` (berilmasa ham shu) |
 | `UZUM_API_KEY` | Ixtiyoriy, eski: berilgan bo'lsa, bir marta egasining kaliti sifatida shifrlab saqlanadi. Keyin o'chirib qo'ysa bo'ladi |
+| `TELEGRAM_BOT_TOKEN` | Ixtiyoriy: kunlik Telegram hisoboti uchun Slotbox botining tokeni (@BotFather → bot → API Token). Berilmasa, Profildagi "Bildirishnomalar" o'chiq turadi. Hisobot har soatda `netlify/functions/notify.mts` orqali tekshiriladi — har kim o'zi tanlagan soatda, kuniga bir marta oladi |
 
 Birinchi beshtasi (`DATABASE_URL` … `OWNER_TELEGRAM_ID`) bo'lmasa, API ishga tushmaydi va qaysi biri yetishmayotganini aytadi — ularni **yangi versiyani joylashdan oldin** kiriting.
 

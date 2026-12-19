@@ -1,9 +1,17 @@
 // Mahsulotlar — asosiy sahifa (boshqaruv paneli):
 // tepada umumiy ko'rsatkichlar, ostida qidiruv va holat bo'yicha filtr, keyin jadval — har bir kartochka va SKU qayerda nechta,
-// holati (yetarli / tugayapti / qolmagan). Shu sahifaning o'zida "Omborga qo'shish" va ombordagi sonni tahrirlash.
+// holati (yetarli / tugayapti / qolmagan) va qachon tugashi (oxirgi 30 kunlik sotuv bo'yicha). Shu sahifaning o'zida "Omborga qo'shish" va ombordagi sonni tahrirlash.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { ProductWithStock, Stock, VariantWithStock } from '../../../domain/index.ts';
+import {
+  needsRestock,
+  SOON_DAYS,
+  URGENT_DAYS,
+  type Forecast,
+  type ProductWithStock,
+  type Stock,
+  type VariantWithStock,
+} from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { PageHeader } from '../components/Layout.tsx';
@@ -17,10 +25,14 @@ import { ACTION_LABEL, MAIN_TYPE } from '../movementUi.ts';
 import { useShop } from '../shop.tsx';
 import { useUzumSync } from '../uzumSync.ts';
 
-type Category = 'all' | 'low' | 'out' | 'transit';
+type Category = 'all' | 'soon' | 'low' | 'out' | 'transit';
+
+/** Qoldig'i bor va sotuv sur'atida SOON_DAYS kun ichida tugaydi. */
+const isSoon = (v: VariantWithStock) => v.stock.total > 0 && v.forecast.daysLeft !== null && v.forecast.daysLeft <= SOON_DAYS;
 
 /** SKU qaysi toifaga tushadi. */
 const MATCH: Record<Exclude<Category, 'all'>, (v: VariantWithStock) => boolean> = {
+  soon: isSoon,
   low: (v) => v.low && v.stock.total > 0,
   out: (v) => v.stock.total === 0,
   transit: (v) => v.transit > 0,
@@ -28,13 +40,14 @@ const MATCH: Record<Exclude<Category, 'all'>, (v: VariantWithStock) => boolean> 
 
 const CATEGORIES: { id: Category; label: string; meta: string }[] = [
   { id: 'all', label: 'Barchasi', meta: '' },
+  { id: 'soon', label: `${SOON_DAYS} kunda tugaydi`, meta: `${SOON_DAYS} kunda tugaydi` },
   { id: 'low', label: 'Tugayapti', meta: 'tugayapti' },
   { id: 'out', label: 'Qolmagan', meta: 'qolmagan' },
   { id: 'transit', label: 'Yetkazishda', meta: 'yetkazishda' },
 ];
 
 type NumKey = 'own' | 'transit' | 'uzum' | 'total';
-type SortKey = 'name' | NumKey;
+type SortKey = 'name' | NumKey | 'days';
 interface Sort {
   key: SortKey;
   dir: 'desc' | 'asc';
@@ -60,12 +73,94 @@ function valueOf(x: { stock: Stock; transit: number }, key: NumKey): number {
 
 const collator = new Intl.Collator('uz', { sensitivity: 'base', numeric: true });
 
-function sorted<T extends { stock: Stock; transit: number }>(list: T[], sort: Sort | null, nameOf: (x: T) => string): T[] {
+type Row = { stock: Stock; transit: number; forecast: Forecast };
+
+/** "Tugaydi" ustuni bo'yicha: qoldig'i bor va sotilayotganlar — kun soni; qolganlari har doim oxirida. */
+function daysKey(x: Row): number | null {
+  return x.stock.total > 0 && x.forecast.daysLeft !== null ? x.forecast.daysLeft : null;
+}
+
+function sorted<T extends Row>(list: T[], sort: Sort | null, nameOf: (x: T) => string): T[] {
   if (!sort) return list;
   const sign = sort.dir === 'desc' ? -1 : 1;
   const key = sort.key;
-  return [...list].sort((a, b) =>
-    key === 'name' ? sign * collator.compare(nameOf(a), nameOf(b)) : sign * (valueOf(a, key) - valueOf(b, key)),
+  return [...list].sort((a, b) => {
+    if (key === 'name') return sign * collator.compare(nameOf(a), nameOf(b));
+    if (key === 'days') {
+      const da = daysKey(a);
+      const db = daysKey(b);
+      if (da === null || db === null) return da === db ? 0 : da === null ? 1 : -1;
+      return sign * (da - db);
+    }
+    return sign * (valueOf(a, key) - valueOf(b, key));
+  });
+}
+
+// ---------- Prognoz ----------
+
+/** "~6 kun", "2 oy", "1 yil+". */
+function daysLabel(d: number): string {
+  if (d <= 0) return 'bugun';
+  if (d >= 365) return '1 yil+';
+  if (d >= 60) return `${Math.round(d / 30)} oy`;
+  return `${d} kun`;
+}
+
+/** Kunlik sotuv: "0,4/kun", "12/kun". */
+function perDayLabel(n: number): string {
+  if (n > 0 && n < 0.1) return '<0,1/kun';
+  const v = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
+  return `${num(v)}/kun`;
+}
+
+function daysTone(d: number | null): Tone {
+  if (d === null) return 'ok';
+  if (d <= URGENT_DAYS) return 'danger';
+  if (d <= SOON_DAYS) return 'warn';
+  return 'ok';
+}
+
+/** "Tugaydi" katagi: qoldiq necha kunga yetadi va kunlik sotuv. */
+function DaysCell({ stock, forecast: f }: { stock: Stock; forecast: Forecast }) {
+  const selling = f.perDay > 0;
+  const d = stock.total > 0 ? f.daysLeft : null;
+  const title = !selling
+    ? `Oxirgi ${f.days} kunda sotilmagan`
+    : `Oxirgi ${f.days} kunda ${num(f.sold)} ta sotilgan (${perDayLabel(f.perDay)})${d !== null ? ` — qoldiq taxminan ${d} kunga yetadi` : ''}`;
+  return (
+    <span className={`num-cell num-cell--days num-cell--${daysTone(d)}${d === null ? ' is-zero' : ''}`} title={title}>
+      <small>Tugaydi</small>
+      <span className="num-cell__value">
+        {d !== null ? (
+          <>
+            <span className="num-cell__approx" aria-hidden="true">
+              ~
+            </span>
+            {daysLabel(d)}
+          </>
+        ) : (
+          <>
+            <span aria-hidden="true">—</span>
+            <span className="visually-hidden">{selling ? 'qolmagan' : 'sotilmayapti'}</span>
+          </>
+        )}
+      </span>
+      {selling && <span className="num-cell__sub">{perDayLabel(f.perDay)}</span>}
+    </span>
+  );
+}
+
+/** Uzum javonida tez tugaydi, omborimda bor — nechta SKU'ni jo'natish kerak. */
+function restockCount(variants: VariantWithStock[]): number {
+  return variants.filter((v) => !v.archived && needsRestock(v.stock, v.transit, v.forecast)).length;
+}
+
+function RestockBadge({ count, single }: { count: number; single: boolean }) {
+  if (!count) return null;
+  return (
+    <span className="status status--info" title="Uzumda bir haftada tugaydi, omboringizda bor — jo'natish vaqti">
+      {single ? "Uzumga jo'nating" : `${count} ta Uzumga jo'nating`}
+    </span>
   );
 }
 
@@ -124,8 +219,9 @@ export function ProductsPage() {
   const columns = COLUMNS.filter((c) => showTransit || c.key !== 'transit');
 
   const counts = useMemo(() => {
-    const c: Record<Category, number> = { all: products.length, low: 0, out: 0, transit: 0 };
+    const c: Record<Category, number> = { all: products.length, soon: 0, low: 0, out: 0, transit: 0 };
     for (const p of products) {
+      if (p.variants.some(MATCH.soon)) c.soon += 1;
       if (p.variants.some(MATCH.low)) c.low += 1;
       if (p.variants.some(MATCH.out)) c.out += 1;
       if (p.variants.some(MATCH.transit)) c.transit += 1;
@@ -165,9 +261,9 @@ export function ProductsPage() {
     });
   }
 
-  /** Raqamlar: avval ko'pidan, nom: avval A dan. Uchinchi bosishda saralash o'chadi. */
+  /** Raqamlar: avval ko'pidan; nom — avval A dan; "Tugaydi" — avval eng tez tugaydigani. Uchinchi bosishda saralash o'chadi. */
   function cycleSort(key: SortKey) {
-    const first = key === 'name' ? 'asc' : 'desc';
+    const first = key === 'name' || key === 'days' ? 'asc' : 'desc';
     const second = first === 'asc' ? 'desc' : 'asc';
     setSort((s) => (s?.key !== key ? { key, dir: first } : s.dir === first ? { key, dir: second } : null));
   }
@@ -309,6 +405,17 @@ export function ProductsPage() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              className={`sort-btn sort-btn--days${sort?.key === 'days' ? ' is-active' : ''}`}
+              onClick={() => cycleSort('days')}
+              aria-label="Qachon tugashi bo'yicha saralash (eng tez tugaydigani birinchi)"
+              aria-pressed={sort?.key === 'days'}
+              title={`Oxirgi 30 kunlik sotuv bo'yicha: qoldiq necha kunga yetadi`}
+            >
+              <Icon name={sortIcon('days')} size={12} />
+              Tugaydi
+            </button>
           </div>
         )}
       </div>
@@ -427,6 +534,7 @@ function Overview({
     let skus = 0;
     let low = 0;
     let out = 0;
+    let soon = 0;
     for (const p of products) {
       for (const v of p.variants) {
         skus += 1;
@@ -435,9 +543,10 @@ function Overview({
         onSale += v.stock.uzum - v.transit;
         if (MATCH.low(v)) low += 1;
         if (MATCH.out(v)) out += 1;
+        if (MATCH.soon(v)) soon += 1;
       }
     }
-    return { own, moving, onSale, skus, low, out };
+    return { own, moving, onSale, skus, low, out, soon };
   }, [products]);
 
   return (
@@ -466,6 +575,16 @@ function Overview({
           <span className="kpi__unit">SKU</span>
         </span>
         <span className="kpi__links">
+          {t.soon > 0 && (
+            <button
+              type="button"
+              className={`kpi__link kpi__link--warn${active === 'soon' ? ' is-active' : ''}`}
+              onClick={() => onPick('soon')}
+              title={`${SOON_DAYS} kun ichida tugaydigan SKU'lar (oxirgi 30 kunlik sotuv bo'yicha)`}
+            >
+              {num(t.soon)} tez tugaydi
+            </button>
+          )}
           <button
             type="button"
             className={`kpi__link kpi__link--warn${active === 'low' ? ' is-active' : ''}`}
@@ -519,7 +638,19 @@ function StockMix({ own, transit, sale }: { own: number; transit: number; sale: 
  * `transit` — "Yo'lda" ustuni (Uzum do'konida); "Uzumda" — sotuvdagisi. `ownSlot` — "Omborimda" o'rnida tahrirlash maydoni.
  * `tone` — "Jami" rangi: qolmagan — qizil, tugayapti — sariq.
  */
-function Numbers({ stock, transit, tone, ownSlot }: { stock: Stock; transit: number | null; tone: Tone; ownSlot?: ReactNode }) {
+function Numbers({
+  stock,
+  transit,
+  tone,
+  forecast,
+  ownSlot,
+}: {
+  stock: Stock;
+  transit: number | null;
+  tone: Tone;
+  forecast: Forecast;
+  ownSlot?: ReactNode;
+}) {
   const sale = stock.uzum - (transit ?? 0);
   const label = (key: NumKey) => {
     const c = COLUMNS.find((x) => x.key === key)!;
@@ -541,6 +672,7 @@ function Numbers({ stock, transit, tone, ownSlot }: { stock: Stock; transit: num
         <span className="num-cell__value">{num(stock.total)}</span>
         {stock.total > 0 && <StockMix own={stock.own} transit={transit ?? 0} sale={sale} />}
       </span>
+      <DaysCell stock={stock} forecast={forecast} />
     </span>
   );
 }
@@ -660,6 +792,7 @@ function ProductCard({
           </span>
           <span className="row__meta">
             <StatusBadge status={status} />
+            <RestockBadge count={restockCount(p.variants)} single={single} />
             {metaText && <span className="row__meta-text">{metaText}</span>}
           </span>
         </span>
@@ -669,6 +802,7 @@ function ProductCard({
         transit={transit ? p.transit : null}
         // Ko'p SKU'li kartochkada "Jami" faqat hammasi tugaganda qizil — qisman muammo nom ostida yoziladi.
         tone={single || status.label === 'Qolmagan' ? status.tone : 'ok'}
+        forecast={p.forecast}
         ownSlot={single && only ? field(only) : undefined}
       />
     </>
@@ -702,11 +836,12 @@ function ProductCard({
                       </span>
                       <span className="row__meta">
                         <StatusBadge status={vs} />
+                        <RestockBadge count={restockCount([v])} single />
                         {v.code && <span className="row__code">{v.code}</span>}
                       </span>
                     </span>
                   </span>
-                  <Numbers stock={v.stock} transit={transit ? v.transit : null} tone={vs.tone} ownSlot={field(v)} />
+                  <Numbers stock={v.stock} transit={transit ? v.transit : null} tone={vs.tone} forecast={v.forecast} ownSlot={field(v)} />
                 </div>
                 <RowMenu label={variantName(v)} items={editItem([v])} />
               </li>

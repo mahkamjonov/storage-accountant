@@ -161,6 +161,19 @@ export interface SyncReport {
 /** Uzum holati joriy do'kon uchun: shopLinked — bu do'kon Uzumdagi do'kon bilan bog'langanmi. */
 export type UzumShopStatus = UzumStatus & { shopLinked: boolean };
 
+/** Telegram bildirishnomalari sozlamasi (server/services/notifications.ts). */
+export interface NotifyStatus {
+  enabled: boolean;
+  /** Toshkent vaqti bo'yicha soat. */
+  hour: number;
+  /** Shuncha kun ichida tugaydiganlar haqida. */
+  days: number;
+  /** Serverda bot tokeni bormi. */
+  available: boolean;
+  lastSentAt: string | null;
+  lastError: string | null;
+}
+
 const id = (s: string) => encodeURIComponent(s);
 
 export const api = {
@@ -207,6 +220,9 @@ export const api = {
   /** O'z Uzum API kalitini ulash yoki almashtirish. Kalit serverda shifrlanadi va qaytarilmaydi. */
   uzumConnect: (apiKey: string) => request<{ shops: Shop[]; status: UzumShopStatus }>('PUT', '/uzum/key', { apiKey }),
   uzumDisconnect: () => request<{ ok: true }>('DELETE', '/uzum/key'),
+  notifications: () => request<NotifyStatus>('GET', '/notifications'),
+  saveNotifications: (patch: Partial<Pick<NotifyStatus, 'enabled' | 'hour' | 'days'>>) => request<NotifyStatus>('PUT', '/notifications', patch),
+  testNotification: () => request<NotifyStatus>('POST', '/notifications/test'),
   uzumEvents: (statuses?: UzumEventStatus[], limit?: number) =>
     request<{ events: UzumEvent[] }>(
       'GET',

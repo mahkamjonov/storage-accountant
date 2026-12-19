@@ -78,6 +78,15 @@ export const config = {
   secureCookies: serverless || process.env.SECURE_COOKIES === '1',
   /** Telegram orqali kirish: bot nomi (t.me/<bot>?start=login_<kod>). */
   telegramBotUsername: (process.env.TELEGRAM_BOT_USERNAME ?? 'slotboxuz_bot').trim().replace(/^@/, '') || null,
+  /**
+   * Bildirishnomalar uchun bot tokeni (o'sha Slotbox boti, @BotFather'dan). Berilmasa — bildirishnomalar o'chiq.
+   * Ilova faqat sendMessage chaqiradi: botning o'z dasturi (getUpdates/webhook) bilan to'qnashmaydi.
+   */
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN?.trim() || null,
+  /** Faqat sinov uchun: Telegram Bot API manzilini almashtirish (soxta server). */
+  telegramApiUrl: process.env.TELEGRAM_API_URL?.trim() || undefined,
+  /** Saytning manzili (xabardagi havola uchun). Netlify o'zi URL beradi. */
+  appUrl: (process.env.APP_URL || process.env.URL || '').trim().replace(/\/+$/, '') || null,
   /** Bot bilan umumiy maxfiy kalit: bot tasdig'ining imzosi shu bilan tekshiriladi. */
   slotboxLinkSecret: process.env.SLOTBOX_LINK_SECRET || null,
   /** Egasining Telegram ID'si: ko'p foydalanuvchiga o'tishda mavjud barcha do'konlar unga tegishli bo'ladi. */

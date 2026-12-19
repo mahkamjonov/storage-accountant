@@ -41,8 +41,23 @@ if (container.uzum.configured) {
   if (config.uzumSyncMinutes > 0) timer = setInterval(run, config.uzumSyncMinutes * 60_000);
 }
 
+// Telegram bildirishnomalari: har soatda tekshiriladi (har kim o'zi tanlagan soatda, kuniga bir marta oladi).
+let notifyTimer: NodeJS.Timeout | undefined;
+if (container.notifications.available) {
+  const notify = () =>
+    container.notifications
+      .runDue()
+      .then((r) => {
+        if (r.sent > 0) console.log(`Telegram: ${r.sent} ta hisobot yuborildi.`);
+      })
+      .catch((err: Error) => console.error(`Telegram bildirishnomalarida xato: ${err.message}`));
+  setTimeout(notify, 10_000);
+  notifyTimer = setInterval(notify, 60 * 60_000);
+}
+
 function shutdown() {
   clearInterval(timer);
+  clearInterval(notifyTimer);
   server.close();
   void container.repo.close?.();
   process.exit(0);

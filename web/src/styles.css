@@ -2159,6 +2159,13 @@ body:has(.shell--focus) .toast-region {
 
 /* Jadval ko'rinishi — faqat mahsulot nomiga yetarli joy bo'lganda (chap menyu 960px dan boshlab joy egallaydi). */
 @media (min-width: 880px) and (max-width: 959.98px), (min-width: 1180px) {
+  /* Ustunlar: nom — eng ko'pi --name-col, raqamlar darrov uning yonida; ortiqcha joy oxirgi bo'sh ustunga ketadi.
+   * Sarlavha va qatorlar bir xil shablonni ishlatadi — ustunlar aniq bir chiziqda turadi. */
+  .products-page {
+    --table-cols: minmax(240px, var(--name-col)) repeat(2, var(--num-col)) var(--total-col) minmax(0, 1fr);
+    --table-cols-4: minmax(240px, var(--name-col)) repeat(3, var(--num-col)) var(--total-col) minmax(0, 1fr);
+  }
+
   .products-toolbar:has(.table-head) {
     padding-bottom: 0;
   }
@@ -2172,11 +2179,11 @@ body:has(.shell--focus) .toast-region {
 
   .table-head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(2, var(--num-col)) var(--total-col);
+    grid-template-columns: var(--table-cols);
     column-gap: var(--space-md);
     align-items: end;
     padding: var(--space-xs) calc(var(--space-sm) + var(--row-menu-w) + var(--space-2xs) + 1px) 0
-      calc(var(--space-md) + 1px + 18px + var(--space-sm));
+      calc(var(--space-md) + 1px);
     border: 1px solid var(--color-rule);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background: var(--color-sunken);
@@ -2184,7 +2191,7 @@ body:has(.shell--focus) .toast-region {
   }
 
   .table-head--4 {
-    grid-template-columns: minmax(0, 1fr) repeat(3, var(--num-col)) var(--total-col);
+    grid-template-columns: var(--table-cols-4);
   }
 
   /* "Uzum omborida" — ikkala Uzum ustuni ustida */
@@ -2211,10 +2218,15 @@ body:has(.shell--focus) .toast-region {
     color: var(--color-ink-2);
   }
 
+  /* Nom ustuni o'ngida chegara — Uzum kabinetidagi kabi: nom bir tomonda, raqamlar ikkinchi tomonda */
   .sort-btn--name {
     grid-row: 1 / span 2;
+    align-self: stretch;
+    align-items: flex-end;
     justify-content: flex-start;
-    justify-self: start;
+    padding: 0 0 10px calc(18px + var(--space-sm));
+    border-right: 1px solid var(--color-rule-strong);
+    border-radius: 0;
     font-weight: 500;
     color: var(--color-ink-3);
   }
@@ -2243,17 +2255,28 @@ body:has(.shell--focus) .toast-region {
 
   .product-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(2, var(--num-col)) var(--total-col);
+    grid-template-columns: var(--table-cols);
     column-gap: var(--space-md);
     padding-block: 0;
   }
 
   .product-row:has(.product-row__nums--4) {
-    grid-template-columns: minmax(0, 1fr) repeat(3, var(--num-col)) var(--total-col);
+    grid-template-columns: var(--table-cols-4);
   }
 
   .product-row > .row__lead {
-    padding-block: var(--space-xs);
+    align-self: stretch;
+    padding: var(--space-xs) var(--space-md) var(--space-xs) 0;
+    border-right: 1px solid var(--color-rule);
+  }
+
+  /* SKU qatori kartochka qatori bilan bir xil ustunlarda; ichkariga surilish — nom katagining ichida */
+  .variant-row {
+    padding-left: var(--space-md);
+  }
+
+  .variant-row > .row__lead {
+    padding-left: calc(18px + var(--space-sm));
   }
 
   .product-row__nums {

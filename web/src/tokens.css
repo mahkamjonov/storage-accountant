@@ -107,11 +107,12 @@
   --control-h: 36px;
   --tabbar-h: 60px;
   --sidebar-w: 232px;
-  --num-col: 96px;
-  --total-col: 116px;
+  --name-col: 440px; /* jadvalda nom ustunining eng katta kengligi: raqamlar nomdan uzoqlashmasin */
+  --num-col: 108px;
+  --total-col: 124px;
   --row-menu-w: 32px;
-  --thumb-w: 30px;
-  --thumb-h: 40px;
+  --thumb-w: 42px;
+  --thumb-h: 56px;
   --gutter: var(--space-md);
 
   /* Harakat */

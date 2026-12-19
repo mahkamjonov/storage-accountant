@@ -44,6 +44,8 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
    - Nol — "—" (ko'zga faqat bor narsa tashlanadi). "Jami" alohida ajratilgan, qolmagan — qizil, tugayapti — sariq.
    - Holat alohida ustun emas: faqat muammo bo'lsa, nom ostida ("Qolmagan", "3 ta tugayapti"). Rangli nuqtalar ishlatilmaydi.
    - Qator ustiga kelganda butun qator yoritiladi.
+   - Nom ustuni eng ko'pi `--name-col` (440px), o'ngida chegara; raqamlar nomning darhol yonida, ortiqcha joy jadval oxiriga ketadi — ko'z nomdan raqamgacha uzoq yo'l bosmaydi (Uzum kabinetidagi kabi).
+   - Rasm 42×56 (3:4), SKU qatorlari kartochka bilan bir xil ustunlarda.
 5. Pastda: "N ta kartochka · M ta SKU".
 
 ## Oraliq va shakl

@@ -36,6 +36,7 @@ import {
   type Stock,
   type Variant,
   type VariantWithStock,
+  isIncludedInCount,
 } from '../../domain/index.ts';
 import type { MovementFilter, NewMovement, Repository } from '../storage/repository.ts';
 import { transitBySku } from '../integrations/uzum/transit.ts';
@@ -247,7 +248,19 @@ export class InventoryService {
       skus,
       transitBySku(this.repo),
     ]);
-    const movements = await this.repo.listMovements({ variantIds: variants.map((v) => v.id) });
+    const [movements, ignoredEvents] = await Promise.all([
+      this.repo.listMovements({ variantIds: variants.map((v) => v.id) }),
+      this.repo.listUzumEvents({ statuses: ['ignored'] }),
+    ]);
+    // Sanab qo'yilgan qoldiqqa kirgan Uzum sotuvlari qoldiqqa ta'sir qilmaydi, lekin sotuv tarixi (prognoz) uchun kerak.
+    const countedSales = new Map<string, Movement[]>();
+    for (const e of ignoredEvents) {
+      if (e.kind !== 'sold' || e.variantId === null || e.quantity <= 0 || !isIncludedInCount(e)) continue;
+      const m = { id: e.id, variantId: e.variantId, type: 'sold', quantity: e.quantity, date: e.date, voidedAt: null } as Movement;
+      const list = countedSales.get(e.variantId);
+      if (list) list.push(m);
+      else countedSales.set(e.variantId, [m]);
+    }
     const uzumQty = new Map(uzumSkus.map((s) => [s.skuId, s.quantityActive]));
     const uzumById = new Map(uzumSkus.map((s) => [s.skuId, s]));
     const uzumArchived = new Set(uzumSkus.filter((s) => s.archived).map((s) => s.skuId));
@@ -299,7 +312,7 @@ export class InventoryService {
           uzumReported,
           transit: inTransit,
           image: (v.uzumSkuId !== null ? imageBySku.get(v.uzumSkuId) : undefined) ?? productImage,
-          forecast: salesForecast(moves, stock, inTransit, today),
+          forecast: salesForecast(countedSales.has(v.id) ? [...moves, ...countedSales.get(v.id)!] : moves, stock, inTransit, today),
           pricing: pricingOf(v, v.uzumSkuId !== null ? (uzumById.get(v.uzumSkuId) ?? null) : null),
           barcode: v.uzumSkuId !== null ? (uzumById.get(v.uzumSkuId)?.barcode ?? null) : null,
         };
@@ -395,7 +408,7 @@ export class InventoryService {
   }
 
   private async insertInitialStock(repo: Repository, variantId: string, initialOwn: number, initialUzum: number) {
-    const date = todayIso();
+    const date = todayIso(this.now());
     // Boshlang'ich qoldiq "sanab tuzatish" sifatida yoziladi: sotuvchi bor narsani sanab kiritadi.
     for (const [location, counted] of [['own', initialOwn], ['uzum', initialUzum]] as const) {
       if (counted > 0) {
@@ -599,7 +612,7 @@ export class InventoryService {
     const location = allowsLocation(type) ? parseLocation(input.location) : null;
     if (needsLocation(type) && !location) throw AppError.rule({ code: 'LOCATION_REQUIRED' });
     const note = optionalText(input.note, MAX_NOTE, 'Izoh');
-    const date = input.date === undefined || input.date === null || input.date === '' ? todayIso() : input.date;
+    const date = input.date === undefined || input.date === null || input.date === '' ? todayIso(this.now()) : input.date;
     if (!isIsoDate(date)) throw bad('INVALID_DATE', "Sanani to'g'ri tanlang.");
 
     const result = await this.repo.transaction(async (tx) => {
@@ -639,7 +652,7 @@ export class InventoryService {
     const location = allowsLocation(type) ? parseLocation(input.location) : null;
     if (needsLocation(type) && !location) throw AppError.rule({ code: 'LOCATION_REQUIRED' });
     const note = optionalText(input.note, MAX_NOTE, 'Izoh');
-    const date = input.date === undefined || input.date === null || input.date === '' ? todayIso() : input.date;
+    const date = input.date === undefined || input.date === null || input.date === '' ? todayIso(this.now()) : input.date;
     if (!isIsoDate(date)) throw bad('INVALID_DATE', "Sanani to'g'ri tanlang.");
     if (!Array.isArray(input.items)) throw bad('ITEMS_REQUIRED', 'Kamida bitta mahsulot sonini kiriting.');
 

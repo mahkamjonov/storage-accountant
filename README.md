@@ -274,15 +274,28 @@ Har yangilashda Uzum katalogi tekshiriladi: ilovadagi SKU artikuli Uzumdagi SKU 
 
 ### Qoldiq qoidalari saqlanadi
 
-Uzumdan kelgan yozuv qoldiqni manfiy qiladigan bo'lsa (masalan, mahsulot omborga qo'shilmagan), u yozilmay kutib turadi. Mahsulotni omborga qo'shsangiz, u o'zi yoziladi. Avtomatik yozuvni qo'lda bekor qilsangiz, Uzumdan qayta yozilmaydi.
+Uzumdan kelgan yozuv qoldiqni manfiy qiladigan bo'lsa (masalan, tovar omborga kiritilmagan), u yozilmay kutib turadi. Tovar kiritilsa, o'zi yoziladi. Avtomatik yozuvni qo'lda bekor qilsangiz, Uzumdan qayta yozilmaydi.
+
+### Sanab qo'yilgan son — ikki marta hisoblanmaydi
+
+Sanab qo'yilgan son (boshlang'ich qoldiq, Uzumdan import, sanab tuzatish, Uzum bilan tenglashtirish) o'zidan oldingi hamma narsani o'z ichiga oladi. Shuning uchun Uzum hodisasi qoldiqqa **yozilmaydi**, agar u:
+- SKU ilovada kuzatila boshlagan kundan (birinchi sanash yoki SKU paydo bo'lgan kun) oldin bo'lgan bo'lsa;
+- Uzum omboridan sotuv (FBO) bo'lib, Uzumdagi oxirgi sanash/tasdiqdan oldin bo'lsa;
+- boshqa hodisa (FBS sotuv, Uzumga jo'natish, qaytarish) bo'lib, omborimdagi oxirgi sanashdan oldin bo'lsa.
+
+Shu kunning o'zidagi hodisa yoziladi (son kun davomida o'zgaradi). Yozilmagan sotuvlar qoldiqqa ta'sir qilmaydi, lekin sotuv tarixida (prognoz, Ta'minot rejasi) hisobga olinadi. Qoida: `domain/uzum.ts` → `includedInCount`.
+
+### Uzum bilan tenglashtirish
+
+Har yangilash oxirida Uzumdagi son (`quantityActive` — Uzum omborida sotuvga tayyor) qaytadan olinadi va ilovadagi "Uzumda sotuvda" bilan solishtiriladi:
+- teng — SKU shu kunga tasdiqlangan deb belgilanadi;
+- farq **ketma-ket ikki yangilashda** saqlansa — tarixda ko'rinadigan **"Uzum bilan tenglashtirish"** yozuvi qo'shiladi (izohida: Uzumda nechta, ilovada nechta edi). Bir martalik farq tuzatilmaydi: sotuv Uzum hisobotiga kechikib tushishi mumkin.
+
+Farq odatda Uzum tovarning bir qismini qabul qilmaganda (brak, yetishmovchilik) yoki Uzum tomonidagi hisobdan chiqarishlarda bo'ladi — bular API'dagi hujjatlarda ko'rinmaydi.
 
 ### Qaysi sanadan
 
-Birinchi ulanishda shu kundan boshlab hisoblanadi. Eski hujjatlar boshlang'ich qoldiqqa kirgan deb olinadi va ikki marta hisoblanmaydi. Sanani "Uzum" sahifasida o'zgartirish mumkin.
-
-### "Uzumda" soni Uzumnikidan farq qilsa
-
-Uzumdagi son ilovadagidan farq qilsa, qatordagi "⋮" → **Sonini tahrirlash** orqali ombordagi sonni to'g'rilash mumkin. Farq odatda nakladnoy hali qabul qilinmaganda yoki Uzum ba'zi tovarni qabul qilmaganda bo'ladi.
+Birinchi ulanishda shu kundan boshlab hisoblanadi. Sanani "Uzum" sahifasida o'zgartirish mumkin; orqaga surilsa ham, SKU kuzatila boshlagandan oldingi hujjatlar qoldiqqa ikki marta tushmaydi (yuqoridagi qoida).
 
 ### Haqiqiy Uzum ma'lumotlari bilan tekshirilgan
 

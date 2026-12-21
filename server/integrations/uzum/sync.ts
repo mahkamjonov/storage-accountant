@@ -10,6 +10,11 @@ import {
   applyEffect,
   checkVoid,
   computeStock,
+  computeStockByVariant,
+  countBaseline,
+  includedInCount,
+  INCLUDED_IN_COUNT_REASON,
+  RECONCILE_LABEL,
   formatRuleError,
   movementEffect,
   normalizeCode,
@@ -30,7 +35,7 @@ import {
 import type { SecretBox } from '../../auth/secretBox.ts';
 import { AppError, type InventoryService } from '../../services/inventory.ts';
 import type { Repository, StoredUzumKey, UzumEventFilter, UzumEventInput } from '../../storage/repository.ts';
-import { OPEN_INVOICES_KEY, readOpenInvoices } from './transit.ts';
+import { OPEN_INVOICES_KEY, readOpenInvoices, transitBySku } from './transit.ts';
 import { FBS_STATUSES, UzumApiError, type RawFbsOrder, type RawInvoice, type RawShop, type UzumApi } from './client.ts';
 import {
   candidateCodes,
@@ -65,6 +70,8 @@ export function keySettings(keyId: string) {
     shopIds: `${p}shopIds`,
     /** Ixtiyoriy: faqat shu Uzum do'konlari (eski UZUM_SHOP_IDS sozlamasidan). */
     shopFilter: `${p}shopFilter`,
+    /** Oldingi tenglashtirishda Uzum bilan farq chiqqan SKU'lar: { skuId: farq }. */
+    reconcile: `${p}reconcile`,
   };
 }
 export type KeySettings = ReturnType<typeof keySettings>;
@@ -86,7 +93,18 @@ const GLOBAL = {
   openInvoices: OPEN_INVOICES_KEY,
   /** Rejali yangilash qaysi kalitdan davom etadi. */
   cursor: 'uzum.cursor',
+  /** Uzumdagi son ilovadagiga teng chiqqan oxirgi kun: { variantId: 'YYYY-MM-DD' }. */
+  verified: 'uzum.verified',
 };
+
+async function readVerified(repo: Pick<Repository, 'getSetting'>): Promise<Record<string, string>> {
+  try {
+    const parsed: unknown = JSON.parse((await repo.getSetting(GLOBAL.verified)) ?? '{}');
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
 
 /** Bitta kalit bilan yangilash konteksti. */
 interface KeyRun {
@@ -97,7 +115,7 @@ interface KeyRun {
 }
 
 /** Yangilash bosqichlari tartibi. */
-const STAGES = ['shops', 'catalog', 'invoices', 'returns', 'fbs', 'orders', 'reprocess'] as const;
+const STAGES = ['shops', 'catalog', 'invoices', 'returns', 'fbs', 'orders', 'reprocess', 'reconcile'] as const;
 type Stage = (typeof STAGES)[number];
 
 const PAGE_LIMIT = 40;
@@ -117,6 +135,8 @@ export interface SyncReport {
   done: boolean;
   /** Uzumdan avtomatik qo'shilgan SKU'lar soni. */
   imported: number;
+  /** Uzumdagi songa tenglashtirilgan SKU'lar soni. */
+  reconciled: number;
 }
 
 export interface SyncAllReport {
@@ -208,7 +228,7 @@ function eventToDraft(e: UzumEvent): UzumEventDraft {
 /** Yozib bo'lmagan hodisa uchun sotuvchiga tushunarli sabab va nima qilish kerakligi. */
 function pendingReason(d: UzumEventDraft, error: RuleError, before: Stock): string {
   if (error.code !== 'NOT_ENOUGH') return formatRuleError(error);
-  const fix = `"Mahsulot keldi" yoki "Sanab tuzatish"ni kiriting — shundan keyin bu avtomatik yoziladi.`;
+  const fix = `Tovar omborga kelgan bo'lsa, "Omborga qo'shish"da kiriting — shundan keyin bu avtomatik yoziladi.`;
   if (d.kind === 'to_uzum') return `Uzumga ${d.quantity} ta jo'natilgan, lekin ilovada omboringizda ${before.own} ta. ${fix}`;
   if (d.kind === 'sold' && d.location === 'own') {
     return `FBS buyurtma: omboringizdan ${d.quantity} ta jo'natiladi, lekin ilovada omboringizda ${before.own} ta. ${fix}`;
@@ -216,7 +236,7 @@ function pendingReason(d: UzumEventDraft, error: RuleError, before: Stock): stri
   const what = d.kind === 'sold' ? 'sotilgan' : 'qaytarilgan';
   return (
     `Uzumda ${d.quantity} ta ${what}, lekin ilovada Uzumda ${before.uzum} ta ko'rinadi. ` +
-    `"Sanab tuzatish" → "Uzum ombori" bilan Uzumdagi sonni kiriting — shundan keyin bu avtomatik yoziladi.`
+    `Keyingi yangilashda Uzumdagi son bilan tenglashtiriladi.`
   );
 }
 
@@ -429,7 +449,7 @@ export class UzumSyncService {
     await this.acquireLock(run, budget);
     this.running.add(key.id);
     const startedAt = this.now().toISOString();
-    const report: SyncReport = { startedAt, finishedAt: startedAt, catalogSkus: 0, linked: 0, documents: 0, changes: emptyCounts(), done: false, imported: 0 };
+    const report: SyncReport = { startedAt, finishedAt: startedAt, catalogSkus: 0, linked: 0, documents: 0, changes: emptyCounts(), done: false, imported: 0, reconciled: 0 };
     try {
       let stage = Number((await this.repo.getSetting(s.stage)) ?? 0) || 0;
       if (stage >= STAGES.length) stage = 0;
@@ -533,20 +553,8 @@ export class UzumSyncService {
 
       // 2. Katalog: SKU, to'liq kod, Uzumdagi qoldiq — har bir do'kon uchun
       case 'catalog': {
-        const skus: UzumSku[] = [];
-        const nowIso = now.toISOString();
         const shopIds = await this.uzumShopIds(run);
-        for (const shopId of shopIds) {
-          const cards = [];
-          for (let page = 0; page < PAGE_LIMIT; page++) {
-            const { productList, totalProductsAmount } = await api.productsPage(shopId, page, PRODUCT_PAGE_SIZE);
-            cards.push(...productList);
-            if (productList.length < PRODUCT_PAGE_SIZE) break;
-            if (totalProductsAmount !== undefined && (page + 1) * PRODUCT_PAGE_SIZE >= totalProductsAmount) break;
-          }
-          // Bitta SKU ikki marta kelmasin (sahifalar orasida yoki do'konlar orasida).
-          for (const sku of mapCatalog(cards, shopId, nowIso)) if (!skus.some((x) => x.skuId === sku.skuId)) skus.push(sku);
-        }
+        const skus = await this.fetchCatalog(api, shopIds, now.toISOString());
         await this.repo.transaction((tx) => tx.replaceUzumSkus(shopIds, skus));
         report.catalogSkus = skus.length;
         const catalog = buildCatalog(skus, await this.shopsOf(shopIds));
@@ -667,7 +675,102 @@ export class UzumSyncService {
         for (const status of await this.reprocessStored(['unmatched', 'pending'], scope)) track(status);
         return;
       }
+
+      // 8. Uzumdagi son bilan solishtirish — hamma hujjat yozilgandan keyin, Uzumdan yangi olingan son bilan
+      case 'reconcile': {
+        const shopIds = await this.uzumShopIds(run);
+        const skus = await this.fetchCatalog(api, shopIds, now.toISOString());
+        await this.repo.transaction((tx) => tx.replaceUzumSkus(shopIds, skus));
+        report.reconciled += await this.reconcile(run, skus, todayIso(now));
+        return;
+      }
     }
+  }
+
+  /** Uzum katalogi (SKU'lar va Uzumdagi son) — shu do'konlar bo'yicha. */
+  private async fetchCatalog(api: UzumApi, shopIds: number[], nowIso: string): Promise<UzumSku[]> {
+    const skus: UzumSku[] = [];
+    for (const shopId of shopIds) {
+      const cards = [];
+      for (let page = 0; page < PAGE_LIMIT; page++) {
+        const { productList, totalProductsAmount } = await api.productsPage(shopId, page, PRODUCT_PAGE_SIZE);
+        cards.push(...productList);
+        if (productList.length < PRODUCT_PAGE_SIZE) break;
+        if (totalProductsAmount !== undefined && (page + 1) * PRODUCT_PAGE_SIZE >= totalProductsAmount) break;
+      }
+      // Bitta SKU ikki marta kelmasin (sahifalar orasida yoki do'konlar orasida).
+      for (const sku of mapCatalog(cards, shopId, nowIso)) if (!skus.some((x) => x.skuId === sku.skuId)) skus.push(sku);
+    }
+    return skus;
+  }
+
+  /**
+   * "Uzumda sotuvda" (ilova hisobi) Uzumning o'z soniga teng bo'lishi kerak. Teng bo'lsa — SKU tasdiqlangan deb belgilanadi
+   * (shu kungacha bo'lgan Uzum hodisalari shu songa kirgan). Farq bo'lsa — darrov tuzatilmaydi: sotuv Uzum hisobotiga
+   * kechikib tushishi mumkin, keyingi yangilashda o'zi yo'qoladi. Farq ketma-ket ikki yangilashda saqlansa — tarixda
+   * ko'rinadigan "Uzum bilan tenglashtirish" yozuvi qo'shiladi. Natija — tenglashtirilgan SKU'lar soni.
+   */
+  private async reconcile(run: KeyRun, skus: UzumSku[], today: string): Promise<number> {
+    const bySku = new Map<number, Variant>();
+    for (const shop of await this.shopsOf([...new Set(skus.map((x) => x.shopId))])) {
+      for (const v of await this.repo.listVariants({ shopId: shop.id })) if (v.uzumSkuId !== null && !v.archived) bySku.set(v.uzumSkuId, v);
+    }
+    const linked: { sku: UzumSku; variant: Variant }[] = [];
+    for (const sku of skus) {
+      const variant = bySku.get(sku.skuId);
+      if (!sku.archived && variant) linked.push({ sku, variant });
+    }
+    if (linked.length === 0) {
+      await this.repo.setSetting(run.s.reconcile, null);
+      return 0;
+    }
+    const transit = await transitBySku(this.repo);
+    const stocks = computeStockByVariant(await this.repo.listMovements({ variantIds: linked.map((l) => l.variant.id) }));
+    const seen = JSON.parse((await this.repo.getSetting(run.s.reconcile)) ?? '{}') as Record<string, number>;
+    const next: Record<string, number> = {};
+    const verified: string[] = [];
+    let fixed = 0;
+    for (const { sku, variant } of linked) {
+      const stock = stocks.get(variant.id) ?? { own: 0, uzum: 0, total: 0 };
+      const inTransitRaw = transit.get(sku.skuId) ?? 0;
+      const onSale = stock.uzum - Math.min(inTransitRaw, Math.max(0, stock.uzum));
+      const diff = sku.quantityActive - onSale;
+      if (diff === 0) {
+        verified.push(variant.id);
+        continue;
+      }
+      if (seen[String(sku.skuId)] === undefined) {
+        next[String(sku.skuId)] = diff;
+        continue;
+      }
+      // Uzumdagi qoldiq = sotuvda (Uzum soni) + yo'lda (hali qabul qilinmagan nakladnoylar).
+      const target = sku.quantityActive + inTransitRaw;
+      const delta = target - stock.uzum;
+      if (delta !== 0) {
+        await this.repo.insertMovement({
+          variantId: variant.id,
+          type: 'adjustment',
+          quantity: Math.abs(delta),
+          location: 'uzum',
+          direction: delta > 0 ? 'increase' : 'decrease',
+          countedQuantity: target,
+          note: `Uzumda sotuvda ${sku.quantityActive} ta, ilovada ${onSale} ta edi`,
+          date: today,
+          source: 'uzum',
+          sourceLabel: RECONCILE_LABEL,
+        });
+        fixed += 1;
+      }
+    }
+    await this.repo.setSetting(run.s.reconcile, Object.keys(next).length ? JSON.stringify(next) : null);
+    if (verified.length) {
+      await this.repo.transaction(async (tx) => {
+        const all = await readVerified(tx);
+        for (const id of verified) all[id] = today;
+        await tx.setSetting(GLOBAL.verified, JSON.stringify(all));
+      });
+    }
+    return fixed;
   }
 
   /** Ochiq (Uzum hali qabul qilmagan) nakladnoylar ro'yxatini yangilaydi. `skus` null — nakladnoy yopildi. */
@@ -856,6 +959,19 @@ export class UzumSyncService {
         return save({ status: 'applied', reason: null, variantId: variant.id, movementId: m.id });
       }
 
+      // Sanab qo'yilgan songa (boshlang'ich qoldiq, sanab tuzatish, Uzum bilan tenglashtirish) allaqachon kirgan hodisa
+      // qayta ayirilmaydi — aks holda bir sotuv yoki jo'natma ikki marta hisoblanadi.
+      // SKU ilovada qachondan beri bor (soat nomuvofiq bo'lib, "bugun"dan keyin chiqsa — hisobga olinmaydi).
+      const created = todayIso(new Date(variant.createdAt));
+      const baseline = countBaseline(
+        await tx.listMovements({ variantIds: [variant.id] }),
+        (await readVerified(tx))[variant.id] ?? null,
+        created <= todayIso(this.now()) ? created : null,
+      );
+      if (includedInCount(d, baseline)) {
+        return save({ status: 'ignored', reason: INCLUDED_IN_COUNT_REASON, variantId: variant.id, movementId: null });
+      }
+
       const r = await this.inventory.tryInsert(tx, {
         variantId: variant.id,
         type: d.kind,
@@ -1004,7 +1120,7 @@ export class UzumSyncService {
         if (!sku || !ids.has(sku.skuId) || e.location === 'own') continue;
         const variant = await this.repo.findVariantByUzumSku(sku.skuId);
         const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = e;
-        await this.repo.saveUzumEvent({ ...rest, status: 'ignored', reason: 'Uzumdan import qilingan qoldiqqa kiritilgan', variantId: variant?.id ?? null });
+        await this.repo.saveUzumEvent({ ...rest, status: 'ignored', reason: INCLUDED_IN_COUNT_REASON, variantId: variant?.id ?? null });
       }
       await this.reprocessStored(['unmatched'], scope, catalog);
     }

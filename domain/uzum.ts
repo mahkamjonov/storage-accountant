@@ -1,4 +1,5 @@
 // Uzum Market bilan sinxronlash tushunchalari (faqat turlar va sof funksiyalar).
+import type { Movement } from './types.ts';
 
 /** Uzum katalogidagi bitta SKU — oxirgi yangilashdagi holat. */
 export interface UzumSku {
@@ -110,4 +111,71 @@ export interface UzumStatus {
   lastError: string | null;
   running: boolean;
   counts: Record<UzumEventStatus, number>;
+}
+
+// ---------- Sanab qo'yilgan son (boshlang'ich qoldiq) va undan oldingi hodisalar ----------
+
+/**
+ * Uzumdan kelgan, lekin qoldiqqa yozilmagan hodisaning sababi: u sanab qo'yilgan songa (boshlang'ich qoldiq, sanab tuzatish
+ * yoki Uzum bilan tenglashtirish) allaqachon kirgan. Bunday sotuvlar qoldiqqa ta'sir qilmaydi, lekin sotuv tarixida
+ * (prognoz va ta'minot rejasi uchun) hisobga olinadi.
+ */
+export const INCLUDED_IN_COUNT_REASON = "Sanab qo'yilgan qoldiqqa kirgan — qayta ayirilmaydi";
+/** Eski (import paytidagi) sabab — ma'nosi o'sha. */
+export const LEGACY_INCLUDED_REASON = 'Uzumdan import qilingan qoldiqqa kiritilgan';
+
+/** Uzum bilan tenglashtirish yozuvining belgisi (tarixda ko'rinadi). */
+export const RECONCILE_LABEL = 'Uzum bilan tenglashtirish';
+
+export function isIncludedInCount(e: Pick<UzumEvent, 'status' | 'reason'>): boolean {
+  return e.status === 'ignored' && (e.reason === INCLUDED_IN_COUNT_REASON || e.reason === LEGACY_INCLUDED_REASON);
+}
+
+/**
+ * Hodisa qaysi joydagi sanab qo'yilgan songa qarab hal qilinadi: Uzum omboridan sotuv (FBO) — Uzum ombori;
+ * qolganlari (FBS sotuv, Uzumga jo'natish, Uzumdan qaytish) — omborim, chunki Uzumdagi farqni tenglashtirish o'zi tuzatadi.
+ */
+export function decisiveLocation(e: Pick<UzumEvent, 'kind' | 'location'>): 'own' | 'uzum' {
+  return e.kind === 'sold' && e.location !== 'own' ? 'uzum' : 'own';
+}
+
+export interface CountBaseline {
+  /** SKU kuzatila boshlangan kun — birinchi sanab qo'yilgan son (har qanday joyda). */
+  first: string | null;
+  own: string | null;
+  uzum: string | null;
+}
+
+/**
+ * Har bir joyda oxirgi marta son qachon sanab qo'yilgan (YYYY-MM-DD): sanab tuzatish yozuvlari (boshlang'ich qoldiq,
+ * Uzumdan import, Uzum bilan tenglashtirish shular jumlasidan) va `uzumVerified` — Uzum soni ilovadagiga teng chiqqan kun.
+ */
+export function countBaseline(
+  moves: readonly Pick<Movement, 'type' | 'location' | 'countedQuantity' | 'date' | 'voidedAt' | 'sourceLabel'>[],
+  uzumVerified: string | null = null,
+  /** SKU ilovada paydo bo'lgan kun — undan oldingi hodisalar uning boshlang'ich qoldig'iga kirgan. */
+  trackedSince: string | null = null,
+): CountBaseline {
+  const result: CountBaseline = { first: trackedSince, own: null, uzum: uzumVerified };
+  for (const m of moves) {
+    if (m.type !== 'adjustment' || m.voidedAt !== null || m.countedQuantity === null) continue;
+    if (m.location !== 'own' && m.location !== 'uzum') continue;
+    const prev = result[m.location];
+    if (prev === null || m.date > prev) result[m.location] = m.date;
+    // Tenglashtirish — kuzatuvning boshlanishi emas (u faqat Uzumdagi sonni tuzatadi).
+    if (m.sourceLabel === RECONCILE_LABEL) continue;
+    if (result.first === null || m.date < result.first) result.first = m.date;
+  }
+  return result;
+}
+
+/**
+ * Hodisa sanab qo'yilgan songa kirganmi: SKU kuzatila boshlangan kundan oldin bo'lgan, yoki hal qiluvchi joydagi oxirgi
+ * sanashdan oldin bo'lgan. Shu kunning o'zidagisi — kirgan deb olinmaydi (son kun davomida o'zgaradi); Uzumda bunday
+ * qolgan farqni tenglashtirish tuzatadi.
+ */
+export function includedInCount(e: Pick<UzumEvent, 'kind' | 'location' | 'date'>, baseline: CountBaseline): boolean {
+  if (baseline.first !== null && e.date < baseline.first) return true;
+  const last = baseline[decisiveLocation(e)];
+  return last !== null && e.date < last;
 }

@@ -48,6 +48,7 @@ class FakeUzum implements UzumApi {
 
 const NOW = new Date('2026-10-01T12:00:00');
 
+
 function card(productId: number, title: string, skus: { skuId: number; code: string; chars?: string; qty?: number }[]): RawProductCard {
   return {
     productId,
@@ -140,7 +141,7 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
 
   async function setup() {
     repo = await makeRepo();
-    const inventory = new InventoryService(repo);
+    const inventory = new InventoryService(repo, () => NOW);
     const fake = new FakeUzum();
     const uzum = new UzumSyncService(repo, inventory, { apiFor: () => fake, box: testBox(), now: () => NOW });
     // Ilovadagi do'kon Uzumdagi 7-do'kon bilan bog'langan.
@@ -268,6 +269,66 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     await sync(); // birinchi ulanish — syncFrom = bugun
     expect((await uzum.status(user.id, shop)).syncFrom).toBe('2026-10-01');
     expect((await stock())['HOODIE-QORA']!.own).toBe(100);
+  });
+
+  it("Uzumdan import qilingan SKU: importgacha bo'lgan sotuv va nakladnoylar ikki marta hisoblanmaydi", async () => {
+    // Haqiqiy holat: boshlang'ich sana orqaga surilgan, SKU esa bugun Uzumdagi son bilan import qilinadi.
+    // Bu son importgacha bo'lgan hamma narsani o'z ichiga oladi — eski hujjatlar uni qayta kamaytirmasligi kerak.
+    const { uzum, fake, inventory, shop, sync, user } = await setup();
+    await uzum.setSyncFrom(user.id, '2026-09-01');
+    fake.cards.push(card(700, 'Ilgak', [{ skuId: 31, code: 'ILGAK-100', qty: 27 }]));
+    fake.invoices = [invoice(2, [{ skuId: 31, qty: 30 }], 'ACCEPTED', '2026-09-10T09:00:00')];
+    fake.orders = ['2026-09-15', '2026-09-20', '2026-09-25'].map((d, i) => ({
+      id: 950 + i, orderId: 80 + i, shopId: 7, amount: 1, status: 'TO_WITHDRAW', sellerSkuCode: 'ILGAK-100', skuTitle: 'ILGAK-100',
+      date: new Date(`${d}T10:00:00`).getTime(),
+    }));
+    await sync();
+
+    const ilgak = () => inventory.listProducts(shop.id).then((ps) => ps.find((p) => p.uzumProductId === 700)!.variants[0]!);
+    expect((await ilgak()).stock).toMatchObject({ own: 0, uzum: 27 });
+    const ignored = (await uzum.listEvents(shop, ['ignored'])).filter((e) => e.uzumSkuId === 31);
+    expect(ignored).toHaveLength(4);
+    expect(await uzum.listEvents(shop, ['pending'])).toHaveLength(0);
+
+    // Keyin omborga yangi tovar keldi — eski (importgacha) nakladnoy undan ayirilmaydi.
+    const v = await ilgak();
+    await inventory.recordBatch({ type: 'received', items: [{ variantId: v.id, quantity: 40 }] });
+    await sync();
+    expect((await ilgak()).stock).toMatchObject({ own: 40, uzum: 27 });
+    // Sotuvlar qoldiqqa ta'sir qilmadi, lekin sotuv tarixida (prognoz uchun) bor.
+    expect((await ilgak()).forecast.sold).toBe(3);
+  });
+
+  it('Uzumdagi son bilan farq ikki yangilashda saqlansa — tenglashtiriladi (tarixda ko\'rinadi)', async () => {
+    const { fake, inventory, qora, shop, sync, stock } = await setup();
+    // 30 ta jo'natildi, lekin Uzum 26 tasini sotuvga chiqardi (masalan, 4 tasi brak).
+    fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }], 'ACCEPTED')];
+    fake.cards = [card(500, 'Hoodie', [{ skuId: 11, code: 'HOODIE-QORA', qty: 26 }, { skuId: 12, code: 'HOODIE-OQ' }])];
+    const first = await sync();
+    expect(first.reconciled).toBe(0); // bir marta ko'rilgan farq — kechikish bo'lishi mumkin
+    expect((await stock())['HOODIE-QORA']).toMatchObject({ own: 70, uzum: 30 });
+
+    const second = await sync();
+    expect(second.reconciled).toBe(1);
+    expect((await stock())['HOODIE-QORA']).toMatchObject({ own: 70, uzum: 26 });
+    const [fix] = await inventory.listMovements({ variantId: qora.id, types: ['adjustment'] }).then((ms) => ms.filter((m) => m.location === 'uzum'));
+    expect(fix).toMatchObject({ sourceLabel: 'Uzum bilan tenglashtirish', quantity: 4, direction: 'decrease', countedQuantity: 26 });
+
+    const third = await sync();
+    expect(third.reconciled).toBe(0);
+    expect((await inventory.listProducts(shop.id))[0]!.variants.find((v) => v.id === qora.id)!.uzumReported).toBe(26);
+  });
+
+  it("bir martalik farq (sotuv Uzum hisobotiga kechikib tushgan) tenglashtirilmaydi", async () => {
+    const { fake, sync, stock } = await setup();
+    fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }], 'ACCEPTED')];
+    // Uzumda 1 ta sotildi, lekin sotuv hali ro'yxatda yo'q
+    fake.cards = [card(500, 'Hoodie', [{ skuId: 11, code: 'HOODIE-QORA', qty: 29 }, { skuId: 12, code: 'HOODIE-OQ' }])];
+    expect((await sync()).reconciled).toBe(0);
+    // Keyingi safar sotuv ham keldi — farq o'zi yo'qoldi
+    fake.orders = [{ id: 901, orderId: 78, shopId: 7, amount: 1, status: 'TO_WITHDRAW', sellerSkuCode: 'HOODIE-QORA', skuTitle: 'HOODIE-QORA', date: NOW.getTime() }];
+    expect((await sync()).reconciled).toBe(0);
+    expect((await stock())['HOODIE-QORA']).toMatchObject({ own: 70, uzum: 29 });
   });
 
   it("nakladnoy yozilgan, lekin Uzumda hali sotuvga chiqmagan son — Yetkazishda", async () => {
@@ -410,6 +471,8 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     // 30-qaytarish hali yakunlanmagan (1-sahifada)
     old[29] = { ...old[29]!, status: 'CREATED', completedDate: undefined as unknown as string };
     fake.returns = old;
+    // Uzumning o'z soni hujjatlarga mos (aks holda tenglashtirish uni o'zgartiradi)
+    fake.cards = [card(500, 'Hoodie', [{ skuId: 11, code: 'HOODIE-QORA', qty: 50 }, { skuId: 12, code: 'HOODIE-OQ' }])];
     await sync();
     expect(fake.returnsPageCalls).toEqual([0, 1, 2]);
 
@@ -417,6 +480,7 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     fake.returnsPageCalls = [];
     fake.returns[29] = { ...fake.returns[29]!, status: 'COMPLETED', completedDate: '2026-10-01T11:00:00' };
     fake.returns.push({ id: 500, status: 'COMPLETED', type: 'RETURN', dateCreated: '2026-10-01T09:00:00', completedDate: '2026-10-01T10:00:00', returnItems: [{ id: 1, skuId: 11, amount: 2 }] });
+    fake.cards = [card(500, 'Hoodie', [{ skuId: 11, code: 'HOODIE-QORA', qty: 47 }, { skuId: 12, code: 'HOODIE-OQ' }])];
     await sync();
     expect(fake.returnsPageCalls[0]).toBe(0);
     expect((await stock())['HOODIE-QORA']).toMatchObject({ own: 53, uzum: 47 }); // 1 (kech yakunlangan) + 2 (yangi)
@@ -438,7 +502,7 @@ describe.each(adapters)("Uzum: har kimning o'z kaliti (%s)", (_name, makeRepo) =
   /** Ikki sotuvchi, har biri o'z soxta Uzum hisobi bilan (kalit bo'yicha tanlanadi). */
   async function setup() {
     repo = await makeRepo();
-    const inventory = new InventoryService(repo);
+    const inventory = new InventoryService(repo, () => NOW);
     const fakes: Record<string, FakeUzum> = { 'key-a': new FakeUzum(), 'key-b': new FakeUzum() };
     const box = testBox();
     const uzum = new UzumSyncService(repo, inventory, { apiFor: (k) => fakes[k] ?? new FakeUzum(), box, now: () => NOW });

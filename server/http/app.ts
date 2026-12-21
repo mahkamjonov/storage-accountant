@@ -247,14 +247,9 @@ export function createApp(deps: AppDeps) {
     return c.json({ product });
   });
 
-  // ---------- Omborlar ----------
-
-  app.get('/warehouses', async (c) => c.json({ warehouses: await c.get('inv').listWarehouses() }));
-
-  app.post('/warehouses', async (c) => c.json({ warehouse: await c.get('inv').createWarehouse(await readJson(c)) }, 201));
-
-  app.patch('/warehouses/:id', async (c) => {
-    return c.json({ warehouse: await c.get('inv').updateWarehouse(c.req.param('id'), await readJson(c)) });
+  app.post('/variants/prices', async (c) => {
+    const body = (await readJson(c)) as { items?: unknown };
+    return c.json(await c.get('inv').updatePrices(body.items));
   });
 
   // ---------- Harakatlar ----------

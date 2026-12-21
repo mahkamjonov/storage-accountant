@@ -1,23 +1,11 @@
 // Mahsulotlar jadvalining hisob-kitobi: ko'rinishlar, toifalar, ustunlar va qator ko'rsatkichlari (sof funksiyalar).
-import {
-  MAIN_WAREHOUSE_ID,
-  SOON_DAYS,
-  URGENT_DAYS,
-  type ProductWithStock,
-  type VariantWithStock,
-  type Warehouse,
-} from '../../../../domain/index.ts';
+import { SOON_DAYS, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 import { num } from '../../format.ts';
 
 /** Jadval ko'rinishi: qoldiq (dona) yoki narx va foyda (so'm). */
 export type View = 'stock' | 'money';
 
-/** "Barcha omborlar" yoki bitta ombor id'si. */
-export type Scope = 'all' | string;
-
 export type Category = 'all' | 'low' | 'out' | 'transit' | 'nocost';
-
-export const ALL: Scope = 'all';
 
 /** Qoldig'i bor va sotuv sur'atida SOON_DAYS kun ichida tugaydi. */
 export const isSoon = (v: VariantWithStock) =>
@@ -49,17 +37,6 @@ export function variantsIn(p: ProductWithStock, category: Category): VariantWith
   return category === 'all' ? active : active.filter(MATCH[category]);
 }
 
-// ---------- Omborlar ----------
-
-/** Shu SKU yoki kartochkaning tanlangan ombordagi (yoki barcha omborlarimdagi) soni. */
-export function ownIn(x: { stock: { own: number }; warehouses: Record<string, number> }, scope: Scope): number {
-  return scope === ALL ? x.stock.own : (x.warehouses[scope] ?? 0);
-}
-
-export function warehouseName(list: Warehouse[], id: string): string {
-  return list.find((w) => w.id === id)?.name ?? (id === MAIN_WAREHOUSE_ID ? 'Asosiy ombor' : 'Boshqa ombor');
-}
-
 // ---------- Ko'rsatkichlar ----------
 
 export interface Range {
@@ -74,7 +51,7 @@ export interface Metrics {
   cost: Range | null;
   price: Range | null;
   profit: Range | null;
-  /** Qoldiq qiymati (omborlarim + Uzum) tannarx bo'yicha; tannarxi bor SKU'lar bo'yicha. */
+  /** Qoldiq qiymati (omborim + Uzum) tannarx bo'yicha; tannarxi bor SKU'lar bo'yicha. */
   value: number | null;
   /** Qoldig'i bor, lekin tannarxi yo'q SKU'lar. */
   noCost: number;
@@ -86,14 +63,14 @@ function range(values: (number | null)[]): Range | null {
   return { min: Math.min(...known), max: Math.max(...known) };
 }
 
-export function metricsOf(variants: VariantWithStock[], scope: Scope): Metrics {
+export function metricsOf(variants: VariantWithStock[]): Metrics {
   let own = 0;
   let transit = 0;
   let sale = 0;
   let value: number | null = null;
   let noCost = 0;
   for (const v of variants) {
-    own += ownIn(v, scope);
+    own += v.stock.own;
     transit += v.transit;
     sale += v.stock.uzum - v.transit;
     if (v.stock.total > 0) {
@@ -133,16 +110,16 @@ export interface Column {
 
 export const GROUP_LABEL = { uzum: 'Uzum omborida', unit: "Bir dona, so'm" } as const;
 
-export function columnsFor(view: View, opts: { transit: boolean; ownLabel: string }): Column[] {
+export function columnsFor(view: View, opts: { transit: boolean }): Column[] {
   if (view === 'money') {
     return [
       { key: 'cost', head: 'Tannarx', short: 'Tannarx', full: 'Tannarx', group: 'unit', title: 'Bitta dona sizga necha so\'mga tushadi' },
       { key: 'price', head: 'Narx', short: 'Narx', full: 'Sotuv narxi', group: 'unit', title: "Sotuv narxi: o'zingiz kiritgan yoki Uzumdagi" },
       { key: 'profit', head: 'Foyda', short: 'Foyda', full: 'Bir donadan foyda', group: 'unit', title: 'Narx − Uzum komissiyasi (ma\'lum bo\'lsa) − tannarx' },
-      { key: 'value', head: 'Qoldiq qiymati', short: 'Qiymati', full: 'Qoldiq qiymati', title: "Omborlarim va Uzumdagi qoldiq × tannarx, so'm" },
+      { key: 'value', head: 'Qoldiq qiymati', short: 'Qiymati', full: 'Qoldiq qiymati', title: "Omborim va Uzumdagi qoldiq × tannarx, so'm" },
     ];
   }
-  const cols: Column[] = [{ key: 'own', head: opts.ownLabel, short: 'Omborda', full: opts.ownLabel }];
+  const cols: Column[] = [{ key: 'own', head: 'Omborimda', short: 'Omborda', full: 'Omborimda' }];
   if (opts.transit) {
     cols.push({ key: 'transit', head: "Yo'lda", short: "Yo'lda", full: "Uzumga yo'lda", group: 'uzum' });
     cols.push({ key: 'sale', head: 'Sotuvda', short: 'Uzumda', full: 'Uzumda sotuvda', group: 'uzum' });

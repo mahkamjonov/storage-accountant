@@ -8,11 +8,16 @@ import { Logo } from './Logo.tsx';
 interface NavItem {
   to: string;
   label: string;
+  /** Telefondagi pastki tabda (tor joy). */
+  short?: string;
   icon: IconName;
 }
 
 /** Asosiy bo'limlar. Kompyuterda Profil chap menyuning pastida (hisob bloki), telefonda — pastki tablarda. */
-const NAV: NavItem[] = [{ to: '/mahsulotlar', label: 'Mahsulotlar', icon: 'box' }];
+const NAV: NavItem[] = [
+  { to: '/mahsulotlar', label: 'Mahsulotlar', icon: 'box' },
+  { to: '/taminot', label: "Ta'minot rejasi", short: "Ta'minot", icon: 'truck' },
+];
 const PROFILE: NavItem = { to: '/profil', label: 'Profil', icon: 'user' };
 
 /** Ism bosh harfi — avatar uchun. */
@@ -26,7 +31,7 @@ export function Layout() {
   const { user } = useSession();
   const name = user?.displayName || USER_TEXT.fallbackName;
   // Kiritish ekranlarida telefondagi pastki menyu yashiriladi: diqqat bitta vazifada, "Saqlash" pastda.
-  const focus = pathname.endsWith('/yangi') || pathname.endsWith('/tahrirlash');
+  const focus = pathname.endsWith('/yangi') || pathname.endsWith('/tahrirlash') || pathname.endsWith('/kirim');
 
   return (
     <div className={`shell${focus ? ' shell--focus' : ''}`}>
@@ -64,7 +69,7 @@ export function Layout() {
             <span className="tabbar__icon">
               <Icon name={n.icon} />
             </span>
-            <span>{n.label}</span>
+            <span>{n.short ?? n.label}</span>
           </NavLink>
         ))}
       </nav>

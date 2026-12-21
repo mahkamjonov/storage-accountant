@@ -12,7 +12,6 @@ import type {
   UzumEventStatus,
   UzumStatus,
   VariantWithStock,
-  Warehouse,
 } from '../../domain/index.ts';
 
 export interface User {
@@ -110,10 +109,6 @@ export interface Overview {
 export interface BatchInput {
   type: MovementType;
   location?: Location | null;
-  /** Omborimdagi qismi qaysi omborda; ko'chirishda — qaysi ombordan. */
-  warehouseId?: string;
-  /** Faqat ko'chirishda. */
-  toWarehouseId?: string;
   /** `cost` — omborga qo'shishda bitta dona tannarxi (SKU tannarxi yangilanadi). */
   items: { variantId: string; quantity?: number; counted?: number; cost?: number }[];
   date?: string;
@@ -223,10 +218,9 @@ export const api = {
   recordBatch: (input: BatchInput) => request<BatchResult>('POST', '/movements/batch', input),
   voidBatch: (ids: string[]) => request<{ voided: number }>('POST', '/movements/void', { ids }),
 
-  warehouses: () => request<{ warehouses: Warehouse[] }>('GET', '/warehouses'),
-  createWarehouse: (name: string) => request<{ warehouse: Warehouse }>('POST', '/warehouses', { name }),
-  updateWarehouse: (whId: string, patch: Partial<{ name: string; archived: boolean }>) =>
-    request<{ warehouse: Warehouse }>('PATCH', `/warehouses/${id(whId)}`, patch),
+  /** Bir nechta SKU tannarxi/narxini birdan (Excel'dan import). null — o'chirish. */
+  updatePrices: (items: { variantId: string; costPrice?: number | null; salePrice?: number | null }[]) =>
+    request<{ updated: number }>('POST', '/variants/prices', { items }),
 
   uzumStatus: () => request<UzumShopStatus>('GET', '/uzum/status'),
   uzumSync: () => request<{ report: SyncReport; status: UzumShopStatus }>('POST', '/uzum/sync'),

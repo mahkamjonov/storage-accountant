@@ -11,7 +11,7 @@ export type Location = 'own' | 'uzum';
  * - returned     — Uzumdan qaytdi (omborim +, Uzum −)
  * - written_off  — brak / yo'qolgan (tanlangan joydan −)
  * - adjustment   — sanab tuzatish (tanlangan joyda farq + yoki −)
- * - transfer     — o'z omborlarim orasida ko'chirish (jami qoldiq o'zgarmaydi)
+ * - transfer     — eski: omborlar orasida ko'chirish (funksiya olib tashlangan; jami qoldiqqa ta'sir qilmaydi, faqat tarixda)
  */
 export type MovementType = 'received' | 'to_uzum' | 'sold' | 'returned' | 'written_off' | 'adjustment' | 'transfer';
 
@@ -24,16 +24,6 @@ export const MOVEMENT_TYPES: readonly MovementType[] = [
   'adjustment',
   'transfer',
 ];
-
-/** Har bir foydalanuvchida bo'ladigan asosiy ombor. Ombori ko'rsatilmagan eski yozuvlar shu omborda. */
-export const MAIN_WAREHOUSE_ID = 'main';
-
-/** Sotuvchining o'z ombori (Uzum omboridan farqli). */
-export interface Warehouse {
-  id: string;
-  name: string;
-  archived: boolean;
-}
 
 /** Faqat sanab tuzatish uchun: farq qaysi tomonga. */
 export type Direction = 'increase' | 'decrease';
@@ -115,9 +105,8 @@ export interface Movement {
   source: MovementSource;
   /** Uzumdagi hujjat, masalan "Nakladnoy №1234". */
   sourceLabel: string | null;
-  /** Omborimdagi qismi qaysi omborga tegishli (null — asosiy ombor). Ko'chirishda — qaysi ombordan. */
+  /** Eski (olib tashlangan bir nechta ombor funksiyasi) — bazada saqlanadi, hisobda ishlatilmaydi. */
   warehouseId: string | null;
-  /** Faqat ko'chirishda: qaysi omborga. */
   toWarehouseId: string | null;
 }
 
@@ -129,9 +118,6 @@ export interface Stock {
 
 /** Qoldiqqa ta'sir qiladigan maydonlar. */
 export type MovementEffectInput = Pick<Movement, 'type' | 'quantity' | 'location' | 'direction'>;
-
-/** Omborlarim bo'yicha qoldiq: ombor id → son. Yig'indisi `Stock.own` ga teng. */
-export type WarehouseStock = Record<string, number>;
 
 /** Narx va foyda (bitta dona uchun, so'm). */
 export interface Pricing {
@@ -178,9 +164,9 @@ export interface VariantWithStock extends Variant {
   image: string | null;
   /** Sotuv tezligi va qachon tugashi. */
   forecast: Forecast;
-  /** Omborlarim bo'yicha taqsimot. */
-  warehouses: WarehouseStock;
   pricing: Pricing;
+  /** Uzumdagi shtrix-kod (bog'langan bo'lsa) — nakladnoy ro'yxati uchun. */
+  barcode: string | null;
 }
 
 /** Kartochka, uning variantlari va hisoblangan qoldig'i (API javobi). */
@@ -197,6 +183,4 @@ export interface ProductWithStock extends Product {
   transit: number;
   /** Kunlik sotuv — SKU'lar yig'indisi; "qachon tugaydi" — eng tez tugaydigan SKU bo'yicha. */
   forecast: Forecast;
-  /** Omborlarim bo'yicha — SKU'lar yig'indisi. */
-  warehouses: WarehouseStock;
 }

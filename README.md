@@ -252,9 +252,17 @@ npm.cmd run uzum:tekshir
 
 Uzumdagi har bir hujjat qatori takrorlanmas kalit bilan saqlanadi, shuning uchun qayta yangilashda ikki marta yozilmaydi. Sotuv kaliti "buyurtma + SKU kodi": FBS buyurtma sotuvlar ro'yxatida ham ko'rinsa, bir marta — omborimdan — hisoblanadi. Avtomatik yozuvlar bazada **Uzum** belgisi va hujjat raqami bilan saqlanadi.
 
-### Bir nechta ombor
+### Bitta "Omborim"
 
-"Omborim" bir nechta omborga bo'linishi mumkin (Profil → Omborlar). Avtomatik yozuvlar qaysi omborga tushadi: Uzumga jo'natish va FBS sotuv — asosiy ombordan (yetmasa, yetadigan eng katta ombordan), qaytarish — asosiy omborga. Omborlar orasida ko'chirish umumiy qoldiqni o'zgartirmaydi. Eski yozuvlar asosiy omborda hisoblanadi.
+Avval sinab ko'rilgan "bir nechta ombor" olib tashlandi: Uzumga jo'natilganda yoki FBS sotilganda qaysi ombordan ayirish kerakligi noma'lum edi. Bazadagi eski ustunlar (`warehouse_id`, `to_warehouse_id`) va eski "ko'chirish" yozuvlari o'chirilmagan — tarixda "(eski)" belgisi bilan ko'rinadi, qoldiqqa ta'sir qilmaydi.
+
+### Excel: eksport va import
+
+Mahsulotlar → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod, omborimda, Uzumga yo'lda, Uzumda sotuvda, tannarx, narx, foyda, qoldiq qiymati, 30 kunlik sotuv, ID) `.xlsx` faylga. Shu faylda Tannarx, Narx yoki Omborimda ustunini o'zgartirib qayta yuklasa — oldindan ko'rsatiladi, keyin yoziladi (son — "sanab tuzatish" sifatida, bekor qilish mumkin). SKU ID, artikul yoki shtrix-kod bo'yicha taniladi; .xlsx va .csv o'qiladi (eski .xls — yo'q). Kutubxonasiz: `web/src/xlsx.ts`.
+
+### Ta'minot rejasi
+
+`/taminot` — oxirgi 30 kunlik sotuv bo'yicha Uzumga nima va nechta jo'natishni hisoblaydi (formula sahifaning o'zida yozilgan) va nakladnoy uchun Excel ro'yxat beradi: Artikul, Shtrix-kod, Mahsulot, SKU, Soni. Uzum seller kabinetidagi nakladnoy shablonining aniq ustunlarini tekshirib bo'lmadi — shuning uchun artikul va shtrix-kod ikkalasi ham beriladi; shablon boshqacha bo'lsa, ustunlarni ko'chirib qo'yish kifoya.
 
 ### Narx, tannarx va foyda
 

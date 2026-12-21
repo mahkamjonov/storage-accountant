@@ -1,0 +1,289 @@
+// Excel'dan yuklash (Mahsulotlar sahifasi): tannarx, narx va omborimdagi son.
+// 1) fayl tanlanadi (yoki sudrab tashlanadi) → 2) nima o'zgarishi ko'rsatiladi → 3) "Qo'llash". Hech narsa so'roqsiz yozilmaydi.
+// Omborimdagi son "sanab tuzatish" sifatida yoziladi (tarixda ko'rinadi, bekor qilsa bo'ladi).
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import type { ProductWithStock } from '../../../../domain/index.ts';
+import { api } from '../../api.ts';
+import { Icon } from '../../components/Icon.tsx';
+import { useToast } from '../../components/Toast.tsx';
+import { money, num, variantName } from '../../format.ts';
+import { readSheet } from '../../xlsx.ts';
+import { diffImport, ImportError, parseImport, type Change, type ParsedImport } from './excel.ts';
+
+export const SHEET_ACCEPT = '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
+
+/** Fayl tanlash maydoni: bosish yoki sudrab tashlash. */
+export function FileDrop({ onFile, busy, hint }: { onFile: (f: File) => void; busy?: boolean; hint: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const drop = (e: DragEvent) => {
+    e.preventDefault();
+    setOver(false);
+    const f = e.dataTransfer.files[0];
+    if (f) onFile(f);
+  };
+  return (
+    <div
+      className={`file-drop${over ? ' is-over' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={drop}
+    >
+      <Icon name="upload" size={24} className="file-drop__icon" />
+      <button type="button" className="btn btn--secondary" onClick={() => input.current?.click()} disabled={busy}>
+        {busy ? "O'qilmoqda…" : 'Faylni tanlash'}
+      </button>
+      <span className="file-drop__hint">yoki shu yerga sudrab tashlang · .xlsx, .csv</span>
+      <p className="file-drop__note">{hint}</p>
+      <input
+        ref={input}
+        type="file"
+        accept={SHEET_ACCEPT}
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) onFile(f);
+        }}
+      />
+    </div>
+  );
+}
+
+const fmt = (n: number | null) => (n === null ? '—' : money(n));
+
+export function ImportDialog({ open, products, onClose }: { open: boolean; products: ProductWithStock[]; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const toast = useToast();
+  const [file, setFile] = useState<string | null>(null);
+  const [parsed, setParsed] = useState<ParsedImport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [withCounts, setWithCounts] = useState(true);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      setFile(null);
+      setParsed(null);
+      setError(null);
+      setSaving(false);
+      d.showModal();
+    }
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  async function load(f: File) {
+    setReading(true);
+    setError(null);
+    try {
+      const rows = await readSheet(f);
+      setParsed(parseImport(rows, products, ['own', 'cost', 'price']));
+      setFile(f.name);
+      setWithCounts(true);
+    } catch (e) {
+      setParsed(null);
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setReading(false);
+    }
+  }
+
+  const changes: Change[] = parsed ? diffImport(parsed) : [];
+  const costN = changes.filter((c) => c.cost).length;
+  const priceN = changes.filter((c) => c.price).length;
+  const ownN = changes.filter((c) => c.own).length;
+  const applied = changes.filter((c) => c.cost || c.price || (withCounts && c.own));
+
+  async function apply() {
+    if (!applied.length || saving) return;
+    setSaving(true);
+    try {
+      const prices = applied.filter((c) => c.cost || c.price);
+      const counts = withCounts ? applied.filter((c) => c.own) : [];
+      const undoPrices = prices.map((c) => ({
+        variantId: c.row.variant.id,
+        ...(c.cost ? { costPrice: c.cost.from } : {}),
+        ...(c.price ? { salePrice: c.price.from } : {}),
+      }));
+      if (prices.length) {
+        await api.updatePrices(
+          prices.map((c) => ({
+            variantId: c.row.variant.id,
+            ...(c.cost ? { costPrice: c.cost.to } : {}),
+            ...(c.price ? { salePrice: c.price.to } : {}),
+          })),
+        );
+      }
+      let movementIds: string[] = [];
+      if (counts.length) {
+        try {
+          const r = await api.recordBatch({
+            type: 'adjustment',
+            location: 'own',
+            note: file ? `Excel: ${file}` : 'Excel',
+            items: counts.map((c) => ({ variantId: c.row.variant.id, counted: c.own!.to })),
+          });
+          movementIds = r.movements.map((m) => m.id);
+        } catch (e) {
+          // Narxlar yozildi, sonlar yozilmadi — buni aniq aytamiz.
+          if (prices.length) {
+            throw new Error(`Narxlar yangilandi, lekin sonlar yozilmadi: ${e instanceof Error ? e.message : String(e)}`);
+          }
+          throw e;
+        }
+      }
+      const parts = [
+        prices.length ? `${num(prices.length)} ta SKU narxi` : '',
+        counts.length ? `${num(counts.length)} ta SKU soni` : '',
+      ].filter(Boolean);
+      toast.show({
+        tone: 'ok',
+        message: `Yangilandi: ${parts.join(', ')}`,
+        action: {
+          label: 'Bekor qilish',
+          run: async () => {
+            if (movementIds.length) await api.voidBatch(movementIds);
+            if (undoPrices.length) await api.updatePrices(undoPrices);
+            return 'Bekor qilindi';
+          },
+        },
+      });
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <dialog ref={ref} className="dialog dialog--wide" onClose={onClose} onCancel={onClose} aria-labelledby="import-title">
+      <div className="dialog__header">
+        <h2 id="import-title" className="dialog__title">
+          Excel'dan yuklash
+        </h2>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Yopish">
+          <Icon name="close" size={20} />
+        </button>
+      </div>
+
+      {!parsed ? (
+        <>
+          <ol className="steps">
+            <li>«Excel'ga yuklab olish» bilan jadvalni oling.</li>
+            <li>
+              <b>Tannarx</b>, <b>Narx</b> yoki <b>Omborimda</b> ustunlarini o'zgartiring.
+            </li>
+            <li>Faylni shu yerga yuklang — nima o'zgarishini ko'rib, keyin tasdiqlaysiz.</li>
+          </ol>
+          <FileDrop
+            onFile={load}
+            busy={reading}
+            hint="Boshqa fayl ham bo'ladi: «Artikul» (yoki «Shtrix-kod») va kerakli ustunlar bo'lsa yetarli."
+          />
+          {error && (
+            <p className="notice notice--error" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="dialog__lead">
+            <Icon name="check" size={16} /> {file} · {num(parsed.rows.length)} ta SKU topildi
+          </p>
+
+          {changes.length === 0 ? (
+            <p className="notice notice--muted">Fayldagi qiymatlar hozirgisi bilan bir xil — o'zgaradigan narsa yo'q.</p>
+          ) : (
+            <>
+              <div className="import-summary">
+                {costN > 0 && <span className="chip">Tannarx: {num(costN)} ta</span>}
+                {priceN > 0 && <span className="chip">Narx: {num(priceN)} ta</span>}
+                {ownN > 0 && (
+                  <label className={`chip chip--check${withCounts ? ' is-on' : ''}`}>
+                    <input type="checkbox" checked={withCounts} onChange={(e) => setWithCounts(e.target.checked)} />
+                    Omborimdagi son: {num(ownN)} ta
+                  </label>
+                )}
+              </div>
+              {ownN > 0 && withCounts && (
+                <p className="import-note">Son «sanab tuzatish» sifatida yoziladi — tarixda ko'rinadi, kerak bo'lsa bekor qilasiz.</p>
+              )}
+              <div className="import-table" role="table" aria-label="O'zgarishlar">
+                <div className="import-table__row import-table__row--head" role="row">
+                  <span role="columnheader">SKU</span>
+                  <span role="columnheader">Tannarx</span>
+                  <span role="columnheader">Narx</span>
+                  <span role="columnheader">Omborimda</span>
+                </div>
+                {changes.slice(0, 300).map((c) => (
+                  <div key={c.row.variant.id} className="import-table__row" role="row">
+                    <span role="cell" className="import-table__name">
+                      <span className="import-table__title">{c.row.product.name}</span>
+                      <span className="import-table__sub">
+                        {[c.row.variant.attributes.length ? variantName(c.row.variant) : '', c.row.variant.code].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                    <Diff role="cell" from={c.cost?.from} to={c.cost?.to} label="Tannarx" />
+                    <Diff role="cell" from={c.price?.from} to={c.price?.to} label="Narx" />
+                    <Diff role="cell" from={c.own?.from} to={withCounts ? c.own?.to : undefined} label="Omborimda" count />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {(parsed.unmatched.length > 0 || parsed.invalid.length > 0) && (
+            <details className="import-warn">
+              <summary>
+                {[
+                  parsed.unmatched.length ? `${num(parsed.unmatched.length)} ta qator SKU'ga mos kelmadi` : '',
+                  parsed.invalid.length ? `${num(parsed.invalid.length)} ta qiymat noto'g'ri` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}{' '}
+                — o'tkazib yuboriladi
+              </summary>
+              <ul>
+                {[...parsed.invalid, ...parsed.unmatched].slice(0, 50).map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          {error && (
+            <p className="notice notice--error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="dialog__actions">
+            <button type="button" className="btn btn--secondary" onClick={() => setParsed(null)} disabled={saving}>
+              Boshqa fayl
+            </button>
+            <button type="button" className="btn btn--primary" onClick={apply} disabled={!applied.length || saving}>
+              {saving ? 'Yozilmoqda…' : applied.length ? `Qo'llash · ${num(applied.length)} ta SKU` : "Qo'llash"}
+            </button>
+          </div>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+function Diff({ from, to, label, count, role }: { from?: number | null; to?: number; label: string; count?: boolean; role: string }) {
+  if (to === undefined) return <span role={role} className="import-table__same" aria-label={`${label}: o'zgarmaydi`} />;
+  const f = (n: number | null | undefined) => (n === undefined ? '' : count ? num(n ?? 0) : fmt(n));
+  return (
+    <span role={role} className="import-table__diff" aria-label={`${label}: ${f(from)} → ${f(to)}`}>
+      <s>{f(from)}</s>
+      <b>{f(to)}</b>
+    </span>
+  );
+}

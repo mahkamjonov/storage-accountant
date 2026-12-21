@@ -36,21 +36,30 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 - Sarlavhalar tik, kursiv yo'q.
 
 ## Mahsulotlar sahifasi
-1. Sarlavha: nom, do'kon tanlash, "Uzum: N daqiqa oldin yangilandi"; o'ngda "Yangilash", "Ko'chirish" (2+ ombor bo'lsa) va "Omborga qo'shish".
-2. Ko'rsatkichlar (4): Omborimda / Omborlarimda / <ombor nomi> · Uzumda sotuvda (+ yo'lda) · Qoldiq qiymati (tannarx bo'yicha; tannarxsiz SKU bo'lsa — bosiladigan sariq belgi) · Foyda · 30 kun (sotilgan dona × bir donadan foyda).
-3. Qidiruv + ombor tanlash; ostida chapda ko'rinish (**Qoldiq** | **Narx va foyda**), o'ngda holat filtri. Surilganda tepada qoladi. Tanlangan ombor va ko'rinish eslab qolinadi.
+1. Sarlavha: nom, do'kon tanlash, "Uzum: N daqiqa oldin yangilandi"; o'ngda "Yangilash", **Excel** menyusi (Excel'ga yuklab olish · Excel'dan yuklash) va "Omborga qo'shish" (qoralamada SKU bo'lsa — soni belgi ichida).
+2. Ko'rsatkichlar (4): Omborimda · Uzumda sotuvda (+ yo'lda) · Qoldiq qiymati (tannarx bo'yicha; tannarxsiz SKU bo'lsa — bosiladigan sariq belgi) · Foyda · 30 kun (sotilgan dona × bir donadan foyda).
+3. Qidiruv; ostida chapda ko'rinish (**Qoldiq** | **Narx va foyda**), o'ngda holat filtri. Surilganda tepada qoladi. Ko'rinish eslab qolinadi.
 4. Jadval — ustunlar ko'rinishga qarab (`--n`):
    - Qoldiq: Mahsulot · Omborimda · **Uzum omborida** (Yo'lda · Sotuvda).
    - Narx va foyda: Mahsulot · **Bir dona, so'm** (Tannarx · Narx · Foyda) · Qoldiq qiymati. Tannarx va narx katakning o'zida tahrirlanadi (bosish → yozish → Enter); bo'sh bo'lsa "+ Kiritish". Bir nechta SKU'li kartochkada — oraliq ("85–120 ming"). Zarar — qizil.
-   - "Jami" va "Tugaydi" ustunlari yo'q: ko'zni chalg'itardi. Prognoz faqat muammo bo'lsa nom ostidagi belgida: "~5 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq), "Qolmagan", "3 ta tugayapti", "Uzumga jo'nating".
+   - "Jami", "Tugaydi" ustunlari va "Uzumga jo'nating" belgisi yo'q: ko'zni chalg'itardi, nimani jo'natish — Ta'minot rejasida. Nom ostida faqat holat: "~5 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq), "Qolmagan", "3 ta tugayapti".
    - Nol — "—". Rangli nuqtalar ishlatilmaydi. Ustun nomi ostidagi chiziq — joy rangi.
    - Nom ustuni eng ko'pi `--name-col`, raqamlar darhol yonida; rasm 42×56.
-5. **Omborga qo'shish / Ko'chirish** — jadval o'rnida ochiladi: tepada ombor (ko'chirishda Qayerdan → Qayerga) va sana, ostida qidiruv va "Kiritilganlar" filtri, har SKU qatorida "Keldi" va ixtiyoriy "Tannarx" (yozilsa SKU tannarxi yangilanadi). Ko'chirishda faqat o'sha omborda bor SKU'lar; ortiqcha yozilsa — qator qizil, saqlash yopiq. Pastki panelda jami dona va summa; saqlangach "Bekor qilish" bilan xabar. Kiritilgan narsa bo'lsa, chiqishda so'raladi.
+5. **Excel'dan yuklash** — oyna: 3 qadamli izoh va fayl tashlash joyi (.xlsx, .csv). Fayl o'qilgach — oldindan ko'rish: nima o'zgaradi (eski qiymat chizilgan, yangisi qalin), tannarx/narx/son soni chiplarda; omborimdagi son faqat belgilansa yoziladi ("sanab tuzatish" sifatida). Mos kelmagan va noto'g'ri qatorlar yig'iladigan ro'yxatda. Qo'llangach — "Bekor qilish" bilan xabar.
 6. Pastda: "N ta kartochka · M ta SKU".
 
-## Omborlar
-- Har bir foydalanuvchida "Asosiy ombor" doim bor (nomini o'zgartirsa bo'ladi), qo'shimcha omborlar Profil → Omborlar'da ochiladi, nomlanadi va (bo'sh bo'lsa) yopiladi.
-- Uzumga jo'natish/FBS sotuv — avval asosiy ombordan, yetmasa — yetadigan eng katta ombordan; Uzumdan qaytgan tovar — asosiy omborga.
+## Omborga qo'shish (`/mahsulotlar/kirim`)
+- Alohida sahifa, menyusiz (fokus rejimi). Chapda katalog, o'ngda **Kirim** hujjati (≥1100px — yonma-yon, hujjat yopishqoq; undan torda — pastdagi qora panel "Kirim · N ta SKU · +M dona" va "Saqlash", bosilsa hujjat pastdan ochiladi).
+- Katalog: qidiruv (nom, rang, artikul) + filtr Hammasi / Kam qolgan / Qolmagan. SKU qatori bosilsa — hujjatga tushadi (1 dona) va kursor darrov son maydoniga o'tadi; qo'shilgan qator binafsha fonda, "+" o'rnida − [son] + .
+- Klaviatura: qidiruvda Enter — bitta natija bo'lsa qo'shadi, bir nechta bo'lsa birinchisiga o'tadi; ↓/↑ — ro'yxat bo'ylab; son maydonida Enter — qidiruvga qaytish; Esc — hujjat / qidiruv / sahifadan chiqish.
+- Hujjat qatori: nom, "Omborda: 0 → 12", son, ixtiyoriy tannarx (yozilsa SKU tannarxi yangilanadi; joriy tannarx placeholder'da), summa, olib tashlash. Pastda jami dona va summa, "Omborga qo'shish · +N dona".
+- Qoralama brauzerda saqlanadi — sahifadan chiqib qaytsa yo'qolmaydi. Excel'dan to'ldirish (Artikul/Shtrix-kod + Soni [+ Tannarx]) va namuna fayl.
+
+## Ta'minot rejasi (`/taminot`)
+- Uzumga nimani, nechta jo'natish. Formula: kerak = kunlik sotuv (30 kun) × (yetib borish + qoldiq yetsin kunlari) − Uzumdagi qoldiq − yo'ldagi; jo'natish = min(kerak, omborimda). Sozlamalar: qoldiq yetsin 14/30/45/60 kun, yetib borish (kun) — eslab qolinadi.
+- Ko'rsatkichlar: Jo'natiladi (dona, SKU) · Tannarx bo'yicha · Omborda yetmaydi (sotib olish kerak) · Shoshilinch.
+- Tablar: Jo'natiladi / Yetmaydi / Hammasi. Qator: mahsulot · sotuv/kun · Uzumda · yetadi · omborimda · **jo'natish** (tahrirlanadi; tavsiyadan farq qilsa — punktir chegara, "tavsiya: N") · keyin yetadi. Telefonda — kartochka.
+- Chiqish: Excel (nakladnoy uchun: №, Artikul, Shtrix-kod, Mahsulot, SKU, Soni; barcha do'konlarda — har do'kon alohida varaq; "Yetmaydi" varag'i), Nusxalash (jadvalga qo'yish uchun), Chop etish (yig'ish ro'yxati, belgi katakchasi bilan).
 
 ## Oraliq va shakl
 - 4 pt shkala: `--space-2xs` (4) … `--space-2xl` (48). Faqat tokenlar.

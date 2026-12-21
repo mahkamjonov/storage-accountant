@@ -2,9 +2,11 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout.tsx';
 import { Loading } from './components/ui.tsx';
 import { LoginPage } from './pages/Login.tsx';
+import { PlanPage } from './pages/Plan.tsx';
 import { NewProductPage } from './pages/ProductForm.tsx';
 import { ProductsPage } from './pages/Products.tsx';
 import { ProfilePage } from './pages/Profile.tsx';
+import { ReceivePage } from './pages/Receive.tsx';
 import { useSession } from './session.tsx';
 
 function RequireLogin() {
@@ -30,6 +32,8 @@ export function App() {
         <Route index element={<Navigate to="/mahsulotlar" replace />} />
         <Route path="mahsulotlar" element={<ProductsPage />} />
         <Route path="mahsulotlar/yangi" element={<NewProductPage />} />
+        <Route path="mahsulotlar/kirim" element={<ReceivePage />} />
+        <Route path="taminot" element={<PlanPage />} />
         <Route path="profil" element={<ProfilePage />} />
         <Route path="uzum" element={<Navigate to="/profil" replace />} />
         <Route path="*" element={<Navigate to="/mahsulotlar" replace />} />

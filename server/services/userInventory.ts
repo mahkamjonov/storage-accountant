@@ -1,7 +1,7 @@
 // Foydalanuvchi nomidan ishlash: har bir o'qish va yozish faqat u a'zo bo'lgan do'konlar bilan cheklanadi.
 // HTTP qatlami InventoryService'ni to'g'ridan-to'g'ri emas, faqat shu orqali chaqiradi. Boshqa odamning
 // kartochkasi, varianti yoki yozuvi so'ralsa — "topilmadi" (borligi ham oshkor qilinmaydi).
-import { MAIN_WAREHOUSE_ID, type Shop, type ShopWithStats, type Warehouse } from '../../domain/index.ts';
+import type { Shop, ShopWithStats } from '../../domain/index.ts';
 import { USER_TEXT } from '../../domain/index.ts';
 import type { OwnedKind, Repository } from '../storage/repository.ts';
 import {
@@ -13,9 +13,7 @@ import {
   type ProductInput,
   type RecordMovementInput,
   type VariantInput,
-  type WarehouseNamer,
 } from './inventory.ts';
-import { createWarehouse, listWarehouses, updateWarehouse } from './warehouses.ts';
 
 const NOT_FOUND: Record<OwnedKind | 'shop', () => AppError> = {
   shop: () => new AppError(404, 'SHOP_NOT_FOUND', "Do'kon topilmadi."),
@@ -173,43 +171,27 @@ export class UserInventory {
         input.items.map((r) => (r && typeof r === 'object' ? (r as { variantId?: unknown }).variantId : undefined)),
       );
     }
-    // Faqat o'z (arxivda bo'lmagan) omborlari.
-    const warehouses = await this.listWarehouses();
-    for (const id of [input.warehouseId, input.toWarehouseId]) {
-      if (id === undefined || id === null || id === '') continue;
-      if (!warehouses.some((w) => w.id === id && !w.archived)) throw new AppError(404, 'WAREHOUSE_NOT_FOUND', "Ombor topilmadi. Sahifani yangilab ko'ring.");
-    }
-    return this.inventory.recordBatch(input, this.namer(warehouses));
+    return this.inventory.recordBatch(input);
   }
 
   async voidMovement(id: string) {
     await this.assertOwned('movement', [id]);
-    return this.inventory.voidMovement(id, this.namer(await this.listWarehouses()));
+    return this.inventory.voidMovement(id);
   }
 
   async voidBatch(ids: unknown) {
     if (Array.isArray(ids)) await this.assertOwned('movement', ids);
-    return this.inventory.voidBatch(ids, this.namer(await this.listWarehouses()));
+    return this.inventory.voidBatch(ids);
   }
 
-  // ---------- Omborlar ----------
-
-  private namer(list: Warehouse[]): WarehouseNamer {
-    return (id) => list.find((w) => w.id === id)?.name ?? (id === MAIN_WAREHOUSE_ID ? 'Asosiy ombor' : 'Boshqa ombor');
-  }
-
-  listWarehouses(): Promise<Warehouse[]> {
-    return listWarehouses(this.repo, this.userId);
-  }
-
-  createWarehouse(input: { name?: unknown }) {
-    return createWarehouse(this.repo, this.userId, input);
-  }
-
-  async updateWarehouse(id: string, input: { name?: unknown; archived?: unknown }) {
-    return updateWarehouse(this.repo, this.userId, id, input, async (wid) => {
-      const totals = await this.inventory.warehouseTotals((await this.myShops()).map((s) => s.id));
-      return totals[wid] ?? 0;
-    });
+  /** Bir nechta SKU narxini birdan (Excel'dan import). */
+  async updatePrices(items: unknown) {
+    if (Array.isArray(items)) {
+      await this.assertOwned(
+        'variant',
+        items.map((r) => (r && typeof r === 'object' ? (r as { variantId?: unknown }).variantId : undefined)),
+      );
+    }
+    return this.inventory.updatePrices(items);
   }
 }

@@ -1,42 +1,41 @@
 // Mahsulotlar — asosiy sahifa (boshqaruv paneli):
-// tepada to'rtta ko'rsatkich (omborlarimda, Uzumda, qoldiq qiymati, oxirgi 30 kun foydasi), ostida qidiruv, ombor va ko'rinish,
-// keyin jadval. Ko'rinishlar: "Qoldiq" — qayerda nechta (omborlarim / Uzumga yo'lda / Uzumda sotuvda);
+// tepada to'rtta ko'rsatkich (omborimda, Uzumda, qoldiq qiymati, oxirgi 30 kun foydasi), ostida qidiruv va ko'rinish, keyin jadval.
+// Ko'rinishlar: "Qoldiq" — qayerda nechta (omborim / Uzumga yo'lda / Uzumda sotuvda);
 // "Narx va foyda" — tannarx, narx, bir donadan foyda va qoldiq qiymati (shu yerning o'zida tahrirlanadi).
 // "Qachon tugaydi" alohida ustun emas — faqat muammo bo'lsa nom ostida belgi ("~5 kunga yetadi").
-// "Omborga qo'shish" va "Ko'chirish" — jadval o'rnida (./products/Entry.tsx).
+// Excel: jadvalni yuklab olish va fayldan tannarx, narx, omborimdagi sonni yangilash (./products/ImportDialog.tsx).
+// "Omborga qo'shish" — alohida sahifa (./Receive.tsx).
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { MAIN_WAREHOUSE_ID, needsRestock, type ProductWithStock, type VariantWithStock } from '../../../domain/index.ts';
+import { Link, useNavigate } from 'react-router-dom';
+import type { ProductWithStock, VariantWithStock } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { PageHeader } from '../components/Layout.tsx';
 import { matchesVariant } from '../components/ProductPicker.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { WarehousePicker } from '../components/WarehousePicker.tsx';
 import { Empty, ErrorBox, SearchInput, SkeletonList, Thumb } from '../components/ui.tsx';
 import { compactMoney, money, moneyRange, num, timeAgo, variantName } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
 import { useUzumSync } from '../uzumSync.ts';
-import { Entry, type EntryMode } from './products/Entry.tsx';
+import { downloadBlob } from '../xlsx.ts';
+import { exportProducts } from './products/excel.ts';
+import { ImportDialog } from './products/ImportDialog.tsx';
+import { useDraft } from './receive/draft.ts';
 import {
-  ALL,
   CATEGORY_LABEL,
   categoriesFor,
   columnsFor,
   GROUP_LABEL,
   metricsOf,
-  ownIn,
   sortRows,
   statusOf,
   variantsIn,
-  warehouseName,
   type Category,
   type Column,
   type Metrics,
   type Range,
-  type Scope,
   type Sort,
   type SortKey,
   type Status,
@@ -44,7 +43,6 @@ import {
 } from './products/model.ts';
 
 const VIEW_KEY = 'slotbox.products.view';
-const SCOPE_KEY = 'slotbox.products.warehouse';
 
 function stored<T extends string>(key: string, fallback: T): T {
   try {
@@ -71,25 +69,20 @@ export function ProductsPage() {
   const [category, setCategory] = useState<Category>('all');
   const [sort, setSort] = useState<Sort | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [scope, setScopeState] = useState<Scope>(() => stored(SCOPE_KEY, ALL));
-  const [entry, setEntry] = useState<EntryMode | null>(null);
+  const [importing, setImporting] = useState(false);
+  const navigate = useNavigate();
+  const draft = useDraft();
   const state = useAsync(() => api.products({ all: allShops }), [allShops]);
-  const whState = useAsync(() => api.warehouses(), []);
   const uzum = useAsync(() => (uzumLinked || allShops ? api.uzumStatus() : Promise.resolve(null)), [shop?.id, uzumLinked, allShops]);
   const { syncing, sync } = useUzumSync(() => {
     uzum.reload();
     state.reload();
   });
   const products = useMemo(() => state.data?.products ?? [], [state.data]);
-  const allWarehouses = useMemo(() => whState.data?.warehouses ?? [], [whState.data]);
-  const warehouses = useMemo(() => allWarehouses.filter((w) => !w.archived), [allWarehouses]);
   const shopName = useMemo(() => new Map(shops.map((s) => [s.id, s.name])), [shops]);
   // "Yetkazishda" ustuni Uzum do'konlarida (barcha do'konlar ko'rinishida — Uzum do'koni bo'lsa).
   const showTransit = allShops ? shops.some((s) => s.uzumShopId != null) : uzumLinked;
-  // Tanlangan ombor yopilgan yoki bitta ombor qolgan bo'lsa — "barchasi".
-  const effectiveScope: Scope = scope !== ALL && warehouses.length > 1 && warehouses.some((w) => w.id === scope) ? scope : ALL;
-  const ownLabel = effectiveScope !== ALL ? warehouseName(allWarehouses, effectiveScope) : warehouses.length > 1 ? 'Omborlarimda' : 'Omborimda';
-  const columns = columnsFor(view, { transit: showTransit, ownLabel });
+  const columns = columnsFor(view, { transit: showTransit });
   const categories = categoriesFor(view, showTransit);
   const activeCategory = categories.includes(category) ? category : 'all';
 
@@ -97,11 +90,6 @@ export function ProductsPage() {
     setViewState(v);
     remember(VIEW_KEY, v);
     setSort(null);
-  }
-
-  function setScope(s: Scope) {
-    setScopeState(s);
-    remember(SCOPE_KEY, s);
   }
 
   const counts = useMemo(() => {
@@ -112,21 +100,12 @@ export function ProductsPage() {
     return c;
   }, [products]);
 
-  const warehouseCounts = useMemo(() => {
-    const c: Record<string, number> = { all: 0 };
-    for (const p of products) {
-      c.all! += p.stock.own;
-      for (const [id, n] of Object.entries(p.warehouses)) c[id] = (c[id] ?? 0) + n;
-    }
-    return c;
-  }, [products]);
-
   const searching = query.trim() !== '';
   const productMetrics = useMemo(() => {
     const m = new Map<string, Metrics>();
-    for (const p of products) m.set(p.id, metricsOf(p.variants.filter((v) => !v.archived), effectiveScope));
+    for (const p of products) m.set(p.id, metricsOf(p.variants.filter((v) => !v.archived)));
     return m;
-  }, [products, effectiveScope]);
+  }, [products]);
 
   const visible = sortRows(
     products.filter((p) => variantsIn(p, activeCategory).length > 0 && matchesVariant(p, null, query)),
@@ -140,7 +119,7 @@ export function ProductsPage() {
       searching ? matching.filter((v) => matchesVariant(p, v, query) || matchesVariant(p, null, query)) : matching,
       sort,
       (v) => variantName(v),
-      (v) => metricsOf([v], effectiveScope),
+      (v) => metricsOf([v]),
     );
   };
 
@@ -168,31 +147,6 @@ export function ProductsPage() {
   const tableStyle = { '--n': columns.length } as CSSProperties;
 
   // ---------- Omborga qo'shish / Ko'chirish ----------
-  if (entry && loaded) {
-    const initial = effectiveScope !== ALL ? effectiveScope : MAIN_WAREHOUSE_ID;
-    return (
-      <div className="page products-page is-adding">
-        <PageHeader
-          title={entry === 'transfer' ? "Omborlar orasida ko'chirish" : "Omborga qo'shish"}
-          back={() => setEntry(null)}
-          subtitle={
-            <div className="page-meta">
-              <ScopePicker />
-            </div>
-          }
-        />
-        <Entry
-          mode={entry}
-          products={products}
-          warehouses={warehouses.length ? warehouses : [{ id: MAIN_WAREHOUSE_ID, name: 'Asosiy ombor', archived: false }]}
-          initialWarehouse={initial}
-          shopName={allShops ? (p) => shopName.get(p.shopId) : undefined}
-          onDone={() => setEntry(null)}
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="page products-page" style={tableStyle}>
       <PageHeader
@@ -230,22 +184,24 @@ export function ProductsPage() {
                 <span className="btn__label">Yangilash</span>
               </button>
             )}
-            {warehouses.length > 1 && (
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                onClick={() => setEntry('transfer')}
-                disabled={!loaded || products.length === 0}
-                aria-label="Omborlar orasida ko'chirish"
-                title="Omborlar orasida ko'chirish"
-              >
-                <Icon name="transfer" size={16} />
-                <span className="btn__label">Ko'chirish</span>
-              </button>
-            )}
-            <button type="button" className="btn btn--primary btn--sm" onClick={() => setEntry('received')} disabled={!loaded || products.length === 0}>
+            <ExcelMenu
+              disabled={!loaded || products.length === 0}
+              onExport={() => {
+                const { blob, filename } = exportProducts(products, allShops ? (p) => shopName.get(p.shopId) : undefined);
+                downloadBlob(blob, filename);
+              }}
+              onImport={() => setImporting(true)}
+            />
+            <button
+              type="button"
+              className="btn btn--primary btn--sm"
+              onClick={() => navigate('/mahsulotlar/kirim')}
+              disabled={!loaded || products.length === 0}
+              title={draft.order.length ? 'Saqlanmagan kirim bor — davom ettirish' : undefined}
+            >
               <Icon name="plus" size={16} />
               Omborga qo'shish
+              {draft.order.length > 0 && <span className="btn__badge">{num(draft.order.length)}</span>}
             </button>
           </>
         }
@@ -254,9 +210,6 @@ export function ProductsPage() {
       {loaded && products.length > 0 && (
         <Overview
           products={products}
-          scope={effectiveScope}
-          ownLabel={ownLabel}
-          warehouseCount={warehouses.length}
           onShowCosts={() => {
             setView('money');
             setCategory('nocost');
@@ -268,7 +221,6 @@ export function ProductsPage() {
       <div className="products-toolbar">
         <div className="toolbar-row">
           <SearchInput value={query} onChange={setQuery} placeholder="Nom, rang, o'lcham yoki artikul" />
-          <WarehousePicker warehouses={warehouses} scope={effectiveScope} counts={warehouseCounts} onScope={setScope} />
         </div>
         <div className="toolbar-row toolbar-row--tabs">
           <div className="view-tabs" role="tablist" aria-label="Ko'rinish">
@@ -361,8 +313,6 @@ export function ProductsPage() {
                 categoryMeta={activeCategory !== 'all' && multi ? `${variantsIn(p, activeCategory).length} ta SKU` : undefined}
                 view={view}
                 columns={columns}
-                scope={effectiveScope}
-                warehouses={warehouses}
                 onToggle={() => toggle(p.id)}
                 onMoney={() => setView('money')}
               />
@@ -370,6 +320,8 @@ export function ProductsPage() {
           })}
         </ul>
       )}
+
+      <ImportDialog open={importing} products={products} onClose={() => setImporting(false)} />
 
       {loaded && visible.length > 0 && (
         <p className="list-foot">
@@ -395,19 +347,7 @@ function MoneyValue({ n }: { n: number }) {
   );
 }
 
-function Overview({
-  products,
-  scope,
-  ownLabel,
-  warehouseCount,
-  onShowCosts,
-}: {
-  products: ProductWithStock[];
-  scope: Scope;
-  ownLabel: string;
-  warehouseCount: number;
-  onShowCosts: () => void;
-}) {
+function Overview({ products, onShowCosts }: { products: ProductWithStock[]; onShowCosts: () => void }) {
   const t = useMemo(() => {
     let own = 0;
     let moving = 0;
@@ -424,7 +364,7 @@ function Overview({
       for (const v of p.variants) {
         if (v.archived) continue;
         skus += 1;
-        own += ownIn(v, scope);
+        own += v.stock.own;
         moving += v.transit;
         onSale += v.stock.uzum - v.transit;
         if (v.stock.total > 0) {
@@ -443,18 +383,18 @@ function Overview({
       }
     }
     return { own, moving, onSale, skus, value, saleValue, noCost, sold, profit, profitKnown, soldUnknown };
-  }, [products, scope]);
+  }, [products]);
 
   return (
     <section className="kpis kpis--4" aria-label="Umumiy ko'rsatkichlar">
       <div className="kpi">
-        <span className="kpi__label">{ownLabel}</span>
+        <span className="kpi__label">Omborimda</span>
         <span className="kpi__value">
           {num(t.own)}
           <span className="kpi__unit">dona</span>
         </span>
         <span className="kpi__hint">
-          {num(t.skus)} ta SKU{scope === ALL && warehouseCount > 1 ? ` · ${warehouseCount} ta omborda` : ''}
+          {num(t.skus)} ta SKU
         </span>
       </div>
       <div className="kpi">
@@ -581,17 +521,6 @@ function StatusBadge({ status }: { status: Status | null }) {
   return (
     <span className={`status status--${status.tone}`} title={status.title}>
       {status.label}
-    </span>
-  );
-}
-
-/** Uzum javonida tez tugaydi, omborimda bor — nechta SKU'ni jo'natish kerak. */
-function RestockBadge({ variants, single }: { variants: VariantWithStock[]; single: boolean }) {
-  const count = variants.filter((v) => !v.archived && needsRestock(v.stock, v.transit, v.forecast)).length;
-  if (!count) return null;
-  return (
-    <span className="status status--info" title="Uzumda bir haftada tugaydi, omboringizda bor — jo'natish vaqti">
-      {single ? "Uzumga jo'nating" : `${count} ta Uzumga jo'nating`}
     </span>
   );
 }
@@ -759,8 +688,6 @@ function ProductCard({
   categoryMeta,
   view,
   columns,
-  scope,
-  warehouses,
   onToggle,
   onMoney,
 }: {
@@ -774,15 +701,12 @@ function ProductCard({
   categoryMeta?: string;
   view: View;
   columns: Column[];
-  scope: Scope;
-  /** Ochiq omborlar. */
-  warehouses: { id: string; name: string }[];
   onToggle: () => void;
   onMoney: () => void;
 }) {
   const toast = useToast();
-  // Ombordagi sonni shu yerning o'zida tahrirlash: qaysi ombor va SKU id → yozilgan son.
-  const [edit, setEdit] = useState<{ wh: string; values: Record<string, string> } | null>(null);
+  // Ombordagi sonni shu yerning o'zida tahrirlash: SKU id → yozilgan son.
+  const [edit, setEdit] = useState<{ values: Record<string, string> } | null>(null);
   const [saving, setSaving] = useState(false);
   const active = p.variants.filter((v) => !v.archived);
   const single = active.length <= 1;
@@ -792,17 +716,12 @@ function ProductCard({
     ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') || null
     : `${active.length} ta SKU`;
   const metaText = [shopName, categoryMeta ?? defaultMeta].filter(Boolean).join(' · ');
-  const whName = (id: string) => warehouses.find((w) => w.id === id)?.name ?? 'Asosiy ombor';
-
-  function startEdit(list: VariantWithStock[], wh: string) {
-    setEdit((e) => ({
-      wh,
-      values: { ...(e && e.wh === wh ? e.values : {}), ...Object.fromEntries(list.map((v) => [v.id, String(v.warehouses[wh] ?? 0)])) },
-    }));
+  function startEdit(list: VariantWithStock[]) {
+    setEdit((e) => ({ values: { ...e?.values, ...Object.fromEntries(list.map((v) => [v.id, String(v.stock.own)])) } }));
   }
 
   const changed = edit
-    ? active.filter((v) => edit.values[v.id] !== undefined && edit.values[v.id] !== '' && Number(edit.values[v.id]) !== (v.warehouses[edit.wh] ?? 0))
+    ? active.filter((v) => edit.values[v.id] !== undefined && edit.values[v.id] !== '' && Number(edit.values[v.id]) !== v.stock.own)
     : [];
 
   async function save() {
@@ -816,7 +735,6 @@ function ProductCard({
       const result = await api.recordBatch({
         type: 'adjustment',
         location: 'own',
-        warehouseId: edit.wh,
         items: changed.map((v) => ({ variantId: v.id, counted: Number(edit.values[v.id]) })),
       });
       const ids = result.movements.map((m) => m.id);
@@ -849,7 +767,7 @@ function ProductCard({
         pattern="[0-9]*"
         autoComplete="off"
         enterKeyHint="done"
-        aria-label={`${single ? p.name : variantName(v)}: ${whName(edit.wh)}da nechta`}
+        aria-label={`${single ? p.name : variantName(v)}: omborimda nechta`}
         value={edit.values[v.id]}
         autoFocus={Object.keys(edit.values)[0] === v.id}
         onFocus={(e) => e.currentTarget.select()}
@@ -868,18 +786,14 @@ function ProductCard({
     );
   }
 
-  /** "⋮" menyusi: sonni tahrirlash (bir nechta ombor bo'lsa — har biri alohida) va narxlar. */
-  const menuItems = (list: VariantWithStock[]) => {
-    if (view === 'money') return [];
-    const targets = scope !== ALL ? [scope] : warehouses.length > 1 ? warehouses.map((w) => w.id) : [warehouses[0]?.id ?? MAIN_WAREHOUSE_ID];
-    const items: { label: string; icon: IconName; run: () => void }[] = targets.map((wh) => ({
-      label: targets.length > 1 || scope !== ALL ? `Sonni tahrirlash: ${whName(wh)}` : 'Ombordagi sonni tahrirlash',
-      icon: 'edit',
-      run: () => startEdit(list, wh),
-    }));
-    items.push({ label: 'Tannarx va narx', icon: 'coins', run: onMoney });
-    return items;
-  };
+  /** "⋮" menyusi: sonni tahrirlash va narxlar. */
+  const menuItems = (list: VariantWithStock[]): { label: string; icon: IconName; run: () => void }[] =>
+    view === 'money'
+      ? []
+      : [
+          { label: 'Ombordagi sonni tahrirlash', icon: 'edit', run: () => startEdit(list) },
+          { label: 'Tannarx va narx', icon: 'coins', run: onMoney },
+        ];
 
   const lead = (
     <span className="row__lead">
@@ -893,7 +807,6 @@ function ProductCard({
         </span>
         <span className="row__meta">
           <StatusBadge status={statusOf(p.variants)} />
-          <RestockBadge variants={p.variants} single={single} />
           {metaText && <span className="row__meta-text">{metaText}</span>}
         </span>
       </span>
@@ -944,12 +857,11 @@ function ProductCard({
                       </span>
                       <span className="row__meta">
                         <StatusBadge status={statusOf([v])} />
-                        <RestockBadge variants={[v]} single />
                         {v.code && <span className="row__code">{v.code}</span>}
                       </span>
                     </span>
                   </span>
-                  <Cells view={view} columns={columns} metrics={metricsOf([v], scope)} variant={view === 'money' ? v : null} ownSlot={field(v)} />
+                  <Cells view={view} columns={columns} metrics={metricsOf([v])} variant={view === 'money' ? v : null} ownSlot={field(v)} />
                 </div>
                 {vItems.length > 0 ? <RowMenu label={variantName(v)} items={vItems} /> : <span className="row-menu-spacer" aria-hidden="true" />}
               </li>
@@ -960,7 +872,7 @@ function ProductCard({
       {edit && view === 'stock' && (
         <div className="card-edit-bar">
           <span className="card-edit-bar__text">
-            {changed.length ? `${changed.length} ta SKU o'zgaradi` : `«${whName(edit.wh)}» omboridagi haqiqiy sonni yozing`}
+            {changed.length ? `${changed.length} ta SKU o'zgaradi` : 'Omboringizdagi haqiqiy sonni yozing'}
           </span>
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEdit(null)} disabled={saving}>
             Bekor
@@ -976,7 +888,18 @@ function ProductCard({
 }
 
 /** "⋮" tugmasi va kichik menyu. Menyu sahifa ustida (fixed) chiziladi — kartochka chegarasida kesilmasin. */
-function RowMenu({ label, items }: { label: string; items: { label: string; icon: IconName; run: () => void }[] }) {
+function RowMenu({
+  label,
+  items,
+  trigger,
+  disabled,
+}: {
+  label: string;
+  items: { label: string; icon: IconName; run: () => void; hint?: string }[];
+  /** Matnli tugma (bo'lmasa — "⋮"). */
+  trigger?: { text: string; icon: IconName };
+  disabled?: boolean;
+}) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
 
@@ -999,16 +922,26 @@ function RowMenu({ label, items }: { label: string; items: { label: string; icon
       <button
         ref={btn}
         type="button"
-        className="icon-btn row-menu-btn"
-        aria-label={`${label}: amallar`}
+        className={trigger ? 'btn btn--secondary btn--sm' : 'icon-btn row-menu-btn'}
+        aria-label={trigger ? undefined : `${label}: amallar`}
+        title={trigger ? label : undefined}
         aria-haspopup="menu"
         aria-expanded={pos !== null}
+        disabled={disabled}
         onClick={() => {
           const r = btn.current!.getBoundingClientRect();
-          setPos(pos ? null : { top: r.bottom + 4, right: window.innerWidth - r.right });
+          setPos(pos ? null : { top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
         }}
       >
-        <Icon name="more" size={18} />
+        {trigger ? (
+          <>
+            <Icon name={trigger.icon} size={16} />
+            <span className="btn__label">{trigger.text}</span>
+            <Icon name="expand" size={14} className="btn__chevron" />
+          </>
+        ) : (
+          <Icon name="more" size={18} />
+        )}
       </button>
       {pos && (
         <>
@@ -1027,12 +960,34 @@ function RowMenu({ label, items }: { label: string; items: { label: string; icon
                 }}
               >
                 <Icon name={it.icon} size={16} />
-                {it.label}
+                {it.hint ? (
+                  <span className="menu__text">
+                    {it.label}
+                    <small>{it.hint}</small>
+                  </span>
+                ) : (
+                  it.label
+                )}
               </button>
             ))}
           </div>
         </>
       )}
     </>
+  );
+}
+
+/** "Excel" tugmasi: jadvalni yuklab olish yoki fayldan yangilash. */
+function ExcelMenu({ disabled, onExport, onImport }: { disabled: boolean; onExport: () => void; onImport: () => void }) {
+  return (
+    <RowMenu
+      label="Excel"
+      trigger={{ text: 'Excel', icon: 'sheet' }}
+      disabled={disabled}
+      items={[
+        { label: "Excel'ga yuklab olish", hint: 'Barcha SKU: qoldiq, narx, tannarx', icon: 'download', run: onExport },
+        { label: "Excel'dan yuklash", hint: 'Tannarx, narx yoki omborimdagi sonni yangilash', icon: 'upload', run: onImport },
+      ]}
+    />
   );
 }

@@ -2,13 +2,11 @@
 // Kompyuterda har bir bo'lim: chapda nomi va izohi, o'ngda karta. Telefonda — ustma-ust.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { Warehouse } from '../../../domain/index.ts';
 import { AUTH_TEXT, formatDateLabel, UZUM_KEY_TEXT, USER_TEXT } from '../../../domain/index.ts';
 import { api, type NotifyStatus, type UzumShopStatus } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { initialOf, PageHeader } from '../components/Layout.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { NewWarehouseDialog } from '../components/WarehousePicker.tsx';
 import { ConfirmDialog, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { num, timeAgo } from '../format.ts';
 import { useAsync } from '../hooks.ts';
@@ -29,16 +27,9 @@ export function ProfilePage() {
   }, [hash]);
   return (
     <div className="page settings">
-      <PageHeader title="Profil" subtitle="Hisob, omborlar, Uzum Market ulanishi, bildirishnomalar va ko'rinish" />
+      <PageHeader title="Profil" subtitle="Hisob, Uzum Market ulanishi, bildirishnomalar va ko'rinish" />
       <Section id="account" title="Hisob" description="Telegram orqali kirasiz — parol kerak emas.">
         <AccountCard />
-      </Section>
-      <Section
-        id="omborlar"
-        title="Omborlar"
-        description="Tovar bir nechta joyda tursa — har birini alohida ombor qiling. Mahsulotlar sahifasida ombor bo'yicha ko'rasiz va ko'chirasiz."
-      >
-        <Warehouses />
       </Section>
       <Section
         id="uzum"
@@ -601,145 +592,5 @@ function ConnectForm({
         </button>
       </div>
     </form>
-  );
-}
-
-/** Omborlar ro'yxati: nomini o'zgartirish, yangisini ochish, bo'sh omborni yopish (ma'lumot o'chmaydi). */
-function Warehouses() {
-  const state = useAsync(() => api.warehouses(), []);
-  const toast = useToast();
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [closing, setClosing] = useState<Warehouse | null>(null);
-
-  if (state.loading && !state.data) return <SkeletonList rows={2} />;
-  if (state.error) return <ErrorBox error={state.error} onRetry={state.reload} />;
-  const list = state.data?.warehouses ?? [];
-  const open = list.filter((w) => !w.archived);
-  const closed = list.filter((w) => w.archived);
-
-  async function rename(w: Warehouse) {
-    if (!name.trim() || name.trim() === w.name) {
-      setRenaming(null);
-      return;
-    }
-    try {
-      await api.updateWarehouse(w.id, { name });
-      toast.show({ tone: 'ok', message: 'Nomi saqlandi' });
-      setRenaming(null);
-    } catch (err) {
-      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
-    }
-  }
-
-  async function reopen(w: Warehouse) {
-    try {
-      await api.updateWarehouse(w.id, { archived: false });
-      toast.show({ tone: 'ok', message: `«${w.name}» qayta ochildi` });
-    } catch (err) {
-      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
-    }
-  }
-
-  return (
-    <div className="panel">
-      <ul className="wh-list" role="list">
-        {open.map((w) => (
-          <li key={w.id} className="wh-list__item">
-            <span className="integration__icon" aria-hidden="true">
-              <Icon name="warehouse" size={18} />
-            </span>
-            {renaming === w.id ? (
-              <form
-                className="wh-list__form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void rename(w);
-                }}
-              >
-                <input
-                  className="input"
-                  value={name}
-                  maxLength={40}
-                  autoFocus
-                  aria-label="Ombor nomi"
-                  onChange={(e) => setName(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
-                />
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setRenaming(null)}>
-                  Bekor
-                </button>
-                <button type="submit" className="btn btn--primary btn--sm">
-                  Saqlash
-                </button>
-              </form>
-            ) : (
-              <>
-                <span className="wh-list__text">
-                  <span className="wh-list__name">{w.name}</span>
-                  {w.id === 'main' && <span className="wh-list__meta">Uzumdan qaytgan tovar shu yerga yoziladi</span>}
-                </span>
-                <span className="wh-list__actions">
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--sm"
-                    onClick={() => {
-                      setName(w.name);
-                      setRenaming(w.id);
-                    }}
-                  >
-                    Nomini o'zgartirish
-                  </button>
-                  {w.id !== 'main' && (
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setClosing(w)}>
-                      Yopish
-                    </button>
-                  )}
-                </span>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-      <div className="panel__footer">
-        <span className="panel__footer-text">
-          {closed.length ? (
-            <>
-              Yopilgan:{' '}
-              {closed.map((w, i) => (
-                <span key={w.id}>
-                  {i > 0 && ', '}
-                  {w.name}{' '}
-                  <button type="button" className="link-btn" onClick={() => reopen(w)}>
-                    qayta ochish
-                  </button>
-                </span>
-              ))}
-            </>
-          ) : (
-            `${num(open.length)} ta ombor`
-          )}
-        </span>
-        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setCreating(true)}>
-          <Icon name="plus" size={16} />
-          Yangi ombor
-        </button>
-      </div>
-      <NewWarehouseDialog open={creating} onClose={() => setCreating(false)} onCreated={() => setCreating(false)} />
-      <ConfirmDialog
-        open={closing !== null}
-        title={`«${closing?.name ?? ''}» yopilsinmi?`}
-        confirmLabel="Yopish"
-        onConfirm={async () => {
-          await api.updateWarehouse(closing!.id, { archived: true });
-          toast.show({ tone: 'ok', message: `«${closing!.name}» yopildi` });
-          setClosing(null);
-        }}
-        onClose={() => setClosing(null)}
-      >
-        Faqat bo'sh omborni yopish mumkin. Tarix o'chmaydi — keyin qayta ochsa bo'ladi.
-      </ConfirmDialog>
-    </div>
   );
 }

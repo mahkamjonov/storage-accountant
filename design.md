@@ -36,20 +36,21 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 - Sarlavhalar tik, kursiv yo'q.
 
 ## Mahsulotlar sahifasi
-1. Sarlavha: nom, do'kon tanlash, "Uzum: N daqiqa oldin yangilandi"; o'ngda "Yangilash" va "Omborga qo'shish".
-2. Ko'rsatkichlar: Omborimda · Yetkazishda · Uzumda sotuvda · E'tibor talab (tugayapti / qolmagan — bosilsa filtr).
-3. Qidiruv + holat filtri (segmentli boshqaruv) — surilganda tepada qoladi.
-4. Jadval: Mahsulot · Omborimda · **Uzum omborida** (Yo'lda · Sotuvda) · Jami; sarlavha qatori jadvalga yopishgan, ustun nomi bosilsa saralanadi.
-   - Har bir joyning rangi bor (`--color-stock-own / -transit / -sale`): ustun nomi ostidagi chiziq va "Jami" ostidagi taqsimot chizig'i shu ranglarda — qoldiq qayerda turgani bir qarashda ko'rinadi.
-   - Nol — "—" (ko'zga faqat bor narsa tashlanadi). "Jami" alohida ajratilgan, qolmagan — qizil, tugayapti — sariq.
-   - Holat alohida ustun emas: faqat muammo bo'lsa, nom ostida ("Qolmagan", "3 ta tugayapti"). Rangli nuqtalar ishlatilmaydi.
-   - Qator ustiga kelganda butun qator yoritiladi.
-   - Nom ustuni eng ko'pi `--name-col` (440px), o'ngida chegara; raqamlar nomning darhol yonida, ortiqcha joy jadval oxiriga ketadi — ko'z nomdan raqamgacha uzoq yo'l bosmaydi (Uzum kabinetidagi kabi).
-   - Rasm 42×56 (3:4), SKU qatorlari kartochka bilan bir xil ustunlarda.
-   - **Tugaydi** ustuni: oxirgi 30 kunlik sotuv bo'yicha qoldiq necha kunga yetadi ("~6 kun", ostida "1,2/kun"). 7 kungacha — qizil, 14 kungacha — sariq. Kartochkada — eng tez tugaydigan SKU bo'yicha. Saralash: avval eng tez tugaydigani.
-   - "Uzumga jo'nating" (ko'k belgi): Uzumdagi qoldiq bir haftada tugaydi, omborimda bor va yo'lda hech narsa yo'q.
-   - Filtrda "14 kunda tugaydi", "E'tibor talab"da "N tez tugaydi".
-5. Pastda: "N ta kartochka · M ta SKU".
+1. Sarlavha: nom, do'kon tanlash, "Uzum: N daqiqa oldin yangilandi"; o'ngda "Yangilash", "Ko'chirish" (2+ ombor bo'lsa) va "Omborga qo'shish".
+2. Ko'rsatkichlar (4): Omborimda / Omborlarimda / <ombor nomi> · Uzumda sotuvda (+ yo'lda) · Qoldiq qiymati (tannarx bo'yicha; tannarxsiz SKU bo'lsa — bosiladigan sariq belgi) · Foyda · 30 kun (sotilgan dona × bir donadan foyda).
+3. Qidiruv + ombor tanlash; ostida chapda ko'rinish (**Qoldiq** | **Narx va foyda**), o'ngda holat filtri. Surilganda tepada qoladi. Tanlangan ombor va ko'rinish eslab qolinadi.
+4. Jadval — ustunlar ko'rinishga qarab (`--n`):
+   - Qoldiq: Mahsulot · Omborimda · **Uzum omborida** (Yo'lda · Sotuvda).
+   - Narx va foyda: Mahsulot · **Bir dona, so'm** (Tannarx · Narx · Foyda) · Qoldiq qiymati. Tannarx va narx katakning o'zida tahrirlanadi (bosish → yozish → Enter); bo'sh bo'lsa "+ Kiritish". Bir nechta SKU'li kartochkada — oraliq ("85–120 ming"). Zarar — qizil.
+   - "Jami" va "Tugaydi" ustunlari yo'q: ko'zni chalg'itardi. Prognoz faqat muammo bo'lsa nom ostidagi belgida: "~5 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq), "Qolmagan", "3 ta tugayapti", "Uzumga jo'nating".
+   - Nol — "—". Rangli nuqtalar ishlatilmaydi. Ustun nomi ostidagi chiziq — joy rangi.
+   - Nom ustuni eng ko'pi `--name-col`, raqamlar darhol yonida; rasm 42×56.
+5. **Omborga qo'shish / Ko'chirish** — jadval o'rnida ochiladi: tepada ombor (ko'chirishda Qayerdan → Qayerga) va sana, ostida qidiruv va "Kiritilganlar" filtri, har SKU qatorida "Keldi" va ixtiyoriy "Tannarx" (yozilsa SKU tannarxi yangilanadi). Ko'chirishda faqat o'sha omborda bor SKU'lar; ortiqcha yozilsa — qator qizil, saqlash yopiq. Pastki panelda jami dona va summa; saqlangach "Bekor qilish" bilan xabar. Kiritilgan narsa bo'lsa, chiqishda so'raladi.
+6. Pastda: "N ta kartochka · M ta SKU".
+
+## Omborlar
+- Har bir foydalanuvchida "Asosiy ombor" doim bor (nomini o'zgartirsa bo'ladi), qo'shimcha omborlar Profil → Omborlar'da ochiladi, nomlanadi va (bo'sh bo'lsa) yopiladi.
+- Uzumga jo'natish/FBS sotuv — avval asosiy ombordan, yetmasa — yetadigan eng katta ombordan; Uzumdan qaytgan tovar — asosiy omborga.
 
 ## Oraliq va shakl
 - 4 pt shkala: `--space-2xs` (4) … `--space-2xl` (48). Faqat tokenlar.

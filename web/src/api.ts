@@ -12,6 +12,7 @@ import type {
   UzumEventStatus,
   UzumStatus,
   VariantWithStock,
+  Warehouse,
 } from '../../domain/index.ts';
 
 export interface User {
@@ -109,7 +110,12 @@ export interface Overview {
 export interface BatchInput {
   type: MovementType;
   location?: Location | null;
-  items: { variantId: string; quantity?: number; counted?: number }[];
+  /** Omborimdagi qismi qaysi omborda; ko'chirishda — qaysi ombordan. */
+  warehouseId?: string;
+  /** Faqat ko'chirishda. */
+  toWarehouseId?: string;
+  /** `cost` — omborga qo'shishda bitta dona tannarxi (SKU tannarxi yangilanadi). */
+  items: { variantId: string; quantity?: number; counted?: number; cost?: number }[];
   date?: string;
   note?: string;
 }
@@ -197,7 +203,10 @@ export const api = {
     request<{ product: ProductWithStock }>('PATCH', `/products/${id(productId)}`, patch),
   addVariant: (productId: string, input: VariantForm) =>
     request<{ product: ProductWithStock }>('POST', `/products/${id(productId)}/variants`, input),
-  updateVariant: (variantId: string, patch: Partial<{ code: string; attributes: Attribute[]; archived: boolean }>) =>
+  updateVariant: (
+    variantId: string,
+    patch: Partial<{ code: string; attributes: Attribute[]; archived: boolean; costPrice: number | null; salePrice: number | null }>,
+  ) =>
     request<{ product: ProductWithStock }>('PATCH', `/variants/${id(variantId)}`, patch),
 
   movements: (q: { productId?: string; variantId?: string; type?: MovementType | ''; limit?: number; offset?: number }) => {
@@ -213,6 +222,11 @@ export const api = {
   voidMovement: (movementId: string) => request<RecordResult>('POST', `/movements/${id(movementId)}/void`),
   recordBatch: (input: BatchInput) => request<BatchResult>('POST', '/movements/batch', input),
   voidBatch: (ids: string[]) => request<{ voided: number }>('POST', '/movements/void', { ids }),
+
+  warehouses: () => request<{ warehouses: Warehouse[] }>('GET', '/warehouses'),
+  createWarehouse: (name: string) => request<{ warehouse: Warehouse }>('POST', '/warehouses', { name }),
+  updateWarehouse: (whId: string, patch: Partial<{ name: string; archived: boolean }>) =>
+    request<{ warehouse: Warehouse }>('PATCH', `/warehouses/${id(whId)}`, patch),
 
   uzumStatus: () => request<UzumShopStatus>('GET', '/uzum/status'),
   uzumSync: () => request<{ report: SyncReport; status: UzumShopStatus }>('POST', '/uzum/sync'),

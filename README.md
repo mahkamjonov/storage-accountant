@@ -252,6 +252,14 @@ npm.cmd run uzum:tekshir
 
 Uzumdagi har bir hujjat qatori takrorlanmas kalit bilan saqlanadi, shuning uchun qayta yangilashda ikki marta yozilmaydi. Sotuv kaliti "buyurtma + SKU kodi": FBS buyurtma sotuvlar ro'yxatida ham ko'rinsa, bir marta — omborimdan — hisoblanadi. Avtomatik yozuvlar bazada **Uzum** belgisi va hujjat raqami bilan saqlanadi.
 
+### Bir nechta ombor
+
+"Omborim" bir nechta omborga bo'linishi mumkin (Profil → Omborlar). Avtomatik yozuvlar qaysi omborga tushadi: Uzumga jo'natish va FBS sotuv — asosiy ombordan (yetmasa, yetadigan eng katta ombordan), qaytarish — asosiy omborga. Omborlar orasida ko'chirish umumiy qoldiqni o'zgartirmaydi. Eski yozuvlar asosiy omborda hisoblanadi.
+
+### Narx, tannarx va foyda
+
+Tannarx va sotuv narxi Mahsulotlar → "Narx va foyda" ko'rinishida kiritiladi (yoki "Omborga qo'shish"da tannarx yozilsa). Uzum API narx va komissiyani bersa, ular ham olinadi; bermasa — qo'lda kiritilgani ishlatiladi. Bir donadan foyda = narx − komissiya − tannarx.
+
 ### Qanday taniydi
 
 Har yangilashda Uzum katalogi tekshiriladi: ilovadagi SKU artikuli Uzumdagi SKU artikuli (yoki sotuvchi kodi) bilan bir xil bo'lsa, ular bog'lanadi (katta-kichik harf farq qilmaydi). Ilovada yo'q SKU'lar **o'zi qo'shiladi** — yangi kartochka ochiladi yoki Uzumda o'sha kartochkaga yangi rang/o'lcham qo'shilgan bo'lsa, mavjud kartochkaga qo'shiladi. Qo'lda bog'lash yoki import qilish kerak emas. Yangi SKU'ni kutib turgan yozuvlar o'zi qo'llanadi.

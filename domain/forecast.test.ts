@@ -13,6 +13,8 @@ function mv(type: MovementType, quantity: number, date: string, extra: Partial<M
     direction: null,
     countedQuantity: null,
     note: null,
+    warehouseId: null,
+    toWarehouseId: null,
     date,
     createdAt: `${date}T10:00:00.000Z`,
     voidedAt: null,

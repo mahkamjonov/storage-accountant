@@ -18,6 +18,12 @@ export interface UzumSku {
   image: string | null;
   /** Uzum omboridagi sotuvga tayyor son. */
   quantityActive: number;
+  /** Uzumdagi sotuv narxi, so'm (Uzum bersa). */
+  price: number | null;
+  /** Uzum kabinetidagi tannarx (purchasePrice), so'm (kiritilgan bo'lsa). */
+  purchasePrice: number | null;
+  /** Uzum komissiyasi, foiz (Uzum bersa). */
+  commission: number | null;
   archived: boolean;
   updatedAt: string;
 }

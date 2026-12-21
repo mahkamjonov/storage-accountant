@@ -1,6 +1,6 @@
 // Biznes qoidalari: qoldiq manfiy bo'lmasligi, bekor qilish shartlari, sanab tuzatish farqi.
-import { applyEffect, movementEffect, type Effect } from './stock.ts';
-import type { Direction, Location, Movement, MovementType, Stock } from './types.ts';
+import { applyEffect, movementEffect, warehouseEffect, type Effect, type WarehouseMove } from './stock.ts';
+import type { Direction, Location, Movement, MovementType, Stock, WarehouseStock } from './types.ts';
 
 export const MAX_QUANTITY = 1_000_000;
 
@@ -18,7 +18,9 @@ export type RuleError =
   | { code: 'NOT_ENOUGH'; location: Location; available: number; requested: number }
   | { code: 'NO_CHANGE'; location: Location; counted: number }
   | { code: 'ALREADY_VOIDED' }
-  | { code: 'VOID_GOES_NEGATIVE'; location: Location; available: number; needed: number };
+  | { code: 'VOID_GOES_NEGATIVE'; location: Location; available: number; needed: number }
+  | { code: 'WAREHOUSE_SHORT'; warehouseId: string; warehouse: string; available: number; requested: number }
+  | { code: 'SAME_WAREHOUSE' };
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: RuleError };
 
@@ -114,4 +116,25 @@ export function checkVoid(current: Stock, movement: Movement): Result<{ after: S
     return { ok: false, error: { code: 'VOID_GOES_NEGATIVE', location: 'uzum', available: current.uzum, needed: effect.uzum } };
   }
   return { ok: true, after };
+}
+
+/**
+ * Omborlarim bo'yicha tekshiruv: harakat (yoki bekor qilish, `sign = -1`) birorta omborni manfiy qilmasinmi.
+ * `nameOf` — xabardagi ombor nomi.
+ */
+export function checkWarehouses(
+  before: WarehouseStock,
+  move: WarehouseMove,
+  nameOf: (id: string) => string,
+  sign: 1 | -1 = 1,
+): RuleError | null {
+  if (move.type === 'transfer' && (move.warehouseId ?? 'main') === (move.toWarehouseId ?? 'main')) return { code: 'SAME_WAREHOUSE' };
+  for (const [id, d] of warehouseEffect(move)) {
+    const delta = sign * d;
+    const available = before[id] ?? 0;
+    if (delta < 0 && available + delta < 0) {
+      return { code: 'WAREHOUSE_SHORT', warehouseId: id, warehouse: nameOf(id), available: Math.max(0, available), requested: -delta };
+    }
+  }
+  return null;
 }

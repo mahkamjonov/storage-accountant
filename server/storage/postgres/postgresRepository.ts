@@ -46,7 +46,7 @@ export interface PgDriver extends SqlClient {
 
 type Row = Record<string, unknown>;
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS shops (
@@ -89,7 +89,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS variants_uzum ON variants(uzum_sku_id) WHERE u
 CREATE TABLE IF NOT EXISTS movements (
   id TEXT PRIMARY KEY,
   variant_id TEXT NOT NULL REFERENCES variants(id),
-  type TEXT NOT NULL CHECK (type IN ('received','to_uzum','sold','returned','written_off','adjustment')),
+  type TEXT NOT NULL CHECK (type IN ('received','to_uzum','sold','returned','written_off','adjustment','transfer')),
   quantity INTEGER NOT NULL CHECK (quantity > 0),
   location TEXT CHECK (location IN ('own','uzum')),
   direction TEXT CHECK (direction IN ('increase','decrease')),
@@ -183,6 +183,22 @@ CREATE TABLE IF NOT EXISTS uzum_keys (
 );
 `;
 
+/**
+ * 3-versiya: bir nechta ombor va ko'chirish, tannarx va narx. Faqat yangi ustunlar (mavjud qatorlar o'zgarmaydi);
+ * harakat turi cheklovi 'transfer' bilan kengaytiriladi. Faqat bir marta — versiya 3 dan kichik bo'lsa — bajariladi.
+ */
+const UPGRADE_3 = [
+  'ALTER TABLE movements ADD COLUMN IF NOT EXISTS warehouse_id TEXT',
+  'ALTER TABLE movements ADD COLUMN IF NOT EXISTS to_warehouse_id TEXT',
+  'ALTER TABLE movements DROP CONSTRAINT IF EXISTS movements_type_check',
+  "ALTER TABLE movements ADD CONSTRAINT movements_type_check CHECK (type IN ('received','to_uzum','sold','returned','written_off','adjustment','transfer'))",
+  'ALTER TABLE variants ADD COLUMN IF NOT EXISTS cost_price BIGINT',
+  'ALTER TABLE variants ADD COLUMN IF NOT EXISTS sale_price BIGINT',
+  'ALTER TABLE uzum_skus ADD COLUMN IF NOT EXISTS price BIGINT',
+  'ALTER TABLE uzum_skus ADD COLUMN IF NOT EXISTS purchase_price BIGINT',
+  'ALTER TABLE uzum_skus ADD COLUMN IF NOT EXISTS commission DOUBLE PRECISION',
+];
+
 const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
@@ -218,6 +234,8 @@ function toVariant(r: Row): Variant {
     attributes: (attrs ?? []) as Attribute[],
     archived: r.archived === true,
     uzumSkuId: numOrNull(r.uzum_sku_id),
+    costPrice: numOrNull(r.cost_price),
+    salePrice: numOrNull(r.sale_price),
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   };
@@ -238,6 +256,8 @@ function toMovement(r: Row): Movement {
     voidedAt: str(r.voided_at),
     source: r.source as Movement['source'],
     sourceLabel: str(r.source_label),
+    warehouseId: str(r.warehouse_id),
+    toWarehouseId: str(r.to_warehouse_id),
   };
 }
 
@@ -254,6 +274,9 @@ function toUzumSku(r: Row): UzumSku {
     characteristics: str(r.characteristics),
     image: str(r.image),
     quantityActive: Number(r.quantity_active),
+    price: numOrNull(r.price),
+    purchasePrice: numOrNull(r.purchase_price),
+    commission: numOrNull(r.commission),
     archived: r.archived === true,
     updatedAt: String(r.updated_at),
   };
@@ -347,6 +370,8 @@ const COLUMN: Record<string, string> = {
   code: 'code',
   attributes: 'attributes',
   uzumSkuId: 'uzum_sku_id',
+  costPrice: 'cost_price',
+  salePrice: 'sale_price',
 };
 
 export class PostgresRepository implements Repository {
@@ -367,6 +392,9 @@ export class PostgresRepository implements Repository {
         // Bir vaqtda ishga tushgan bir nechta funksiya bir-biriga xalaqit bermasin.
         await c.query('SELECT pg_advisory_xact_lock(7710001)');
         for (const stmt of SCHEMA.split(';').map((s) => s.trim()).filter(Boolean)) await c.query(stmt);
+        const stored = await c.query<Row>(`SELECT value FROM settings WHERE key = 'schema.version'`);
+        const version = Number(stored.rows[0]?.value ?? 0);
+        if (version < 3) for (const stmt of UPGRADE_3) await c.query(stmt);
         await c.query(`INSERT INTO settings (key, value) VALUES ('schema.version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [
           String(SCHEMA_VERSION),
         ]);
@@ -556,8 +584,8 @@ export class PostgresRepository implements Repository {
   async insertMovement(input: NewMovement): Promise<Movement> {
     const id = randomUUID();
     await this.q(
-      `INSERT INTO movements (id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, $11, $12)`,
+      `INSERT INTO movements (id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label, warehouse_id, to_warehouse_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, $11, $12, $13, $14)`,
       [
         id,
         input.variantId,
@@ -571,6 +599,8 @@ export class PostgresRepository implements Repository {
         this.now(),
         input.source ?? 'manual',
         input.sourceLabel ?? null,
+        input.warehouseId ?? null,
+        input.toWarehouseId ?? null,
       ],
     );
     return (await this.getMovement(id))!;
@@ -618,16 +648,20 @@ export class PostgresRepository implements Repository {
             s.quantityActive,
             s.archived,
             s.updatedAt,
+            s.price ?? null,
+            s.purchasePrice ?? null,
+            s.commission ?? null,
           ])})`,
       );
       await this.q(
-        `INSERT INTO uzum_skus (sku_id, shop_id, product_id, product_title, sku_title, article, seller_sku_code, barcode, characteristics, image, quantity_active, archived, updated_at)
+        `INSERT INTO uzum_skus (sku_id, shop_id, product_id, product_title, sku_title, article, seller_sku_code, barcode, characteristics, image, quantity_active, archived, updated_at, price, purchase_price, commission)
          VALUES ${rows.join(',')}
          ON CONFLICT (sku_id) DO UPDATE SET
            shop_id = EXCLUDED.shop_id, product_id = EXCLUDED.product_id, product_title = EXCLUDED.product_title,
            sku_title = EXCLUDED.sku_title, article = EXCLUDED.article, seller_sku_code = EXCLUDED.seller_sku_code,
            barcode = EXCLUDED.barcode, characteristics = EXCLUDED.characteristics, image = EXCLUDED.image,
-           quantity_active = EXCLUDED.quantity_active, archived = EXCLUDED.archived, updated_at = EXCLUDED.updated_at`,
+           quantity_active = EXCLUDED.quantity_active, archived = EXCLUDED.archived, updated_at = EXCLUDED.updated_at,
+           price = EXCLUDED.price, purchase_price = EXCLUDED.purchase_price, commission = EXCLUDED.commission`,
         p.values,
       );
     }

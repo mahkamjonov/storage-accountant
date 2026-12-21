@@ -109,8 +109,7 @@
   --sidebar-w: 232px;
   --name-col: 420px; /* jadvalda nom ustunining eng katta kengligi: raqamlar nomdan uzoqlashmasin */
   --num-col: 100px;
-  --total-col: 116px;
-  --days-col: 96px;
+  --money-col: 112px; /* "Narx va foyda" ko'rinishida — pul ustunlari kengroq */
   --row-menu-w: 32px;
   --thumb-w: 42px;
   --thumb-h: 56px;

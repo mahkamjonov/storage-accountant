@@ -3,8 +3,15 @@ import {
   adjustmentFromCount,
   allowsLocation,
   checkVoid,
+  checkWarehouses,
   combineForecasts,
   computeStock,
+  computeWarehouseStock,
+  isValidPrice,
+  MAIN_WAREHOUSE_ID,
+  pricingOf,
+  sumWarehouseStocks,
+  warehouseEffect,
   EMPTY_STOCK,
   formatRuleError,
   isIsoDate,
@@ -34,6 +41,7 @@ import {
   type Stock,
   type Variant,
   type VariantWithStock,
+  type WarehouseStock,
 } from '../../domain/index.ts';
 import type { MovementFilter, NewMovement, Repository } from '../storage/repository.ts';
 import { transitBySku } from '../integrations/uzum/transit.ts';
@@ -97,7 +105,14 @@ export interface LowStockItem {
 export interface BatchInput {
   type?: unknown;
   location?: unknown;
-  /** [{ variantId, quantity }] yoki sanab tuzatishda [{ variantId, counted }] */
+  /** Omborimdagi qismi qaysi omborda (bo'lmasa — asosiy). Ko'chirishda — qaysi ombordan. */
+  warehouseId?: unknown;
+  /** Faqat ko'chirishda: qaysi omborga. */
+  toWarehouseId?: unknown;
+  /**
+   * [{ variantId, quantity }] yoki sanab tuzatishda [{ variantId, counted }].
+   * Omborga qo'shishda ixtiyoriy `cost` — bitta dona tannarxi (SKU tannarxi yangilanadi).
+   */
   items?: unknown;
   date?: unknown;
   note?: unknown;
@@ -190,6 +205,42 @@ function latest(movements: readonly Movement[]): string | null {
 
 type StockListener = (variantIds: string[]) => Promise<void>;
 
+/**
+ * Uzumdan kelgan avtomatik harakat qaysi omborimga tegadi: kelganlar — asosiy omborga; ketganlar (jo'natish, FBS sotuv) —
+ * asosiy omborda yetarli bo'lsa undan, bo'lmasa yetarli bo'lgan eng katta ombordan (hech birida yetmasa — asosiy).
+ */
+export function pickWarehouse(byWarehouse: WarehouseStock, taken: number): string | null {
+  if (taken <= 0 || (byWarehouse[MAIN_WAREHOUSE_ID] ?? 0) >= taken) return null;
+  let best: string | null = null;
+  for (const [id, n] of Object.entries(byWarehouse)) {
+    if (n >= taken && (best === null || n > (byWarehouse[best] ?? 0))) best = id;
+  }
+  return storedWarehouse(best);
+}
+
+/** Ombor nomi (xato xabarlari uchun). HTTP qatlami foydalanuvchining omborlari bo'yicha beradi. */
+export type WarehouseNamer = (id: string) => string;
+
+const defaultNamer: WarehouseNamer = (id) => (id === MAIN_WAREHOUSE_ID ? 'Asosiy ombor' : 'Tanlangan ombor');
+
+/** Bazada asosiy ombor null bilan saqlanadi (eski yozuvlar ham shunday). */
+function storedWarehouse(id: string | null | undefined): string | null {
+  return !id || id === MAIN_WAREHOUSE_ID ? null : id;
+}
+
+function parseWarehouse(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || value.length > 64 || !/^[A-Za-z0-9_-]+$/.test(value)) throw bad('INVALID_WAREHOUSE', 'Omborni tanlang.');
+  return storedWarehouse(value);
+}
+
+function parsePrice(value: unknown, label: string): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const n = typeof value === 'string' ? Number(value.replace(/\s/g, '')) : value;
+  if (!isValidPrice(n)) throw bad('INVALID_PRICE', `${label}: 0 yoki undan katta butun son (so'm) kiriting.`);
+  return n;
+}
+
 export class InventoryService {
   private listeners: StockListener[] = [];
 
@@ -237,6 +288,7 @@ export class InventoryService {
     ]);
     const movements = await this.repo.listMovements({ variantIds: variants.map((v) => v.id) });
     const uzumQty = new Map(uzumSkus.map((s) => [s.skuId, s.quantityActive]));
+    const uzumById = new Map(uzumSkus.map((s) => [s.skuId, s]));
     const uzumArchived = new Set(uzumSkus.filter((s) => s.archived).map((s) => s.skuId));
     // Kartochka rasmi: Uzum kartochkasi bo'yicha, bo'lmasa bog'langan SKU'lardan birinchisi.
     const imageByUzumProduct = new Map<number, string>();
@@ -287,6 +339,8 @@ export class InventoryService {
           transit: inTransit,
           image: (v.uzumSkuId !== null ? imageBySku.get(v.uzumSkuId) : undefined) ?? productImage,
           forecast: salesForecast(moves, stock, inTransit, today),
+          warehouses: computeWarehouseStock(moves),
+          pricing: pricingOf(v, v.uzumSkuId !== null ? (uzumById.get(v.uzumSkuId) ?? null) : null),
         };
       });
       const active = vs.filter((v) => !v.archived);
@@ -303,6 +357,7 @@ export class InventoryService {
         image: productImage,
         transit: active.reduce((n, v) => n + v.transit, 0),
         forecast: combineForecasts(active),
+        warehouses: sumWarehouseStocks(active.map((v) => v.warehouses)),
       });
     }
     return result;
@@ -478,7 +533,10 @@ export class InventoryService {
     return this.getProduct(productId);
   }
 
-  async updateVariant(id: string, input: { code?: unknown; attributes?: unknown; archived?: unknown }): Promise<ProductWithStock> {
+  async updateVariant(
+    id: string,
+    input: { code?: unknown; attributes?: unknown; archived?: unknown; costPrice?: unknown; salePrice?: unknown },
+  ): Promise<ProductWithStock> {
     const productId = await this.repo.transaction(async (tx) => {
       const variant = await tx.getVariant(id);
       if (!variant) throw new AppError(404, 'VARIANT_NOT_FOUND', 'SKU topilmadi.');
@@ -496,6 +554,8 @@ export class InventoryService {
         }
       }
       if (input.archived !== undefined) patch.archived = input.archived === true;
+      if (input.costPrice !== undefined) patch.costPrice = parsePrice(input.costPrice, 'Tannarx');
+      if (input.salePrice !== undefined) patch.salePrice = parsePrice(input.salePrice, 'Sotuv narxi');
       await tx.updateVariant(id, patch);
       return variant.productId;
     });
@@ -583,22 +643,31 @@ export class InventoryService {
    * Bir nechta variant uchun bitta turdagi harakat — bitta saqlashda (masalan, "Mahsulot keldi": Qora M 10, Qora L 15).
    * Hammasi yoziladi yoki birortasi ham yozilmaydi. Bo'sh qatorlar va sanab tuzatishda o'zgarmaganlari o'tkaziladi.
    */
-  async recordBatch(input: BatchInput): Promise<BatchResult> {
+  async recordBatch(input: BatchInput, nameOf: WarehouseNamer = defaultNamer): Promise<BatchResult> {
     if (typeof input.type !== 'string' || !MOVEMENT_TYPES.includes(input.type as MovementType)) {
       throw bad('INVALID_TYPE', 'Harakat turini tanlang.');
     }
     const type = input.type as MovementType;
     const location = allowsLocation(type) ? parseLocation(input.location) : null;
     if (needsLocation(type) && !location) throw AppError.rule({ code: 'LOCATION_REQUIRED' });
+    const warehouseId = parseWarehouse(input.warehouseId);
+    const toWarehouseId = type === 'transfer' ? parseWarehouse(input.toWarehouseId) : null;
+    if (type === 'transfer' && (input.toWarehouseId === undefined || input.toWarehouseId === null || input.toWarehouseId === '')) {
+      throw bad('WAREHOUSE_REQUIRED', 'Qaysi omborga ko\'chirishni tanlang.');
+    }
+    if (type === 'transfer' && warehouseId === toWarehouseId) throw AppError.rule({ code: 'SAME_WAREHOUSE' });
     const note = optionalText(input.note, MAX_NOTE, 'Izoh');
     const date = input.date === undefined || input.date === null || input.date === '' ? todayIso() : input.date;
     if (!isIsoDate(date)) throw bad('INVALID_DATE', "Sanani to'g'ri tanlang.");
     if (!Array.isArray(input.items)) throw bad('ITEMS_REQUIRED', 'Kamida bitta mahsulot sonini kiriting.');
 
-    const rows = (input.items as { variantId?: unknown; quantity?: unknown; counted?: unknown }[])
+    const rows = (input.items as { variantId?: unknown; quantity?: unknown; counted?: unknown; cost?: unknown }[])
       .filter((r) => r && typeof r.variantId === 'string')
       .filter((r) => (type === 'adjustment' ? r.counted : r.quantity) !== undefined && (type === 'adjustment' ? r.counted : r.quantity) !== null);
     if (rows.length > MAX_VARIANTS) throw bad('TOO_MANY_ITEMS', `Bir martada ${MAX_VARIANTS} tadan ko'p qator kiritib bo'lmaydi.`);
+    // Omborimdagi qismga tegadigan harakatlargina omborga bog'lanadi.
+    const touchesOwn = type === 'received' || type === 'transfer' || location === 'own';
+    const wid = touchesOwn ? warehouseId : null;
 
     const result = await this.repo.transaction(async (tx) => {
       const out: BatchResult = { movements: [], changes: [] };
@@ -606,11 +675,16 @@ export class InventoryService {
         const variantId = row.variantId as string;
         const { variant, product } = await this.loadActiveVariant(tx, variantId);
         const name = describeVariant(product.name, variant);
-        const before = computeStock(await tx.listMovements({ variantIds: [variantId] }));
+        const moves = await tx.listMovements({ variantIds: [variantId] });
+        const before = computeStock(moves);
+        const byWarehouse = computeWarehouseStock(moves);
+        const cost = type === 'received' ? parsePrice(row.cost, `${name}: tannarx`) : null;
 
         let draft: Omit<NewMovement, 'variantId' | 'note' | 'date'>;
         if (type === 'adjustment') {
-          const adj = adjustmentFromCount(before, location!, row.counted as number);
+          // Omborimda — tanlangan ombordagi son bilan solishtiriladi.
+          const base = location === 'own' ? { own: byWarehouse[wid ?? MAIN_WAREHOUSE_ID] ?? 0, uzum: before.uzum, total: 0 } : before;
+          const adj = adjustmentFromCount(base, location!, row.counted as number);
           if (!adj.ok) {
             if (adj.error.code === 'NO_CHANGE') continue; // sanaganda o'sha son chiqdi — yozish shart emas
             throw new AppError(409, adj.error.code, `${name}: ${formatRuleError(adj.error)}`);
@@ -620,9 +694,13 @@ export class InventoryService {
           if (!isValidQuantity(row.quantity)) throw new AppError(409, 'INVALID_QUANTITY', `${name}: ${formatRuleError({ code: 'INVALID_QUANTITY' })}`);
           draft = { type, quantity: row.quantity, direction: null, location, countedQuantity: null };
         }
+        draft = { ...draft, warehouseId: wid, toWarehouseId };
         const preview = previewMovement(before, draft);
         if (!preview.ok) throw new AppError(409, preview.error.code, `${name}: ${formatRuleError(preview.error)}`);
+        const short = checkWarehouses(byWarehouse, { ...draft, warehouseId: wid, toWarehouseId }, nameOf);
+        if (short) throw new AppError(409, short.code, `${name}: ${formatRuleError(short)}`);
         const movement = await tx.insertMovement({ ...draft, variantId, note, date });
+        if (cost !== null && cost !== variant.costPrice) await tx.updateVariant(variantId, { costPrice: cost });
         out.movements.push(movement);
         out.changes.push({ variantId, before, after: preview.after });
       }
@@ -639,8 +717,18 @@ export class InventoryService {
     return result;
   }
 
+  /** Omborlarim bo'yicha jami (berilgan do'konlardagi barcha SKU'lar) — omborni arxivlashdan oldin tekshirish uchun. */
+  async warehouseTotals(shopIds: string[]): Promise<WarehouseStock> {
+    const totals: WarehouseStock[] = [];
+    for (const shopId of shopIds) {
+      const variantIds = (await this.repo.listVariants({ shopId, includeArchived: true })).map((v) => v.id);
+      totals.push(computeWarehouseStock(await this.repo.listMovements({ variantIds, includeVoided: false })));
+    }
+    return sumWarehouseStocks(totals);
+  }
+
   /** Bir nechta yozuvni birdan bekor qilish (masalan, "Mahsulot keldi"ni bekor qilish tugmasi). Hammasi yoki hech biri. */
-  async voidBatch(ids: unknown): Promise<{ voided: number }> {
+  async voidBatch(ids: unknown, nameOf: WarehouseNamer = defaultNamer): Promise<{ voided: number }> {
     if (!Array.isArray(ids) || ids.length === 0 || ids.some((x) => typeof x !== 'string')) {
       throw bad('INVALID_INPUT', "Bekor qilinadigan yozuvlar tanlanmagan.");
     }
@@ -650,11 +738,13 @@ export class InventoryService {
         const movement = await tx.getMovement(id);
         if (!movement) throw new AppError(404, 'MOVEMENT_NOT_FOUND', "Yozuv topilmadi. Sahifani yangilab ko'ring.");
         if (movement.voidedAt !== null) continue;
-        const before = computeStock(await tx.listMovements({ variantIds: [movement.variantId] }));
-        const check = checkVoid(before, movement);
-        if (!check.ok) {
+        const moves = await tx.listMovements({ variantIds: [movement.variantId] });
+        const check = checkVoid(computeStock(moves), movement);
+        const short = check.ok ? checkWarehouses(computeWarehouseStock(moves), movement, nameOf, -1) : null;
+        if (!check.ok || short) {
           const { variant, product } = await this.describeById(tx, movement.variantId);
-          throw new AppError(409, check.error.code, `${describeVariant(product, variant)}: ${formatRuleError(check.error)}`);
+          const error = !check.ok ? check.error : short!;
+          throw new AppError(409, error.code, `${describeVariant(product, variant)}: ${formatRuleError(error)}`);
         }
         await tx.voidMovement(id, new Date().toISOString());
         touched.push(movement.variantId);
@@ -679,21 +769,26 @@ export class InventoryService {
     tx: Repository,
     input: Omit<NewMovement, 'direction' | 'countedQuantity' | 'location'> & { location?: Location | null },
   ): Promise<TryInsertResult> {
-    const before = computeStock(await tx.listMovements({ variantIds: [input.variantId] }));
+    const moves = await tx.listMovements({ variantIds: [input.variantId] });
+    const before = computeStock(moves);
     const draft = normalizeDraft({ type: input.type, quantity: input.quantity, location: input.location ?? null, direction: null });
     const preview = previewMovement(before, draft);
     if (!preview.ok) return { ok: false, error: preview.error, before };
-    const movement = await tx.insertMovement({ ...input, ...draft, countedQuantity: null });
+    const warehouseId = pickWarehouse(computeWarehouseStock(moves), -preview.effect.own);
+    const movement = await tx.insertMovement({ ...input, ...draft, countedQuantity: null, warehouseId });
     return { ok: true, movement, after: preview.after };
   }
 
-  async voidMovement(id: string): Promise<RecordResult> {
+  async voidMovement(id: string, nameOf: WarehouseNamer = defaultNamer): Promise<RecordResult> {
     const result = await this.repo.transaction(async (tx) => {
       const movement = await tx.getMovement(id);
       if (!movement) throw new AppError(404, 'MOVEMENT_NOT_FOUND', "Yozuv topilmadi. Sahifani yangilab ko'ring.");
-      const before = computeStock(await tx.listMovements({ variantIds: [movement.variantId] }));
+      const moves = await tx.listMovements({ variantIds: [movement.variantId] });
+      const before = computeStock(moves);
       const check = checkVoid(before, movement);
       if (!check.ok) throw AppError.rule(check.error);
+      const short = checkWarehouses(computeWarehouseStock(moves), movement, nameOf, -1);
+      if (short) throw AppError.rule(short);
       const voided = await tx.voidMovement(id, new Date().toISOString());
 
       // Uzumdan kelgan harakatni sotuvchi bekor qilsa — keyingi yangilashda qayta yozilmasin.

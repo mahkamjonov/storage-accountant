@@ -17,6 +17,9 @@ function sku(skuId: number, shopId: number, title = `SKU-${skuId}`): UzumSku {
     characteristics: null,
     image: null,
     quantityActive: 1,
+    price: null,
+    purchasePrice: null,
+    commission: null,
     archived: false,
     updatedAt: '2026-10-01T00:00:00.000Z',
   };

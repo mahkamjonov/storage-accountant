@@ -1,5 +1,5 @@
 // Qoldiq hisoblash — sof funksiyalar. Qoldiq hech qachon saqlanmaydi, har doim harakatlardan hisoblanadi.
-import type { Location, Movement, MovementEffectInput, Stock } from './types.ts';
+import { MAIN_WAREHOUSE_ID, type Location, type Movement, type MovementEffectInput, type Stock, type WarehouseStock } from './types.ts';
 
 export interface Effect {
   own: number;
@@ -34,7 +34,43 @@ export function movementEffect(m: MovementEffectInput): Effect {
       return at(m.location, -q);
     case 'adjustment':
       return at(m.location, m.direction === 'decrease' ? -q : q);
+    case 'transfer':
+      // Omborlarim orasida: jami "omborimda" o'zgarmaydi.
+      return { own: 0, uzum: 0 };
   }
+}
+
+export type WarehouseMove = Pick<Movement, 'type' | 'quantity' | 'location' | 'direction' | 'warehouseId' | 'toWarehouseId'>;
+
+/** Harakatning omborlarim bo'yicha ta'siri: [ombor id, farq][]. */
+export function warehouseEffect(m: WarehouseMove): [string, number][] {
+  const from = m.warehouseId ?? MAIN_WAREHOUSE_ID;
+  if (m.type === 'transfer') {
+    return [
+      [from, -m.quantity],
+      [m.toWarehouseId ?? MAIN_WAREHOUSE_ID, m.quantity],
+    ];
+  }
+  const own = movementEffect(m).own;
+  return own === 0 ? [] : [[from, own]];
+}
+
+/** Omborlarim bo'yicha qoldiq. Bekor qilinganlar hisobga olinmaydi; nol bo'lib qolgan omborlar ro'yxatda qolmaydi. */
+export function computeWarehouseStock(movements: readonly (WarehouseMove & Pick<Movement, 'voidedAt'>)[]): WarehouseStock {
+  const out: WarehouseStock = {};
+  for (const m of movements) {
+    if (m.voidedAt !== null) continue;
+    for (const [id, d] of warehouseEffect(m)) out[id] = (out[id] ?? 0) + d;
+  }
+  for (const id of Object.keys(out)) if (out[id] === 0) delete out[id];
+  return out;
+}
+
+export function sumWarehouseStocks(list: Iterable<WarehouseStock>): WarehouseStock {
+  const out: WarehouseStock = {};
+  for (const w of list) for (const [id, n] of Object.entries(w)) out[id] = (out[id] ?? 0) + n;
+  for (const id of Object.keys(out)) if (out[id] === 0) delete out[id];
+  return out;
 }
 
 export function applyEffect(stock: Stock, effect: Effect, sign: 1 | -1 = 1): Stock {

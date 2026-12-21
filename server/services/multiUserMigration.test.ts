@@ -190,7 +190,39 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(1);
       const owner = (await c.findUserByTelegramId(OWNER))!;
       expect(await c.listShops({ userId: owner.id })).toHaveLength(2);
-      expect(await c.getSetting('schema.version')).toBe('2');
+      expect(await c.getSetting('schema.version')).toBe('3');
+    } finally {
+      await driver.close?.();
+    }
+  });
+
+  it("Postgres: 2-versiyadagi baza omborlar va narxlar bilan kengayadi, eski yozuvlar joyida", async () => {
+    const driver = await createPgliteDriver();
+    try {
+      const a = new PostgresRepository(driver);
+      const old = await legacyData(a);
+      // 2-versiyadagi holatga qaytaramiz.
+      for (const sql of [
+        'ALTER TABLE movements DROP COLUMN warehouse_id',
+        'ALTER TABLE movements DROP COLUMN to_warehouse_id',
+        'ALTER TABLE movements DROP CONSTRAINT movements_type_check',
+        "ALTER TABLE movements ADD CONSTRAINT movements_type_check CHECK (type IN ('received','to_uzum','sold','returned','written_off','adjustment'))",
+        'ALTER TABLE variants DROP COLUMN cost_price',
+        'ALTER TABLE variants DROP COLUMN sale_price',
+        'ALTER TABLE uzum_skus DROP COLUMN price',
+        'ALTER TABLE uzum_skus DROP COLUMN purchase_price',
+        'ALTER TABLE uzum_skus DROP COLUMN commission',
+      ]) await driver.query(sql);
+      await a.setSetting('schema.version', '2');
+
+      const b = new PostgresRepository(driver);
+      const before = await b.listMovements({ variantIds: [old.variant.id] });
+      expect(before).toHaveLength(1);
+      expect(before[0]!.warehouseId).toBeNull();
+      await b.insertMovement({ variantId: old.variant.id, type: 'transfer', quantity: 1, location: null, direction: null, countedQuantity: null, note: null, date: '2026-12-01', warehouseId: null, toWarehouseId: 'x' });
+      expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(2);
+      expect((await b.updateVariant(old.variant.id, { costPrice: 1200 }))!.costPrice).toBe(1200);
+      expect(await b.getSetting('schema.version')).toBe('3');
     } finally {
       await driver.close?.();
     }

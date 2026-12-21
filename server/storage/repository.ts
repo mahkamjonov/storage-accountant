@@ -36,7 +36,7 @@ export interface NewVariant {
   uzumSkuId?: number | null;
 }
 
-export type VariantPatch = Partial<Omit<NewVariant, 'productId'> & { archived: boolean }>;
+export type VariantPatch = Partial<Omit<NewVariant, 'productId'> & { archived: boolean; costPrice: number | null; salePrice: number | null }>;
 
 export interface NewMovement {
   variantId: string;
@@ -49,6 +49,10 @@ export interface NewMovement {
   date: string;
   source?: MovementSource;
   sourceLabel?: string | null;
+  /** Omborimdagi qismi qaysi omborda (null — asosiy). Ko'chirishda — qaysi ombordan. */
+  warehouseId?: string | null;
+  /** Faqat ko'chirishda. */
+  toWarehouseId?: string | null;
 }
 
 export interface MovementFilter {

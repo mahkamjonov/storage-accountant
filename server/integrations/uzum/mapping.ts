@@ -33,6 +33,18 @@ function int(v: unknown): number {
   return Number.isFinite(n) ? Math.trunc(n) : 0;
 }
 
+/** Narx (so'm): musbat son bo'lsa — butun so'm, aks holda null. */
+function money(v: unknown): number | null {
+  const n = Number(v);
+  return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n > 0 && n < 1e10 ? Math.round(n) : null;
+}
+
+/** Foiz: 0–100 oralig'ida bo'lsa. */
+function percent(v: unknown): number | null {
+  const n = Number(v);
+  return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n >= 0 && n < 100 ? n : null;
+}
+
 /** Bitta do'kon katalogi. `shopId` — Uzumdagi do'kon. */
 export function mapCatalog(cards: RawProductCard[], shopId = 0, now = new Date().toISOString()): UzumSku[] {
   const result: UzumSku[] = [];
@@ -57,6 +69,9 @@ export function mapCatalog(cards: RawProductCard[], shopId = 0, now = new Date()
         characteristics: str(sku.characteristics),
         image: str(sku.previewImage) ?? str(card.previewImg),
         quantityActive: Math.max(0, int(sku.quantityActive)),
+        price: money(sku.price),
+        purchasePrice: money(sku.purchasePrice),
+        commission: percent(sku.commission),
         archived: sku.archived === true || cardArchived,
         updatedAt: now,
       });

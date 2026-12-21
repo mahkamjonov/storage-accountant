@@ -11,8 +11,9 @@ export type Location = 'own' | 'uzum';
  * - returned     — Uzumdan qaytdi (omborim +, Uzum −)
  * - written_off  — brak / yo'qolgan (tanlangan joydan −)
  * - adjustment   — sanab tuzatish (tanlangan joyda farq + yoki −)
+ * - transfer     — o'z omborlarim orasida ko'chirish (jami qoldiq o'zgarmaydi)
  */
-export type MovementType = 'received' | 'to_uzum' | 'sold' | 'returned' | 'written_off' | 'adjustment';
+export type MovementType = 'received' | 'to_uzum' | 'sold' | 'returned' | 'written_off' | 'adjustment' | 'transfer';
 
 export const MOVEMENT_TYPES: readonly MovementType[] = [
   'received',
@@ -21,7 +22,18 @@ export const MOVEMENT_TYPES: readonly MovementType[] = [
   'returned',
   'written_off',
   'adjustment',
+  'transfer',
 ];
+
+/** Har bir foydalanuvchida bo'ladigan asosiy ombor. Ombori ko'rsatilmagan eski yozuvlar shu omborda. */
+export const MAIN_WAREHOUSE_ID = 'main';
+
+/** Sotuvchining o'z ombori (Uzum omboridan farqli). */
+export interface Warehouse {
+  id: string;
+  name: string;
+  archived: boolean;
+}
 
 /** Faqat sanab tuzatish uchun: farq qaysi tomonga. */
 export type Direction = 'increase' | 'decrease';
@@ -70,6 +82,10 @@ export interface Variant {
   archived: boolean;
   /** Uzumdagi SKU (skuId), bog'langan bo'lsa. */
   uzumSkuId: number | null;
+  /** Tannarx — bitta dona sotuvchiga necha so'mga tushadi (qo'lda kiritiladi). */
+  costPrice: number | null;
+  /** Sotuv narxi, so'm (qo'lda; bo'lmasa — Uzumdagi narx). */
+  salePrice: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -99,6 +115,10 @@ export interface Movement {
   source: MovementSource;
   /** Uzumdagi hujjat, masalan "Nakladnoy №1234". */
   sourceLabel: string | null;
+  /** Omborimdagi qismi qaysi omborga tegishli (null — asosiy ombor). Ko'chirishda — qaysi ombordan. */
+  warehouseId: string | null;
+  /** Faqat ko'chirishda: qaysi omborga. */
+  toWarehouseId: string | null;
 }
 
 export interface Stock {
@@ -109,6 +129,23 @@ export interface Stock {
 
 /** Qoldiqqa ta'sir qiladigan maydonlar. */
 export type MovementEffectInput = Pick<Movement, 'type' | 'quantity' | 'location' | 'direction'>;
+
+/** Omborlarim bo'yicha qoldiq: ombor id → son. Yig'indisi `Stock.own` ga teng. */
+export type WarehouseStock = Record<string, number>;
+
+/** Narx va foyda (bitta dona uchun, so'm). */
+export interface Pricing {
+  /** Tannarx. */
+  cost: number | null;
+  /** Sotuv narxi (qo'lda kiritilgan yoki Uzumdagi). */
+  price: number | null;
+  /** Narx qayerdan: qo'lda yoki Uzumdan. */
+  priceSource: 'manual' | 'uzum' | null;
+  /** Uzum komissiyasi, foiz (Uzum bergan bo'lsa). */
+  commission: number | null;
+  /** Bitta donadan foyda: narx − komissiya − tannarx. Narx yoki tannarx bo'lmasa — null. */
+  unitProfit: number | null;
+}
 
 /** "Qachon tugaydi" prognozi (domain/forecast.ts). */
 export interface Forecast {
@@ -141,6 +178,9 @@ export interface VariantWithStock extends Variant {
   image: string | null;
   /** Sotuv tezligi va qachon tugashi. */
   forecast: Forecast;
+  /** Omborlarim bo'yicha taqsimot. */
+  warehouses: WarehouseStock;
+  pricing: Pricing;
 }
 
 /** Kartochka, uning variantlari va hisoblangan qoldig'i (API javobi). */
@@ -157,4 +197,6 @@ export interface ProductWithStock extends Product {
   transit: number;
   /** Kunlik sotuv — SKU'lar yig'indisi; "qachon tugaydi" — eng tez tugaydigan SKU bo'yicha. */
   forecast: Forecast;
+  /** Omborlarim bo'yicha — SKU'lar yig'indisi. */
+  warehouses: WarehouseStock;
 }

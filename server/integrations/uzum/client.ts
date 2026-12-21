@@ -19,6 +19,12 @@ export interface RawSku {
   quantityActive?: number | null;
   archived?: boolean;
   previewImage?: string | null;
+  /** Sotuv narxi (Uzum bersa). */
+  price?: number | string | null;
+  /** Kabinetdagi tannarx (Uzum bersa). */
+  purchasePrice?: number | string | null;
+  /** Komissiya, foiz (Uzum bersa). */
+  commission?: number | string | null;
 }
 
 export interface RawProductCard {

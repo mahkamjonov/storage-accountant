@@ -234,6 +234,47 @@ const MIGRATIONS: Migration[] = [
     updated_at TEXT NOT NULL
   );
   `,
+  // 5 — bir nechta ombor va ko'chirish; tannarx va narx. Faqat yangi ustunlar: mavjud yozuvlar o'z joyida qoladi
+  // (harakatlar jadvali yangi tur uchun qayta quriladi — barcha qatorlar o'zgarishsiz ko'chiriladi). Qayta ishga tushsa ham xavfsiz.
+  (db) => {
+    const columns = (table: string) => new Set((db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).map((r) => String(r.name)));
+    const ddl = String((db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'movements'").get() as Row).sql);
+    if (!ddl.includes("'transfer'") || !columns('movements').has('warehouse_id')) {
+      db.exec(`
+        CREATE TABLE movements_v5 (
+          id TEXT PRIMARY KEY,
+          variant_id TEXT NOT NULL REFERENCES variants(id),
+          type TEXT NOT NULL CHECK (type IN ('received','to_uzum','sold','returned','written_off','adjustment','transfer')),
+          quantity INTEGER NOT NULL CHECK (quantity > 0),
+          location TEXT CHECK (location IN ('own','uzum')),
+          direction TEXT CHECK (direction IN ('increase','decrease')),
+          counted_quantity INTEGER,
+          note TEXT,
+          date TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          voided_at TEXT,
+          source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','uzum')),
+          source_label TEXT,
+          warehouse_id TEXT,
+          to_warehouse_id TEXT
+        );
+        INSERT INTO movements_v5 (id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label)
+        SELECT id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label FROM movements;
+        DROP TABLE movements;
+        ALTER TABLE movements_v5 RENAME TO movements;
+        CREATE INDEX movements_variant ON movements(variant_id);
+        CREATE INDEX movements_order ON movements(date DESC, created_at DESC);
+      `);
+    }
+    const add = (table: string, column: string, type: string) => {
+      if (!columns(table).has(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    };
+    add('variants', 'cost_price', 'INTEGER');
+    add('variants', 'sale_price', 'INTEGER');
+    add('uzum_skus', 'price', 'INTEGER');
+    add('uzum_skus', 'purchase_price', 'INTEGER');
+    add('uzum_skus', 'commission', 'REAL');
+  },
 ];
 
 const nullableString = (v: SQLInputValue | undefined) => (v === null || v === undefined ? null : String(v));
@@ -270,6 +311,8 @@ function toVariant(r: Row): Variant {
     attributes: JSON.parse(String(r.attributes)) as Attribute[],
     archived: Number(r.archived) === 1,
     uzumSkuId: nullableNumber(r.uzum_sku_id),
+    costPrice: nullableNumber(r.cost_price),
+    salePrice: nullableNumber(r.sale_price),
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   };
@@ -290,6 +333,8 @@ function toMovement(r: Row): Movement {
     voidedAt: nullableString(r.voided_at),
     source: r.source as Movement['source'],
     sourceLabel: nullableString(r.source_label),
+    warehouseId: nullableString(r.warehouse_id),
+    toWarehouseId: nullableString(r.to_warehouse_id),
   };
 }
 
@@ -306,6 +351,9 @@ function toUzumSku(r: Row): UzumSku {
     characteristics: nullableString(r.characteristics),
     image: nullableString(r.image),
     quantityActive: Number(r.quantity_active),
+    price: nullableNumber(r.price),
+    purchasePrice: nullableNumber(r.purchase_price),
+    commission: nullableNumber(r.commission),
     archived: Number(r.archived) === 1,
     updatedAt: String(r.updated_at),
   };
@@ -559,7 +607,7 @@ export class SqliteRepository implements Repository {
 
   async updateVariant(id: string, patch: VariantPatch): Promise<Variant | null> {
     const { sets, values } = buildSet(
-      { code: asIs, attributes: (v) => JSON.stringify(v), uzumSkuId: asIs, archived: asBool },
+      { code: asIs, attributes: (v) => JSON.stringify(v), uzumSkuId: asIs, archived: asBool, costPrice: asIs, salePrice: asIs },
       patch as Record<string, unknown>,
     );
     if (patch.code !== undefined) {
@@ -607,8 +655,8 @@ export class SqliteRepository implements Repository {
     const id = randomUUID();
     this.db
       .prepare(
-        `INSERT INTO movements (id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+        `INSERT INTO movements (id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label, warehouse_id, to_warehouse_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -623,6 +671,8 @@ export class SqliteRepository implements Repository {
         this.now(),
         input.source ?? 'manual',
         input.sourceLabel ?? null,
+        input.warehouseId ?? null,
+        input.toWarehouseId ?? null,
       );
     return (await this.getMovement(id))!;
   }
@@ -655,13 +705,14 @@ export class SqliteRepository implements Repository {
     const shopIds = [...new Set([...uzumShopIds, ...skus.map((s) => s.shopId)])];
     if (shopIds.length) this.db.prepare(`DELETE FROM uzum_skus WHERE shop_id IN (${placeholders(shopIds.length)})`).run(...shopIds);
     const insert = this.db.prepare(
-      `INSERT INTO uzum_skus (sku_id, shop_id, product_id, product_title, sku_title, article, seller_sku_code, barcode, characteristics, image, quantity_active, archived, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO uzum_skus (sku_id, shop_id, product_id, product_title, sku_title, article, seller_sku_code, barcode, characteristics, image, quantity_active, archived, updated_at, price, purchase_price, commission)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(sku_id) DO UPDATE SET
          shop_id = excluded.shop_id, product_id = excluded.product_id, product_title = excluded.product_title,
          sku_title = excluded.sku_title, article = excluded.article, seller_sku_code = excluded.seller_sku_code,
          barcode = excluded.barcode, characteristics = excluded.characteristics, image = excluded.image,
-         quantity_active = excluded.quantity_active, archived = excluded.archived, updated_at = excluded.updated_at`,
+         quantity_active = excluded.quantity_active, archived = excluded.archived, updated_at = excluded.updated_at,
+         price = excluded.price, purchase_price = excluded.purchase_price, commission = excluded.commission`,
     );
     for (const s of skus) {
       insert.run(
@@ -678,6 +729,9 @@ export class SqliteRepository implements Repository {
         s.quantityActive,
         s.archived ? 1 : 0,
         s.updatedAt,
+        s.price ?? null,
+        s.purchasePrice ?? null,
+        s.commission ?? null,
       );
     }
   }

@@ -203,6 +203,8 @@ export class MemoryRepository implements Repository {
       attributes: clone(input.attributes),
       archived: false,
       uzumSkuId: input.uzumSkuId ?? null,
+      costPrice: null,
+      salePrice: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -247,6 +249,8 @@ export class MemoryRepository implements Repository {
       ...input,
       source: input.source ?? 'manual',
       sourceLabel: input.sourceLabel ?? null,
+      warehouseId: input.warehouseId ?? null,
+      toWarehouseId: input.toWarehouseId ?? null,
       createdAt: this.now(),
       voidedAt: null,
     };

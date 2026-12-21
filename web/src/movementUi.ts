@@ -9,6 +9,7 @@ export const TYPE_SLUG: Record<MovementType, string> = {
   returned: 'qaytdi',
   written_off: 'brak',
   adjustment: 'sanash',
+  transfer: 'kochirish',
 };
 
 export function typeFromSlug(slug: string | undefined): MovementType | null {
@@ -37,6 +38,7 @@ export const ACTION_LABEL: Record<MovementType, string> = {
   returned: 'Qaytdi',
   written_off: "Brak / yo'qolgan",
   adjustment: 'Sanab tuzatish',
+  transfer: "Ko'chirish",
 };
 /** Faqat Uzumga bog'lanmagan do'konda qo'lda kiritiladi. */
 export const MANUAL_UZUM_TYPES: MovementType[] = ['to_uzum', 'sold', 'returned'];

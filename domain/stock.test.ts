@@ -31,6 +31,8 @@ function mv(draft: MovementDraft & { variantId?: string; voidedAt?: string | nul
     direction: draft.direction ?? null,
     countedQuantity: null,
     note: null,
+    warehouseId: null,
+    toWarehouseId: null,
     date: '2026-10-01',
     createdAt: new Date(2026, 9, 1, 0, 0, seq).toISOString(),
     voidedAt: draft.voidedAt ?? null,

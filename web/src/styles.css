@@ -1636,10 +1636,6 @@ body:has(.shell--focus) .toast-region {
   overflow: hidden;
 }
 
-.kpis:not(.kpis--4) .kpi:last-child {
-  grid-column: 1 / -1;
-}
-
 .kpi {
   display: flex;
   flex-direction: column;
@@ -1712,6 +1708,17 @@ body:has(.shell--focus) .toast-region {
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
+.kpi > .kpi__link {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi__value.is-negative {
+  color: var(--color-danger);
+}
+
 .kpi__link:disabled {
   cursor: default;
   opacity: 0.5;
@@ -1724,10 +1731,6 @@ body:has(.shell--focus) .toast-region {
 
   .kpis--4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .kpis:not(.kpis--4) .kpi:last-child {
-    grid-column: auto;
   }
 
   .kpi {
@@ -1754,8 +1757,145 @@ body:has(.shell--focus) .toast-region {
 
 .toolbar-row {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.toolbar-row .search {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Ko'rinish (chapda) va holat filtri (o'ngda) */
+.toolbar-row--tabs {
+  justify-content: space-between;
+}
+
+.view-tabs {
+  display: flex;
+  gap: var(--space-2xs);
+}
+
+.view-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 34px;
+  padding: 0 var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.view-tabs__tab svg {
+  color: var(--color-ink-3);
+}
+
+.view-tabs__tab:hover {
+  color: var(--color-ink);
+}
+
+.view-tabs__tab.is-active {
+  border-color: var(--color-rule-strong);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.view-tabs__tab.is-active svg {
+  color: var(--color-primary);
+}
+
+/* Ombor tanlash */
+.wh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+  max-width: min(42%, 260px);
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.wh-btn:hover {
+  border-color: var(--color-ink-3);
+}
+
+.wh-btn > svg:first-child {
+  flex: none;
+  color: var(--color-primary);
+}
+
+.wh-btn.is-scoped {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.wh-btn__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-btn__chevron {
+  flex: none;
+  color: var(--color-ink-3);
+}
+
+.wh-menu {
+  min-width: 260px;
+  max-width: calc(100vw - 2 * var(--gutter));
+}
+
+.wh-menu__item {
+  font-weight: 500;
+}
+
+.wh-menu__check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+}
+
+.wh-menu__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-menu__count {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+
+.menu__sep {
+  height: 1px;
+  margin: var(--space-2xs) 0;
+  background: var(--color-rule);
+}
+
+a.menu__item {
+  color: var(--color-ink);
+  text-decoration: none;
 }
 
 .products-toolbar .search input {
@@ -1766,17 +1906,12 @@ body:has(.shell--focus) .toast-region {
   .products-toolbar .search input {
     min-height: 40px;
   }
-}
 
-@media (min-width: 1180px) {
-  .toolbar-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+  .wh-btn {
+    min-height: 40px;
   }
 
   .toolbar-row .search {
-    flex: 1;
     max-width: 440px;
   }
 }
@@ -1889,13 +2024,13 @@ body:has(.shell--focus) .toast-region {
   --key: var(--color-stock-transit);
 }
 
-.sort-btn--uzum {
+.sort-btn--sale {
   --key: var(--color-stock-sale);
 }
 
 .sort-btn--own .sort-btn__label,
 .sort-btn--transit .sort-btn__label,
-.sort-btn--uzum .sort-btn__label {
+.sort-btn--sale .sort-btn__label {
   text-decoration: underline 2px var(--key);
   text-underline-offset: 4px;
 }
@@ -2046,16 +2181,12 @@ body:has(.shell--focus) .toast-region {
   color: var(--color-info);
 }
 
-/* Raqamlar: tor ekranda nom ostida, har biri yorlig'i bilan */
+/* Raqamlar: tor ekranda nom ostida, har biri yorlig'i bilan. Ustunlar soni — --n (ko'rinishga qarab 2–4). */
 .product-row__nums {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
   gap: var(--space-xs);
   width: 100%;
-}
-
-.product-row__nums--4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .num-cell {
@@ -2081,8 +2212,11 @@ body:has(.shell--focus) .toast-region {
   letter-spacing: -0.01em;
   line-height: 1.2;
   color: var(--color-ink);
+  white-space: nowrap;
 }
 
+/* Pul ustunlari — kichikroq: raqamlar uzun */
+.num-cell--money .num-cell__value,
 .variant-row .num-cell__value {
   font-size: var(--text-base);
 }
@@ -2097,102 +2231,35 @@ body:has(.shell--focus) .toast-region {
   color: var(--color-ink-4);
 }
 
-/* "Jami" — alohida ajratilgan; qolmagan — qizil, tugayapti — sariq */
-.num-cell--total {
+.num-cell--danger .num-cell__value,
+.is-negative {
+  color: var(--color-danger);
+}
+
+/* Qoldiq qiymati — guruhdan tashqari, chap tomonida ingichka chiziq */
+.num-cell--value {
   padding-left: var(--space-xs);
   border-left: 1px solid var(--color-rule);
 }
 
-.num-cell--total .num-cell__value {
+.num-cell--value .num-cell__value {
   font-weight: 700;
 }
 
-.num-cell--warn .num-cell__value {
+.num-cell__flag {
+  margin-left: 1px;
   color: var(--color-warn);
-}
-
-.num-cell--danger .num-cell__value {
-  color: var(--color-danger);
-}
-
-/* "Tugaydi": tor ekranda raqamlar ostida alohida qator — "Tugaydi ~6 kun · 1/kun" */
-.num-cell--days {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  align-items: baseline;
-  gap: var(--space-xs);
-  padding-top: var(--space-2xs);
-  border-top: 1px solid var(--color-rule);
-}
-
-.num-cell--days small {
-  padding: 0;
-}
-
-.num-cell--days .num-cell__value {
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-
-.num-cell__approx {
-  margin-right: 1px;
-  color: var(--color-ink-3);
-  font-weight: 400;
-}
-
-.num-cell__sub {
-  font-size: var(--text-2xs);
-  font-weight: 500;
-  color: var(--color-ink-3);
-  white-space: nowrap;
-}
-
-/* Qoldiq taqsimoti: omborimda / yo'lda / sotuvda ulushlari */
-.mix {
-  display: flex;
-  gap: 1px;
-  width: 100%;
-  max-width: 72px;
-  height: 4px;
-  margin-top: 2px;
-  border-radius: 2px;
-  background: var(--color-sunken);
-  overflow: hidden;
-}
-
-.mix__part {
-  flex-basis: 0;
-  min-width: 3px;
-}
-
-.mix__part--own {
-  background: var(--color-stock-own);
-}
-
-.mix__part--transit {
-  background: var(--color-stock-transit);
-}
-
-.mix__part--uzum {
-  background: var(--color-stock-sale);
+  font-weight: 700;
 }
 
 @media (min-width: 600px) {
   .product-row__nums {
+    grid-template-columns: repeat(var(--n, 3), minmax(0, 112px));
     padding-left: calc(18px + var(--thumb-w) + 2 * var(--space-sm));
   }
 
   .variant-row .product-row__nums {
     padding-left: calc(var(--thumb-w) + var(--space-sm));
-  }
-
-  .product-row__nums,
-  .product-row__nums--4 {
-    grid-template-columns: repeat(var(--cols, 3), minmax(0, 112px));
-  }
-
-  .product-row__nums--4 {
-    --cols: 4;
   }
 }
 
@@ -2201,8 +2268,11 @@ body:has(.shell--focus) .toast-region {
   /* Ustunlar: nom — eng ko'pi --name-col, raqamlar darrov uning yonida; ortiqcha joy oxirgi bo'sh ustunga ketadi.
    * Sarlavha va qatorlar bir xil shablonni ishlatadi — ustunlar aniq bir chiziqda turadi. */
   .products-page {
-    --table-cols: minmax(220px, var(--name-col)) repeat(2, var(--num-col)) var(--total-col) var(--days-col) minmax(0, 1fr);
-    --table-cols-4: minmax(220px, var(--name-col)) repeat(3, var(--num-col)) var(--total-col) var(--days-col) minmax(0, 1fr);
+    --table-cols: minmax(220px, var(--name-col)) repeat(var(--n, 3), var(--num-col)) minmax(0, 1fr);
+  }
+
+  .products-page:has(.table-head--money) {
+    --num-col: var(--money-col);
   }
 
   .products-toolbar:has(.table-head) {
@@ -2229,15 +2299,10 @@ body:has(.shell--focus) .toast-region {
     overflow: visible;
   }
 
-  .table-head--4 {
-    grid-template-columns: var(--table-cols-4);
-  }
-
-  /* "Uzum omborida" — ikkala Uzum ustuni ustida */
+  /* Guruh sarlavhasi ("Uzum omborida", "Bir dona, so'm") — o'z ustunlari ustida */
   .table-head__group {
     display: block;
     grid-row: 1;
-    grid-column: 3 / span 2;
     padding-bottom: var(--space-2xs);
     border-bottom: 1px solid var(--color-rule-strong);
     font-size: var(--text-xs);
@@ -2257,6 +2322,14 @@ body:has(.shell--focus) .toast-region {
     color: var(--color-ink-2);
   }
 
+  /* Guruhsiz ustun sarlavhasi ikki qatorni egallaydi — pastga tekislangan */
+  .sort-btn--solo {
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    align-items: flex-end;
+    padding-bottom: 10px;
+  }
+
   /* Nom ustuni o'ngida chegara — Uzum kabinetidagi kabi: nom bir tomonda, raqamlar ikkinchi tomonda */
   .sort-btn--name {
     grid-row: 1 / span 2;
@@ -2270,11 +2343,7 @@ body:has(.shell--focus) .toast-region {
     color: var(--color-ink-3);
   }
 
-  .sort-btn--total {
-    grid-row: 1 / span 2;
-    align-self: stretch;
-    align-items: flex-end;
-    padding-bottom: 10px;
+  .sort-btn--value {
     border-left: 1px solid var(--color-rule-strong);
     border-radius: 0;
   }
@@ -2297,10 +2366,6 @@ body:has(.shell--focus) .toast-region {
     grid-template-columns: var(--table-cols);
     column-gap: var(--space-sm);
     padding-block: 0;
-  }
-
-  .product-row:has(.product-row__nums--4) {
-    grid-template-columns: var(--table-cols-4);
   }
 
   .product-row > .row__lead {
@@ -2337,28 +2402,78 @@ body:has(.shell--focus) .toast-region {
     font-size: var(--text-base);
   }
 
-  .num-cell--total {
+  .num-cell--value {
     align-self: stretch;
     padding-left: 0;
   }
+}
 
-  .num-cell--own:has(.own-input) {
-    align-items: flex-end;
-  }
+/* --- Narx katagi: bosib tahrirlanadi --- */
+.price-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2xs);
+  max-width: 100%;
+  min-height: 32px;
+  margin: 0 calc(-1 * var(--space-2xs));
+  padding: 0 var(--space-2xs);
+  border: 1px dashed transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: text;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
 
-  .num-cell--days {
-    grid-column: auto;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
+.price-btn:hover {
+  border-color: var(--color-rule-strong);
+  background: var(--color-surface);
+}
 
-  .num-cell--days .num-cell__value {
-    font-size: var(--text-base);
-    font-weight: 600;
-  }
+.price-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.price-btn.is-saving {
+  opacity: 0.5;
+}
+
+.price-btn__src {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--color-ink-3);
+}
+
+.price-btn__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.price-btn.is-empty {
+  border-color: var(--color-rule);
+  cursor: pointer;
+}
+
+.price-input {
+  max-width: 112px;
+  font-size: var(--text-base);
+}
+
+.row-menu-spacer {
+  flex: none;
+  width: var(--row-menu-w);
+  margin-right: var(--space-2xs);
 }
 
 .list-foot {
@@ -2408,54 +2523,127 @@ body:has(.shell--focus) .toast-region {
   color: var(--color-ink-2);
 }
 
-/* --- Omborga qo'shish (sahifaning o'zida) --- */
-.add-card__head {
+/* --- Omborga qo'shish / Ko'chirish (sahifaning o'zida) --- */
+.entry-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.entry-panel__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+.entry-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 260px;
+}
+
+.entry-field--date {
+  flex: 0 1 170px;
+}
+
+.entry-field__label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.entry-field__control {
+  min-height: 40px;
+}
+
+.entry-panel__arrow {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  color: var(--color-ink-3);
+}
+
+.entry-panel__hint {
+  font-size: var(--text-xs);
+  color: var(--color-ink-3);
+}
+
+.entry-card__head {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
 }
 
-.add-card__head .row__title {
+.entry-card__head .row__title {
   font-weight: 600;
 }
 
-.add-card__rows > li {
+.entry-card__rows > li {
   border-top: 1px solid var(--color-rule);
 }
 
-.add-row {
+.entry-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs) var(--space-sm);
   min-height: 56px;
   padding: var(--space-xs) var(--space-md);
-  cursor: text;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.add-row__text {
-  flex: 1;
+.entry-row__text {
+  flex: 1 1 140px;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
-.add-row__name {
+.entry-row__name {
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.add-row__now {
+.entry-row__now {
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
   color: var(--color-ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.add-row__input {
+.entry-row__error {
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+.entry-row__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   flex: none;
+}
+
+.entry-row__caption {
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  color: var(--color-ink-3);
+  text-align: right;
+}
+
+.entry-input {
   width: 88px;
   height: 40px;
   padding: 0 var(--space-sm);
@@ -2469,19 +2657,77 @@ body:has(.shell--focus) .toast-region {
   text-align: right;
 }
 
-.add-row__input:focus {
+.entry-input--cost {
+  width: 120px;
+  font-weight: 500;
+}
+
+.entry-input::placeholder {
+  color: var(--color-ink-4);
+  font-weight: 400;
+}
+
+.entry-input:focus {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
   border-color: transparent;
 }
 
-.add-row.is-filled {
+.entry-row.is-filled {
   background: var(--color-accent-soft);
 }
 
-.add-row.is-filled .add-row__input {
+.entry-row.is-filled .entry-input--qty {
   border-color: var(--color-accent);
   color: var(--color-accent-ink);
+}
+
+.entry-row.is-invalid {
+  background: var(--color-danger-soft);
+}
+
+.entry-row.is-invalid .entry-input--qty {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+/* Telefonda: maydonlar nom ostida, o'ngga tekislangan */
+@media (max-width: 479.98px) {
+  .entry-row__text {
+    flex-basis: 100%;
+  }
+
+  .entry-row > .thumb {
+    display: none;
+  }
+
+  .entry-row__cell {
+    flex: 1;
+  }
+
+  .entry-input,
+  .entry-input--cost {
+    width: 100%;
+  }
+
+  .entry-field,
+  .entry-field--date {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .entry-panel__arrow {
+    display: none;
+  }
+}
+
+.add-bar__error {
+  font-weight: 600;
+  color: var(--color-on-inverse);
+}
+
+.add-bar__money {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Pastki panel: tanlangan son va "Saqlash" — doim ko'rinib turadi */
@@ -2545,6 +2791,52 @@ body:has(.shell--focus) .toast-region {
 }
 
 /* ========== Profil (sozlamalar) ========== */
+.wh-list > li + li {
+  border-top: 1px solid var(--color-rule);
+}
+
+.wh-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.wh-list__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.wh-list__name {
+  font-weight: 600;
+}
+
+.wh-list__meta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-3);
+}
+
+.wh-list__actions {
+  display: flex;
+  gap: var(--space-2xs);
+}
+
+.wh-list__form {
+  display: flex;
+  flex: 1 1 260px;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.wh-list__form .input {
+  flex: 1;
+  min-width: 0;
+}
+
+
 .settings {
   max-width: 1040px;
   gap: var(--space-lg);

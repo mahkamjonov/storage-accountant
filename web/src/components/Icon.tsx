@@ -36,6 +36,9 @@ const PATHS = {
   trash: 'M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   telegram: 'M21 4 3 11.5l6.5 2 2 6 3-3.5 4.5 3.5L21 4ZM9.5 13.5 18 7l-6 7.5-.5 5',
   store: 'M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v8h13v-8M10 20v-5h4v5',
+  warehouse: 'M3 9.5 12 4l9 5.5V20H3V9.5ZM7 20v-7h10v7M7 16.5h10',
+  transfer: 'M4 8h14m0 0-3.5-3.5M18 8l-3.5 3.5M20 16H6m0 0 3.5-3.5M6 16l3.5 3.5',
+  coins: 'M12 7c4.4 0 8-1.1 8-2.5S16.4 2 12 2 4 3.1 4 4.5 7.6 7 12 7Zm8-2.5v5c0 1.4-3.6 2.5-8 2.5s-8-1.1-8-2.5v-5m16 5v5c0 1.4-3.6 2.5-8 2.5s-8-1.1-8-2.5v-5m16 5v5c0 1.4-3.6 2.5-8 2.5S4 21.9 4 20.5v-5',
 } satisfies Record<MovementType | string, string>;
 
 export type IconName = keyof typeof PATHS;

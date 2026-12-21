@@ -9,6 +9,7 @@ export const TYPE_LABEL: Record<MovementType, string> = {
   returned: 'Qaytdi',
   written_off: "Brak / yo'qolgan",
   adjustment: 'Sanab tuzatish',
+  transfer: "Ombordan omborga ko'chirildi",
 };
 
 export const TYPE_HINT: Record<MovementType, string> = {
@@ -18,6 +19,7 @@ export const TYPE_HINT: Record<MovementType, string> = {
   returned: 'Uzumdan omborimga qaytdi',
   written_off: 'Buzilgan yoki topilmadi',
   adjustment: 'Sanab, haqiqiy sonni yozaman',
+  transfer: "Omborlarim orasida",
 };
 
 export const LOCATION_LABEL: Record<Location, string> = {
@@ -45,6 +47,12 @@ export function formatRuleError(error: RuleError): string {
       return 'Sanagan soningizni kiriting: 0 yoki undan katta butun son.';
     case 'LOCATION_REQUIRED':
       return 'Qayerda ekanini tanlang: omborim yoki Uzum.';
+    case 'WAREHOUSE_SHORT':
+      return error.available === 0
+        ? `«${error.warehouse}» omborida hozir bu mahsulot yo'q.`
+        : `«${error.warehouse}» omborida faqat ${error.available} ta bor. Sonni ${error.available} tadan oshirmang.`;
+    case 'SAME_WAREHOUSE':
+      return "Qaysi ombordan va qaysi omborga — ikki xil omborni tanlang.";
     case 'NOT_ENOUGH': {
       const where = LOCATION_IN[error.location];
       if (error.available === 0) {

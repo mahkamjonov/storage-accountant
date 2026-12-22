@@ -177,6 +177,7 @@ export function PlanPage() {
           <h1 className="plan-header__title" aria-live="polite">
             {title}
           </h1>
+          <ScopePicker />
           {showPlan && (
             <p className="plan-header__sub">
               {listed.length
@@ -185,7 +186,6 @@ export function PlanPage() {
             </p>
           )}
         </div>
-        <ScopePicker />
       </header>
 
       {!loaded ? (

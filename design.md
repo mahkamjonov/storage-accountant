@@ -41,7 +41,7 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
 2. To'rtta katta tugma — ham son, ham filtr: Hammasi · Uzumda tugagan · Tez tugaydi · Uzumga yo'lda ("Narx va foyda"da — Tannarxi yo'q). Uzumga ulanmagan do'konda — "Tugagan", yo'lda yo'q.
 3. Qidiruv (surilganda tepada qoladi) va "Nechta bor | Narx va foyda" (eslab qolinadi).
 4. Jami — oddiy gap bilan: "Hammasi: omboringizda 20 dona, Uzumda 161 dona, yo'lda 0 dona." Hisobga kirmagan narsa ochiq aytiladi. O'ngda "Tartibi" (odatda avval tugayotganlari: sotilib tugaganlari tepada, sotilmayotganlari oxirida).
-5. Kartochkalar alohida: rasm, nom, holat (gap bilan, faqat muammo bo'lsa), "do'kon · N ta SKU" va uchta son: Omborimda · Uzumda · Yo'lda yoki Tannarxi · Sotuv narxi · Foyda. Nol — "0".
+5. Kartochkalar alohida, ixcham (rasm 51×68, SKU'da 39×52; telefonda 48×64): rasm, nom, holat (gap bilan, faqat muammo bo'lsa), "do'kon · N ta SKU" va uchta son: Omborimda · Uzumda · Yo'lda yoki Tannarxi · Sotuv narxi · Foyda. Nol — "0".
    - SKU'larni ochish — chapdagi yozuvsiz strelka va butun qator. O'ngda alohida tugma yo'q (e'tibordan chetda qolardi). Hamma joyda "SKU" deyiladi, "tur" emas.
    - Filtr yoki qidiruvda mos SKU'lar o'zi ochiq turadi.
    - Qalamchali son bosilsa — shu yerda yoziladi, bir nechtasini birdan; pastda izoh, "Bekor qilish" va "Saqlash" (Enter / Esc ham). Saqlangach — "Qaytarish".
@@ -58,12 +58,12 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
 ## Hisobotlar (`/hisobotlar`)
 1. Oy (‹ Dekabr 2026 ›), do'kon tanlash, "Excelga yuklab olish" (telefonda sahifa oxirida).
 2. Sarlavha — javobning o'zi: "Dekabrda 146 dona sotildi"; ostida bitta solishtirish gapi va so'm.
-3. Kunlar bo'yicha ustunlar: bitta rang, tanlangan kun — matn rangida, soni yuqorida o'ngda. Tegish, sichqoncha va ← → ishlaydi.
-4. Eng yaxshi / Eng yomon SKU'lar — rasmi bilan (3:4), har biri butun kenglikda: kompyuterda qatorda 5 kartochka, telefonda rasmli qatorlar. Necha dona (yoki "Sotilmagan"), so'm, nomi, SKU, hozir Uzumda nechta. 5 tadan, har bir ro'yxatning o'z tugmasi bilan 10. Bitta SKU ikki ro'yxatga tushmaydi.
+3. Kunlar bo'yicha ustunlar: bitta rang, tanlangan kun — matn rangida, ustun tepasida yozuv ("15-dekabr: 12 dona sotildi"); yuqorida o'ngda eng ko'p sotilgan kun. Tegish, sichqoncha va ← → ishlaydi.
+4. Eng yaxshi / Eng yomon SKU'lar — rasmi bilan (3:4), har biri butun kenglikda: kompyuterda qatorda 5 kartochka, telefonda rasmli qatorlar. "N dona sotildi" (yoki "Sotilmagan"), so'm, nomi, SKU, hozir Uzumda nechta. 5 tadan, har bir ro'yxatning o'z tugmasi bilan 10. Bitta SKU ikki ro'yxatga tushmaydi.
 5. Qaytarishlar: katta foiz, nimadan hisoblangani va eng ko'p qaytgan SKU'lar. Ma'lumot yo'q bo'lsa 0% emas, "hali yig'ilmagan".
 
 ## Ta'minot rejasi (`/taminot`)
-- Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Javob — sarlavhaning o'zi: "Uzumga 144 dona jo'nating". Jadval, ko'rsatkichlar, tab va formula yo'q.
+- Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Javob — sarlavhaning o'zi: "Uzumga 144 dona jo'nating". Jadval, ko'rsatkichlar, tab va formula yo'q. Do'kon tanlash — sarlavha ostida, Ombordagidek.
 - Ro'yxat: kartochka bo'yicha blok (rasm, nom, jami), ichida SKU qatorlari: nom · "3 ta qoldi, 3 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq) · "Nega?" · − [son] +. Eng tez tugaydigani tepada.
 - "Nega?" — hisob oddiy gap bilan. Son o'zgartirilsa — ostida "necha kunga yetadi" va "N taga qaytarish".
 - Omborimda 0: kerakli son baribir ko'rsatiladi, "Omboringizda yo'q" izohi bilan; ro'yxatning yarmidan ko'pida 0 bo'lsa — panelda bitta umumiy izoh.

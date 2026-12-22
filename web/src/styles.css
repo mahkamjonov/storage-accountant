@@ -1564,7 +1564,8 @@ body:has(.shell--focus) .toast-region {
   margin-top: var(--space-xs);
 }
 
-.stock-meta .scope-btn {
+.stock-meta .scope-btn,
+.plan-header .scope-btn {
   min-height: var(--tap);
   padding: 0 var(--space-sm);
   border-color: var(--color-rule-strong);
@@ -1777,7 +1778,7 @@ body:has(.shell--focus) .toast-region {
 .stock-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-xs);
 }
 
 .stock-card {
@@ -1790,13 +1791,13 @@ body:has(.shell--focus) .toast-region {
 
 .stock-row {
   --chevron: 20px;
-  --photo: 60px;
+  --photo: 48px;
   display: grid;
   grid-template-columns: var(--chevron) var(--photo) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-sm) var(--space-xs);
+  gap: var(--space-xs);
   width: 100%;
-  padding: var(--space-sm);
+  padding: 10px var(--space-sm);
   border: 0;
   background: none;
   color: inherit;
@@ -1837,20 +1838,20 @@ body:has(.shell--focus) .toast-region {
 .stock-row__text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
   padding-left: var(--space-2xs);
 }
 
 .stock-row__name {
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .stock-row__status {
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -1865,7 +1866,7 @@ body:has(.shell--focus) .toast-region {
 
 .stock-row__meta {
   color: var(--color-ink-3);
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -1876,7 +1877,7 @@ body:has(.shell--focus) .toast-region {
 }
 
 .stock-row--sku {
-  --photo: 45px;
+  --photo: 39px;
 }
 
 .stock-row--sku + .stock-row--sku {
@@ -1914,7 +1915,7 @@ body:has(.shell--focus) .toast-region {
 .stock-num__value {
   display: flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 36px;
   font-size: var(--text-lg);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1941,7 +1942,7 @@ body:has(.shell--focus) .toast-region {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 36px;
   margin-left: -9px;
   padding: 0 var(--space-xs);
   border: 1px solid var(--color-rule-strong);
@@ -1971,7 +1972,7 @@ body:has(.shell--focus) .toast-region {
 .stock-input {
   width: calc(100% + 9px);
   max-width: 116px;
-  height: 40px;
+  height: 36px;
   margin-left: -9px;
   padding: 0 7px;
   border: 2px solid var(--color-accent);
@@ -2075,15 +2076,15 @@ body:has(.shell--focus) .toast-region {
 /* Sonlar nom yonida — nomga yetarli joy bo'lganda */
 @media (min-width: 760px) and (max-width: 959.98px), (min-width: 1060px) {
   .stock-row {
-    --photo: 66px;
+    --photo: 51px;
     grid-template-columns: var(--chevron) var(--photo) minmax(0, 1fr) 390px;
-    padding: var(--space-md) var(--space-md) var(--space-md) var(--space-sm);
+    padding: 10px var(--space-md) 10px var(--space-sm);
   }
 
   .stock-row--sku {
-    --photo: 45px;
-    grid-template-columns: calc(var(--chevron) + 21px) var(--photo) minmax(0, 1fr) 390px;
-    padding-block: var(--space-sm);
+    --photo: 39px;
+    grid-template-columns: calc(var(--chevron) + 12px) var(--photo) minmax(0, 1fr) 390px;
+    padding-block: var(--space-xs);
   }
 
   .stock-nums {
@@ -3308,12 +3309,14 @@ body:has(.shell--focus) .toast-region {
 }
 
 .report-chart {
+  padding-top: 28px; /* eng baland ustun ustidagi yozuvga joy */
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2xs) var(--space-xs);
 }
 
 .report-chart__plot {
+  position: relative;
   height: 150px;
   display: flex;
   border-top: 1px solid var(--color-rule);
@@ -3345,6 +3348,23 @@ body:has(.shell--focus) .toast-region {
 
 .report-chart__day.is-picked .report-chart__bar {
   background: var(--color-ink);
+}
+
+.report-chart__tip {
+  --half: 92px;
+  position: absolute;
+  left: clamp(var(--half), var(--x), 100% - var(--half));
+  z-index: 1;
+  padding: 5px var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: var(--color-inverse);
+  color: var(--color-on-inverse);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .report-chart__scale,
@@ -3600,6 +3620,13 @@ body:has(.shell--focus) .toast-region {
 
 .plan-header__text {
   min-width: 0;
+}
+
+/* Do'kon tanlash — sarlavha ostida, Ombor sahifasidagidek (o'ng burchakda ko'zga tashlanmasdi) */
+.plan-header .scope-btn {
+  display: flex;
+  width: fit-content;
+  margin-top: var(--space-xs);
 }
 
 .plan-header__title,

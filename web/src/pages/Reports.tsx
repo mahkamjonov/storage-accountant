@@ -1,5 +1,5 @@
 // Hisobotlar: bir oyda qancha sotildi, nima yaxshi va nima yomon sotildi, nechtasi qaytdi. Hisob — domain/report.ts.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   MONTHS,
@@ -218,12 +218,10 @@ function DayChart({ report: r, picked, onPick }: { report: SalesReport; picked: 
         <h2 className="report-card__title" id="report-days">
           Kunlar bo'yicha
         </h2>
-        <span className="report-card__sub" aria-live="polite">
-          {picked === null ? `Eng ko'p: ${label(shown)}` : label(shown)}
-        </span>
+        <span className="report-card__sub">Eng ko'p: {label(peak)}</span>
       </div>
       <div className="report-chart">
-        <div className="report-chart__plot" onMouseLeave={() => onPick(null)}>
+        <div className="report-chart__plot" onMouseLeave={() => onPick(null)} onBlur={() => onPick(null)}>
           {Array.from({ length: r.length }, (_, i) => (
             <button
               key={i}
@@ -245,6 +243,16 @@ function DayChart({ report: r, picked, onPick }: { report: SalesReport; picked: 
               <span className="report-chart__bar" style={{ height: `${((r.days[i] ?? 0) / max) * 100}%` }} />
             </button>
           ))}
+          {/* Tanlangan kun soni — ustunning tepasida; chetki kunlarda grafikdan chiqib ketmaydi. */}
+          {picked !== null && picked < r.days.length && (
+            <span
+              className="report-chart__tip"
+              aria-hidden="true"
+              style={{ '--x': `${((picked + 0.5) / r.length) * 100}%`, bottom: `calc(${((r.days[picked] ?? 0) / max) * 100}% + 6px)` } as CSSProperties}
+            >
+              {picked + 1}-{name}: <b>{num(r.days[picked] ?? 0)} dona sotildi</b>
+            </span>
+          )}
         </div>
         <div className="report-chart__scale" aria-hidden="true">
           <span>{num(max)}</span>
@@ -294,7 +302,7 @@ function SkuList({ title, sub, empty, rows, left }: { title: string; sub: string
             <li key={s.sku} className="report-sku">
               <Thumb src={s.image} />
               <div className="report-sku__text">
-                <strong>{s.units > 0 ? `${num(s.units)} dona` : 'Sotilmagan'}</strong>
+                <strong>{s.units > 0 ? `${num(s.units)} dona sotildi` : 'Sotilmagan'}</strong>
                 {s.pricedUnits > 0 && s.units > 0 && <span>{compactMoney(s.revenue)} so'm</span>}
                 <span className="report-sku__name clamp-2" title={s.name}>
                   {s.name}

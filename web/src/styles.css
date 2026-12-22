@@ -1857,7 +1857,7 @@ button.tax-option:hover {
   color: var(--color-danger);
 }
 
-/* Qidiruv (surilganda tepada qoladi) va "Nechta bor | Narx va foyda" */
+/* Qidiruv (surilganda tepada qoladi) */
 .stock-toolbar {
   display: contents;
 }
@@ -1870,37 +1870,6 @@ button.tax-option:hover {
 
 .stock-toolbar .search input {
   border-color: var(--color-rule-strong);
-}
-
-.stock-switch {
-  display: flex;
-  margin-top: calc(var(--space-xs) - 20px);
-  padding: 3px;
-  border-radius: var(--radius-lg);
-  background: var(--color-sunken);
-  box-shadow: inset 0 0 0 1px var(--color-rule);
-}
-
-.stock-switch button {
-  flex: 1;
-  min-height: 40px;
-  padding: 0 var(--space-md);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--color-ink-2);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.stock-switch button:hover {
-  color: var(--color-ink);
-}
-
-.stock-switch button[aria-pressed='true'] {
-  background: var(--color-surface);
-  color: var(--color-ink);
-  box-shadow: var(--shadow-raise), 0 0 0 1px var(--color-rule);
 }
 
 .stock-summary {
@@ -2256,10 +2225,6 @@ button.tax-option:hover {
     position: relative;
     top: auto;
     flex: 1;
-  }
-
-  .stock-switch {
-    margin-top: 0;
   }
 }
 
@@ -4064,6 +4029,27 @@ button.tax-option:hover {
   font-weight: 500;
 }
 
+.plan-tip {
+  display: flex;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-soft);
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+  text-wrap: pretty;
+}
+
+.plan-tip svg {
+  flex: none;
+  color: var(--color-accent-ink);
+}
+
+.plan-tip strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
 .plan-actions {
   display: none;
 }
@@ -4426,6 +4412,116 @@ button.tax-option:hover {
 
   .plan-bar {
     display: none;
+  }
+}
+
+/* Uzum uchun nakladnoy fayli (oyna): qadamlar — tartib raqami bilan, chunki aynan shu ketma-ketlikda bajariladi */
+.invoice-lead {
+  margin-bottom: var(--space-md);
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+
+.invoice-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding-left: 1.6em;
+  color: var(--color-ink-2);
+}
+
+.invoice-steps > li::marker {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.invoice-steps > li > strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.invoice-file {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+
+.invoice-file + .invoice-file {
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-rule);
+}
+
+.invoice-file__shop {
+  color: var(--color-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.invoice-file__note {
+  font-size: var(--text-md);
+}
+
+.invoice-file__note b,
+.invoice-file__note.is-warn {
+  color: var(--color-warn);
+  font-weight: 500;
+}
+
+.invoice-costs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.invoice-cost {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.invoice-cost__name {
+  min-width: 0;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.invoice-cost__name small {
+  display: block;
+  color: var(--color-ink-3);
+  font-size: var(--text-sm);
+}
+
+.invoice-cost .stock-input {
+  flex: none;
+  width: 116px;
+  height: 44px;
+  margin: 0;
+}
+
+@media (max-width: 599.98px) {
+  .invoice-steps {
+    padding-left: 1.2em;
+  }
+
+  .invoice-cost {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2xs);
+  }
+
+  .invoice-cost .stock-input {
+    width: 100%;
+    max-width: none;
+  }
+
+  .invoice-file .btn {
+    width: 100%;
+    min-height: 48px;
   }
 }
 

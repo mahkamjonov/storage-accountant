@@ -72,7 +72,7 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
         { header: 'Tannarx', width: 12 },
         { header: 'Narx', width: 12 },
         { header: 'Komissiya, %', width: 13 },
-        { header: 'Yetkazish (1 dona)', width: 18 },
+        { header: 'Logistika (1 dona)', width: 18 },
         { header: 'Foyda (1 dona)', width: 14 },
         { header: 'Qoldiq qiymati', width: 15 },
         { header: 'Sotildi (30 kun)', width: 15 },

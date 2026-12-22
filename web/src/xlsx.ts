@@ -9,12 +9,16 @@ export interface SheetColumn {
   header: string;
   /** Ustun kengligi (belgilar soni). */
   width?: number;
+  /** Ustundagi kataklar turi: matn (shtrix-kod) yoki butun son. */
+  format?: 'text' | 'integer';
 }
 
 export interface SheetSpec {
   name: string;
   columns: SheetColumn[];
   rows: Cell[][];
+  /** Sarlavha qotirilmaydi va filtr qo'yilmaydi (boshqa dastur o'qiydigan shablon uchun). */
+  plain?: boolean;
 }
 
 // ---------- Zip ----------
@@ -168,7 +172,10 @@ function colIndex(ref: string): number {
 
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
-function sheetXml(sheet: SheetSpec): string {
+const STYLE = { header: 1, text: 2, integer: 3 } as const;
+
+/** `str` — matnning umumiy jadvaldagi (sharedStrings) raqami: Excel'ning o'zi ham shunday yozadi. */
+function sheetXml(sheet: SheetSpec, str: (s: string) => number): string {
   const cols = sheet.columns
     .map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width ?? Math.max(10, c.header.length + 2)}" customWidth="1"/>`)
     .join('');
@@ -177,10 +184,11 @@ function sheetXml(sheet: SheetSpec): string {
       const cells = row
         .map((v, c) => {
           const ref = `${colName(c)}${r + 1}`;
-          const style = r === 0 ? ' s="1"' : '';
+          const format = sheet.columns[c]?.format;
+          const style = r === 0 ? ` s="${STYLE.header}"` : format ? ` s="${STYLE[format]}"` : '';
           if (v === null || v === '') return r === 0 ? `<c r="${ref}"${style}/>` : '';
           if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}"${style}><v>${v}</v></c>`;
-          return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`;
+          return `<c r="${ref}"${style} t="s"><v>${str(String(v))}</v></c>`;
         })
         .join('');
       return `<row r="${r + 1}">${cells}</row>`;
@@ -190,9 +198,11 @@ function sheetXml(sheet: SheetSpec): string {
   return (
     XML_HEAD +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    (sheet.plain
+      ? ''
+      : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>') +
     `<cols>${cols}</cols><sheetData>${rows}</sheetData>` +
-    `<autoFilter ref="A1:${last}"/>` +
+    (sheet.plain ? '' : `<autoFilter ref="A1:${last}"/>`) +
     '</worksheet>'
   );
 }
@@ -201,6 +211,14 @@ function sheetXml(sheet: SheetSpec): string {
 export function writeXlsx(sheets: SheetSpec[]): Blob {
   const enc = new TextEncoder();
   const safe = (n: string, i: number) => esc(n.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || `Varaq ${i + 1}`);
+  const strings = new Map<string, number>();
+  let used = 0;
+  const str = (s: string) => {
+    used++;
+    if (!strings.has(s)) strings.set(s, strings.size);
+    return strings.get(s)!;
+  };
+  const bodies = sheets.map((s) => sheetXml(s, str));
   const files = [
     {
       name: '[Content_Types].xml',
@@ -211,6 +229,7 @@ export function writeXlsx(sheets: SheetSpec[]): Blob {
         '<Default Extension="xml" ContentType="application/xml"/>' +
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>' +
         sheets
           .map(
             (_, i) =>
@@ -248,6 +267,7 @@ export function writeXlsx(sheets: SheetSpec[]): Blob {
           )
           .join('') +
         `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+        `<Relationship Id="rId${sheets.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>` +
         '</Relationships>',
     },
     {
@@ -259,10 +279,18 @@ export function writeXlsx(sheets: SheetSpec[]): Blob {
         '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
         '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+        '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
         '</styleSheet>',
     },
-    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, xml: sheetXml(s) })),
+    {
+      name: 'xl/sharedStrings.xml',
+      xml:
+        XML_HEAD +
+        `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${used}" uniqueCount="${strings.size}">` +
+        [...strings.keys()].map((s) => `<si><t xml:space="preserve">${esc(s)}</t></si>`).join('') +
+        '</sst>',
+    },
+    ...bodies.map((xml, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, xml })),
   ];
   const zip = zipStore(files.map((f) => ({ name: f.name, data: enc.encode(f.xml) })));
   return new Blob([zip as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

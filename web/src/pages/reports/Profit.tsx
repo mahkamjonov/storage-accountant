@@ -7,8 +7,8 @@ import { money, num, variantName } from '../../format.ts';
 import { taxText, type Tax } from '../../tax.ts';
 
 const som = (n: number) => `${n < 0 ? '−' : ''}${money(Math.abs(n))} so'm`;
-/** Ombor → "Narx va foyda" (kerak bo'lsa, faqat tannarxi yo'qlari). */
-const toMoney = (group?: 'nocost') => ({ to: '/mahsulotlar', state: { view: 'money', group } });
+/** "Narx va foyda" sahifasi (kerak bo'lsa, faqat tannarxi yo'qlari). */
+const toMoney = (group?: 'nocost') => ({ to: '/narx', state: { group } });
 
 export function MonthlyProfit({ report: r, tax }: { report: SalesReport; tax: Tax }) {
   if (r.pricedUnits === 0 || !tax.loaded) return null;
@@ -36,9 +36,9 @@ export function MonthlyProfit({ report: r, tax }: { report: SalesReport; tax: Ta
     ...(m.split
       ? [
           { name: 'Uzum komissiyasi', value: m.split.commission },
-          { name: 'Yetkazish', note: 'Uzum har bir sotilgan dona uchun oladi', value: m.split.logistics },
+          { name: 'Logistika', note: 'Uzum har bir sotilgan dona uchun oladi', value: m.split.logistics },
         ]
-      : [{ name: 'Uzum komissiyasi va yetkazish', value: m.fees }]),
+      : [{ name: 'Uzum komissiyasi va logistika', value: m.fees }]),
     ...(e
       ? [
           { name: 'Saqlash', note: 'Uzum ombori uchun', value: e.storage },

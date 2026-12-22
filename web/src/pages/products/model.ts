@@ -1,7 +1,7 @@
-// "Ombor" sahifasining hisob-kitobi: tepadagi tugmalar (guruhlar), holat, tartib va qator sonlari (sof funksiyalar).
+// "Ombor" va "Narx va foyda" sahifalarining hisob-kitobi: tepadagi tugmalar (guruhlar), holat, tartib va qator sonlari (sof funksiyalar).
 import { SOON_DAYS, unitMoney, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 
-/** Nima ko'rsatiladi: nechta borligi (dona) yoki narx va foyda (so'm). */
+/** Qaysi sahifa: Ombor (nechta bor, dona) yoki Narx va foyda (so'm). */
 export type View = 'stock' | 'money';
 
 export type Group = 'all' | 'out' | 'low' | 'transit' | 'loss' | 'nocost';
@@ -118,7 +118,7 @@ export interface MoneyTotals {
 }
 
 /**
- * Uzumdagi sotuv — haqiqiy tushgan summadan (komissiya va yetkazish Uzum ushlaganicha), Hisobotlardagi bilan bir xil.
+ * Uzumdagi sotuv — haqiqiy tushgan summadan (komissiya va logistika Uzum ushlaganicha), Hisobotlardagi bilan bir xil.
  * Uzumga ulanmagan SKU — hozirgi narx bo'yicha.
  */
 export function moneyTotals(variants: VariantWithStock[], taxRate: number | null = null): MoneyTotals {
@@ -148,15 +148,25 @@ export function moneyTotals(variants: VariantWithStock[], taxRate: number | null
 
 // ---------- Tartib ----------
 
-export type SortId = 'urgent' | 'sold' | 'own' | 'sale' | 'name';
+export type SortId = 'urgent' | 'sold' | 'own' | 'sale' | 'name' | 'profit-low' | 'profit-high';
 
-export const SORTS: { id: SortId; label: string }[] = [
+const STOCK_SORTS: { id: SortId; label: string }[] = [
   { id: 'urgent', label: 'Avval tugayotganlari' },
   { id: 'sold', label: "Avval ko'p sotilgani" },
   { id: 'own', label: "Avval omborimda ko'pi" },
   { id: 'sale', label: "Avval Uzumda ko'pi" },
   { id: 'name', label: "Nomi bo'yicha" },
 ];
+
+const MONEY_SORTS: { id: SortId; label: string }[] = [
+  { id: 'profit-low', label: 'Avval foydasi kami' },
+  { id: 'profit-high', label: "Avval foydasi ko'pi" },
+  { id: 'sold', label: "Avval ko'p sotilgani" },
+  { id: 'name', label: "Nomi bo'yicha" },
+];
+
+/** Birinchisi — odatdagi tartib. */
+export const sortsFor = (view: View) => (view === 'money' ? MONEY_SORTS : STOCK_SORTS);
 
 /** Shoshilinchlik: sotilayotgan va eng tez tugaydigani tepada; sotilmayotganlar oxirida. Kichigi — oldin. */
 function urgency(variants: VariantWithStock[], uzum: boolean): [days: number, speed: number] {
@@ -173,7 +183,7 @@ function urgency(variants: VariantWithStock[], uzum: boolean): [days: number, sp
 
 const collator = new Intl.Collator('uz', { sensitivity: 'base', numeric: true });
 
-export function sortBy<T>(list: T[], sort: SortId, of: (x: T) => { name: string; variants: VariantWithStock[]; uzum: boolean }): T[] {
+export function sortBy<T>(list: T[], sort: SortId, of: (x: T) => { name: string; variants: VariantWithStock[]; uzum: boolean }, taxRate: number | null = null): T[] {
   const rows = list.map((item) => {
     const x = of(item);
     let key: [number, number] = [0, 0];
@@ -181,7 +191,11 @@ export function sortBy<T>(list: T[], sort: SortId, of: (x: T) => { name: string;
       const [days, speed] = urgency(x.variants, x.uzum);
       key = [days, -speed];
     } else if (sort === 'sold') key = [-sum(x.variants, (v) => v.forecast.sold), 0];
-    else if (sort === 'own') key = [-sum(x.variants, (v) => v.stock.own), 0];
+    else if (sort === 'profit-low' || sort === 'profit-high') {
+      // Foydasi noma'lum (tannarxi yo'q) — oxirida; teng bo'lsa ko'p sotilgani oldin.
+      const r = metricsOf(x.variants, taxRate).profit;
+      key = [r ? (sort === 'profit-low' ? r.min : -r.max) : Infinity, -sum(x.variants, (v) => v.forecast.sold)];
+    } else if (sort === 'own') key = [-sum(x.variants, (v) => v.stock.own), 0];
     else if (sort === 'sale') key = [-sum(x.variants, onSale), 0];
     return { item, name: x.name, key };
   });

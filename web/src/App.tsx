@@ -31,7 +31,8 @@ export function App() {
       <Route element={<RequireLogin />}>
         {/* Asosiy sahifa — mahsulotlar */}
         <Route index element={<Navigate to="/mahsulotlar" replace />} />
-        <Route path="mahsulotlar" element={<ProductsPage />} />
+        <Route path="mahsulotlar" element={<ProductsPage key="stock" view="stock" />} />
+        <Route path="narx" element={<ProductsPage key="money" view="money" />} />
         <Route path="mahsulotlar/yangi" element={<NewProductPage />} />
         <Route path="mahsulotlar/kirim" element={<ReceivePage />} />
         <Route path="taminot" element={<PlanPage />} />

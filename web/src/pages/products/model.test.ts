@@ -74,6 +74,17 @@ describe('Ombor sahifasi: sonlar va tartib', () => {
     expect(groupsFor('money', true).map((g) => g.id)).toEqual(['all', 'loss', 'nocost']);
   });
 
+  it("foyda bo'yicha tartib: kami tepada, foydasi noma'lumi doim oxirida", () => {
+    const rows = [
+      { name: 'tannarxsiz', v: sku({ price: 200, sold: 99 }) },
+      { name: 'foydali', v: sku({ cost: 10, price: 200 }) },
+      { name: 'zarar', v: sku({ cost: 190, price: 200 }) },
+    ];
+    const names = (sort: 'profit-low' | 'profit-high') => sortBy(rows, sort, (r) => ({ name: r.name, variants: [r.v], uzum: true })).map((r) => r.name);
+    expect(names('profit-low')).toEqual(['zarar', 'foydali', 'tannarxsiz']);
+    expect(names('profit-high')).toEqual(['foydali', 'zarar', 'tannarxsiz']);
+  });
+
   it("tugaganlardan ko'p sotilgani tepada, sotilmayotgani oxirida", () => {
     const rows = [
       { name: 'sotilmaydi', v: sku({}) },

@@ -11,7 +11,7 @@ import { Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
 import { num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
-import { downloadBlob, writeXlsx, type Cell } from '../xlsx.ts';
+import { InvoiceDialog } from './plan/InvoiceDialog.tsx';
 import {
   buildPlan,
   COVER_OPTIONS,
@@ -63,6 +63,7 @@ export function PlanPage() {
   const [openWhy, setOpenWhy] = useState<string | null>(null);
   const [showRest, setShowRest] = useState(false);
   const [done, setDone] = useState(false);
+  const [invoice, setInvoice] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   const today = todayIso();
   const products = useMemo(() => state.data?.products ?? [], [state.data]);
@@ -118,23 +119,6 @@ export function PlanPage() {
     return [...m.entries()];
   }
 
-  function exportExcel() {
-    const sheets = shopGroups(ship).map(([shopId, list]) => ({
-      name: byShop ? (shopName.get(shopId) ?? "Do'kon") : 'Nakladnoy',
-      columns: [
-        { header: '№', width: 5 },
-        { header: 'Artikul', width: 28 },
-        { header: 'Shtrix-kod', width: 16 },
-        { header: 'Mahsulot', width: 48 },
-        { header: 'SKU', width: 28 },
-        { header: 'Soni', width: 8 },
-      ],
-      rows: list.map((r, i): Cell[] => [i + 1, r.variant.code, r.variant.barcode, r.product.name, skuLabel(r) || null, r.qty]),
-    }));
-    downloadBlob(writeXlsx(sheets), `slotbox-taminot-${today}.xlsx`);
-    setDone(true);
-  }
-
   async function copy() {
     const text = [
       [...(byShop ? ["Do'kon"] : []), 'Artikul', 'Shtrix-kod', 'Mahsulot', 'SKU', 'Soni'].join('\t'),
@@ -146,16 +130,10 @@ export function PlanPage() {
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
-      setDone(true);
       toast.show({ tone: 'ok', message: "Nusxalandi. Excel yoki Google Sheets'ga qo'yishingiz mumkin." });
     } catch {
-      toast.show({ tone: 'error', message: "Nusxalab bo'lmadi. Ro'yxatni yuklab oling." });
+      toast.show({ tone: 'error', message: "Nusxalab bo'lmadi. Nakladnoy faylini yuklab oling." });
     }
-  }
-
-  function print() {
-    window.print();
-    setDone(true);
   }
 
   const showPlan = loaded && plan.hasSales;
@@ -164,7 +142,7 @@ export function PlanPage() {
     <p className="plan-done" role="status">
       <Icon name="check" size={20} />
       <span>
-        <strong>Ro'yxat tayyor.</strong> Endi Uzum kabinetida shu sonlar bilan nakladnoy yarating. Keyingi yangilanishda bu tovarlar ro'yxatdan o'zi
+        <strong>Fayl yuklab olindi.</strong> Uni Uzum kabinetida «Ta'minlashlar» bo'limiga yuklang. Nakladnoy yaratilgach, bu tovarlar ro'yxatdan o'zi
         chiqadi.
       </span>
     </p>
@@ -232,18 +210,26 @@ export function PlanPage() {
                 <Link to="/mahsulotlar/kirim">Qoldiqni kiritish</Link>
               </p>
             )}
+            {ship.length > 0 && (
+              <p className="plan-tip">
+                <Icon name="sheet" size={20} />
+                <span>
+                  <strong>Nakladnoyni qo'lda yozmang.</strong> Tayyor faylni Uzum kabinetiga yuklasangiz, o'zi to'ladi.
+                </span>
+              </p>
+            )}
             {listed.length > 0 && (
               <div className="plan-actions">
-                <button type="button" className="btn btn--primary" onClick={exportExcel} disabled={!ship.length}>
+                <button type="button" className="btn btn--primary" onClick={() => setInvoice(true)} disabled={!ship.length}>
                   <Icon name="download" size={18} />
-                  Ro'yxatni yuklab olish
+                  Nakladnoy faylini olish
                 </button>
                 <div className="plan-actions__more">
                   <button type="button" className="btn btn--secondary" onClick={copy} disabled={!ship.length}>
                     <Icon name="copy" size={18} />
                     Nusxalash
                   </button>
-                  <button type="button" className="btn btn--secondary" onClick={print} disabled={!ship.length}>
+                  <button type="button" className="btn btn--secondary" onClick={() => window.print()} disabled={!ship.length}>
                     <Icon name="print" size={18} />
                     Chop etish
                   </button>
@@ -317,9 +303,9 @@ export function PlanPage() {
             <div className="plan-bar">
               {doneNote}
               <div className="plan-bar__row">
-                <button type="button" className="btn btn--primary" onClick={exportExcel} disabled={!ship.length}>
+                <button type="button" className="btn btn--primary" onClick={() => setInvoice(true)} disabled={!ship.length}>
                   <Icon name="download" size={18} />
-                  Ro'yxatni yuklab olish
+                  Nakladnoy faylini olish
                 </button>
                 <button type="button" className="btn btn--secondary plan-bar__icon" aria-label="Nusxalash" onClick={copy} disabled={!ship.length}>
                   <Icon name="copy" size={20} />
@@ -329,6 +315,15 @@ export function PlanPage() {
           )}
         </div>
       )}
+
+      <InvoiceDialog
+        open={invoice}
+        ship={ship}
+        shopName={(id) => shopName.get(id) ?? "Do'kon"}
+        date={today}
+        onDone={() => setDone(true)}
+        onClose={() => setInvoice(false)}
+      />
 
       {/* Chop etish uchun: faqat yig'ish ro'yxati */}
       <div className="print-only plan-print">

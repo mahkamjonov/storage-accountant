@@ -16,6 +16,7 @@ interface NavItem {
 /** Asosiy bo'limlar. Kompyuterda Profil chap menyuning pastida (hisob bloki), telefonda — pastki tablarda. */
 const NAV: NavItem[] = [
   { to: '/mahsulotlar', label: 'Ombor', icon: 'box' },
+  { to: '/narx', label: 'Narx va foyda', short: 'Foyda', icon: 'tag' },
   { to: '/taminot', label: "Ta'minot rejasi", short: "Ta'minot", icon: 'truck' },
   { to: '/hisobotlar', label: 'Hisobotlar', icon: 'chart' },
 ];

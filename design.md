@@ -38,10 +38,10 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 ## Ombor sahifasi (`/mahsulotlar`)
 Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi kerak: belgi o'rniga so'z, har bir sonning ustida nomi.
 1. Sarlavha: "Ombor", do'kon tanlash, "N daqiqa oldin yangilandi" (bosilsa — hozir yangilaydi); o'ngda Excel menyusi va "Omborga qo'shish" (telefonda butun kenglikda, Excel sarlavha yonida).
-2. To'rtta katta tugma — ham son, ham filtr: Hammasi · Uzumda tugagan · Tez tugaydi · Uzumga yo'lda ("Narx va foyda"da — Tannarxi yo'q). Uzumga ulanmagan do'konda — "Tugagan", yo'lda yo'q.
-3. Qidiruv (surilganda tepada qoladi) va "Nechta bor | Narx va foyda" (eslab qolinadi).
+2. To'rtta katta tugma — ham son, ham filtr: Hammasi · Uzumda tugagan · Tez tugaydi · Uzumga yo'lda. Uzumga ulanmagan do'konda — "Tugagan", yo'lda yo'q.
+3. Qidiruv (surilganda tepada qoladi).
 4. Jami — oddiy gap bilan: "Hammasi: omboringizda 20 dona, Uzumda 161 dona, yo'lda 0 dona." Hisobga kirmagan narsa ochiq aytiladi. O'ngda "Tartibi" (odatda avval tugayotganlari: sotilib tugaganlari tepada, sotilmayotganlari oxirida).
-5. Kartochkalar alohida, ixcham (rasm 51×68, SKU'da 39×52; telefonda 48×64): rasm, nom, holat (gap bilan, faqat muammo bo'lsa), "do'kon · N ta SKU" va uchta son: Omborimda · Uzumda · Yo'lda yoki Tannarxi · Sotuv narxi · Foyda. Nol — "0".
+5. Kartochkalar alohida, ixcham (rasm 51×68, SKU'da 39×52; telefonda 48×64): rasm, nom, holat (gap bilan, faqat muammo bo'lsa), "do'kon · N ta SKU" va uchta son: Omborimda · Uzumda · Yo'lda. Nol — "0".
    - SKU'larni ochish — chapdagi yozuvsiz strelka va butun qator. O'ngda alohida tugma yo'q (e'tibordan chetda qolardi). Hamma joyda "SKU" deyiladi, "tur" emas.
    - Filtr yoki qidiruvda mos SKU'lar o'zi ochiq turadi.
    - Qalamchali son bosilsa — shu yerda yoziladi, bir nechtasini birdan; pastda izoh, "Bekor qilish" va "Saqlash" (Enter / Esc ham). Saqlangach — "Qaytarish".
@@ -55,7 +55,9 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
 - Hujjat qatori: nom, "Omborda: 0 → 12", son, ixtiyoriy tannarx (yozilsa SKU tannarxi yangilanadi; joriy tannarx placeholder'da), summa, olib tashlash. Pastda jami dona va summa, "Omborga qo'shish · +N dona".
 - Qoralama brauzerda saqlanadi — sahifadan chiqib qaytsa yo'qolmaydi. Excel'dan to'ldirish (Artikul/Shtrix-kod + Soni [+ Tannarx]) va namuna fayl.
 
-**Narx va foyda**: tugmalar Hammasi · Zararga sotilyapti · Tannarxi yo'q. Qidiruv ostida soliq savoli (birinchi marta kartochka, keyin bitta qator va "O'zgartirish"). Foyda ostida "Nega?" — kartochka ichida hisob-kitob paneli (`.slip`): qatorlar, yakuniy son va manba gapi; zararda "Zararsiz sotish uchun narx kamida…". Noma'lum haq "noma'lum" deb yoziladi, taxmin qilinmaydi. Bir nechta SKU'li kartochka sarlavhasi — tugma, ichida "Nega?" bo'lmaydi.
+## Narx va foyda (`/narx`)
+Alohida sahifa (menyuda Ombordan keyin, telefonda "Foyda"): Ombor ichidagi tugma e'tibordan chetda qolardi. Ro'yxat Ombordagidek, uchta son: Tannarxi · Sotuv narxi · Foyda; odatdagi tartib — avval foydasi kami. "Yetkazish" emas, **"logistika"** deyiladi.
+Tugmalar: Hammasi · Zararga sotilyapti · Tannarxi yo'q. Qidiruv ostida soliq savoli (birinchi marta kartochka, keyin bitta qator va "O'zgartirish"). Foyda ostida "Nega?" — kartochka ichida hisob-kitob paneli (`.slip`): qatorlar, yakuniy son va manba gapi; zararda "Zararsiz sotish uchun narx kamida…". Noma'lum haq "noma'lum" deb yoziladi, taxmin qilinmaydi. Bir nechta SKU'li kartochka sarlavhasi — tugma, ichida "Nega?" bo'lmaydi.
 
 ## Hisobotlar (`/hisobotlar`)
 
@@ -72,7 +74,8 @@ Grafikdan keyin **Oylik foyda** (`.profit`): katta son, "Har 100 so'mlik sotuvda
 - Ro'yxat: kartochka bo'yicha blok (rasm, nom, jami), ichida SKU qatorlari: nom · "3 ta qoldi, 3 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq) · "Nega?" · − [son] +. Eng tez tugaydigani tepada.
 - "Nega?" — hisob oddiy gap bilan. Son o'zgartirilsa — ostida "necha kunga yetadi" va "N taga qaytarish".
 - Omborimda 0: kerakli son baribir ko'rsatiladi, "Omboringizda yo'q" izohi bilan; ro'yxatning yarmidan ko'pida 0 bo'lsa — panelda bitta umumiy izoh.
-- Panel (≥1100 px — o'ngda, yopishqoq; undan torda — ro'yxat tepasida): "Tovar qancha vaqtga yetsin?" (2 hafta / 1 oy / 1,5 oy / 2 oy), yetib borish kuni, "Ro'yxatni yuklab olish" (asosiy), Nusxalash, Chop etish. Tor ekranda asosiy tugma pastda doim ko'rinadi.
+- Panel (≥1100 px — o'ngda, yopishqoq; undan torda — ro'yxat tepasida): "Tovar qancha vaqtga yetsin?" (2 hafta / 1 oy / 1,5 oy / 2 oy), yetib borish kuni, "Nakladnoyni qo'lda yozmang" izohi, "Nakladnoy faylini olish" (asosiy), Nusxalash, Chop etish. Tor ekranda asosiy tugma pastda doim ko'rinadi.
+- **Nakladnoy fayli** — oyna, 4 qadam: faylni yuklab olish (har do'konga alohida) → Uzum kabinetida «Ta'minlashlar» → «fayldan» → tekshirib tasdiqlash. Tannarxi yo'q kartochkalarniki shu yerda so'raladi va saqlanadi; faylga kirmaydigan SKU'lar ochiq aytiladi.
 - Pastda: "N ta tovarni hozir jo'natish shart emas" — ochilsa, qo'lda qo'shish mumkin.
 
 ## Oraliq va shakl

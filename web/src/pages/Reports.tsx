@@ -72,7 +72,7 @@ export function ReportsPage() {
           rows: [
             ['Sotildi, dona', report.units],
             ["Sotuv summasi, so'm", report.pricedUnits > 0 ? report.revenue : null],
-            ["Komissiya va yetkazishdan keyin, so'm", report.pricedUnits > 0 ? report.payout : null],
+            ["Komissiya va logistikadan keyin, so'm", report.pricedUnits > 0 ? report.payout : null],
             ["Summasi ma'lum dona", report.pricedUnits],
             ['Xaridorga berildi, dona', report.known > 0 ? report.issued : null],
             ['Qaytdi, dona', report.known > 0 ? report.returned : null],
@@ -81,7 +81,7 @@ export function ReportsPage() {
             ['Hisobga kirgan dona', m.units],
             ["Sotuv, so'm", profit ? m.revenue : null],
             ["Tovar tannarxi, so'm", profit ? m.cost : null],
-            ["Uzum komissiyasi va yetkazish, so'm", profit ? m.fees : null],
+            ["Uzum komissiyasi va logistika, so'm", profit ? m.fees : null],
             ["Saqlash, so'm", m.expenses?.storage ?? null],
             ["Reklama, so'm", m.expenses?.ads ?? null],
             ["Boshqa Uzum xizmatlari, so'm", m.expenses?.other ?? null],
@@ -103,7 +103,7 @@ export function ReportsPage() {
             { header: 'Artikul', width: 28 },
             { header: 'Sotildi, dona', width: 14 },
             { header: "Summa, so'm", width: 16 },
-            { header: "Komissiya va yetkazishdan keyin, so'm", width: 34 },
+            { header: "Komissiya va logistikadan keyin, so'm", width: 34 },
             { header: 'Tannarx (1 dona)', width: 16 },
             { header: "Foyda, so'm", width: 14 },
             { header: 'Xaridorga berildi', width: 18 },
@@ -221,7 +221,7 @@ function Money({ report: r }: { report: SalesReport }) {
     <p className="report-head__money">
       <span className="nowrap">{money(r.revenue)} so'mlik</span> sotuv
       <small>
-        Uzum komissiyasi va yetkazishdan keyin sizga <span className="nowrap">{money(r.payout)} so'm.</span>
+        Uzum komissiyasi va logistikadan keyin sizga <span className="nowrap">{money(r.payout)} so'm.</span>
         {partial && ` ${num(r.units - r.pricedUnits)} dona uchun summa ma'lum emas, u qo'shilmagan.`}
       </small>
     </p>

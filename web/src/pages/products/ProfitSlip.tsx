@@ -3,15 +3,15 @@ import { breakEvenPrice, unitMoney, type VariantWithStock } from '../../../../do
 import { money, num } from '../../format.ts';
 import { taxText } from '../../tax.ts';
 
-/** Komissiya va yetkazish qayerdan olingani — ochiq aytiladi. */
+/** Komissiya va logistika qayerdan olingani — ochiq aytiladi. */
 function source(v: VariantWithStock): string {
   const { commission, logistics, logisticsFrom, recent } = v.pricing;
   if (v.uzumSkuId === null) return "Bu SKU Uzumga ulanmagan, shuning uchun Uzum haqlari ayirilmagan.";
   const fee = commission === null ? ' Uzum komissiyasi ham noma\'lum, u ayirilmagan.' : '';
-  if (logistics === null) return `Bu SKU hali sotilmagan, yetkazish haqi noma'lum va foydadan ayirilmagan. Birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
-  if (logisticsFrom === 'recent') return `Komissiya va yetkazish taxmin emas: oxirgi 30 kunda sotilgan ${num(recent?.units ?? 0)} donadan Uzum haqiqatan ushlagan summaning o'rtachasi.`;
-  if (logisticsFrom === 'earlier') return "Oxirgi 30 kunda sotilmagan. Yetkazish undan oldingi sotuvda Uzum ushlagan summadan olindi.";
-  return `Bu SKU hali sotilmagan. Yetkazish shu mahsulotning boshqa SKU'lari sotuvidan olindi, birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
+  if (logistics === null) return `Bu SKU hali sotilmagan, logistika haqi noma'lum va foydadan ayirilmagan. Birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
+  if (logisticsFrom === 'recent') return `Komissiya va logistika taxmin emas: oxirgi 30 kunda sotilgan ${num(recent?.units ?? 0)} donadan Uzum haqiqatan ushlagan summaning o'rtachasi.`;
+  if (logisticsFrom === 'earlier') return "Oxirgi 30 kunda sotilmagan. Logistika undan oldingi sotuvda Uzum ushlagan summadan olindi.";
+  return `Bu SKU hali sotilmagan. Logistika shu mahsulotning boshqa SKU'lari sotuvidan olindi, birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
 }
 
 export function ProfitSlip({ id, variant: v, taxRate }: { id: string; variant: VariantWithStock; taxRate: number | null }) {
@@ -35,7 +35,7 @@ export function ProfitSlip({ id, variant: v, taxRate }: { id: string; variant: V
               <dd>{commission === null ? "noma'lum" : minus(m.commission)}</dd>
             </div>
             <div>
-              <dt>Yetkazish (Uzum oladi)</dt>
+              <dt>Logistika (Uzum oladi)</dt>
               <dd>{logistics === null ? "noma'lum" : minus(m.logistics)}</dd>
             </div>
           </>

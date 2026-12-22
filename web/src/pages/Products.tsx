@@ -1,4 +1,4 @@
-// Ombor — asosiy sahifa: har bir mahsulotdan nechta bor (omborimda, Uzumda, yo'lda) yoki narxi va foydasi.
+// Bitta ro'yxat, ikki sahifa: Ombor (`stock`) — nechta bor (omborimda, Uzumda, yo'lda); "Narx va foyda" (`money`) — tannarx, narx, foyda.
 // Tepadagi katta tugmalar ham son, ham filtr. Kartochka bosilsa — SKU'lari ochiladi.
 // Qalamchali son bosilsa — shu yerning o'zida yoziladi va "Saqlash" bilan saqlanadi.
 // Excel: ro'yxatni yuklab olish va fayldan tannarx, narx, omborimdagi sonni yangilash (./products/ImportDialog.tsx).
@@ -32,7 +32,7 @@ import {
   metricsOf,
   moneyTotals,
   profitOf,
-  SORTS,
+  sortsFor,
   sortBy,
   statusOf,
   type Group,
@@ -42,27 +42,16 @@ import {
   type View,
 } from './products/model.ts';
 
-const VIEW_KEY = 'slotbox.products.view';
-
-function storedView(): View {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'money' ? 'money' : 'stock';
-  } catch {
-    return 'stock';
-  }
-}
-
 // ---------- Sahifa ----------
 
-export function ProductsPage() {
+export function ProductsPage({ view }: { view: View }) {
   const { shop, shops, uzumLinked, allShops } = useShop();
   const [query, setQuery] = useState('');
-  // Hisobotlardagi "Tannarxni kiritish" to'g'ri kerakli ko'rinishni ochadi.
-  const from = useLocation().state as { view?: View; group?: Group } | null;
-  const [view, setViewState] = useState<View>(() => from?.view ?? storedView());
+  // Hisobotlardagi "Tannarxni kiritish" to'g'ri kerakli ro'yxatni ochadi.
+  const from = useLocation().state as { group?: Group } | null;
   const [picked, setPicked] = useState<Group>(from?.group ?? 'all');
   const tax = useTax();
-  const [sort, setSort] = useState<SortId>('urgent');
+  const [sort, setSort] = useState<SortId>(sortsFor(view)[0]!.id);
   // Foydalanuvchi o'zi bosgan kartochkalar (odatdagi holatdan teskarisi).
   const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
@@ -84,15 +73,6 @@ export function ProductsPage() {
   const group = groups.some((g) => g.id === picked) ? picked : 'all';
   const variantsIn = (p: ProductWithStock, g: Group) => activeVariants(p).filter((v) => inGroup(v, g, isUzum(p), tax.rate));
 
-  function setView(v: View) {
-    setViewState(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {
-      // shaxsiy rejimda saqlanmasa ham ishlayveradi
-    }
-  }
-
   function pick(g: Group) {
     setPicked(g);
     setToggled(new Set());
@@ -110,11 +90,12 @@ export function ProductsPage() {
     products.filter((p) => (group === 'all' || variantsIn(p, group).length > 0) && matchesVariant(p, null, query)),
     sort,
     (p) => ({ name: p.name, variants: activeVariants(p), uzum: isUzum(p) }),
+    tax.rate,
   );
   const skusFor = (p: ProductWithStock) => {
     const list = variantsIn(p, group);
     const found = searching ? list.filter((v) => matchesVariant(p, v, query)) : list;
-    return sortBy(found.length ? found : list, sort, (v) => ({ name: variantName(v), variants: [v], uzum: isUzum(p) }));
+    return sortBy(found.length ? found : list, sort, (v) => ({ name: variantName(v), variants: [v], uzum: isUzum(p) }), tax.rate);
   };
 
   const loaded = !(state.loading && !state.data) && !state.error && tax.loaded;
@@ -124,7 +105,7 @@ export function ProductsPage() {
   return (
     <div className="page stock-page">
       <PageHeader
-        title="Ombor"
+        title={view === 'money' ? 'Narx va foyda' : 'Ombor'}
         subtitle={
           <div className="stock-meta">
             <ScopePicker />
@@ -161,17 +142,19 @@ export function ProductsPage() {
               }}
               onImport={() => setImporting(true)}
             />
-            <button
-              type="button"
-              className="btn btn--primary stock-add"
-              onClick={() => navigate('/mahsulotlar/kirim')}
-              disabled={!loaded || products.length === 0}
-              title={draft.order.length ? 'Saqlanmagan kirim bor — davom ettirish' : undefined}
-            >
-              <Icon name="plus" size={18} />
-              Omborga qo'shish
-              {draft.order.length > 0 && <span className="btn__badge">{num(draft.order.length)}</span>}
-            </button>
+            {view === 'stock' && (
+              <button
+                type="button"
+                className="btn btn--primary stock-add"
+                onClick={() => navigate('/mahsulotlar/kirim')}
+                disabled={!loaded || products.length === 0}
+                title={draft.order.length ? 'Saqlanmagan kirim bor — davom ettirish' : undefined}
+              >
+                <Icon name="plus" size={18} />
+                Omborga qo'shish
+                {draft.order.length > 0 && <span className="btn__badge">{num(draft.order.length)}</span>}
+              </button>
+            )}
           </>
         }
       />
@@ -213,18 +196,6 @@ export function ProductsPage() {
           {/* Qidiruv ro'yxat surilganda tepada qoladi. */}
           <div className="stock-toolbar">
             <SearchInput value={query} onChange={search} placeholder="Mahsulot nomini yozing" />
-            <div className="stock-switch" role="group" aria-label="Nimani ko'rsatish">
-              {(
-                [
-                  ['stock', 'Nechta bor'],
-                  ['money', 'Narx va foyda'],
-                ] as const
-              ).map(([id, label]) => (
-                <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>
-                  {label}
-                </button>
-              ))}
-            </div>
           </div>
 
           {view === 'money' && <TaxLine tax={tax} />}
@@ -254,7 +225,7 @@ export function ProductsPage() {
                 <label className="stock-sort">
                   Tartibi
                   <select value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
-                    {SORTS.map((s) => (
+                    {sortsFor(view).map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.label}
                       </option>
@@ -336,7 +307,7 @@ function Summary({ view, variants, all, uzum, taxRate }: { view: View; variants:
         )}
       </p>
       <small>
-        Pastdagi narxlar 1 dona uchun, so'mda. Foydadan {uzum && 'komissiya, yetkazish'}
+        Pastdagi narxlar 1 dona uchun, so'mda. Foydadan {uzum && 'komissiya, logistika'}
         {taxRate ? `${uzum ? ', ' : ''}soliq va tannarx` : `${uzum ? ' va ' : ''}tannarx`} ayirilgan.
         {taxRate === null && ' Soliq hali ayirilmagan.'}
         {uzum && ' Saqlash haqi va reklama Hisobotlardagi oylik foydadan ayiriladi.'}

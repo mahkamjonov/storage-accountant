@@ -264,10 +264,10 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 
 `/hisobotlar` — bir oylik sotuv: dona va so'm, kunlar bo'yicha, eng yaxshi va eng yomon SKU'lar, qaytarishlar foizi, Excel. Hisob: `domain/report.ts`, API: `GET /api/reports/sales?month=YYYY-MM[&all=1]`.
 
-**Oylik foyda** (`domain/profit.ts`): sotuv − tovar tannarxi − Uzum komissiyasi − yetkazish − saqlash − reklama − boshqa Uzum xizmatlari − soliq. Komissiya va yetkazish har bir sotuvdan (`/v1/finance/orders`: `commission`, `logisticDeliveryFee`), qolgan xarajatlar `/v1/finance/expenses`dan (`uzum_expenses` jadvali, summa = `paymentPrice × amount`). U yerdagi `logistics-volume` yozuvlari olinmaydi — bu o'sha yetkazish haqining o'zi. Tannarxi yo'q SKU qo'shilmaydi va soni aytiladi; xarajatlar hali yig'ilmagan bo'lsa, 0 emas, "yig'ilmoqda" deyiladi. Do'konga bo'linmagan xarajat (pul yechib olish haqi) faqat "Barcha do'konlar"da ayiriladi. Tannarx — hozirgisi (tarixi saqlanmaydi).
+**Oylik foyda** (`domain/profit.ts`): sotuv − tovar tannarxi − Uzum komissiyasi − logistika − saqlash − reklama − boshqa Uzum xizmatlari − soliq. Komissiya va logistika har bir sotuvdan (`/v1/finance/orders`: `commission`, `logisticDeliveryFee`), qolgan xarajatlar `/v1/finance/expenses`dan (`uzum_expenses` jadvali, summa = `paymentPrice × amount`). U yerdagi `logistics-volume` yozuvlari olinmaydi — bu o'sha logistika haqining o'zi. Tannarxi yo'q SKU qo'shilmaydi va soni aytiladi; xarajatlar hali yig'ilmagan bo'lsa, 0 emas, "yig'ilmoqda" deyiladi. Do'konga bo'linmagan xarajat (pul yechib olish haqi) faqat "Barcha do'konlar"da ayiriladi. Tannarx — hozirgisi (tarixi saqlanmaydi).
 
 - **Sotildi** — buyurtma sanasi bo'yicha sof son; qoldiqqa yozilmagan (kutayotgan) sotuvlar ham kiradi. Sotuvchi o'zi bekor qilgan yozuv kirmaydi, qo'lda kiritilgan "Sotildi" kiradi (summasi yo'q).
-- **So'm** — `sellPrice × amount`. "Sizga" — `sellerProfit`: komissiya va yetkazishdan keyin, tannarx ayirilmagan.
+- **So'm** — `sellPrice × amount`. "Sizga" — `sellerProfit`: komissiya va logistikadan keyin, tannarx ayirilmagan.
 - **Qaytarishlar foizi** — xaridorga berilgan (`dateIssued` bor) donalardan nechtasi qaytgani. Olishdan oldin bekor qilingan buyurtma qaytarish emas.
 - **Solishtirish** — joriy oy oldingi oyning shu kunlari bilan, tugagan oy to'liq oy bilan.
 - Bu ma'lumotlar `uzum_events` ning yangi ustunlarida; eski sotuvlarga keyingi yangilashlarda o'zi to'ldiriladi (`history` bosqichi). To'lguncha sahifa "hali yig'ilmagan" deydi.
@@ -277,9 +277,11 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 
 `/taminot` — oxirgi 30 kunlik sotuv bo'yicha Uzumga nima va nechta jo'natishni aytadi. Uzumdagi sonlar Uzumning o'zidan olinadi (sotuvda + qabul qilinmagan nakladnoylar). Omborimda qoldiq kiritilgan bo'lsa, tavsiya undan oshmaydi; kiritilmagan (0) bo'lsa, kerakli son baribir ko'rsatiladi. Qo'lda o'zgartirilgan son shu kunga va nakladnoy yaratilgunga qadar amal qiladi. Har bir son yonidagi "Nega?" hisobni tushuntiradi. Excel ro'yxat: Artikul, Shtrix-kod, Mahsulot, SKU, Soni. Uzum seller kabinetidagi nakladnoy shablonining aniq ustunlarini tekshirib bo'lmadi — shuning uchun artikul va shtrix-kod ikkalasi ham beriladi; shablon boshqacha bo'lsa, ustunlarni ko'chirib qo'yish kifoya.
 
+**Nakladnoy fayli** (`web/src/pages/plan/invoice.ts`): Uzum kabinetidagi «Ta'minlashlar» → «fayldan» uchun .xlsx, Uzum shabloni tuzilishida: birinchi varaq «Инструкция», ikkinchisi «Товары на отправку» — `Штрихкод товара*`, `Себестоимость (сум)*`, `Количество (шт)*`. Har do'konga alohida fayl. Tannarxi yo'q SKU'niki oynaning o'zida so'raladi. Uzum shablonni o'zgartirsa, shu faylni yangilash kerak.
+
 ### Narx, tannarx va foyda
 
-Tannarx va sotuv narxi Ombor → "Narx va foyda" ko'rinishida kiritiladi (yoki "Omborga qo'shish"da tannarx yozilsa). Uzum API narx va komissiyani bersa, ular ham olinadi; bermasa — qo'lda kiritilgani ishlatiladi. Bir donadan foyda = narx − komissiya − yetkazish − soliq − tannarx; "Nega?" bosilsa, qatorma-qator ko'rinadi. Komissiya va yetkazish — SKU'ning oxirgi 30 kunlik haqiqiy sotuvlari o'rtachasi; sotuv bo'lmasa oldingi sotuvdan yoki shu mahsulotning boshqa SKU'laridan, u ham bo'lmasa "noma'lum" (taxmin qilinmaydi). Soliq foizi har bir foydalanuvchidan bir marta so'raladi (`GET/PUT /api/settings/tax`).
+Tannarx va sotuv narxi "Narx va foyda" sahifasida (`/narx`) kiritiladi (yoki "Omborga qo'shish"da tannarx yozilsa). Uzum API narx va komissiyani bersa, ular ham olinadi; bermasa — qo'lda kiritilgani ishlatiladi. Bir donadan foyda = narx − komissiya − logistika − soliq − tannarx; "Nega?" bosilsa, qatorma-qator ko'rinadi. Komissiya va logistika — SKU'ning oxirgi 30 kunlik haqiqiy sotuvlari o'rtachasi; sotuv bo'lmasa oldingi sotuvdan yoki shu mahsulotning boshqa SKU'laridan, u ham bo'lmasa "noma'lum" (taxmin qilinmaydi). Soliq foizi har bir foydalanuvchidan bir marta so'raladi (`GET/PUT /api/settings/tax`).
 
 ### Qanday taniydi
 

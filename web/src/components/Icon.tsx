@@ -43,6 +43,7 @@ const PATHS = {
   print: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z',
   copy: 'M9 9h10v11H9zM5 15V4h10',
   sheet: 'M5 3h10l4 4v14H5V3Zm10 0v4h4M8 12h8M8 16h8M12 10v8',
+  tag: 'M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5V4ZM8 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
   coins: 'M12 7c4.4 0 8-1.1 8-2.5S16.4 2 12 2 4 3.1 4 4.5 7.6 7 12 7Zm8-2.5v5c0 1.4-3.6 2.5-8 2.5s-8-1.1-8-2.5v-5m16 5v5c0 1.4-3.6 2.5-8 2.5s-8-1.1-8-2.5v-5m16 5v5c0 1.4-3.6 2.5-8 2.5S4 21.9 4 20.5v-5',
 } satisfies Record<MovementType | string, string>;
 

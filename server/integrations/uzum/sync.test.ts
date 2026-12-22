@@ -356,6 +356,18 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     expect((await parda()).transit).toBe(0);
   });
 
+  it("omborimda qoldiq yo'q, nakladnoy yaratilgan — to'liq son `incoming`da (reja uni qayta so'ramaydi)", async () => {
+    const { fake, inventory, shop, sync } = await setup();
+    fake.cards.push(card(810, 'Tokcha', [{ skuId: 45, code: 'TOKCHA-1', qty: 2 }]));
+    await sync();
+    fake.invoices = [invoice(6, [{ skuId: 45, qty: 30 }])];
+    await sync();
+    const v = () => inventory.listProducts(shop.id).then((ps) => ps.find((p) => p.uzumProductId === 810)!.variants[0]!);
+    expect((await v()).stock.own).toBe(0);
+    expect((await v()).incoming).toBe(30);
+    expect((await v()).uzumReported).toBe(2);
+  });
+
   it("Uzumda arxivga olingan SKU va kartochka ro'yxatda ko'rinmaydi (bazadan o'chmaydi)", async () => {
     const { uzum, fake, inventory, shop, sync, user } = await setup();
     const c = card(900, 'Eski parda', [

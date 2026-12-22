@@ -1,98 +1,125 @@
-// Ta'minot rejasi: Uzumga qaysi SKU'dan nechta jo'natish kerak — oxirgi 30 kunlik sotuv bo'yicha.
-// Sozlamalar (qancha kunga yetsin, yetib borish muddati) va qo'lda o'zgartirilgan sonlar brauzerda saqlanadi.
-// Natija: nakladnoy uchun Excel (do'kon bo'yicha varaqlar), nusxalash (jadvalga qo'yish uchun) va chop etish.
-import { useMemo, useRef, useState } from 'react';
+// Ta'minot rejasi: Uzumga nimadan nechta jo'natish kerak. Bitta javob (sarlavhada), bitta ro'yxat, bitta asosiy tugma.
+// Muddat va qo'lda o'zgartirilgan sonlar brauzerda saqlanadi. Hisob — plan/model.ts.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { todayIso } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
-import { PageHeader } from '../components/Layout.tsx';
-import { matchesVariant } from '../components/ProductPicker.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Empty, ErrorBox, SearchInput, SkeletonList, Thumb } from '../components/ui.tsx';
-import { compactMoney, num, variantName } from '../format.ts';
+import { Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
+import { num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
 import { downloadBlob, writeXlsx, type Cell } from '../xlsx.ts';
-import { perDayLabel } from './products/model.ts';
-import { buildPlan, COVER_OPTIONS, DEFAULT_SETTINGS, planTotals, type PlanRow, type PlanSettings } from './plan/model.ts';
+import {
+  buildPlan,
+  COVER_OPTIONS,
+  daysFact,
+  DEFAULT_SETTINGS,
+  explain,
+  MAX_LEAD,
+  ownWarning,
+  skuLabel,
+  stockFact,
+  stockTone,
+  type Override,
+  type PlanRow,
+  type PlanSettings,
+} from './plan/model.ts';
 
 const KEY = 'slotbox.plan';
+const MAX_QTY = 999_999;
 
 interface Stored extends PlanSettings {
-  overrides: Record<string, number>;
+  overrides: Record<string, Override>;
 }
 
 function readStored(): Stored {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Stored> | null;
-    const n = (x: unknown, d: number, max: number) => (typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= max ? x : d);
+    const overrides: Stored['overrides'] = {};
+    for (const [id, o] of Object.entries(raw?.overrides ?? {})) {
+      // Oldingi ko'rinish (faqat son) va buzilgan yozuvlar tashlanadi.
+      if (o && typeof o === 'object' && Number.isInteger(o.qty) && o.qty >= 0 && typeof o.date === 'string') overrides[id] = o;
+    }
     return {
-      cover: n(raw?.cover, DEFAULT_SETTINGS.cover, 365),
-      lead: n(raw?.lead, DEFAULT_SETTINGS.lead, 60),
-      overrides: raw?.overrides && typeof raw.overrides === 'object' ? raw.overrides : {},
+      cover: COVER_OPTIONS.find((c) => c.days === raw?.cover)?.days ?? DEFAULT_SETTINGS.cover,
+      lead: Number.isInteger(raw?.lead) && raw!.lead! >= 0 && raw!.lead! <= MAX_LEAD ? raw!.lead! : DEFAULT_SETTINGS.lead,
+      overrides,
     };
   } catch {
     return { ...DEFAULT_SETTINGS, overrides: {} };
   }
 }
 
-type Tab = 'ship' | 'short' | 'all';
-
-const days = (d: number | null) =>
-  d === null ? '—' : d < 1 ? 'tugagan' : d >= 365 ? "1 yildan ko'p" : `~${num(d)} kun`;
+const fullLabel = (r: PlanRow) => [r.product.name, skuLabel(r)].filter(Boolean).join(', ');
 
 export function PlanPage() {
   const { allShops, shops } = useShop();
   const toast = useToast();
   const state = useAsync(() => api.products({ all: allShops }), [allShops]);
   const [stored, setStored] = useState<Stored>(readStored);
-  const [tab, setTab] = useState<Tab>('ship');
-  const [query, setQuery] = useState('');
+  const [openWhy, setOpenWhy] = useState<string | null>(null);
+  const [showRest, setShowRest] = useState(false);
+  const [done, setDone] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+  const today = todayIso();
   const products = useMemo(() => state.data?.products ?? [], [state.data]);
   const shopName = useMemo(() => new Map(shops.map((s) => [s.id, s.name])), [shops]);
+  const settings: PlanSettings = { cover: stored.cover, lead: stored.lead };
+  const plan = useMemo(
+    () => buildPlan(products, { cover: stored.cover, lead: stored.lead }, stored.overrides, today),
+    [products, stored, today],
+  );
 
   function save(next: Partial<Stored>) {
-    setStored((s) => {
-      const v = { ...s, ...next };
-      try {
-        localStorage.setItem(KEY, JSON.stringify(v));
-      } catch {
-        // saqlanmasa ham sahifa ichida ishlaydi
-      }
-      return v;
-    });
+    setDone(false);
+    const v = { ...stored, ...next };
+    setStored(v);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(v));
+    } catch {
+      // saqlanmasa ham sahifa ichida ishlaydi
+    }
   }
 
-  const settings = { cover: stored.cover, lead: stored.lead };
-  const rows = useMemo(() => buildPlan(products, settings, stored.overrides), [products, stored]); // eslint-disable-line react-hooks/exhaustive-deps
-  const totals = planTotals(rows, settings);
-  const hasSales = rows.some((r) => r.perDay > 0);
-  const overridden = rows.filter((r) => r.overridden).length;
-  const ship = rows.filter((r) => r.qty > 0);
-  const counts: Record<Tab, number> = { ship: ship.length, short: rows.filter((r) => r.short > 0).length, all: rows.length };
-  const visible = rows.filter(
-    (r) => (tab === 'all' || (tab === 'ship' ? r.qty > 0 : r.short > 0)) && (matchesVariant(r.product, r.variant, query) || matchesVariant(r.product, null, query)),
-  );
-  // Barcha do'konlar ko'rinishida — nakladnoy do'kon bo'yicha alohida.
-  const byShop = allShops && new Set(rows.map((r) => r.product.shopId)).size > 1;
-
-  function setQty(id: string, value: number | null) {
-    const o = { ...stored.overrides };
-    if (value === null) delete o[id];
-    else o[id] = value;
-    save({ overrides: o });
+  function setQty(r: PlanRow, qty: number | null) {
+    const overrides = { ...stored.overrides };
+    if (qty === null) delete overrides[r.variant.id];
+    else overrides[r.variant.id] = { qty: Math.max(0, Math.min(MAX_QTY, qty)), transit: r.transit, date: today };
+    save({ overrides });
   }
 
-  function groupsOf(list: PlanRow[]) {
+  // "Qo'shish" bosilgan SKU ro'yxatga o'tadi — kursor uning soniga tushadi.
+  useEffect(() => {
+    if (!added) return;
+    const el = document.getElementById(`plan-qty-${added}`);
+    el?.scrollIntoView({ block: 'center' });
+    el?.focus({ preventScroll: true });
+    setAdded(null);
+  }, [added]);
+
+  const loaded = !!state.data;
+  const listed = plan.groups.flatMap((g) => g.rows);
+  const ship = listed.filter((r) => r.qty > 0);
+  // Barcha do'konlar ko'rinishida nakladnoy do'kon bo'yicha alohida.
+  const byShop = allShops && new Set(products.map((p) => p.shopId)).size > 1;
+  // Yarmidan ko'pida omborimdagi son 0 — hisob yuritilmayapti: bitta umumiy izoh, har qatorda emas.
+  const quietZero = plan.noOwn * 2 > listed.length;
+  const cover = COVER_OPTIONS.find((c) => c.days === stored.cover)!.label;
+
+  function shopGroups(list: PlanRow[]): [string, PlanRow[]][] {
     const m = new Map<string, PlanRow[]>();
-    for (const r of list) m.set(byShop ? r.product.shopId : '', [...(m.get(byShop ? r.product.shopId : '') ?? []), r]);
+    for (const r of list) {
+      const id = byShop ? r.product.shopId : '';
+      m.set(id, [...(m.get(id) ?? []), r]);
+    }
     return [...m.entries()];
   }
 
   function exportExcel() {
-    const sheets = groupsOf(ship).map(([shopId, list]) => ({
+    const sheets = shopGroups(ship).map(([shopId, list]) => ({
       name: byShop ? (shopName.get(shopId) ?? "Do'kon") : 'Nakladnoy',
       columns: [
         { header: '№', width: 5 },
@@ -102,90 +129,68 @@ export function PlanPage() {
         { header: 'SKU', width: 28 },
         { header: 'Soni', width: 8 },
       ],
-      rows: list.map((r, i): Cell[] => [
-        i + 1,
-        r.variant.code,
-        r.variant.barcode,
-        r.product.name,
-        r.variant.attributes.length ? variantName(r.variant) : null,
-        r.qty,
-      ]),
+      rows: list.map((r, i): Cell[] => [i + 1, r.variant.code, r.variant.barcode, r.product.name, skuLabel(r) || null, r.qty]),
     }));
-    const short = rows.filter((r) => r.short > 0);
-    if (short.length) {
-      sheets.push({
-        name: 'Yetmaydi',
-        columns: [
-          { header: '№', width: 5 },
-          { header: 'Artikul', width: 28 },
-          { header: 'Mahsulot', width: 48 },
-          { header: 'SKU', width: 28 },
-          { header: 'Kerak', width: 8 },
-          { header: "Jo'natiladi", width: 11 },
-          { header: 'Yetmaydi', width: 10 },
-        ],
-        rows: short.map((r, i): Cell[] => [
-          i + 1,
-          r.variant.code,
-          r.product.name,
-          r.variant.attributes.length ? variantName(r.variant) : null,
-          r.need,
-          r.qty,
-          r.short,
-        ]),
-      });
-    }
-    downloadBlob(writeXlsx(sheets), `slotbox-taminot-${todayIso()}.xlsx`);
+    downloadBlob(writeXlsx(sheets), `slotbox-taminot-${today}.xlsx`);
+    setDone(true);
   }
 
   async function copy() {
     const text = [
-      ['Artikul', 'Shtrix-kod', 'Mahsulot', 'SKU', 'Soni'].join('\t'),
-      ...ship.map((r) =>
-        [r.variant.code ?? '', r.variant.barcode ?? '', r.product.name, r.variant.attributes.length ? variantName(r.variant) : '', r.qty].join('\t'),
+      [...(byShop ? ["Do'kon"] : []), 'Artikul', 'Shtrix-kod', 'Mahsulot', 'SKU', 'Soni'].join('\t'),
+      ...shopGroups(ship).flatMap(([shopId, list]) =>
+        list.map((r) =>
+          [...(byShop ? [shopName.get(shopId) ?? ''] : []), r.variant.code ?? '', r.variant.barcode ?? '', r.product.name, skuLabel(r), r.qty].join('\t'),
+        ),
       ),
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
-      toast.show({ tone: 'ok', message: `Nusxalandi: ${num(ship.length)} ta SKU — Excel yoki Google Sheets'ga qo'ying` });
+      setDone(true);
+      toast.show({ tone: 'ok', message: "Nusxalandi. Excel yoki Google Sheets'ga qo'yishingiz mumkin." });
     } catch {
-      toast.show({ tone: 'error', message: "Nusxalab bo'lmadi. «Excel» tugmasi bilan yuklab oling." });
+      toast.show({ tone: 'error', message: "Nusxalab bo'lmadi. Ro'yxatni yuklab oling." });
     }
   }
 
-  const loaded = !!state.data;
+  function print() {
+    window.print();
+    setDone(true);
+  }
+
+  const showPlan = loaded && plan.hasSales;
+  const title = !showPlan ? "Ta'minot rejasi" : listed.length ? `Uzumga ${num(plan.units)} dona jo'nating` : "Hozir jo'natish shart emas";
+  const doneNote = done && (
+    <p className="plan-done" role="status">
+      <Icon name="check" size={20} />
+      <span>
+        <strong>Ro'yxat tayyor.</strong> Endi Uzum kabinetida shu sonlar bilan nakladnoy yarating. Keyingi yangilanishda bu tovarlar ro'yxatdan o'zi
+        chiqadi.
+      </span>
+    </p>
+  );
 
   return (
     <div className="page plan-page">
-      <PageHeader
-        title="Ta'minot rejasi"
-        subtitle={
-          <div className="page-meta">
-            <ScopePicker />
-            <span className="page-meta__text">Uzumga nimadan nechta jo'natish kerak — oxirgi 30 kunlik sotuv bo'yicha</span>
-          </div>
-        }
-        actions={
-          <>
-            <button type="button" className="btn btn--secondary btn--sm" onClick={copy} disabled={!ship.length} title="Jadvalga qo'yish uchun nusxalash">
-              <Icon name="copy" size={16} />
-              <span className="btn__label">Nusxalash</span>
-            </button>
-            <button type="button" className="btn btn--secondary btn--sm plan-print-btn" onClick={() => window.print()} disabled={!ship.length} title="Yig'ish ro'yxatini chop etish">
-              <Icon name="sheet" size={16} />
-              <span className="btn__label">Chop etish</span>
-            </button>
-            <button type="button" className="btn btn--primary btn--sm" onClick={exportExcel} disabled={!ship.length}>
-              <Icon name="download" size={16} />
-              Excel<span className="btn__more">(nakladnoy uchun)</span>
-            </button>
-          </>
-        }
-      />
+      <header className="plan-header">
+        <div className="plan-header__text">
+          <h1 className="plan-header__title" aria-live="polite">
+            {title}
+          </h1>
+          {showPlan && (
+            <p className="plan-header__sub">
+              {listed.length
+                ? `Uzumdagi tovaringiz ${cover}ga yetishi uchun. Eng tez tugaydiganlari tepada.`
+                : `Uzumdagi tovaringiz ${cover}ga yetadi. Kamaya boshlasa, shu yerda ko'rinadi.`}
+            </p>
+          )}
+        </div>
+        <ScopePicker />
+      </header>
 
       {!loaded ? (
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={6} />
-      ) : !hasSales && overridden === 0 ? (
+      ) : !plan.hasSales ? (
         <Empty
           title="Hali sotuv ma'lumoti yo'q"
           action={
@@ -194,282 +199,261 @@ export function PlanPage() {
             </Link>
           }
         >
-          Reja Uzumdagi sotuvlar asosida tuziladi. Uzum ulangan bo'lsa, sotuvlar kelgach reja o'zi to'ladi.
+          Nechta jo'natish kerakligi Uzumdagi sotuvlardan hisoblanadi. Birinchi sotuvlar kelgach, ro'yxat shu yerda chiqadi.
         </Empty>
       ) : (
-        <>
-          <section className="plan-settings" aria-label="Reja sozlamalari">
-            <div className="plan-settings__field">
-              <span className="plan-settings__label" id="cover-label">
-                Uzumdagi qoldiq yetsin
+        <div className="plan-layout">
+          <aside className="plan-panel" aria-label="Reja sozlamalari">
+            <h2 className="plan-panel__title" id="plan-cover">
+              Tovar qancha vaqtga yetsin?
+            </h2>
+            <div className="plan-cover" role="group" aria-labelledby="plan-cover">
+              {COVER_OPTIONS.map((c) => (
+                <button key={c.days} type="button" className="plan-cover__option" aria-pressed={stored.cover === c.days} onClick={() => save({ cover: c.days, overrides: {} })}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="plan-lead">
+              <span id="plan-lead">Uzumga yetib borishi</span>
+              <span className="plan-lead__control" role="group" aria-labelledby="plan-lead">
+                <button type="button" className="plan-step" aria-label="Bir kun kamaytirish" disabled={stored.lead <= 0} onClick={() => save({ lead: stored.lead - 1 })}>
+                  <Icon name="minus" size={16} />
+                </button>
+                <output className="plan-lead__value">{num(stored.lead)} kun</output>
+                <button type="button" className="plan-step" aria-label="Bir kun ko'paytirish" disabled={stored.lead >= MAX_LEAD} onClick={() => save({ lead: stored.lead + 1 })}>
+                  <Icon name="plus" size={16} />
+                </button>
               </span>
-              <div className="segmented" role="radiogroup" aria-labelledby="cover-label">
-                {COVER_OPTIONS.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    role="radio"
-                    aria-checked={stored.cover === d}
-                    className={`segmented__option${stored.cover === d ? ' is-active' : ''}`}
-                    onClick={() => save({ cover: d })}
-                  >
-                    {d} kun
+            </div>
+            {quietZero && (
+              <p className="plan-note">
+                Ro'yxatdagi {num(plan.noOwn)} ta tovar omboringizda 0 ta deb turibdi. Sonini kiritsangiz, yetish-yetmasligini ham aytamiz.{' '}
+                <Link to="/mahsulotlar/kirim">Qoldiqni kiritish</Link>
+              </p>
+            )}
+            {listed.length > 0 && (
+              <div className="plan-actions">
+                <button type="button" className="btn btn--primary" onClick={exportExcel} disabled={!ship.length}>
+                  <Icon name="download" size={18} />
+                  Ro'yxatni yuklab olish
+                </button>
+                <div className="plan-actions__more">
+                  <button type="button" className="btn btn--secondary" onClick={copy} disabled={!ship.length}>
+                    <Icon name="copy" size={18} />
+                    Nusxalash
                   </button>
-                ))}
+                  <button type="button" className="btn btn--secondary" onClick={print} disabled={!ship.length}>
+                    <Icon name="print" size={18} />
+                    Chop etish
+                  </button>
+                </div>
+                {doneNote}
               </div>
-            </div>
-            <label className="plan-settings__field">
-              <span className="plan-settings__label">Uzumga yetib borishi</span>
-              <span className="plan-settings__days">
-                <input
-                  className="input plan-settings__input"
-                  type="text"
-                  inputMode="numeric"
-                  value={String(stored.lead)}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) => save({ lead: Math.min(60, Number(e.target.value.replace(/\D/g, '').slice(0, 2)) || 0) })}
-                  aria-describedby="plan-formula"
-                />
-                kun
-              </span>
-            </label>
-            <p className="plan-settings__formula" id="plan-formula">
-              Kerak = kunlik sotuv × ({num(stored.lead)} + {num(stored.cover)} kun) − Uzumdagi qoldiq va yo'ldagi. Omborimdagidan ko'p jo'natilmaydi.
-            </p>
-          </section>
+            )}
+          </aside>
 
-          <section className="kpis kpis--4" aria-label="Reja xulosasi">
-            <div className="kpi">
-              <span className="kpi__label">Jo'natiladi</span>
-              <span className="kpi__value">
-                {num(totals.units)}
-                <span className="kpi__unit">dona</span>
-              </span>
-              <span className="kpi__hint">{num(totals.skus)} ta SKU</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi__label">Tannarx bo'yicha</span>
-              <span className="kpi__value">
-                {totals.cost > 0 ? (
-                  <>
-                    {compactMoney(totals.cost)}
-                    <span className="kpi__unit">so'm</span>
-                  </>
-                ) : (
-                  '—'
+          <div className="plan-main">
+            {plan.groups.map((g) => (
+              <section key={g.product.id} className="plan-card" aria-label={g.product.name}>
+                <div className="plan-card__head">
+                  <Thumb src={g.product.image} />
+                  <div className="plan-card__text">
+                    <h2 className="plan-card__name clamp-2" title={g.product.name}>
+                      {g.product.name}
+                    </h2>
+                    {byShop && <span className="plan-card__shop">{shopName.get(g.product.shopId)}</span>}
+                  </div>
+                  <span className="plan-card__sum">{num(g.units)} dona</span>
+                </div>
+                {g.rows.map((r) => (
+                  <PlanLine
+                    key={r.variant.id}
+                    row={r}
+                    settings={settings}
+                    warning={ownWarning(r, quietZero)}
+                    open={openWhy === r.variant.id}
+                    onToggle={() => setOpenWhy((id) => (id === r.variant.id ? null : r.variant.id))}
+                    onQty={(v) => setQty(r, v)}
+                  />
+                ))}
+              </section>
+            ))}
+
+            {plan.rest.length > 0 && (
+              <div className="plan-rest">
+                <button type="button" className="plan-rest__toggle" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
+                  <span>{num(plan.rest.length)} ta tovarni hozir jo'natish shart emas</span>
+                  <span className="plan-rest__action">{showRest ? 'Yopish' : "Ko'rish"}</span>
+                </button>
+                {showRest && (
+                  <ul className="plan-rest__list" role="list">
+                    {plan.rest.map((r) => (
+                      <li key={r.variant.id} className="plan-rest__item">
+                        <span className="plan-rest__text">
+                          <span className="plan-rest__name">{fullLabel(r)}</span>
+                          <span className="plan-fact">{stockFact(r)}</span>
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                          aria-label={`${fullLabel(r)}: ro'yxatga qo'shish`}
+                          onClick={() => {
+                            setQty(r, 1);
+                            setAdded(r.variant.id);
+                          }}
+                        >
+                          Qo'shish
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </span>
-              <span className="kpi__hint">{totals.noCost ? `${num(totals.noCost)} ta SKU'da tannarx yo'q` : "jo'natiladigan tovar"}</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi__label">Omborda yetmaydi</span>
-              <span className={`kpi__value${totals.shortUnits ? ' is-warn' : ''}`}>
-                {num(totals.shortUnits)}
-                <span className="kpi__unit">dona</span>
-              </span>
-              {totals.shortSkus ? (
-                <button type="button" className="kpi__link kpi__link--warn" onClick={() => setTab('short')}>
-                  {num(totals.shortSkus)} ta SKU — sotib olish kerak
-                </button>
-              ) : (
-                <span className="kpi__hint">omborimda hammasi bor</span>
-              )}
-            </div>
-            <div className="kpi">
-              <span className="kpi__label">Shoshilinch</span>
-              <span className={`kpi__value${totals.urgent ? ' is-negative' : ''}`}>
-                {num(totals.urgent)}
-                <span className="kpi__unit">SKU</span>
-              </span>
-              <span className="kpi__hint">Uzumda {num(stored.lead)} kunda tugaydi</span>
-            </div>
-          </section>
-
-          <div className="products-toolbar">
-            <div className="toolbar-row">
-              <SearchInput value={query} onChange={setQuery} placeholder="Nom, rang, o'lcham yoki artikul" />
-            </div>
-            <div className="toolbar-row toolbar-row--tabs">
-              <div className="segmented" role="tablist" aria-label="Qaysilari">
-                {(
-                  [
-                    ['ship', "Jo'natiladi"],
-                    ['short', 'Yetmaydi'],
-                    ['all', 'Hammasi'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === id}
-                    className={`segmented__option${tab === id ? ' is-active' : ''}`}
-                    onClick={() => setTab(id)}
-                  >
-                    {label}
-                    <span className="segmented__count">{num(counts[id])}</span>
-                  </button>
-                ))}
-              </div>
-              {overridden > 0 && (
-                <button type="button" className="link-btn plan-reset" onClick={() => save({ overrides: {} })}>
-                  <Icon name="undo" size={14} />
-                  {num(overridden)} ta o'zgartirishni tavsiyaga qaytarish
-                </button>
-              )}
-            </div>
-            {visible.length > 0 && (
-              <div className="plan-head" aria-hidden="true">
-                <span>Mahsulot</span>
-                <span>Sotuv</span>
-                <span>Uzumda</span>
-                <span>Yetadi</span>
-                <span>Omborimda</span>
-                <span>Jo'natish</span>
-                <span>Keyin yetadi</span>
               </div>
             )}
           </div>
 
-          {visible.length === 0 ? (
-            <Empty title={query ? `"${query}" bo'yicha hech narsa topilmadi` : tab === 'ship' ? "Hozir jo'natish shart emas" : tab === 'short' ? 'Omborimda hammasi yetarli' : "SKU yo'q"}>
-              {!query && tab === 'ship' ? `Uzumdagi qoldiq ${num(stored.cover)} kunga yetadi yoki omborimda tovar yo'q.` : undefined}
-            </Empty>
-          ) : (
-            groupsOf(visible).map(([shopId, list]) => (
-              <section key={shopId || 'one'} className="plan-group" aria-label={byShop ? shopName.get(shopId) : "Ta'minot rejasi"}>
-                {byShop && (
-                  <h2 className="plan-group__title">
-                    {shopName.get(shopId)} <span>· {num(list.filter((r) => r.qty > 0).reduce((s, r) => s + r.qty, 0))} dona</span>
-                  </h2>
-                )}
-                <ul className="cards plan-list" role="list">
-                  {list.map((r) => (
-                    <PlanLine key={r.variant.id} row={r} lead={stored.lead} onQty={(v) => setQty(r.variant.id, v)} />
-                  ))}
-                </ul>
-              </section>
-            ))
+          {listed.length > 0 && (
+            <div className="plan-bar">
+              {doneNote}
+              <div className="plan-bar__row">
+                <button type="button" className="btn btn--primary" onClick={exportExcel} disabled={!ship.length}>
+                  <Icon name="download" size={18} />
+                  Ro'yxatni yuklab olish
+                </button>
+                <button type="button" className="btn btn--secondary plan-bar__icon" aria-label="Nusxalash" onClick={copy} disabled={!ship.length}>
+                  <Icon name="copy" size={20} />
+                </button>
+              </div>
+            </div>
           )}
-
-          {/* Chop etish uchun: faqat yig'ish ro'yxati */}
-          <div className="print-only plan-print">
-            <h1>Uzumga jo'natish · {todayIso()}</h1>
-            {groupsOf(ship).map(([shopId, list]) => (
-              <table key={shopId || 'one'}>
-                {byShop && <caption>{shopName.get(shopId)}</caption>}
-                <thead>
-                  <tr>
-                    <th>№</th>
-                    <th>Artikul</th>
-                    <th>Mahsulot</th>
-                    <th>Soni</th>
-                    <th>✓</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((r, i) => (
-                    <tr key={r.variant.id}>
-                      <td>{i + 1}</td>
-                      <td>{r.variant.code}</td>
-                      <td>
-                        {r.product.name}
-                        {r.variant.attributes.length ? ` — ${variantName(r.variant)}` : ''}
-                      </td>
-                      <td>{r.qty}</td>
-                      <td />
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <td colSpan={3}>Jami</td>
-                    <td>{list.reduce((s, r) => s + r.qty, 0)}</td>
-                    <td />
-                  </tr>
-                </tfoot>
-              </table>
-            ))}
-          </div>
-        </>
+        </div>
       )}
+
+      {/* Chop etish uchun: faqat yig'ish ro'yxati */}
+      <div className="print-only plan-print">
+        <h1>Uzumga jo'natish · {today}</h1>
+        {shopGroups(ship).map(([shopId, list]) => (
+          <table key={shopId || 'one'}>
+            {byShop && <caption>{shopName.get(shopId)}</caption>}
+            <thead>
+              <tr>
+                <th>№</th>
+                <th>Artikul</th>
+                <th>Mahsulot</th>
+                <th>Soni</th>
+                <th>✓</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((r, i) => (
+                <tr key={r.variant.id}>
+                  <td>{i + 1}</td>
+                  <td>{r.variant.code}</td>
+                  <td>{fullLabel(r)}</td>
+                  <td>{r.qty}</td>
+                  <td />
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={3}>Jami</td>
+                <td>{list.reduce((s, r) => s + r.qty, 0)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        ))}
+      </div>
     </div>
   );
 }
 
-function PlanLine({ row: r, lead, onQty }: { row: PlanRow; lead: number; onQty: (v: number | null) => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const cancelled = useRef(false);
-  const v = r.variant;
-  const sub = [v.attributes.length ? variantName(v) : '', v.code].filter(Boolean).join(' · ');
-  const urgent = r.daysNow !== null && r.daysNow <= lead;
-  const over = r.qty > r.own;
-  function commit(value: string) {
-    setText(null);
-    if (value === '') return onQty(null);
-    const n = Number(value);
-    onQty(n === r.suggested ? null : n);
-  }
+function PlanLine({
+  row: r,
+  settings,
+  warning,
+  open,
+  onToggle,
+  onQty,
+}: {
+  row: PlanRow;
+  settings: PlanSettings;
+  warning: string | null;
+  open: boolean;
+  onToggle: () => void;
+  onQty: (v: number | null) => void;
+}) {
+  // Yozish paytida maydon bo'sh bo'lishi mumkin; bo'sh qoldirilsa — tavsiyaga qaytadi.
+  const [blank, setBlank] = useState(false);
+  const before = useRef<number | null>(null);
+  const label = skuLabel(r);
+  const tone = stockTone(r);
+  const whyId = `plan-why-${r.variant.id}`;
   return (
-    <li className={`plan-line${r.qty > 0 ? ' is-shipping' : ''}`}>
-      <span className="plan-line__name">
-        <Thumb src={v.image ?? r.product.image} />
-        <span className="row__main">
-          <span className="row__title clamp-2" title={r.product.name}>
-            {r.product.name}
-          </span>
-          {sub && <span className="row__meta row__meta-text">{sub}</span>}
-        </span>
-      </span>
-      <span className="plan-cell" data-label="Sotuv">
-        {r.perDay > 0 ? perDayLabel(r.perDay) : '—'}
-      </span>
-      <span className="plan-cell" data-label="Uzumda" title={r.transit ? `${num(r.onSale)} sotuvda, ${num(r.transit)} yo'lda` : undefined}>
-        {num(r.onSale)}
-        {r.transit > 0 && <small> +{num(r.transit)} yo'lda</small>}
-      </span>
-      <span className={`plan-cell${urgent ? ' is-danger' : ''}`} data-label="Yetadi">
-        {days(r.daysNow)}
-      </span>
-      <span className="plan-cell" data-label="Omborimda">
-        {num(r.own)}
-      </span>
-      <span className="plan-cell plan-cell--qty" data-label="Jo'natish">
-        <input
-          className={`plan-qty${r.overridden ? ' is-edited' : ''}${over ? ' is-invalid' : ''}`}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          enterKeyHint="done"
-          aria-label={`${r.product.name} ${sub}: nechta jo'natiladi`}
-          value={text ?? (r.qty ? String(r.qty) : '')}
-          placeholder="0"
-          onFocus={(e) => {
-            setText(r.qty ? String(r.qty) : '');
-            requestAnimationFrame(() => e.target.select());
-          }}
-          onChange={(e) => setText(e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 6))}
-          onBlur={(e) => {
-            if (cancelled.current) {
-              cancelled.current = false;
-              setText(null);
-            } else commit(e.target.value);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') {
-              cancelled.current = true;
-              e.currentTarget.blur();
-            }
-          }}
-        />
-        <small className={`plan-qty__note${over ? ' is-danger' : ''}`}>
-          {over ? `omborda ${num(r.own)} ta` : r.overridden ? `tavsiya: ${num(r.suggested)}` : r.short > 0 ? `yetmaydi: ${num(r.short)}` : ''}
-        </small>
-      </span>
-      <span className="plan-cell plan-cell--after" data-label="Keyin yetadi">
-        {r.qty > 0 ? days(r.daysAfter) : '—'}
-      </span>
-    </li>
+    <div className="plan-line">
+      <div className="plan-line__row">
+        <div className="plan-line__text">
+          {label && <span className="plan-line__name">{label}</span>}
+          <span className={`plan-fact${tone ? ` is-${tone}` : ''}`}>{stockFact(r)}</span>
+        </div>
+        <button type="button" className="plan-why" aria-expanded={open} aria-controls={whyId} aria-label={`${fullLabel(r)}: nega ${num(r.suggested)} ta`} onClick={onToggle}>
+          Nega?
+        </button>
+        <div className="plan-stepper">
+          <button type="button" className="plan-step" aria-label={`${fullLabel(r)}: bitta kamaytirish`} disabled={r.qty <= 0} onClick={() => onQty(r.qty - 1)}>
+            <Icon name="minus" size={16} />
+          </button>
+          <input
+            id={`plan-qty-${r.variant.id}`}
+            className="plan-stepper__input"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            enterKeyHint="done"
+            aria-label={`${fullLabel(r)}: nechta jo'natiladi`}
+            value={blank ? '' : String(r.qty)}
+            onFocus={(e) => {
+              before.current = r.overridden || r.need === 0 ? r.qty : null;
+              e.currentTarget.select();
+            }}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+              setBlank(digits === '');
+              if (digits !== '') onQty(Number(digits));
+            }}
+            onBlur={() => {
+              if (blank) onQty(r.need > 0 ? null : r.qty);
+              setBlank(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') {
+                setBlank(false);
+                onQty(before.current);
+              }
+            }}
+          />
+          <button type="button" className="plan-step" aria-label={`${fullLabel(r)}: bitta ko'paytirish`} onClick={() => onQty(r.qty + 1)}>
+            <Icon name="plus" size={16} />
+          </button>
+        </div>
+      </div>
+      {open && (
+        <p className="plan-explain" id={whyId}>
+          {explain(r, settings)}
+        </p>
+      )}
+      {r.overridden && (
+        <div className="plan-edited">
+          <span>{r.qty === 0 ? "Bu safar jo'natilmaydi" : r.daysAfter !== null ? `Jo'natsangiz, ${daysFact(r.daysAfter)}` : ''}</span>
+          <button type="button" className="plan-link" onClick={() => onQty(null)}>
+            {r.need > 0 ? `${num(r.suggested)} taga qaytarish` : "Ro'yxatdan olish"}
+          </button>
+        </div>
+      )}
+      {warning && <p className="plan-warning">{warning}</p>}
+    </div>
   );
 }

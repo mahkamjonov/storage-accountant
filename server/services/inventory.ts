@@ -311,6 +311,7 @@ export class InventoryService {
           lastMovementAt,
           uzumReported,
           transit: inTransit,
+          incoming: v.uzumSkuId !== null ? (transit.get(v.uzumSkuId) ?? 0) : 0,
           image: (v.uzumSkuId !== null ? imageBySku.get(v.uzumSkuId) : undefined) ?? productImage,
           forecast: salesForecast(countedSales.has(v.id) ? [...moves, ...countedSales.get(v.id)!] : moves, stock, inTransit, today),
           pricing: pricingOf(v, v.uzumSkuId !== null ? (uzumById.get(v.uzumSkuId) ?? null) : null),

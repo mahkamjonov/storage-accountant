@@ -160,6 +160,8 @@ export interface VariantWithStock extends Variant {
    * `stock.uzum` ichiga kiradi; sotuvdagisi = stock.uzum - transit.
    */
   transit: number;
+  /** Uzum hali qabul qilmagan nakladnoylardagi to'liq son — omborimda qoldiq kiritilmagani uchun hali yozilmagan bo'lsa ham. */
+  incoming: number;
   /** SKU'ning Uzumdagi rasmi (bo'lmasa — kartochka rasmi). */
   image: string | null;
   /** Sotuv tezligi va qachon tugashi. */

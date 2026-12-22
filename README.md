@@ -262,7 +262,7 @@ Mahsulotlar → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtri
 
 ### Ta'minot rejasi
 
-`/taminot` — oxirgi 30 kunlik sotuv bo'yicha Uzumga nima va nechta jo'natishni hisoblaydi (formula sahifaning o'zida yozilgan) va nakladnoy uchun Excel ro'yxat beradi: Artikul, Shtrix-kod, Mahsulot, SKU, Soni. Uzum seller kabinetidagi nakladnoy shablonining aniq ustunlarini tekshirib bo'lmadi — shuning uchun artikul va shtrix-kod ikkalasi ham beriladi; shablon boshqacha bo'lsa, ustunlarni ko'chirib qo'yish kifoya.
+`/taminot` — oxirgi 30 kunlik sotuv bo'yicha Uzumga nima va nechta jo'natishni aytadi. Uzumdagi sonlar Uzumning o'zidan olinadi (sotuvda + qabul qilinmagan nakladnoylar). Omborimda qoldiq kiritilgan bo'lsa, tavsiya undan oshmaydi; kiritilmagan (0) bo'lsa, kerakli son baribir ko'rsatiladi. Qo'lda o'zgartirilgan son shu kunga va nakladnoy yaratilgunga qadar amal qiladi. Har bir son yonidagi "Nega?" hisobni tushuntiradi. Excel ro'yxat: Artikul, Shtrix-kod, Mahsulot, SKU, Soni. Uzum seller kabinetidagi nakladnoy shablonining aniq ustunlarini tekshirib bo'lmadi — shuning uchun artikul va shtrix-kod ikkalasi ham beriladi; shablon boshqacha bo'lsa, ustunlarni ko'chirib qo'yish kifoya.
 
 ### Narx, tannarx va foyda
 

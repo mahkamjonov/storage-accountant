@@ -56,10 +56,12 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 - Qoralama brauzerda saqlanadi — sahifadan chiqib qaytsa yo'qolmaydi. Excel'dan to'ldirish (Artikul/Shtrix-kod + Soni [+ Tannarx]) va namuna fayl.
 
 ## Ta'minot rejasi (`/taminot`)
-- Uzumga nimani, nechta jo'natish. Formula: kerak = kunlik sotuv (30 kun) × (yetib borish + qoldiq yetsin kunlari) − Uzumdagi qoldiq − yo'ldagi; jo'natish = min(kerak, omborimda). Sozlamalar: qoldiq yetsin 14/30/45/60 kun, yetib borish (kun) — eslab qolinadi.
-- Ko'rsatkichlar: Jo'natiladi (dona, SKU) · Tannarx bo'yicha · Omborda yetmaydi (sotib olish kerak) · Shoshilinch.
-- Tablar: Jo'natiladi / Yetmaydi / Hammasi. Qator: mahsulot · sotuv/kun · Uzumda · yetadi · omborimda · **jo'natish** (tahrirlanadi; tavsiyadan farq qilsa — punktir chegara, "tavsiya: N") · keyin yetadi. Telefonda — kartochka.
-- Chiqish: Excel (nakladnoy uchun: №, Artikul, Shtrix-kod, Mahsulot, SKU, Soni; barcha do'konlarda — har do'kon alohida varaq; "Yetmaydi" varag'i), Nusxalash (jadvalga qo'yish uchun), Chop etish (yig'ish ro'yxati, belgi katakchasi bilan).
+- Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Javob — sarlavhaning o'zi: "Uzumga 144 dona jo'nating". Jadval, ko'rsatkichlar, tab va formula yo'q.
+- Ro'yxat: kartochka bo'yicha blok (rasm, nom, jami), ichida SKU qatorlari: nom · "3 ta qoldi, 3 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq) · "Nega?" · − [son] +. Eng tez tugaydigani tepada.
+- "Nega?" — hisob oddiy gap bilan. Son o'zgartirilsa — ostida "necha kunga yetadi" va "N taga qaytarish".
+- Omborimda 0: kerakli son baribir ko'rsatiladi, "Omboringizda yo'q" izohi bilan; ro'yxatning yarmidan ko'pida 0 bo'lsa — panelda bitta umumiy izoh.
+- Panel (≥1100 px — o'ngda, yopishqoq; undan torda — ro'yxat tepasida): "Tovar qancha vaqtga yetsin?" (2 hafta / 1 oy / 1,5 oy / 2 oy), yetib borish kuni, "Ro'yxatni yuklab olish" (asosiy), Nusxalash, Chop etish. Tor ekranda asosiy tugma pastda doim ko'rinadi.
+- Pastda: "N ta tovarni hozir jo'natish shart emas" — ochilsa, qo'lda qo'shish mumkin.
 
 ## Oraliq va shakl
 - 4 pt shkala: `--space-2xs` (4) … `--space-2xl` (48). Faqat tokenlar.

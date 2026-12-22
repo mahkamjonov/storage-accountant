@@ -1,4 +1,4 @@
-// Excel'dan yuklash (Mahsulotlar sahifasi): tannarx, narx va omborimdagi son.
+// Excel'dan yuklash (Ombor sahifasi): tannarx, narx va omborimdagi son.
 // 1) fayl tanlanadi (yoki sudrab tashlanadi) → 2) nima o'zgarishi ko'rsatiladi → 3) "Qo'llash". Hech narsa so'roqsiz yozilmaydi.
 // Omborimdagi son "sanab tuzatish" sifatida yoziladi (tarixda ko'rinadi, bekor qilsa bo'ladi).
 import { useEffect, useRef, useState, type DragEvent } from 'react';

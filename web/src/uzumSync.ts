@@ -1,4 +1,4 @@
-// Uzum'dan qo'lda yangilash (Mahsulotlar sahifasidagi va Profildagi "Yangilash" tugmasi).
+// Uzum'dan qo'lda yangilash (Ombor sahifasidagi va Profildagi "Yangilash" tugmasi).
 // Serverda bitta so'rov vaqt bilan cheklangan bo'lishi mumkin (Netlify) — tugaguncha davom ettiriladi.
 import { useCallback, useState } from 'react';
 import { api } from './api.ts';

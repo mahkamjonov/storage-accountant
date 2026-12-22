@@ -6,12 +6,12 @@ Uzum Market sotuvchisi uchun ombor hisobi. Har bir harakat alohida yozuv bo'lib 
 - **Har kim faqat o'z do'konlarini ko'radi.** Uzum'ni har kim o'zi ulaydi: Profil → "Uzum'ni ulash" → o'z Uzum API kaliti. Bir Uzum do'koni ikki odamning kaliti bilan ochilsa — ikkalasi ham o'sha do'konni ko'radi.
 
 - **Sotuvchi faqat "Omborga qo'shish"ni bosadi.** Kartochkani tanlaydi va uning barcha rang/o'lchamlari uchun sonlarni bitta ekranda yozadi. Ombordagi sonni to'g'rilash — har bir qator oxiridagi "⋮" menyusida **Sonini tahrirlash**: son shu joyning o'zida maydonga aylanadi, Enter yoki "Saqlash" bilan yoziladi.
-- **Asosiy sahifa — Mahsulotlar**: har bir mahsulot va SKU'dan qayerda nechta borligi (Omborda / Yetkazishda / Uzumda / Jami); ustun nomini bossangiz — ko'pidan kamiga yoki kamidan ko'piga saralanadi. Toifalar sonlari bilan: Barchasi, Tugayapti, Qolmaganlar, Yetkazishdagilar. Sarlavha ostida do'kon tanlanadi: yuqorida marketplace logolari (Uzum; Ozon va Wildberries — tez orada), ostida o'sha marketplace do'konlari yoki "Barcha do'konlar". **Omborga qo'shish** shu sahifaning o'zida: tugma bosilganda har bir SKU yonida son maydoni chiqadi, pastdagi "Saqlash" bilan hammasi bir martada yoziladi. Marketplace'ga ulanmagan do'konlar (masalan, "Mening do'konim") ro'yxatda ko'rinmaydi, ma'lumoti o'chmaydi.
+- **Asosiy sahifa — Ombor**: har bir mahsulot va SKU'dan nechta borligi (Omborimda / Uzumda / Yo'lda) yoki narxi va foydasi. Tepadagi katta tugmalar ham son, ham filtr: Hammasi, Uzumda tugagan, Tez tugaydi, Uzumga yo'lda (narx ko'rinishida — Tannarxi yo'q). Kartochka bosilsa SKU'lari ochiladi; qalamchali son shu yerning o'zida o'zgartiriladi. Sarlavha ostida do'kon tanlanadi: yuqorida marketplace logolari (Uzum; Ozon va Wildberries — tez orada), ostida o'sha marketplace do'konlari yoki "Barcha do'konlar". Marketplace'ga ulanmagan do'konlar (masalan, "Mening do'konim") ro'yxatda ko'rinmaydi, ma'lumoti o'chmaydi.
 - **Ko'rinish**: Profilda Avto / Yorug' / Qorong'i. Dizayn — Slotbox brendi: binafsha va sariq, sahifa va menyu nomlari Outfit, qolgan hamma matn Inter shriftida. Ranglar va o'lchamlar `web/src/tokens.css` da, qoidalar — `design.md` da. Ilova ikonkalari `web/public/icon.svg` dan `node scripts/make-icons.mjs` bilan yasaladi.
-- **Qulaylik**: Mahsulotlar ro'yxati surilganda qidiruv, toifalar va ustun nomlari tepada qoladi. Kompyuterda chapda menyu, pastida hisob (Profil); telefonda pastki tablar.
-- **Yetkazishda**: Uzumda ta'minlash yaratilib nakladnoy yozilganda, undagi sonlar Uzum nakladnoyni qabul qilguncha "Yetkazishda" turadi; qabul qilingach "Uzumda"ga o'tadi. Mahsulotlar ro'yxatida ko'rinadi.
+- **Qulaylik**: Ombor ro'yxati surilganda qidiruv tepada qoladi. Kompyuterda chapda menyu, pastida hisob (Profil); telefonda pastki tablar.
+- **Yo'lda**: Uzumda ta'minlash yaratilib nakladnoy yozilganda, undagi sonlar Uzum nakladnoyni qabul qilguncha "Yo'lda" turadi; qabul qilingach "Uzumda"ga o'tadi. Ombor sahifasida ko'rinadi.
 - **Qolganini Uzum o'zi beradi**: Uzumga jo'natish (nakladnoy), sotuvlar (FBO — Uzum omboridan, **FBS — omborimdan**) va qaytarishlar avtomatik yoziladi.
-- **Har bir do'kon alohida**: Uzumdagi har bir do'kon ilovada alohida; kartochkalar, qoldiq va tarix aralashmaydi. Do'kon Mahsulotlar sarlavhasi ostida almashtiriladi.
+- **Har bir do'kon alohida**: Uzumdagi har bir do'kon ilovada alohida; kartochkalar, qoldiq va tarix aralashmaydi. Do'kon Ombor sarlavhasi ostida almashtiriladi.
 - **Mahsulot = kartochka, ichida SKU'lar** — xuddi Uzumdagidek: "Hoodie" kartochkasi, ichida Qora M, Qora L, Oq M ... Har bir SKU'ning o'z kodi va o'z qoldig'i bor.
 - Telefon uchun qilingan, kompyuterda ham qulay. PWA sifatida telefonga o'rnatsa bo'ladi.
 - Yozuvlar o'chirilmaydi. Xato bo'lsa, yozuv **bekor qilinadi**: qoldiqqa ta'sir qilmaydi, lekin bazada saqlanib qoladi.
@@ -258,7 +258,7 @@ Avval sinab ko'rilgan "bir nechta ombor" olib tashlandi: Uzumga jo'natilganda yo
 
 ### Excel: eksport va import
 
-Mahsulotlar → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod, omborimda, Uzumga yo'lda, Uzumda sotuvda, tannarx, narx, foyda, qoldiq qiymati, 30 kunlik sotuv, ID) `.xlsx` faylga. Shu faylda Tannarx, Narx yoki Omborimda ustunini o'zgartirib qayta yuklasa — oldindan ko'rsatiladi, keyin yoziladi (son — "sanab tuzatish" sifatida, bekor qilish mumkin). SKU ID, artikul yoki shtrix-kod bo'yicha taniladi; .xlsx va .csv o'qiladi (eski .xls — yo'q). Kutubxonasiz: `web/src/xlsx.ts`.
+Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod, omborimda, Uzumga yo'lda, Uzumda sotuvda, tannarx, narx, foyda, qoldiq qiymati, 30 kunlik sotuv, ID) `.xlsx` faylga. Shu faylda Tannarx, Narx yoki Omborimda ustunini o'zgartirib qayta yuklasa — oldindan ko'rsatiladi, keyin yoziladi (son — "sanab tuzatish" sifatida, bekor qilish mumkin). SKU ID, artikul yoki shtrix-kod bo'yicha taniladi; .xlsx va .csv o'qiladi (eski .xls — yo'q). Kutubxonasiz: `web/src/xlsx.ts`.
 
 ### Hisobotlar
 
@@ -277,7 +277,7 @@ Mahsulotlar → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtri
 
 ### Narx, tannarx va foyda
 
-Tannarx va sotuv narxi Mahsulotlar → "Narx va foyda" ko'rinishida kiritiladi (yoki "Omborga qo'shish"da tannarx yozilsa). Uzum API narx va komissiyani bersa, ular ham olinadi; bermasa — qo'lda kiritilgani ishlatiladi. Bir donadan foyda = narx − komissiya − tannarx.
+Tannarx va sotuv narxi Ombor → "Narx va foyda" ko'rinishida kiritiladi (yoki "Omborga qo'shish"da tannarx yozilsa). Uzum API narx va komissiyani bersa, ular ham olinadi; bermasa — qo'lda kiritilgani ishlatiladi. Bir donadan foyda = narx − komissiya − tannarx.
 
 ### Qanday taniydi
 

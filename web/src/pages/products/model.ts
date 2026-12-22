@@ -1,43 +1,65 @@
-// Mahsulotlar jadvalining hisob-kitobi: ko'rinishlar, toifalar, ustunlar va qator ko'rsatkichlari (sof funksiyalar).
+// "Ombor" sahifasining hisob-kitobi: tepadagi tugmalar (guruhlar), holat, tartib va qator sonlari (sof funksiyalar).
 import { SOON_DAYS, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
-import { num } from '../../format.ts';
 
-/** Jadval ko'rinishi: qoldiq (dona) yoki narx va foyda (so'm). */
+/** Nima ko'rsatiladi: nechta borligi (dona) yoki narx va foyda (so'm). */
 export type View = 'stock' | 'money';
 
-export type Category = 'all' | 'low' | 'out' | 'transit' | 'nocost';
+export type Group = 'all' | 'out' | 'low' | 'transit' | 'nocost';
 
-/** Qoldig'i bor va sotuv sur'atida SOON_DAYS kun ichida tugaydi. */
-export const isSoon = (v: VariantWithStock) =>
-  v.stock.total > 0 && v.forecast.daysLeft !== null && v.forecast.daysLeft <= SOON_DAYS;
+/**
+ * Uzumda sotuvda turgani (yo'ldagisisiz). Uzumning o'z soni bo'lsa — o'sha: Hisobotlar, Ta'minot rejasi va Uzum
+ * kabinetidagi bilan bir xil. Ilovadagi hisob undan bir-ikki yangilashga kechikishi mumkin (keyin tenglashtiriladi).
+ */
+export const onSale = (v: VariantWithStock) => Math.max(0, v.uzumReported ?? v.stock.uzum - v.transit);
 
-/** SKU qaysi toifaga tushadi. "Tugayapti" — chegaradan kam qolgan yoki sotuv sur'atida 2 haftada tugaydi. */
-export const MATCH: Record<Exclude<Category, 'all'>, (v: VariantWithStock) => boolean> = {
-  low: (v) => v.stock.total > 0 && (v.low || isSoon(v)),
-  out: (v) => v.stock.total === 0,
-  transit: (v) => v.transit > 0,
-  nocost: (v) => v.pricing.cost === null,
-};
+/** Hammasi: omborimda, yo'lda va Uzumda. */
+export const totalOf = (v: VariantWithStock) => v.stock.own + v.transit + onSale(v);
 
-export const CATEGORY_LABEL: Record<Category, string> = {
-  all: 'Barchasi',
-  low: 'Tugayapti',
-  out: 'Qolmagan',
-  transit: 'Yetkazishda',
-  nocost: 'Tannarxsiz',
-};
+/** Do'kon Uzumga ulanmagan bo'lsa, tugash umumiy qoldiqdan hisoblanadi. */
+const shelf = (v: VariantWithStock, uzum: boolean) => (uzum ? onSale(v) : totalOf(v));
 
-export function categoriesFor(view: View, transit: boolean): Category[] {
-  if (view === 'money') return ['all', 'nocost'];
-  return transit ? ['all', 'low', 'out', 'transit'] : ['all', 'low', 'out'];
+/** Necha kundan keyin tugaydi: 0 — tugagan, null — sotilmayapti (prognoz yo'q). */
+export function daysOf(v: VariantWithStock, uzum: boolean): number | null {
+  const n = shelf(v, uzum);
+  if (n <= 0) return 0;
+  return v.forecast.perDay > 0 ? Math.floor(n / v.forecast.perDay) : null;
 }
 
-export function variantsIn(p: ProductWithStock, category: Category): VariantWithStock[] {
-  const active = p.variants.filter((v) => !v.archived);
-  return category === 'all' ? active : active.filter(MATCH[category]);
+export function inGroup(v: VariantWithStock, group: Group, uzum: boolean): boolean {
+  switch (group) {
+    case 'all':
+      return true;
+    case 'out':
+      return shelf(v, uzum) <= 0;
+    case 'low': {
+      if (shelf(v, uzum) <= 0) return false;
+      const d = daysOf(v, uzum);
+      return (d !== null && d <= SOON_DAYS) || (!uzum && v.low);
+    }
+    case 'transit':
+      return v.transit > 0;
+    case 'nocost':
+      return v.pricing.cost === null;
+  }
 }
 
-// ---------- Ko'rsatkichlar ----------
+/** Tepadagi tugmalar. `uzum` — ro'yxatda Uzumga ulangan do'kon bor. */
+export function groupsFor(view: View, uzum: boolean): { id: Group; label: string }[] {
+  const list: { id: Group; label: string }[] = [
+    { id: 'all', label: 'Hammasi' },
+    { id: 'out', label: uzum ? 'Uzumda tugagan' : 'Tugagan' },
+    { id: 'low', label: 'Tez tugaydi' },
+  ];
+  if (view === 'money') list.push({ id: 'nocost', label: "Tannarxi yo'q" });
+  else if (uzum) list.push({ id: 'transit', label: "Uzumga yo'lda" });
+  return list;
+}
+
+export function activeVariants(p: ProductWithStock): VariantWithStock[] {
+  return p.variants.filter((v) => !v.archived);
+}
+
+// ---------- Sonlar ----------
 
 export interface Range {
   min: number;
@@ -46,175 +68,128 @@ export interface Range {
 
 export interface Metrics {
   own: number;
-  transit: number;
   sale: number;
+  transit: number;
   cost: Range | null;
   price: Range | null;
   profit: Range | null;
-  /** Qoldiq qiymati (omborim + Uzum) tannarx bo'yicha; tannarxi bor SKU'lar bo'yicha. */
-  value: number | null;
-  /** Qoldig'i bor, lekin tannarxi yo'q SKU'lar. */
-  noCost: number;
 }
 
 function range(values: (number | null)[]): Range | null {
   const known = values.filter((x): x is number => x !== null);
-  if (known.length === 0) return null;
-  return { min: Math.min(...known), max: Math.max(...known) };
+  return known.length === 0 ? null : { min: Math.min(...known), max: Math.max(...known) };
 }
 
+const sum = (list: VariantWithStock[], pick: (v: VariantWithStock) => number) => list.reduce((n, v) => n + pick(v), 0);
+
 export function metricsOf(variants: VariantWithStock[]): Metrics {
-  let own = 0;
-  let transit = 0;
-  let sale = 0;
-  let value: number | null = null;
-  let noCost = 0;
-  for (const v of variants) {
-    own += v.stock.own;
-    transit += v.transit;
-    sale += v.stock.uzum - v.transit;
-    if (v.stock.total > 0) {
-      if (v.pricing.cost === null) noCost += 1;
-      else value = (value ?? 0) + v.stock.total * v.pricing.cost;
-    }
-  }
   return {
-    own,
-    transit,
-    sale,
+    own: sum(variants, (v) => v.stock.own),
+    sale: sum(variants, onSale),
+    transit: sum(variants, (v) => v.transit),
     cost: range(variants.map((v) => v.pricing.cost)),
     price: range(variants.map((v) => v.pricing.price)),
     profit: range(variants.map((v) => v.pricing.unitProfit)),
-    value,
-    noCost,
   };
 }
 
-// ---------- Ustunlar va saralash ----------
-
-export type ColKey = 'own' | 'transit' | 'sale' | 'cost' | 'price' | 'profit' | 'value';
-export type SortKey = 'name' | ColKey;
-
-export interface Column {
-  key: ColKey;
-  /** Jadval sarlavhasi. */
-  head: string;
-  /** Tor ekrandagi yorliq. */
-  short: string;
-  /** Saralash tugmasining to'liq nomi (ekran o'quvchi uchun). */
-  full: string;
-  /** Ustunlar guruhi (sarlavha ustida bitta yozuv). */
-  group?: 'uzum' | 'unit';
-  title?: string;
+export interface MoneyTotals {
+  /** Tovar tannarxi (omborim, yo'lda va Uzumda), so'm. */
+  worth: number;
+  /** Qoldig'i bor, lekin tannarxi yo'q SKU'lar — `worth`ga kirmagan. */
+  worthMissing: number;
+  /** Oxirgi 30 kundagi foyda; birorta sotuv uchun ham ma'lum bo'lmasa — null. */
+  profit: number | null;
+  /** Foydasi hisoblanmagan sotilgan dona (narx yoki tannarx yo'q). */
+  profitMissing: number;
+  /** Foydasidan komissiya ayirilmagan SKU'lar (Uzum komissiyani bermagan). */
+  noCommission: number;
 }
 
-export const GROUP_LABEL = { uzum: 'Uzum omborida', unit: "Bir dona, so'm" } as const;
-
-export function columnsFor(view: View, opts: { transit: boolean }): Column[] {
-  if (view === 'money') {
-    return [
-      { key: 'cost', head: 'Tannarx', short: 'Tannarx', full: 'Tannarx', group: 'unit', title: 'Bitta dona sizga necha so\'mga tushadi' },
-      { key: 'price', head: 'Narx', short: 'Narx', full: 'Sotuv narxi', group: 'unit', title: "Sotuv narxi: o'zingiz kiritgan yoki Uzumdagi" },
-      { key: 'profit', head: 'Foyda', short: 'Foyda', full: 'Bir donadan foyda', group: 'unit', title: 'Narx − Uzum komissiyasi (ma\'lum bo\'lsa) − tannarx' },
-      { key: 'value', head: 'Qoldiq qiymati', short: 'Qiymati', full: 'Qoldiq qiymati', title: "Omborim va Uzumdagi qoldiq × tannarx, so'm" },
-    ];
+export function moneyTotals(variants: VariantWithStock[]): MoneyTotals {
+  const t: MoneyTotals = { worth: 0, worthMissing: 0, profit: null, profitMissing: 0, noCommission: 0 };
+  for (const v of variants) {
+    const { pricing, forecast } = v;
+    const total = totalOf(v);
+    if (total > 0) {
+      if (pricing.cost === null) t.worthMissing += 1;
+      else t.worth += total * pricing.cost;
+    }
+    if (forecast.sold > 0) {
+      if (pricing.unitProfit === null) t.profitMissing += forecast.sold;
+      else t.profit = (t.profit ?? 0) + forecast.sold * pricing.unitProfit;
+    }
+    if (pricing.unitProfit !== null && pricing.commission === null) t.noCommission += 1;
   }
-  const cols: Column[] = [{ key: 'own', head: 'Omborimda', short: 'Omborda', full: 'Omborimda' }];
-  if (opts.transit) {
-    cols.push({ key: 'transit', head: "Yo'lda", short: "Yo'lda", full: "Uzumga yo'lda", group: 'uzum' });
-    cols.push({ key: 'sale', head: 'Sotuvda', short: 'Uzumda', full: 'Uzumda sotuvda', group: 'uzum' });
-  } else {
-    cols.push({ key: 'sale', head: 'Uzumda', short: 'Uzumda', full: 'Uzumda' });
-  }
-  return cols;
+  return t;
 }
 
-export interface Sort {
-  key: SortKey;
-  dir: 'desc' | 'asc';
-}
+// ---------- Tartib ----------
 
-export function sortValue(m: Metrics, key: ColKey): number | null {
-  switch (key) {
-    case 'own':
-    case 'transit':
-    case 'sale':
-      return m[key];
-    case 'cost':
-    case 'price':
-    case 'profit':
-      return m[key]?.min ?? null;
-    case 'value':
-      return m.value;
+export type SortId = 'urgent' | 'sold' | 'own' | 'sale' | 'name';
+
+export const SORTS: { id: SortId; label: string }[] = [
+  { id: 'urgent', label: 'Avval tugayotganlari' },
+  { id: 'sold', label: "Avval ko'p sotilgani" },
+  { id: 'own', label: "Avval omborimda ko'pi" },
+  { id: 'sale', label: "Avval Uzumda ko'pi" },
+  { id: 'name', label: "Nomi bo'yicha" },
+];
+
+/** Shoshilinchlik: sotilayotgan va eng tez tugaydigani tepada; sotilmayotganlar oxirida. Kichigi — oldin. */
+function urgency(variants: VariantWithStock[], uzum: boolean): [days: number, speed: number] {
+  let days = Infinity;
+  let speed = 0;
+  for (const v of variants) {
+    if (v.forecast.perDay <= 0) continue;
+    const d = daysOf(v, uzum) ?? Infinity;
+    if (d < days) [days, speed] = [d, v.forecast.perDay];
+    else if (d === days) speed += v.forecast.perDay;
   }
+  return [days, speed];
 }
 
 const collator = new Intl.Collator('uz', { sensitivity: 'base', numeric: true });
 
-/** Saralash: noma'lum qiymatlar (narxsiz) har doim oxirida. */
-export function sortRows<T>(list: T[], sort: Sort | null, nameOf: (x: T) => string, metrics: (x: T) => Metrics): T[] {
-  if (!sort) return list;
-  const sign = sort.dir === 'desc' ? -1 : 1;
-  const key = sort.key;
-  return [...list].sort((a, b) => {
-    if (key === 'name') return sign * collator.compare(nameOf(a), nameOf(b));
-    const va = sortValue(metrics(a), key);
-    const vb = sortValue(metrics(b), key);
-    if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
-    return sign * (va - vb);
+export function sortBy<T>(list: T[], sort: SortId, of: (x: T) => { name: string; variants: VariantWithStock[]; uzum: boolean }): T[] {
+  const rows = list.map((item) => {
+    const x = of(item);
+    let key: [number, number] = [0, 0];
+    if (sort === 'urgent') {
+      const [days, speed] = urgency(x.variants, x.uzum);
+      key = [days, -speed];
+    } else if (sort === 'sold') key = [-sum(x.variants, (v) => v.forecast.sold), 0];
+    else if (sort === 'own') key = [-sum(x.variants, (v) => v.stock.own), 0];
+    else if (sort === 'sale') key = [-sum(x.variants, onSale), 0];
+    return { item, name: x.name, key };
   });
+  // Infinity − Infinity = NaN bo'lmasligi uchun ayirish emas, solishtirish.
+  const cmp = (a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0);
+  rows.sort((a, b) => (sort === 'name' ? collator.compare(a.name, b.name) : cmp(a.key[0], b.key[0]) || cmp(a.key[1], b.key[1])));
+  return rows.map((r) => r.item);
 }
 
 // ---------- Holat ----------
 
-export type Tone = 'ok' | 'warn' | 'danger';
 export interface Status {
-  tone: Tone;
+  tone: 'warn' | 'danger';
   label: string;
-  title?: string;
 }
 
-/** "~6 kun", "2 oy". */
-export function daysLabel(d: number): string {
-  if (d <= 0) return 'bugun';
-  if (d >= 60) return `${Math.round(d / 30)} oy`;
-  return `${d} kun`;
-}
-
-/** Kunlik sotuv: "0,4/kun". */
-export function perDayLabel(n: number): string {
-  if (n > 0 && n < 0.1) return '<0,1/kun';
-  const v = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
-  return `${num(v)}/kun`;
-}
-
-function soonStatus(v: VariantWithStock): Status {
-  const d = v.forecast.daysLeft!;
-  return {
-    tone: d <= URGENT_DAYS ? 'danger' : 'warn',
-    label: d <= 0 ? 'Bugun tugaydi' : `~${daysLabel(d)}ga yetadi`,
-    title: `Oxirgi ${v.forecast.days} kunda ${num(v.forecast.sold)} ta sotilgan (${perDayLabel(v.forecast.perDay)}) — qoldiq taxminan ${daysLabel(d)}ga yetadi`,
-  };
-}
-
-/**
- * SKU yoki kartochkaning holati — faqat muammo bo'lsa. Bitta SKU'da: qancha kunga yetishi (sotuv sur'atida) yoki "Tugayapti";
- * kartochkada — nechta SKU muammoli ekani.
- */
-export function statusOf(variants: VariantWithStock[]): Status | null {
-  const active = variants.filter((v) => !v.archived);
-  const out = active.filter(MATCH.out).length;
-  const low = active.filter(MATCH.low);
-  if (active.length > 0 && out === active.length) return { tone: 'danger', label: 'Qolmagan' };
-  if (active.length === 1) {
-    const v = active[0]!;
-    if (isSoon(v)) return soonStatus(v);
-    return low.length ? { tone: 'warn', label: 'Tugayapti', title: "Qoldiq siz belgilagan chegaradan kam" } : null;
+/** Bitta SKU yoki kartochkaning holati oddiy gap bilan — faqat muammo bo'lsa. */
+export function statusOf(variants: VariantWithStock[], uzum: boolean): Status | null {
+  const out = variants.filter((v) => inGroup(v, 'out', uzum));
+  if (variants.length > 0 && out.length === variants.length) return { tone: 'danger', label: uzum ? 'Uzumda tugagan' : 'Tugagan' };
+  const low = variants.filter((v) => inGroup(v, 'low', uzum));
+  const isUrgent = (v: VariantWithStock) => (daysOf(v, uzum) ?? Infinity) <= URGENT_DAYS;
+  if (variants.length === 1) {
+    const v = variants[0]!;
+    if (!low.length) return null;
+    const d = daysOf(v, uzum);
+    if (d === null || d > SOON_DAYS) return { tone: 'warn', label: 'Kam qoldi' };
+    return { tone: isUrgent(v) ? 'danger' : 'warn', label: d <= 0 ? 'Bugun tugaydi' : `${d} kunda tugaydi` };
   }
-  if (out) return { tone: 'danger', label: `${out} ta qolmagan` };
-  if (low.length) {
-    const urgent = low.some((v) => v.forecast.daysLeft !== null && v.forecast.daysLeft <= URGENT_DAYS);
-    return { tone: urgent ? 'danger' : 'warn', label: `${low.length} ta tugayapti` };
-  }
-  return null;
+  const parts = [out.length ? `${out.length} ta SKU tugagan` : '', low.length ? `${low.length} ta SKU tez tugaydi` : ''].filter(Boolean);
+  if (!parts.length) return null;
+  return { tone: out.length || low.some(isUrgent) ? 'danger' : 'warn', label: parts.join(', ') };
 }

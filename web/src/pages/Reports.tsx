@@ -14,7 +14,7 @@ import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
+import { Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
 import { compactMoney, money, num, variantName } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
@@ -24,7 +24,6 @@ const monthOf = (m: string) => MONTHS[Number(m.slice(5)) - 1]!;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const percent = (n: number) => `${num(Math.round(n * 10) / 10)}%`;
 const skuName = (s: ReportSkuRow) => (s.attributes.length ? variantName(s) : '');
-const nowFact = (s: ReportSkuRow) => (s.now > 0 ? `Hozir Uzumda ${num(s.now)} ta` : 'Uzumda tugagan');
 
 /** Oldingi oy bilan solishtirish — bitta gap. */
 function comparison(r: SalesReport): string {
@@ -44,15 +43,10 @@ export function ReportsPage() {
   const thisMonth = todayIso().slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [day, setDay] = useState<number | null>(null);
-  const [more, setMore] = useState(false);
   const state = useAsync(() => api.salesReport({ month, all: allShops }), [month, allShops, shop?.id]);
   const report = state.data?.report;
   const firstMonth = report?.firstDate?.slice(0, 7) ?? month;
-  const ranked = useMemo(() => rankSkus(report?.skus ?? [], more ? 10 : 5), [report, more]);
-  const canMore = useMemo(() => {
-    const ten = rankSkus(report?.skus ?? [], 10);
-    return ten.best.length > 5 || ten.worst.length > 5;
-  }, [report]);
+  const ranked = useMemo(() => rankSkus(report?.skus ?? [], 10), [report]);
 
   function go(by: number) {
     setMonth((m) => shiftMonth(m, by));
@@ -176,26 +170,18 @@ export function ReportsPage() {
               <DayChart report={report} picked={day} onPick={setDay} />
               <SkuList
                 title="Eng yaxshi SKU'lar"
-                sub="Ko'p sotilgani tepada"
+                sub="Xaridorlar eng ko'p olgan tovarlar"
                 empty="Bu oyda sotilgan SKU yo'q."
                 rows={ranked.best}
-                fact={nowFact}
-                value={(s) => `${num(s.units)} dona`}
-                note={(s) => (s.pricedUnits > 0 ? `${compactMoney(s.revenue)} so'm` : null)}
+                left="qoldi"
               />
               <SkuList
                 title="Eng yomon SKU'lar"
-                sub="Uzumda bor, lekin kam sotilgan yoki sotilmagan"
+                sub="Uzumda turibdi, lekin sotilmagan yoki kam sotilgan"
                 empty="Uzumda bor SKU'larning hammasi yaxshi sotilgan."
                 rows={ranked.worst}
-                fact={nowFact}
-                value={(s) => `${num(s.units)} dona`}
+                left="turibdi"
               />
-              {canMore && (
-                <button type="button" className="btn btn--secondary report-more" aria-expanded={more} onClick={() => setMore((v) => !v)}>
-                  {more ? "5 tadan ko'rsatish" : "10 tadan ko'rsatish"}
-                </button>
-              )}
               <Returns report={report} />
             </div>
           )}
@@ -274,39 +260,63 @@ function DayChart({ report: r, picked, onPick }: { report: SalesReport; picked: 
   );
 }
 
-function SkuRows({ rows, fact, value, note }: { rows: ReportSkuRow[]; fact: (s: ReportSkuRow) => string; value: (s: ReportSkuRow) => string; note?: (s: ReportSkuRow) => string | null }) {
+function SkuRows({ rows, fact, value }: { rows: ReportSkuRow[]; fact: (s: ReportSkuRow) => string; value: (s: ReportSkuRow) => string }) {
   return (
     <ol className="report-list" role="list">
-      {rows.map((s) => {
-        const extra = note?.(s);
-        return (
-          <li key={s.sku} className="report-row">
-            <div className="report-row__text">
-              <div className="report-row__name clamp-2" title={s.name}>
-                {s.name}
-              </div>
-              {skuName(s) && <div className="report-row__sku">{skuName(s)}</div>}
-              <div className="report-row__fact">{fact(s)}</div>
+      {rows.map((s) => (
+        <li key={s.sku} className="report-row">
+          <div className="report-row__text">
+            <div className="report-row__name clamp-2" title={s.name}>
+              {s.name}
             </div>
-            <div className="report-row__value">
-              {value(s)}
-              {extra && <small>{extra}</small>}
-            </div>
-          </li>
-        );
-      })}
+            {skuName(s) && <div className="report-row__sku">{skuName(s)}</div>}
+            <div className="report-row__fact">{fact(s)}</div>
+          </div>
+          <div className="report-row__value">{value(s)}</div>
+        </li>
+      ))}
     </ol>
   );
 }
 
-function SkuList({ title, sub, empty, ...rows }: { title: string; sub: string; empty: string } & Parameters<typeof SkuRows>[0]) {
+/** SKU'lar rasmi bilan: necha dona, so'm, nomi va hozir Uzumda nechta. Avval 5 ta, tugma bilan 10 ta. */
+function SkuList({ title, sub, empty, rows, left }: { title: string; sub: string; empty: string; rows: ReportSkuRow[]; left: 'qoldi' | 'turibdi' }) {
+  const [more, setMore] = useState(false);
   return (
-    <section className="report-card" aria-label={title}>
+    <section className="report-card report-card--wide" aria-label={title}>
       <div>
         <h2 className="report-card__title">{title}</h2>
-        <p className="report-card__sub">{rows.rows.length ? sub : empty}</p>
+        <p className="report-card__sub">{rows.length ? sub : empty}</p>
       </div>
-      <SkuRows {...rows} />
+      {rows.length > 0 && (
+        <ol className="report-skus" role="list">
+          {rows.slice(0, more ? 10 : 5).map((s) => (
+            <li key={s.sku} className="report-sku">
+              <Thumb src={s.image} />
+              <div className="report-sku__text">
+                <strong>{s.units > 0 ? `${num(s.units)} dona` : 'Sotilmagan'}</strong>
+                {s.pricedUnits > 0 && s.units > 0 && <span>{compactMoney(s.revenue)} so'm</span>}
+                <span className="report-sku__name clamp-2" title={s.name}>
+                  {s.name}
+                </span>
+                {skuName(s) && <span>{skuName(s)}</span>}
+                {s.now > 0 ? (
+                  <span>
+                    Uzumda {num(s.now)} ta {left}
+                  </span>
+                ) : (
+                  <span className="report-sku__out">Uzumda tugagan</span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {rows.length > 5 && (
+        <button type="button" className="btn btn--secondary report-more" aria-expanded={more} onClick={() => setMore((v) => !v)}>
+          {more ? "Kamroq ko'rsatish" : "Yana ko'rsatish"}
+        </button>
+      )}
     </section>
   );
 }

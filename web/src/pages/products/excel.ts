@@ -3,6 +3,7 @@
 import type { ProductWithStock, VariantWithStock } from '../../../../domain/index.ts';
 import { variantName } from '../../format.ts';
 import { cellNumber, findColumns, writeXlsx, type Cell } from '../../xlsx.ts';
+import { onSale, totalOf } from './model.ts';
 
 export const FIELDS = {
   id: ['id', 'slotboxid'],
@@ -44,11 +45,11 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
         v.barcode,
         v.stock.own,
         v.transit,
-        v.stock.uzum - v.transit,
+        onSale(v),
         pr.cost,
         pr.price,
         pr.unitProfit !== null ? Math.round(pr.unitProfit) : null,
-        pr.cost !== null && v.stock.total > 0 ? v.stock.total * pr.cost : null,
+        pr.cost !== null && totalOf(v) > 0 ? totalOf(v) * pr.cost : null,
         v.forecast.sold,
         v.id,
       ]);

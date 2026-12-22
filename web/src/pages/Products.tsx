@@ -1,11 +1,9 @@
-// Mahsulotlar — asosiy sahifa (boshqaruv paneli):
-// tepada to'rtta ko'rsatkich (omborimda, Uzumda, qoldiq qiymati, oxirgi 30 kun foydasi), ostida qidiruv va ko'rinish, keyin jadval.
-// Ko'rinishlar: "Qoldiq" — qayerda nechta (omborim / Uzumga yo'lda / Uzumda sotuvda);
-// "Narx va foyda" — tannarx, narx, bir donadan foyda va qoldiq qiymati (shu yerning o'zida tahrirlanadi).
-// "Qachon tugaydi" alohida ustun emas — faqat muammo bo'lsa nom ostida belgi ("~5 kunga yetadi").
-// Excel: jadvalni yuklab olish va fayldan tannarx, narx, omborimdagi sonni yangilash (./products/ImportDialog.tsx).
+// Ombor — asosiy sahifa: har bir mahsulotdan nechta bor (omborimda, Uzumda, yo'lda) yoki narxi va foydasi.
+// Tepadagi katta tugmalar ham son, ham filtr. Kartochka bosilsa — SKU'lari ochiladi.
+// Qalamchali son bosilsa — shu yerning o'zida yoziladi va "Saqlash" bilan saqlanadi.
+// Excel: ro'yxatni yuklab olish va fayldan tannarx, narx, omborimdagi sonni yangilash (./products/ImportDialog.tsx).
 // "Omborga qo'shish" — alohida sahifa (./Receive.tsx).
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { ProductWithStock, VariantWithStock } from '../../../domain/index.ts';
 import { api } from '../api.ts';
@@ -24,39 +22,28 @@ import { exportProducts } from './products/excel.ts';
 import { ImportDialog } from './products/ImportDialog.tsx';
 import { useDraft } from './receive/draft.ts';
 import {
-  CATEGORY_LABEL,
-  categoriesFor,
-  columnsFor,
-  GROUP_LABEL,
+  activeVariants,
+  groupsFor,
+  inGroup,
   metricsOf,
-  sortRows,
+  moneyTotals,
+  SORTS,
+  sortBy,
   statusOf,
-  variantsIn,
-  type Category,
-  type Column,
-  type Metrics,
+  type Group,
   type Range,
-  type Sort,
-  type SortKey,
+  type SortId,
   type Status,
   type View,
 } from './products/model.ts';
 
 const VIEW_KEY = 'slotbox.products.view';
 
-function stored<T extends string>(key: string, fallback: T): T {
+function storedView(): View {
   try {
-    return (localStorage.getItem(key) as T | null) ?? fallback;
+    return localStorage.getItem(VIEW_KEY) === 'money' ? 'money' : 'stock';
   } catch {
-    return fallback;
-  }
-}
-
-function remember(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // shaxsiy rejimda saqlanmasa ham ishlayveradi
+    return 'stock';
   }
 }
 
@@ -65,10 +52,11 @@ function remember(key: string, value: string) {
 export function ProductsPage() {
   const { shop, shops, uzumLinked, allShops } = useShop();
   const [query, setQuery] = useState('');
-  const [view, setViewState] = useState<View>(() => (stored<string>(VIEW_KEY, 'stock') === 'money' ? 'money' : 'stock'));
-  const [category, setCategory] = useState<Category>('all');
-  const [sort, setSort] = useState<Sort | null>(null);
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [view, setViewState] = useState<View>(storedView);
+  const [picked, setPicked] = useState<Group>('all');
+  const [sort, setSort] = useState<SortId>('urgent');
+  // Foydalanuvchi o'zi bosgan kartochkalar (odatdagi holatdan teskarisi).
+  const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const navigate = useNavigate();
   const draft = useDraft();
@@ -80,110 +68,83 @@ export function ProductsPage() {
   });
   const products = useMemo(() => state.data?.products ?? [], [state.data]);
   const shopName = useMemo(() => new Map(shops.map((s) => [s.id, s.name])), [shops]);
-  // "Yetkazishda" ustuni Uzum do'konlarida (barcha do'konlar ko'rinishida — Uzum do'koni bo'lsa).
-  const showTransit = allShops ? shops.some((s) => s.uzumShopId != null) : uzumLinked;
-  const columns = columnsFor(view, { transit: showTransit });
-  const categories = categoriesFor(view, showTransit);
-  const activeCategory = categories.includes(category) ? category : 'all';
+  const uzumShops = useMemo(() => new Set(shops.filter((s) => s.uzumShopId != null).map((s) => s.id)), [shops]);
+  const isUzum = (p: ProductWithStock) => uzumShops.has(p.shopId);
+  // "Yo'lda" va "Uzumda tugagan" — Uzum do'konlarida (barcha do'konlar ko'rinishida — Uzum do'koni bo'lsa).
+  const anyUzum = allShops ? uzumShops.size > 0 : uzumLinked;
+  const groups = groupsFor(view, anyUzum);
+  const group = groups.some((g) => g.id === picked) ? picked : 'all';
+  const variantsIn = (p: ProductWithStock, g: Group) => activeVariants(p).filter((v) => inGroup(v, g, isUzum(p)));
 
   function setView(v: View) {
     setViewState(v);
-    remember(VIEW_KEY, v);
-    setSort(null);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      // shaxsiy rejimda saqlanmasa ham ishlayveradi
+    }
   }
 
-  const counts = useMemo(() => {
-    const c: Record<Category, number> = { all: products.length, low: 0, out: 0, transit: 0, nocost: 0 };
-    for (const p of products) {
-      for (const k of ['low', 'out', 'transit', 'nocost'] as const) if (variantsIn(p, k).length) c[k] += 1;
-    }
-    return c;
-  }, [products]);
+  function pick(g: Group) {
+    setPicked(g);
+    setToggled(new Set());
+  }
+
+  // Qidiruv boshlanganda yoki tozalanganda ochiq kartochkalar unutiladi: mos SKU'lar doim ko'rinadi.
+  function search(text: string) {
+    if ((text.trim() === '') !== (query.trim() === '')) setToggled(new Set());
+    setQuery(text);
+  }
 
   const searching = query.trim() !== '';
-  const productMetrics = useMemo(() => {
-    const m = new Map<string, Metrics>();
-    for (const p of products) m.set(p.id, metricsOf(p.variants.filter((v) => !v.archived)));
-    return m;
-  }, [products]);
-
-  const visible = sortRows(
-    products.filter((p) => variantsIn(p, activeCategory).length > 0 && matchesVariant(p, null, query)),
+  const filtered = group !== 'all' || searching;
+  const visible = sortBy(
+    products.filter((p) => (group === 'all' || variantsIn(p, group).length > 0) && matchesVariant(p, null, query)),
     sort,
-    (p) => p.name,
-    (p) => productMetrics.get(p.id)!,
+    (p) => ({ name: p.name, variants: activeVariants(p), uzum: isUzum(p) }),
   );
   const skusFor = (p: ProductWithStock) => {
-    const matching = variantsIn(p, activeCategory);
-    return sortRows(
-      searching ? matching.filter((v) => matchesVariant(p, v, query) || matchesVariant(p, null, query)) : matching,
-      sort,
-      (v) => variantName(v),
-      (v) => metricsOf([v]),
-    );
+    const list = variantsIn(p, group);
+    const found = searching ? list.filter((v) => matchesVariant(p, v, query)) : list;
+    return sortBy(found.length ? found : list, sort, (v) => ({ name: variantName(v), variants: [v], uzum: isUzum(p) }));
   };
 
   const loaded = !(state.loading && !state.data) && !state.error;
-  const showHead = loaded && visible.length > 0;
-
-  function toggle(id: string) {
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  /** Raqamlar: avval ko'pidan; nom — avval A dan. Uchinchi bosishda saralash o'chadi. */
-  function cycleSort(key: SortKey) {
-    const first = key === 'name' ? 'asc' : 'desc';
-    const second = first === 'asc' ? 'desc' : 'asc';
-    setSort((s) => (s?.key !== key ? { key, dir: first } : s.dir === first ? { key, dir: second } : null));
-  }
-
-  const sortIcon = (key: SortKey): IconName => (sort?.key !== key ? 'sort' : sort.dir === 'desc' ? 'sort-desc' : 'sort-asc');
   const uzumStatus = uzum.data;
-  const tableStyle = { '--n': columns.length } as CSSProperties;
+  const busy = syncing || !!uzumStatus?.running;
 
-  // ---------- Omborga qo'shish / Ko'chirish ----------
   return (
-    <div className="page products-page" style={tableStyle}>
+    <div className="page stock-page">
       <PageHeader
-        title="Mahsulotlar"
+        title="Ombor"
         subtitle={
-          <div className="page-meta">
+          <div className="stock-meta">
             <ScopePicker />
             {uzumStatus?.configured && (
-              <span className={`sync-note${uzumStatus.lastError ? ' is-error' : ''}`}>
-                {syncing || uzumStatus.running ? (
-                  'Uzum: yangilanmoqda…'
-                ) : uzumStatus.lastError ? (
-                  <Link to="/profil">Uzum bilan bog'lanishda muammo</Link>
-                ) : uzumStatus.lastSyncAt ? (
-                  `Uzum: ${timeAgo(uzumStatus.lastSyncAt)} yangilandi`
-                ) : (
-                  'Uzum: hali yangilanmagan'
+              <>
+                {uzumStatus.lastError && !busy && (
+                  <Link to="/profil" className="stock-meta__error">
+                    Uzum bilan bog'lanishda muammo
+                  </Link>
                 )}
-              </span>
+                <button type="button" className="stock-sync" onClick={sync} disabled={busy} title="Uzumdan hozir yangilash">
+                  <Icon name="sync" size={18} className={busy ? 'spin' : undefined} />
+                  <span>
+                    {busy
+                      ? 'Yangilanmoqda…'
+                      : uzumStatus.lastError
+                        ? 'Qayta urinish'
+                        : uzumStatus.lastSyncAt
+                          ? `${timeAgo(uzumStatus.lastSyncAt)} yangilandi`
+                          : 'Uzumdan yangilash'}
+                  </span>
+                </button>
+              </>
             )}
           </div>
         }
         actions={
           <>
-            {uzumStatus?.configured && (
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                onClick={sync}
-                disabled={syncing || uzumStatus.running}
-                aria-label="Uzum'dan yangilash"
-                title="Uzum'dan yangilash"
-              >
-                <Icon name="sync" size={16} className={syncing ? 'spin' : undefined} />
-                <span className="btn__label">Yangilash</span>
-              </button>
-            )}
             <ExcelMenu
               disabled={!loaded || products.length === 0}
               onExport={() => {
@@ -194,12 +155,12 @@ export function ProductsPage() {
             />
             <button
               type="button"
-              className="btn btn--primary btn--sm"
+              className="btn btn--primary stock-add"
               onClick={() => navigate('/mahsulotlar/kirim')}
               disabled={!loaded || products.length === 0}
               title={draft.order.length ? 'Saqlanmagan kirim bor — davom ettirish' : undefined}
             >
-              <Icon name="plus" size={16} />
+              <Icon name="plus" size={18} />
               Omborga qo'shish
               {draft.order.length > 0 && <span className="btn__badge">{num(draft.order.length)}</span>}
             </button>
@@ -207,66 +168,8 @@ export function ProductsPage() {
         }
       />
 
-      {loaded && products.length > 0 && (
-        <Overview
-          products={products}
-          onShowCosts={() => {
-            setView('money');
-            setCategory('nocost');
-          }}
-        />
-      )}
-
-      {/* Qidiruv, ko'rinish, filtr va ustun sarlavhalari — ro'yxat surilganda tepada qoladi. */}
-      <div className="products-toolbar">
-        <div className="toolbar-row">
-          <SearchInput value={query} onChange={setQuery} placeholder="Nom, rang, o'lcham yoki artikul" />
-        </div>
-        <div className="toolbar-row toolbar-row--tabs">
-          <div className="view-tabs" role="tablist" aria-label="Ko'rinish">
-            {(
-              [
-                ['stock', 'Qoldiq', 'box'],
-                ['money', 'Narx va foyda', 'coins'],
-              ] as const
-            ).map(([id, label, icon]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={view === id}
-                className={`view-tabs__tab${view === id ? ' is-active' : ''}`}
-                onClick={() => setView(id)}
-              >
-                <Icon name={icon} size={16} />
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="segmented" role="tablist" aria-label="Holat bo'yicha">
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="tab"
-                aria-selected={activeCategory === c}
-                className={`segmented__option segmented__option--${c}${activeCategory === c ? ' is-active' : ''}`}
-                onClick={() => setCategory(c)}
-              >
-                {CATEGORY_LABEL[c]}
-                <span className="segmented__count">{num(counts[c])}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {showHead && <TableHead columns={columns} view={view} sort={sort} sortIcon={sortIcon} onSort={cycleSort} />}
-      </div>
-
-      {state.loading && !state.data ? (
-        <SkeletonList rows={6} />
-      ) : state.error ? (
-        <ErrorBox error={state.error} onRetry={state.reload} />
+      {!loaded ? (
+        state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={6} />
       ) : products.length === 0 ? (
         uzumLinked || allShops ? (
           <Empty title="Hali mahsulot yo'q">Uzumdagi mahsulotlaringiz bir necha daqiqada o'zi chiqadi.</Empty>
@@ -283,469 +186,251 @@ export function ProductsPage() {
             Kartochka qo'shing va ichida rang, o'lcham kabi SKU'larni yarating.
           </Empty>
         )
-      ) : visible.length === 0 ? (
-        searching ? (
-          <Empty title={`"${query}" bo'yicha hech narsa topilmadi`}>Nomning bir qismini yoki artikulni yozib ko'ring.</Empty>
-        ) : (
-          <Empty
-            title={activeCategory === 'nocost' ? "Hamma SKU'da tannarx bor" : 'Bu holatda mahsulot yo\'q'}
-            action={
-              <button type="button" className="btn btn--secondary btn--sm" onClick={() => setCategory('all')}>
-                Barchasini ko'rsatish
-              </button>
-            }
-          />
-        )
       ) : (
-        <ul className="cards cards--table" role="list">
-          {visible.map((p) => {
-            const filtered = activeCategory !== 'all' || searching;
-            const multi = p.variants.filter((v) => !v.archived).length > 1;
-            return (
-              <ProductCard
-                key={p.id}
-                product={p}
-                variants={skusFor(p)}
-                metrics={productMetrics.get(p.id)!}
-                // Toifa yoki qidiruvda mos SKU'lar darrov ko'rinadi.
-                open={open.has(p.id) !== (filtered && multi)}
-                shopName={allShops ? shopName.get(p.shopId) : undefined}
-                categoryMeta={activeCategory !== 'all' && multi ? `${variantsIn(p, activeCategory).length} ta SKU` : undefined}
-                view={view}
-                columns={columns}
-                onToggle={() => toggle(p.id)}
-                onMoney={() => setView('money')}
-              />
-            );
-          })}
-        </ul>
+        <>
+          <div className="stock-tiles" role="group" aria-label="Qaysi mahsulotlar ko'rinsin">
+            {groups.map((g) => {
+              const n = g.id === 'all' ? products.length : products.filter((p) => variantsIn(p, g.id).length > 0).length;
+              return (
+                <button key={g.id} type="button" className={`stock-tile stock-tile--${g.id}${n ? '' : ' is-zero'}`} aria-pressed={group === g.id} onClick={() => pick(g.id)}>
+                  <span className="stock-tile__name">{g.label}</span>
+                  <span className="stock-tile__count">
+                    <strong>{num(n)}</strong> ta mahsulot
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Qidiruv ro'yxat surilganda tepada qoladi. */}
+          <div className="stock-toolbar">
+            <SearchInput value={query} onChange={search} placeholder="Mahsulot nomini yozing" />
+            <div className="stock-switch" role="group" aria-label="Nimani ko'rsatish">
+              {(
+                [
+                  ['stock', 'Nechta bor'],
+                  ['money', 'Narx va foyda'],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {visible.length === 0 ? (
+            <Empty
+              title={searching ? `"${query}" bo'yicha hech narsa topilmadi` : group === 'nocost' ? "Hamma SKU'da tannarx bor" : "Bunday mahsulot yo'q"}
+              action={
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  onClick={() => {
+                    pick('all');
+                    setQuery('');
+                  }}
+                >
+                  Hammasini ko'rsatish
+                </button>
+              }
+            >
+              {searching ? "Nomning bir qismini yoki artikulni yozib ko'ring." : undefined}
+            </Empty>
+          ) : (
+            <>
+              <div className="stock-summary">
+                <Summary view={view} variants={visible.flatMap(activeVariants)} all={visible.length === products.length} uzum={anyUzum} />
+                <label className="stock-sort">
+                  Tartibi
+                  <select value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
+                    {SORTS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <ul className="stock-list" role="list">
+                {visible.map((p) => {
+                  const multi = activeVariants(p).length > 1;
+                  return (
+                    <ProductCard
+                      key={p.id}
+                      product={p}
+                      variants={skusFor(p)}
+                      // Filtr yoki qidiruvda mos SKU'lar darrov ko'rinadi.
+                      open={multi && toggled.has(p.id) !== filtered}
+                      shopName={allShops ? shopName.get(p.shopId) : undefined}
+                      view={view}
+                      uzum={isUzum(p)}
+                      transit={anyUzum}
+                      onToggle={() =>
+                        setToggled((prev) => {
+                          const next = new Set(prev);
+                          if (!next.delete(p.id)) next.add(p.id);
+                          return next;
+                        })
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </>
       )}
 
       <ImportDialog open={importing} products={products} onClose={() => setImporting(false)} />
-
-      {loaded && visible.length > 0 && (
-        <p className="list-foot">
-          {visible.length === products.length ? `${num(products.length)} ta kartochka` : `${num(visible.length)} / ${num(products.length)} ta kartochka`}
-          {' · '}
-          {num(visible.reduce((n, p) => n + p.variants.filter((v) => !v.archived).length, 0))} ta SKU
-          {view === 'money' && " · narxlar so'mda, bitta dona uchun"}
-        </p>
-      )}
     </div>
   );
 }
 
-// ---------- Umumiy ko'rsatkichlar ----------
-
-/** Pul qiymati — "12,4 mln so'm". */
-function MoneyValue({ n }: { n: number }) {
-  return (
-    <>
-      {compactMoney(n)}
-      <span className="kpi__unit">so'm</span>
-    </>
-  );
-}
-
-function Overview({ products, onShowCosts }: { products: ProductWithStock[]; onShowCosts: () => void }) {
-  const t = useMemo(() => {
-    let own = 0;
-    let moving = 0;
-    let onSale = 0;
-    let skus = 0;
-    let value = 0;
-    let saleValue = 0;
-    let noCost = 0;
-    let sold = 0;
-    let profit = 0;
-    let profitKnown = false;
-    let soldUnknown = 0;
-    for (const p of products) {
-      for (const v of p.variants) {
-        if (v.archived) continue;
-        skus += 1;
-        own += v.stock.own;
-        moving += v.transit;
-        onSale += v.stock.uzum - v.transit;
-        if (v.stock.total > 0) {
-          if (v.pricing.cost === null) noCost += 1;
-          else value += v.stock.total * v.pricing.cost;
-          if (v.pricing.price !== null) saleValue += v.stock.total * v.pricing.price;
-        }
-        sold += v.forecast.sold;
-        if (v.forecast.sold > 0) {
-          if (v.pricing.unitProfit === null) soldUnknown += v.forecast.sold;
-          else {
-            profit += v.forecast.sold * v.pricing.unitProfit;
-            profitKnown = true;
-          }
-        }
-      }
-    }
-    return { own, moving, onSale, skus, value, saleValue, noCost, sold, profit, profitKnown, soldUnknown };
-  }, [products]);
-
-  return (
-    <section className="kpis kpis--4" aria-label="Umumiy ko'rsatkichlar">
-      <div className="kpi">
-        <span className="kpi__label">Omborimda</span>
-        <span className="kpi__value">
-          {num(t.own)}
-          <span className="kpi__unit">dona</span>
-        </span>
-        <span className="kpi__hint">
-          {num(t.skus)} ta SKU
-        </span>
-      </div>
-      <div className="kpi">
-        <span className="kpi__label">Uzumda sotuvda</span>
-        <span className="kpi__value">
-          {num(t.onSale)}
-          <span className="kpi__unit">dona</span>
-        </span>
-        <span className="kpi__hint">{t.moving > 0 ? `yana ${num(t.moving)} dona yo'lda` : 'Uzum omborida'}</span>
-      </div>
-      <div className="kpi">
-        <span className="kpi__label">Qoldiq qiymati</span>
-        <span className="kpi__value">{t.value > 0 ? <MoneyValue n={t.value} /> : '—'}</span>
-        {t.noCost > 0 ? (
-          <button type="button" className="kpi__link kpi__link--warn" onClick={onShowCosts}>
-            {t.value > 0 ? `${num(t.noCost)} SKU'da tannarx yo'q` : 'Tannarxni kiriting'}
-          </button>
-        ) : (
-          <span className="kpi__hint">
-            tannarx bo'yicha{t.saleValue > 0 ? ` · sotuv narxida ${compactMoney(t.saleValue)}` : ''}
-          </span>
-        )}
-      </div>
-      <div className="kpi">
-        <span className="kpi__label">Foyda · 30 kun</span>
-        <span className={`kpi__value${t.profit < 0 ? ' is-negative' : ''}`}>{t.profitKnown ? <MoneyValue n={t.profit} /> : '—'}</span>
-        <span className="kpi__hint" title="Oxirgi 30 kunda sotilgan dona × (narx − Uzum komissiyasi − tannarx)">
-          {t.sold > 0
-            ? `${num(t.sold)} dona sotildi${t.soldUnknown > 0 && t.profitKnown ? ` · ${num(t.soldUnknown)} tasi narxsiz` : ''}`
-            : 'sotuv yo\'q'}
-          {t.sold > 0 && !t.profitKnown && ' · narx va tannarx kerak'}
-        </span>
-      </div>
-    </section>
-  );
-}
-
-// ---------- Jadval sarlavhasi ----------
-
-function TableHead({
-  columns,
-  view,
-  sort,
-  sortIcon,
-  onSort,
-}: {
-  columns: Column[];
-  view: View;
-  sort: Sort | null;
-  sortIcon: (k: SortKey) => IconName;
-  onSort: (k: SortKey) => void;
-}) {
-  // Guruh sarlavhasi ("Uzum omborida", "Bir dona, so'm") — o'z ustunlari ustida.
-  const groups: { key: 'uzum' | 'unit'; start: number; span: number }[] = [];
-  columns.forEach((c, i) => {
-    if (!c.group) return;
-    const last = groups[groups.length - 1];
-    if (last && last.key === c.group && last.start + last.span === i + 2) last.span += 1;
-    else groups.push({ key: c.group, start: i + 2, span: 1 });
-  });
-  return (
-    <div className={`table-head table-head--${view}`} role="toolbar" aria-label="Saralash">
-      <button
-        type="button"
-        className={`sort-btn sort-btn--name${sort?.key === 'name' ? ' is-active' : ''}`}
-        onClick={() => onSort('name')}
-        aria-label="Nomi bo'yicha saralash"
-        aria-pressed={sort?.key === 'name'}
-      >
-        Mahsulot
-        <Icon name={sortIcon('name')} size={12} />
-      </button>
-      {groups.map((g) => (
-        <span key={g.key} className="table-head__group" style={{ gridColumn: `${g.start} / span ${g.span}` }}>
-          {GROUP_LABEL[g.key]}
-        </span>
-      ))}
-      {columns.map((c) => {
-        const active = sort?.key === c.key;
-        return (
-          <button
-            key={c.key}
-            type="button"
-            className={`sort-btn sort-btn--${c.key}${active ? ' is-active' : ''}${c.group ? '' : ' sort-btn--solo'}`}
-            onClick={() => onSort(c.key)}
-            aria-label={`${c.full} bo'yicha saralash`}
-            aria-pressed={active}
-            title={c.title}
-          >
-            <Icon name={sortIcon(c.key)} size={12} />
-            <span className="sort-btn__label sort-btn__label--wide">{c.head}</span>
-            <span className="sort-btn__label sort-btn__label--narrow">{c.short}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-// ---------- Jadval qatorlari ----------
-
-/** Nol — chiziqcha: ko'zga faqat bor narsa tashlanadi. */
-function Dash({ label }: { label: string }) {
-  return (
-    <>
-      <span aria-hidden="true">—</span>
-      <span className="visually-hidden">{label}</span>
-    </>
-  );
-}
-
-function Count({ n }: { n: number }) {
-  return n !== 0 ? <>{num(n)}</> : <Dash label="0" />;
-}
-
-function RangeValue({ r, signedTone }: { r: Range | null; signedTone?: boolean }) {
-  if (!r) return <Dash label="kiritilmagan" />;
-  return <span className={signedTone && r.max < 0 ? 'is-negative' : undefined}>{moneyRange(r.min, r.max)}</span>;
-}
-
-/** Holat belgisi — faqat muammo bo'lsa. */
-function StatusBadge({ status }: { status: Status | null }) {
-  if (!status) return null;
-  return (
-    <span className={`status status--${status.tone}`} title={status.title}>
-      {status.label}
-    </span>
-  );
-}
-
-interface CellOpts {
-  view: View;
-  columns: Column[];
-  metrics: Metrics;
-  /** Bitta SKU bo'lsa — narxlarni shu yerda tahrirlash mumkin. */
-  variant: VariantWithStock | null;
-  ownSlot?: ReactNode;
-}
-
-function Cells({ view, columns, metrics: m, variant, ownSlot }: CellOpts) {
-  return (
-    <span className="product-row__nums">
-      {columns.map((c) => {
-        let content: ReactNode;
-        let zero = false;
-        let tone = '';
-        switch (c.key) {
-          case 'own':
-            content = ownSlot ?? <Count n={m.own} />;
-            zero = !ownSlot && m.own === 0;
-            break;
-          case 'transit':
-            content = <Count n={m.transit} />;
-            zero = m.transit === 0;
-            break;
-          case 'sale':
-            content = <Count n={m.sale} />;
-            zero = m.sale === 0;
-            break;
-          case 'cost':
-            content = variant ? <PriceField variant={variant} field="costPrice" /> : <RangeValue r={m.cost} />;
-            zero = !variant && !m.cost;
-            break;
-          case 'price':
-            content = variant ? <PriceField variant={variant} field="salePrice" /> : <RangeValue r={m.price} />;
-            zero = !variant && !m.price;
-            break;
-          case 'profit':
-            content = <RangeValue r={m.profit} signedTone />;
-            zero = !m.profit;
-            tone = m.profit && m.profit.max < 0 ? ' num-cell--danger' : '';
-            break;
-          case 'value':
-            content =
-              m.value !== null ? (
-                <span title={m.noCost ? `${m.noCost} ta SKU'da tannarx yo'q — ular hisobga kirmadi` : undefined}>
-                  {compactMoney(m.value)}
-                  {m.noCost > 0 && <span className="num-cell__flag">*</span>}
-                </span>
-              ) : (
-                <Dash label="tannarx kiritilmagan" />
-              );
-            zero = m.value === null;
-            break;
-        }
-        return (
-          <span key={c.key} className={`num-cell num-cell--${c.key}${zero ? ' is-zero' : ''}${tone}${view === 'money' ? ' num-cell--money' : ''}`}>
-            <small>{c.short}</small>
-            <span className="num-cell__value">{content}</span>
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-/** Tannarx yoki narx — joyida tahrirlanadi. Bosiladi → maydon; Enter yoki boshqa joyga bosish — saqlash; Esc — bekor. */
-function PriceField({ variant: v, field }: { variant: VariantWithStock; field: 'costPrice' | 'salePrice' }) {
-  const toast = useToast();
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState('');
-  const [saving, setSaving] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const value = field === 'costPrice' ? v.pricing.cost : v.pricing.price;
-  const fromUzum = field === 'salePrice' ? v.pricing.priceSource === 'uzum' : v.costPrice === null && v.pricing.cost !== null;
-  const label = field === 'costPrice' ? 'Tannarx' : 'Sotuv narxi';
-
-  useEffect(() => {
-    if (editing) input.current?.select();
-  }, [editing]);
-
-  async function commit() {
-    const digits = text.replace(/\D/g, '');
-    const next = digits === '' ? null : Number(digits);
-    setEditing(false);
-    if (next === (field === 'costPrice' ? v.costPrice : v.salePrice)) return;
-    setSaving(true);
-    try {
-      await api.updateVariant(v.id, { [field]: next });
-    } catch (err) {
-      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (editing) {
+/** Jami — oddiy gap bilan. Hisobga kirmagani bo'lsa, ochiq aytiladi. */
+function Summary({ view, variants, all, uzum }: { view: View; variants: VariantWithStock[]; all: boolean; uzum: boolean }) {
+  const lead = all ? 'Hammasi' : "Ko'rinib turgani";
+  if (view === 'stock') {
+    const m = metricsOf(variants);
     return (
-      <input
-        ref={input}
-        className="own-input price-input"
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        enterKeyHint="done"
-        aria-label={`${variantName(v)}: ${label.toLowerCase()}, so'm`}
-        value={text}
-        placeholder="so'm"
-        onClick={(e) => e.stopPropagation()}
-        onChange={(e) => {
-          const d = e.target.value.replace(/\D/g, '').slice(0, 10);
-          setText(d ? money(Number(d)) : '');
-        }}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            e.currentTarget.blur();
-          } else if (e.key === 'Escape') {
-            e.stopPropagation();
-            setEditing(false);
-          }
-        }}
-      />
+      <p className="stock-summary__text" aria-live="polite">
+        {lead}: omboringizda <b>{num(m.own)}</b> dona, Uzumda <b>{num(m.sale)}</b> dona
+        {uzum && (
+          <>
+            , yo'lda <b>{num(m.transit)}</b> dona
+          </>
+        )}
+        .
+      </p>
     );
   }
-
+  const t = moneyTotals(variants);
+  const notes = [
+    t.worthMissing > 0 && t.worth > 0 && `${num(t.worthMissing)} ta SKU'da tannarx yo'q, ular tannarxga qo'shilmagan.`,
+    t.profitMissing > 0 && t.profit !== null && `${num(t.profitMissing)} dona sotuvning foydasi noma'lum (narx yoki tannarx yo'q).`,
+    t.noCommission > 0 && `${num(t.noCommission)} ta SKU'da Uzum komissiyasi noma'lum, foydadan ayirilmagan.`,
+  ].filter(Boolean);
   return (
-    <button
-      type="button"
-      className={`price-btn${value === null ? ' is-empty' : ''}${saving ? ' is-saving' : ''}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        setText(field === 'costPrice' ? (v.costPrice !== null ? money(v.costPrice) : '') : v.salePrice !== null ? money(v.salePrice) : '');
-        setEditing(true);
-      }}
-      aria-label={`${label}: ${value !== null ? `${money(value)} so'm` : 'kiritilmagan'}. O'zgartirish`}
-      title={fromUzum ? `${label} Uzumdan olingan. Bosib, o'zingiznikini yozing` : `${label}ni o'zgartirish`}
-    >
-      {value !== null ? (
-        <>
-          {money(value)}
-          {fromUzum && <span className="price-btn__src">Uzum</span>}
-        </>
-      ) : (
-        <span className="price-btn__add">
-          <Icon name="plus" size={12} />
-          Kiritish
-        </span>
-      )}
-    </button>
+    <div className="stock-summary__text" aria-live="polite">
+      <p>
+        {t.worth > 0 ? (
+          <>
+            {all ? 'Tovaringiz' : "Ko'rinib turgan tovar"} tannarxi <b>{compactMoney(t.worth)} so'm</b>.{' '}
+          </>
+        ) : (
+          t.worthMissing > 0 && "Tannarxni kiriting, foyda o'zi hisoblanadi. "
+        )}
+        {t.profit !== null && (
+          <>
+            Oxirgi 30 kunda {t.profit < 0 ? 'zarar' : 'foyda'} <b>{compactMoney(Math.abs(t.profit))} so'm</b>.
+          </>
+        )}
+      </p>
+      <small>
+        Pastdagi narxlar 1 dona uchun, so'mda. Foyda: narxdan Uzum komissiyasi va tannarx ayirilgani.
+        {notes.length > 0 && ` ${notes.join(' ')}`}
+      </small>
+    </div>
   );
 }
+
+// ---------- Mahsulot kartochkasi ----------
+
+type Field = 'own' | 'cost' | 'price';
+const fieldKey = (v: VariantWithStock, f: Field) => `${v.id}:${f}`;
+const current = (v: VariantWithStock, f: Field) => (f === 'own' ? v.stock.own : f === 'cost' ? v.pricing.cost : v.pricing.price);
+const digitsOf = (text: string) => text.replace(/\D/g, '');
+
+const FIELD_NAME: Record<Field, string> = { own: 'omborimda nechta', cost: "tannarxi, so'm", price: "sotuv narxi, so'm" };
+const FIELD_HINT: Record<Field, string> = {
+  own: 'Omboringizdagi haqiqiy sonni yozing.',
+  cost: "1 dona sizga necha so'mga tushganini yozing.",
+  price: "1 donaning narxini so'mda yozing. Bo'sh qolsa, Uzumdagi narx olinadi.",
+};
 
 function ProductCard({
   product: p,
   variants,
-  metrics,
   open,
   shopName,
-  categoryMeta,
   view,
-  columns,
+  uzum,
+  transit,
   onToggle,
-  onMoney,
 }: {
   product: ProductWithStock;
   variants: VariantWithStock[];
-  metrics: Metrics;
   open: boolean;
   /** "Barcha do'konlar" ko'rinishida — qaysi do'kondan. */
   shopName?: string;
-  /** Toifa tanlanganda: "2 ta SKU". */
-  categoryMeta?: string;
   view: View;
-  columns: Column[];
+  uzum: boolean;
+  /** "Yo'lda" soni ko'rsatiladi. */
+  transit: boolean;
   onToggle: () => void;
-  onMoney: () => void;
 }) {
   const toast = useToast();
-  // Ombordagi sonni shu yerning o'zida tahrirlash: SKU id → yozilgan son.
-  const [edit, setEdit] = useState<{ values: Record<string, string> } | null>(null);
+  // Tahrirlanayotgan maydonlar: "SKU:maydon" → yozilgan matn. Bir nechtasini yozib, birdan saqlash mumkin.
+  const [edit, setEdit] = useState<Record<string, string> | null>(null);
+  const [last, setLast] = useState<Field>('own');
   const [saving, setSaving] = useState(false);
-  const active = p.variants.filter((v) => !v.archived);
+  const active = activeVariants(p);
   const single = active.length <= 1;
-  const only = active[0] ?? p.variants[0];
-  const shown = open || (edit !== null && !single);
-  const defaultMeta = single
-    ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') || null
-    : `${active.length} ta SKU`;
-  const metaText = [shopName, categoryMeta ?? defaultMeta].filter(Boolean).join(' · ');
-  function startEdit(list: VariantWithStock[]) {
-    setEdit((e) => ({ values: { ...e?.values, ...Object.fromEntries(list.map((v) => [v.id, String(v.stock.own)])) } }));
-  }
+  const only = active[0];
+  // Yozib turilgan son yashirinib qolmasin.
+  const shown = !single && (open || edit !== null);
+  const list = edit ? [...variants, ...active.filter((v) => !variants.includes(v) && Object.keys(edit).some((k) => k.startsWith(`${v.id}:`)))] : variants;
+  const status = view === 'stock' ? statusOf(active, uzum) : null;
+  const meta = [shopName, single ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') : `${active.length} ta SKU`]
+    .filter(Boolean)
+    .join(' · ');
 
-  const changed = edit
-    ? active.filter((v) => edit.values[v.id] !== undefined && edit.values[v.id] !== '' && Number(edit.values[v.id]) !== v.stock.own)
+  const changes = edit
+    ? active.flatMap((v) =>
+        (['own', 'cost', 'price'] as const).flatMap((f) => {
+          const text = edit[fieldKey(v, f)];
+          if (text === undefined) return [];
+          const value = digitsOf(text) === '' ? null : Number(digitsOf(text));
+          // Bo'sh son — o'zgarish emas; bo'sh narx yoki tannarx — o'chirish.
+          if (value === current(v, f) || (f === 'own' && value === null)) return [];
+          return [{ v, f, value }];
+        }),
+      )
     : [];
 
   async function save() {
     if (saving || !edit) return;
-    if (!changed.length) {
-      setEdit(null);
-      return;
-    }
+    if (!changes.length) return setEdit(null);
     setSaving(true);
     try {
-      const result = await api.recordBatch({
-        type: 'adjustment',
-        location: 'own',
-        items: changed.map((v) => ({ variantId: v.id, counted: Number(edit.values[v.id]) })),
-      });
-      const ids = result.movements.map((m) => m.id);
+      const counts = changes.filter((c) => c.f === 'own');
+      const prices = new Map<string, { variantId: string; costPrice?: number | null; salePrice?: number | null }>();
+      const before = new Map<string, { variantId: string; costPrice?: number | null; salePrice?: number | null }>();
+      for (const { v, f, value } of changes) {
+        if (f === 'own') continue;
+        const key = f === 'cost' ? 'costPrice' : 'salePrice';
+        prices.set(v.id, { ...prices.get(v.id), variantId: v.id, [key]: value });
+        before.set(v.id, { ...before.get(v.id), variantId: v.id, [key]: v[key] });
+      }
+      if (prices.size) await api.updatePrices([...prices.values()]);
+      const ids = counts.length
+        ? (
+            await api.recordBatch({
+              type: 'adjustment',
+              location: 'own',
+              items: counts.map((c) => ({ variantId: c.v.id, counted: c.value! })),
+            })
+          ).movements.map((m) => m.id)
+        : [];
       toast.show({
         tone: 'ok',
-        message: `Soni yangilandi: ${changed.length} ta SKU`,
+        message: 'Saqlandi',
         action: {
-          label: 'Bekor qilish',
+          label: 'Qaytarish',
           run: async () => {
-            await api.voidBatch(ids);
-            return 'Bekor qilindi';
+            if (ids.length) await api.voidBatch(ids);
+            if (before.size) await api.updatePrices([...before.values()]);
+            return 'Avvalgi holatga qaytarildi';
           },
         },
       });
@@ -757,21 +442,42 @@ function ProductCard({
     }
   }
 
-  function field(v: VariantWithStock) {
-    if (view !== 'stock' || !edit || edit.values[v.id] === undefined) return undefined;
+  function editable(v: VariantWithStock, f: Field) {
+    const key = fieldKey(v, f);
+    const value = current(v, f);
+    const text = edit?.[key];
+    const name = `${single ? p.name : variantName(v)}, ${FIELD_NAME[f]}`;
+    if (text === undefined) {
+      return (
+        <button
+          type="button"
+          className={`stock-edit${value === null ? ' is-empty' : ''}`}
+          aria-label={`${name}: ${value === null ? 'kiritilmagan' : num(value)}. O'zgartirish`}
+          onClick={() => {
+            setLast(f);
+            setEdit((e) => ({ ...e, [key]: value === null ? '' : f === 'own' ? String(value) : money(value) }));
+          }}
+        >
+          {value === null ? 'Kiriting' : num(value)}
+          <Icon name="edit" size={15} />
+        </button>
+      );
+    }
     return (
       <input
-        className="own-input"
+        className="stock-input"
         type="text"
         inputMode="numeric"
-        pattern="[0-9]*"
         autoComplete="off"
         enterKeyHint="done"
-        aria-label={`${single ? p.name : variantName(v)}: omborimda nechta`}
-        value={edit.values[v.id]}
-        autoFocus={Object.keys(edit.values)[0] === v.id}
-        onFocus={(e) => e.currentTarget.select()}
-        onClick={(e) => e.stopPropagation()}
+        aria-label={name}
+        value={text}
+        disabled={saving}
+        autoFocus
+        onFocus={(e) => {
+          setLast(f);
+          e.currentTarget.select();
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
@@ -779,106 +485,102 @@ function ProductCard({
           } else if (e.key === 'Escape') setEdit(null);
         }}
         onChange={(e) => {
-          const clean = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 7);
-          setEdit((q) => (q ? { ...q, values: { ...q.values, [v.id]: clean } } : q));
+          const d = digitsOf(e.target.value).slice(0, f === 'own' ? 7 : 9);
+          setEdit((q) => (q ? { ...q, [key]: d === '' ? '' : f === 'own' ? String(Number(d)) : money(Number(d)) } : q));
         }}
       />
     );
   }
 
-  /** "⋮" menyusi: sonni tahrirlash va narxlar. */
-  const menuItems = (list: VariantWithStock[]): { label: string; icon: IconName; run: () => void }[] =>
-    view === 'money'
-      ? []
-      : [
-          { label: 'Ombordagi sonni tahrirlash', icon: 'edit', run: () => startEdit(list) },
-          { label: 'Tannarx va narx', icon: 'coins', run: onMoney },
-        ];
+  /** Uchta son — har birining ustida nomi. `v` berilsa, qalamchali sonlar tahrirlanadi. */
+  function numbers(of: VariantWithStock[], v: VariantWithStock | null) {
+    const m = metricsOf(of);
+    return (
+      <span className={`stock-nums stock-nums--${view}`}>
+        {view === 'stock' ? (
+          <>
+            <Num label="Omborimda" zero={!v && m.own === 0}>
+              {v ? editable(v, 'own') : num(m.own)}
+            </Num>
+            <Num label="Uzumda" zero={m.sale === 0 && !uzum} danger={uzum && m.sale === 0}>
+              {num(m.sale)}
+            </Num>
+            {transit && (
+              <Num label="Yo'lda" zero={m.transit === 0}>
+                {num(m.transit)}
+              </Num>
+            )}
+          </>
+        ) : (
+          <>
+            <Num label="Tannarxi" zero={!v && !m.cost}>
+              {v ? editable(v, 'cost') : rangeText(m.cost)}
+            </Num>
+            <Num label="Sotuv narxi" zero={!v && !m.price}>
+              {v ? editable(v, 'price') : rangeText(m.price)}
+            </Num>
+            <Num label={m.profit && m.profit.max < 0 ? 'Zarar' : 'Foyda'} zero={!m.profit} danger={!!m.profit && m.profit.max < 0} good={!!m.profit && m.profit.min > 0}>
+              {rangeText(m.profit)}
+            </Num>
+          </>
+        )}
+      </span>
+    );
+  }
 
-  const lead = (
-    <span className="row__lead">
-      <span className={`card-item__chevron${shown ? ' is-open' : ''}`} aria-hidden="true">
-        {!single && <Icon name="expand" size={16} />}
+  const head = (
+    <>
+      <span className={`stock-row__chevron${shown ? ' is-open' : ''}`} aria-hidden="true">
+        {!single && <Icon name="expand" size={18} />}
       </span>
       <Thumb src={p.image} />
-      <span className="row__main">
-        <span className="row__title" title={p.name}>
-          <span className="clamp-2">{p.name}</span>
+      <span className="stock-row__text">
+        <span className="stock-row__name clamp-2" title={p.name}>
+          {p.name}
         </span>
-        <span className="row__meta">
-          <StatusBadge status={statusOf(p.variants)} />
-          {metaText && <span className="row__meta-text">{metaText}</span>}
-        </span>
+        <StatusText status={status} />
+        {meta && <span className="stock-row__meta">{meta}</span>}
       </span>
-    </span>
+      {numbers(active, single && only ? only : null)}
+    </>
   );
-
-  const cells = (
-    <Cells
-      view={view}
-      columns={columns}
-      metrics={metrics}
-      variant={single && view === 'money' ? (only ?? null) : null}
-      ownSlot={single && only ? field(only) : undefined}
-    />
-  );
-  const items = menuItems(active);
 
   return (
-    <li className={`card-item${edit ? ' is-editing' : ''}${shown && !single ? ' is-open' : ''}`}>
-      <div className="card-item__head">
-        {/* Kartochka bosilsa — faqat SKU'lari ochiladi/yopiladi. Bitta SKU'li kartochka bosilmaydi. */}
-        {single ? (
-          <div className="row product-row">
-            {lead}
-            {cells}
-          </div>
-        ) : (
-          // Ko'p SKU'li kartochka qatorida tahrirlanadigan maydon yo'q — butun qator bitta tugma.
-          <button type="button" className="row row--button product-row" onClick={onToggle} aria-expanded={shown}>
-            {lead}
-            {cells}
-          </button>
-        )}
-        {items.length > 0 ? <RowMenu label={p.name} items={items} /> : <span className="row-menu-spacer" aria-hidden="true" />}
-      </div>
-      {shown && !single && (
-        <ul className="variant-rows" role="list">
-          {variants.map((v) => {
-            const vItems = menuItems([v]);
-            return (
-              <li key={v.id} className="variant-rows__item">
-                <div className="row product-row variant-row">
-                  <span className="row__lead">
-                    <Thumb src={v.image} />
-                    <span className="row__main">
-                      <span className="row__title" title={variantName(v)}>
-                        <span className="clamp-2">{variantName(v)}</span>
-                      </span>
-                      <span className="row__meta">
-                        <StatusBadge status={statusOf([v])} />
-                        {v.code && <span className="row__code">{v.code}</span>}
-                      </span>
-                    </span>
-                  </span>
-                  <Cells view={view} columns={columns} metrics={metricsOf([v])} variant={view === 'money' ? v : null} ownSlot={field(v)} />
-                </div>
-                {vItems.length > 0 ? <RowMenu label={variantName(v)} items={vItems} /> : <span className="row-menu-spacer" aria-hidden="true" />}
-              </li>
-            );
-          })}
+    <li className="stock-card">
+      {/* Kartochka bosilsa — SKU'lari ochiladi yoki yopiladi. Bitta SKU'li kartochkada ochiladigan narsa yo'q. */}
+      {single ? (
+        <div className="stock-row">{head}</div>
+      ) : (
+        <button type="button" className="stock-row stock-row--button" onClick={onToggle} aria-expanded={shown}>
+          {head}
+        </button>
+      )}
+      {shown && (
+        <ul className="stock-skus" role="list">
+          {list.map((v) => (
+            <li key={v.id} className="stock-row stock-row--sku">
+              <span className="stock-row__chevron" aria-hidden="true" />
+              <Thumb src={v.image} />
+              <span className="stock-row__text">
+                <span className="stock-row__name clamp-2" title={variantName(v)}>
+                  {variantName(v)}
+                </span>
+                <StatusText status={view === 'stock' ? statusOf([v], uzum) : null} />
+                {v.code && <span className="stock-row__meta">{v.code}</span>}
+              </span>
+              {numbers([v], v)}
+            </li>
+          ))}
         </ul>
       )}
-      {edit && view === 'stock' && (
-        <div className="card-edit-bar">
-          <span className="card-edit-bar__text">
-            {changed.length ? `${changed.length} ta SKU o'zgaradi` : 'Omboringizdagi haqiqiy sonni yozing'}
-          </span>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEdit(null)} disabled={saving}>
-            Bekor
+      {edit && (
+        <div className="stock-save">
+          <span className="stock-save__text">{FIELD_HINT[last]}</span>
+          <button type="button" className="btn btn--secondary" onClick={() => setEdit(null)} disabled={saving}>
+            Bekor qilish
           </button>
-          <button type="button" className="btn btn--primary btn--sm" onClick={save} disabled={saving}>
-            <Icon name="check" size={16} />
+          <button type="button" className="btn btn--primary" onClick={save} disabled={saving}>
+            <Icon name="check" size={18} />
             {saving ? 'Saqlanmoqda…' : 'Saqlash'}
           </button>
         </div>
@@ -887,21 +589,29 @@ function ProductCard({
   );
 }
 
-/** "⋮" tugmasi va kichik menyu. Menyu sahifa ustida (fixed) chiziladi — kartochka chegarasida kesilmasin. */
-function RowMenu({
-  label,
-  items,
-  trigger,
-  disabled,
-}: {
-  label: string;
-  items: { label: string; icon: IconName; run: () => void; hint?: string }[];
-  /** Matnli tugma (bo'lmasa — "⋮"). */
-  trigger?: { text: string; icon: IconName };
-  disabled?: boolean;
-}) {
+const rangeText = (r: Range | null) => (r ? moneyRange(r.min, r.max) : "yo'q");
+
+function Num({ label, zero, danger, good, children }: { label: string; zero?: boolean; danger?: boolean; good?: boolean; children: ReactNode }) {
+  return (
+    <span className={`stock-num${zero ? ' is-zero' : ''}${danger ? ' is-danger' : ''}${good ? ' is-good' : ''}`}>
+      <small>{label}</small>
+      <span className="stock-num__value">{children}</span>
+    </span>
+  );
+}
+
+function StatusText({ status }: { status: Status | null }) {
+  return status && <span className={`stock-row__status is-${status.tone}`}>{status.label}</span>;
+}
+
+/** "Excel" tugmasi: ro'yxatni yuklab olish yoki fayldan yangilash. Menyu sahifa ustida (fixed) chiziladi. */
+function ExcelMenu({ disabled, onExport, onImport }: { disabled: boolean; onExport: () => void; onImport: () => void }) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
+  const items: { label: string; hint: string; icon: IconName; run: () => void }[] = [
+    { label: "Excel'ga yuklab olish", hint: 'Barcha SKU: qoldiq, narx, tannarx', icon: 'download', run: onExport },
+    { label: "Excel'dan yuklash", hint: 'Tannarx, narx yoki omborimdagi sonni yangilash', icon: 'upload', run: onImport },
+  ];
 
   useEffect(() => {
     if (!pos) return;
@@ -922,9 +632,7 @@ function RowMenu({
       <button
         ref={btn}
         type="button"
-        className={trigger ? 'btn btn--secondary btn--sm' : 'icon-btn row-menu-btn'}
-        aria-label={trigger ? undefined : `${label}: amallar`}
-        title={trigger ? label : undefined}
+        className="btn btn--secondary stock-excel"
         aria-haspopup="menu"
         aria-expanded={pos !== null}
         disabled={disabled}
@@ -933,15 +641,8 @@ function RowMenu({
           setPos(pos ? null : { top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
         }}
       >
-        {trigger ? (
-          <>
-            <Icon name={trigger.icon} size={16} />
-            <span className="btn__label">{trigger.text}</span>
-            <Icon name="expand" size={14} className="btn__chevron" />
-          </>
-        ) : (
-          <Icon name="more" size={18} />
-        )}
+        <Icon name="sheet" size={18} />
+        Excel
       </button>
       {pos && (
         <>
@@ -960,34 +661,15 @@ function RowMenu({
                 }}
               >
                 <Icon name={it.icon} size={16} />
-                {it.hint ? (
-                  <span className="menu__text">
-                    {it.label}
-                    <small>{it.hint}</small>
-                  </span>
-                ) : (
-                  it.label
-                )}
+                <span className="menu__text">
+                  {it.label}
+                  <small>{it.hint}</small>
+                </span>
               </button>
             ))}
           </div>
         </>
       )}
     </>
-  );
-}
-
-/** "Excel" tugmasi: jadvalni yuklab olish yoki fayldan yangilash. */
-function ExcelMenu({ disabled, onExport, onImport }: { disabled: boolean; onExport: () => void; onImport: () => void }) {
-  return (
-    <RowMenu
-      label="Excel"
-      trigger={{ text: 'Excel', icon: 'sheet' }}
-      disabled={disabled}
-      items={[
-        { label: "Excel'ga yuklab olish", hint: 'Barcha SKU: qoldiq, narx, tannarx', icon: 'download', run: onExport },
-        { label: "Excel'dan yuklash", hint: 'Tannarx, narx yoki omborimdagi sonni yangilash', icon: 'upload', run: onImport },
-      ]}
-    />
   );
 }

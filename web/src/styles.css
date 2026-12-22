@@ -1508,22 +1508,7 @@ body:has(.shell--focus) .toast-region {
   opacity: 1;
 }
 
-/* ========== Kichik menyu ("⋮") ========== */
-.row-menu-btn {
-  flex: none;
-  width: var(--row-menu-w);
-  height: 40px;
-  margin-right: var(--space-2xs);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-3);
-}
-
-.row-menu-btn:hover,
-.row-menu-btn[aria-expanded='true'] {
-  background: var(--color-sunken);
-  color: var(--color-primary);
-}
-
+/* ========== Kichik menyu ========== */
 .menu-backdrop {
   position: fixed;
   inset: 0;
@@ -1566,9 +1551,551 @@ body:has(.shell--focus) .toast-region {
   background: var(--color-sunken);
 }
 
-/* ========== Mahsulotlar (asosiy sahifa) ========== */
-.products-page {
-  max-width: 1320px;
+/* ========== Ombor (asosiy sahifa) ========== */
+.stock-page {
+  gap: 20px;
+}
+
+.stock-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.stock-meta .scope-btn {
+  min-height: var(--tap);
+  padding: 0 var(--space-sm);
+  border-color: var(--color-rule-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.stock-meta__error {
+  color: var(--color-danger);
+  font-size: var(--text-md);
+  text-underline-offset: 2px;
+}
+
+.stock-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--tap);
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+  text-align: left;
+}
+
+.stock-sync svg {
+  flex: none;
+  color: var(--color-accent);
+}
+
+.stock-sync:hover:not(:disabled) {
+  background: var(--color-sunken);
+  color: var(--color-ink);
+}
+
+.stock-page .page-header {
+  align-items: flex-start;
+}
+
+.stock-page .page-header__actions .btn {
+  padding: 0 var(--space-md);
+}
+
+/* Tepadagi katta tugmalar: ham son, ham filtr */
+.stock-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.stock-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+  min-height: 76px;
+  padding: 10px var(--space-sm);
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: left;
+}
+
+.stock-tile:hover {
+  border-color: var(--color-ink-4);
+}
+
+.stock-tile[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.stock-tile__name {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.stock-tile__count {
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+}
+
+.stock-tile__count strong {
+  margin-right: 1px;
+  color: var(--color-ink);
+  font-size: var(--text-2xl);
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-tile--out strong {
+  color: var(--color-danger);
+}
+
+.stock-tile--low strong,
+.stock-tile--nocost strong {
+  color: var(--color-warn);
+}
+
+.stock-tile.is-zero strong {
+  color: var(--color-ink-3);
+}
+
+/* Qidiruv (surilganda tepada qoladi) va "Nechta bor | Narx va foyda" */
+.stock-toolbar {
+  display: contents;
+}
+
+.stock-toolbar .search {
+  position: sticky;
+  top: var(--space-xs);
+  z-index: 12;
+}
+
+.stock-toolbar .search input {
+  border-color: var(--color-rule-strong);
+}
+
+.stock-switch {
+  display: flex;
+  margin-top: calc(var(--space-xs) - 20px);
+  padding: 3px;
+  border-radius: var(--radius-lg);
+  background: var(--color-sunken);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+}
+
+.stock-switch button {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stock-switch button:hover {
+  color: var(--color-ink);
+}
+
+.stock-switch button[aria-pressed='true'] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-raise), 0 0 0 1px var(--color-rule);
+}
+
+.stock-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+  margin-bottom: calc(var(--space-xs) - 20px + 2px);
+}
+
+.stock-summary__text {
+  flex: 1 1 260px;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+
+.stock-summary__text b {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.stock-summary__text small {
+  display: block;
+  margin-top: var(--space-3xs);
+  color: var(--color-ink-3);
+  font-size: var(--text-sm);
+}
+
+.stock-sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+}
+
+.stock-sort select {
+  min-height: var(--tap);
+  min-width: 0;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+/* Kartochkalar */
+.stock-list,
+.stock-skus {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stock-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stock-card {
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  /* clip — "Saqlash" qatori (sticky) ishlashi uchun hidden emas */
+  overflow: clip;
+}
+
+.stock-row {
+  --chevron: 20px;
+  --photo: 60px;
+  display: grid;
+  grid-template-columns: var(--chevron) var(--photo) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-sm) var(--space-xs);
+  width: 100%;
+  padding: var(--space-sm);
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.stock-row--button {
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.stock-row--button:hover {
+  background: var(--color-hover);
+}
+
+.stock-row--button:focus-visible {
+  outline-offset: -2px;
+}
+
+.stock-row__chevron {
+  display: grid;
+  place-items: center;
+  color: var(--color-ink-2);
+  transform: rotate(-90deg);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.stock-row__chevron.is-open {
+  transform: none;
+  color: var(--color-ink);
+}
+
+.stock-row .thumb {
+  width: var(--photo);
+  height: calc(var(--photo) * 4 / 3);
+  border-radius: var(--radius-md);
+}
+
+.stock-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding-left: var(--space-2xs);
+}
+
+.stock-row__name {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.stock-row__status {
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.stock-row__status.is-danger {
+  color: var(--color-danger);
+}
+
+.stock-row__status.is-warn {
+  color: var(--color-warn);
+}
+
+.stock-row__meta {
+  color: var(--color-ink-3);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.stock-skus {
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-paper);
+}
+
+.stock-row--sku {
+  --photo: 45px;
+}
+
+.stock-row--sku + .stock-row--sku {
+  border-top: 1px solid var(--color-rule);
+}
+
+.stock-row--sku .stock-row__name {
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+
+/* Uchta son — har birining ustida nomi. Telefonda rasm ostida, kompyuterda yonida. */
+.stock-nums {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+  padding-left: calc(var(--chevron) + var(--space-xs));
+}
+
+.stock-num {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.stock-num small {
+  color: var(--color-ink-3);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.stock-num__value {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stock-nums--money .stock-num__value {
+  font-size: var(--text-base);
+}
+
+.stock-num.is-zero .stock-num__value {
+  color: var(--color-ink-3);
+}
+
+.stock-num.is-danger .stock-num__value {
+  color: var(--color-danger);
+}
+
+.stock-num.is-good .stock-num__value {
+  color: var(--color-ok);
+}
+
+.stock-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-left: -9px;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.stock-edit svg {
+  flex: none;
+  color: var(--color-accent);
+}
+
+.stock-edit:hover {
+  background: var(--color-hover);
+  border-color: var(--color-ink-4);
+}
+
+.stock-edit.is-empty {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+.stock-input {
+  width: calc(100% + 9px);
+  max-width: 116px;
+  height: 40px;
+  margin-left: -9px;
+  padding: 0 7px;
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  /* 16px dan kichik bo'lsa, iPhone sahifani kattalashtirib yuboradi */
+  font-size: max(16px, 1em);
+}
+
+.stock-save {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-sunken);
+}
+
+.stock-save__text {
+  flex: 1 1 260px;
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+}
+
+.stock-save .btn {
+  padding: 0 var(--space-md);
+}
+
+/* Telefonda: "Omborga qo'shish" — butun kenglikda, Excel sarlavha yonida */
+@media (max-width: 599.98px) {
+  .stock-page .page-header__text,
+  .stock-page .page-header__actions {
+    display: contents;
+  }
+
+  .stock-page .page-header {
+    align-items: center;
+  }
+
+  .stock-page .page-header__title {
+    flex: 1;
+  }
+
+  .stock-page .page-header__sub {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .stock-page .stock-meta {
+    margin-top: 0;
+  }
+
+  .stock-page .stock-add {
+    order: 2;
+    flex: 1 0 100%;
+    min-height: 48px;
+  }
+}
+
+@media (min-width: 600px) {
+  .stock-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--space-sm);
+  }
+
+  .stock-tile {
+    min-height: 88px;
+    padding: 14px var(--space-md);
+  }
+
+  .stock-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin: calc(-1 * var(--space-xs)) 0;
+    padding: var(--space-xs) 0;
+    background: var(--color-paper);
+  }
+
+  .stock-toolbar .search {
+    position: relative;
+    top: auto;
+    flex: 1;
+  }
+
+  .stock-switch {
+    margin-top: 0;
+  }
+}
+
+/* Sonlar nom yonida — nomga yetarli joy bo'lganda */
+@media (min-width: 760px) and (max-width: 959.98px), (min-width: 1060px) {
+  .stock-row {
+    --photo: 66px;
+    grid-template-columns: var(--chevron) var(--photo) minmax(0, 1fr) 390px;
+    padding: var(--space-md) var(--space-md) var(--space-md) var(--space-sm);
+  }
+
+  .stock-row--sku {
+    --photo: 45px;
+    grid-template-columns: calc(var(--chevron) + 21px) var(--photo) minmax(0, 1fr) 390px;
+    padding-block: var(--space-sm);
+  }
+
+  .stock-nums {
+    grid-column: auto;
+    padding-left: var(--space-md);
+  }
+}
+
+@media (min-width: 960px) {
+  .stock-save {
+    bottom: 0;
+  }
 }
 
 .page-meta {
@@ -1578,256 +2105,13 @@ body:has(.shell--focus) .toast-region {
   gap: var(--space-xs) var(--space-sm);
 }
 
-/* Uzum bilan oxirgi yangilanish vaqti */
-.sync-note {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--text-xs);
-  color: var(--color-ink-3);
-  white-space: nowrap;
-}
-
-.sync-note a {
-  color: var(--color-danger);
-  text-underline-offset: 2px;
-}
-
-/* Telefonda: sarlavha va tugmalar bir qatorda, do'kon va yangilanish vaqti ostida */
-@media (max-width: 599.98px) {
-  .products-page .page-header__text {
-    display: contents;
-  }
-
-  /* Sarlavha siqilmaydi: joy yetmasa tugmalar keyingi qatorga tushadi */
-  .products-page .page-header__title {
-    flex: 1 0 auto;
-  }
-
-  .products-page .page-header__sub {
-    order: 3;
-    flex-basis: 100%;
-  }
-
-  .products-page .page-header__actions .btn {
-    padding: 0 var(--space-sm);
-  }
-
-  .table-head {
-    margin: 0 calc(-1 * var(--gutter));
-    padding: 0 var(--gutter);
-  }
-}
-
 @media (max-width: 479.98px) {
   .btn__label {
     display: none;
   }
 
-  .btn__more,
-  .page-header__actions .btn__chevron {
-    display: none;
-  }
-
   .page-header__actions .btn:has(.btn__label) {
     padding: 0 var(--space-sm);
-  }
-}
-
-/* --- Umumiy ko'rsatkichlar --- */
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
-  background: var(--color-rule);
-  overflow: hidden;
-}
-
-.kpi {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-  min-width: 0;
-  padding: var(--space-sm) var(--space-md);
-  background: var(--color-surface);
-}
-
-.kpi__label {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-3);
-}
-
-.kpi__value {
-  font-size: var(--text-xl);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-.kpi__unit {
-  margin-left: var(--space-2xs);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--color-ink-3);
-}
-
-.kpi__hint {
-  font-size: var(--text-xs);
-  color: var(--color-ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kpi__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-}
-
-.kpi__link {
-  min-height: 24px;
-  padding: 0 var(--space-xs);
-  border: 0;
-  border-radius: var(--radius-pill);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  transition: box-shadow var(--dur-fast) var(--ease-out);
-}
-
-.kpi__link--warn {
-  background: var(--color-warn-soft);
-  color: var(--color-warn);
-}
-
-.kpi__link--danger {
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-}
-
-.kpi__link:hover:not(:disabled),
-.kpi__link.is-active {
-  box-shadow: inset 0 0 0 1px currentColor;
-}
-
-.kpi > .kpi__link {
-  align-self: flex-start;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.kpi__value.is-negative {
-  color: var(--color-danger);
-}
-
-.kpi__link:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-@media (min-width: 768px) {
-  .kpis {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .kpis--4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .kpi {
-    padding: var(--space-md) var(--space-lg);
-  }
-
-  .kpi__value {
-    font-size: var(--text-2xl);
-  }
-}
-
-/* --- Qidiruv, filtr, ustun sarlavhalari: ro'yxat surilganda tepada qoladi --- */
-.products-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 12;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  margin: 0 calc(-1 * var(--gutter));
-  padding: var(--space-xs) var(--gutter);
-  background: var(--color-paper);
-}
-
-.toolbar-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs) var(--space-sm);
-}
-
-.toolbar-row .search {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-/* Ko'rinish (chapda) va holat filtri (o'ngda) */
-.toolbar-row--tabs {
-  justify-content: space-between;
-}
-
-.view-tabs {
-  display: flex;
-  gap: var(--space-2xs);
-}
-
-.view-tabs__tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  min-height: 34px;
-  padding: 0 var(--space-sm);
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-
-.view-tabs__tab svg {
-  color: var(--color-ink-3);
-}
-
-.view-tabs__tab:hover {
-  color: var(--color-ink);
-}
-
-.view-tabs__tab.is-active {
-  border-color: var(--color-rule-strong);
-  background: var(--color-surface);
-  color: var(--color-ink);
-}
-
-.view-tabs__tab.is-active svg {
-  color: var(--color-primary);
-}
-
-@media (min-width: 960px) {
-  .products-toolbar .search input {
-    min-height: 40px;
-  }
-
-  .toolbar-row .search {
-    max-width: 440px;
   }
 }
 
@@ -1885,189 +2169,6 @@ body:has(.shell--focus) .toast-region {
   color: var(--color-ink-3);
 }
 
-/* Saralash: tor ekranda — tugmalar qatori (raqam yorliqlari har bir qatorda bor) */
-.table-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.table-head::-webkit-scrollbar {
-  display: none;
-}
-
-.table-head__group,
-.sort-btn__label--wide {
-  display: none;
-}
-
-.sort-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  flex: none;
-  min-height: 28px;
-  padding: 0 var(--space-xs);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-ink-3);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  white-space: nowrap;
-  transition: color var(--dur-fast) var(--ease-out);
-}
-
-.sort-btn:hover {
-  color: var(--color-ink);
-}
-
-.sort-btn.is-active {
-  background: var(--color-sunken);
-  color: var(--color-ink);
-  font-weight: 600;
-}
-
-/* Ustun kaliti: har bir joyning rangi — sarlavha osti chizig'i va "Jami" yonidagi taqsimot chizig'ida bir xil */
-.sort-btn--own {
-  --key: var(--color-stock-own);
-}
-
-.sort-btn--transit {
-  --key: var(--color-stock-transit);
-}
-
-.sort-btn--sale {
-  --key: var(--color-stock-sale);
-}
-
-.sort-btn--own .sort-btn__label,
-.sort-btn--transit .sort-btn__label,
-.sort-btn--sale .sort-btn__label {
-  text-decoration: underline 2px var(--key);
-  text-underline-offset: 4px;
-}
-
-/* --- Jadval --- */
-.cards {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  /* clip — "Saqlash" qatori (sticky) ishlashi uchun hidden emas */
-  overflow: clip;
-}
-
-.cards > li + li {
-  border-top: 1px solid var(--color-rule);
-}
-
-.cards .thumb {
-  width: var(--thumb-w);
-  height: var(--thumb-h);
-}
-
-.card-item__head,
-.variant-rows__item {
-  display: flex;
-  align-items: center;
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
-
-/* Qator ustida — butun qator yoritiladi: ko'z nomdan raqamgacha adashmaydi */
-.cards--table .card-item__head:hover,
-.cards--table .variant-rows__item:hover {
-  background: var(--color-hover);
-}
-
-.card-item__head > .product-row,
-.variant-rows__item > .variant-row {
-  flex: 1;
-  min-width: 0;
-}
-
-.product-row {
-  flex-wrap: wrap;
-  row-gap: var(--space-xs);
-  min-height: 56px;
-  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
-}
-
-.row--button.product-row:hover {
-  background: transparent;
-}
-
-.product-row .row__title {
-  font-size: var(--text-md);
-}
-
-.product-row .row__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3xs) var(--space-xs);
-  min-width: 0;
-  font-size: var(--text-xs);
-  white-space: normal;
-}
-
-.product-row .row__meta:empty {
-  display: none;
-}
-
-.row__meta-text,
-.row__code {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.row__code {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-}
-
-.card-item__chevron {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 18px;
-  color: var(--color-ink-3);
-  transform: rotate(-90deg);
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.card-item__chevron.is-open {
-  transform: none;
-  color: var(--color-ink);
-}
-
-.card-item.is-editing {
-  box-shadow: inset 2px 0 0 var(--color-accent);
-}
-
-.variant-rows {
-  border-top: 1px solid var(--color-rule);
-  background: var(--color-paper);
-}
-
-.variant-rows > li + li {
-  border-top: 1px solid var(--color-rule);
-}
-
-.variant-row {
-  min-height: 52px;
-  padding-left: calc(var(--space-md) + 18px + var(--space-sm));
-}
-
-.variant-row .row__title {
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-
 /* Holat: faqat muammo bo'lsa, nom ostida — matn, rangli fon */
 .status {
   display: inline-flex;
@@ -2096,353 +2197,7 @@ body:has(.shell--focus) .toast-region {
   color: var(--color-info);
 }
 
-/* Raqamlar: tor ekranda nom ostida, har biri yorlig'i bilan. Ustunlar soni — --n (ko'rinishga qarab 2–4). */
-.product-row__nums {
-  display: grid;
-  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
-  gap: var(--space-xs);
-  width: 100%;
-}
-
-.num-cell {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3xs);
-  min-width: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.num-cell small {
-  font-size: var(--text-2xs);
-  font-weight: 500;
-  color: var(--color-ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.num-cell__value {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-
-/* Pul ustunlari — kichikroq: raqamlar uzun */
-.num-cell--money .num-cell__value,
-.variant-row .num-cell__value {
-  font-size: var(--text-base);
-}
-
-.num-cell--transit .num-cell__value {
-  font-weight: 500;
-  color: var(--color-ink-2);
-}
-
-.num-cell.is-zero .num-cell__value {
-  font-weight: 400;
-  color: var(--color-ink-4);
-}
-
-.num-cell--danger .num-cell__value,
-.is-negative {
-  color: var(--color-danger);
-}
-
-/* Qoldiq qiymati — guruhdan tashqari, chap tomonida ingichka chiziq */
-.num-cell--value {
-  padding-left: var(--space-xs);
-  border-left: 1px solid var(--color-rule);
-}
-
-.num-cell--value .num-cell__value {
-  font-weight: 700;
-}
-
-.num-cell__flag {
-  margin-left: 1px;
-  color: var(--color-warn);
-  font-weight: 700;
-}
-
-@media (min-width: 600px) {
-  .product-row__nums {
-    grid-template-columns: repeat(var(--n, 3), minmax(0, 112px));
-    padding-left: calc(18px + var(--thumb-w) + 2 * var(--space-sm));
-  }
-
-  .variant-row .product-row__nums {
-    padding-left: calc(var(--thumb-w) + var(--space-sm));
-  }
-}
-
-/* Jadval ko'rinishi — faqat mahsulot nomiga yetarli joy bo'lganda (chap menyu 960px dan boshlab joy egallaydi). */
-@media (min-width: 900px) and (max-width: 959.98px), (min-width: 1260px) {
-  /* Ustunlar: nom — eng ko'pi --name-col, raqamlar darrov uning yonida; ortiqcha joy oxirgi bo'sh ustunga ketadi.
-   * Sarlavha va qatorlar bir xil shablonni ishlatadi — ustunlar aniq bir chiziqda turadi. */
-  .products-page {
-    --table-cols: minmax(220px, var(--name-col)) repeat(var(--n, 3), var(--num-col)) minmax(0, 1fr);
-  }
-
-  .products-page:has(.table-head--money) {
-    --num-col: var(--money-col);
-  }
-
-  .products-toolbar:has(.table-head) {
-    padding-bottom: 0;
-  }
-
-  /* Sarlavha qatori jadvalning tepasi bo'lib turadi */
-  .products-toolbar:has(.table-head) + .cards--table {
-    margin-top: calc(-1 * var(--space-md));
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-  }
-
-  .table-head {
-    display: grid;
-    grid-template-columns: var(--table-cols);
-    column-gap: var(--space-sm);
-    align-items: end;
-    padding: var(--space-xs) calc(var(--space-sm) + var(--row-menu-w) + var(--space-2xs) + 1px) 0
-      calc(var(--space-md) + 1px);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    background: var(--color-sunken);
-    overflow: visible;
-  }
-
-  /* Guruh sarlavhasi ("Uzum omborida", "Bir dona, so'm") — o'z ustunlari ustida */
-  .table-head__group {
-    display: block;
-    grid-row: 1;
-    padding-bottom: var(--space-2xs);
-    border-bottom: 1px solid var(--color-rule-strong);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--color-ink-2);
-    text-align: center;
-    white-space: nowrap;
-  }
-
-  .sort-btn {
-    grid-row: 2;
-    justify-content: flex-end;
-    min-height: 36px;
-    padding: 0;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--color-ink-2);
-  }
-
-  /* Guruhsiz ustun sarlavhasi ikki qatorni egallaydi — pastga tekislangan */
-  .sort-btn--solo {
-    grid-row: 1 / span 2;
-    align-self: stretch;
-    align-items: flex-end;
-    padding-bottom: 10px;
-  }
-
-  /* Nom ustuni o'ngida chegara — Uzum kabinetidagi kabi: nom bir tomonda, raqamlar ikkinchi tomonda */
-  .sort-btn--name {
-    grid-row: 1 / span 2;
-    align-self: stretch;
-    align-items: flex-end;
-    justify-content: flex-start;
-    padding: 0 0 10px calc(18px + var(--space-sm));
-    border-right: 1px solid var(--color-rule-strong);
-    border-radius: 0;
-    font-weight: 500;
-    color: var(--color-ink-3);
-  }
-
-  .sort-btn--value {
-    border-left: 1px solid var(--color-rule-strong);
-    border-radius: 0;
-  }
-
-  .sort-btn.is-active {
-    background: transparent;
-    color: var(--color-ink);
-  }
-
-  .sort-btn__label--wide {
-    display: inline;
-  }
-
-  .sort-btn__label--narrow {
-    display: none;
-  }
-
-  .product-row {
-    display: grid;
-    grid-template-columns: var(--table-cols);
-    column-gap: var(--space-sm);
-    padding-block: 0;
-  }
-
-  .product-row > .row__lead {
-    align-self: stretch;
-    padding: var(--space-xs) var(--space-md) var(--space-xs) 0;
-    border-right: 1px solid var(--color-rule);
-  }
-
-  /* SKU qatori kartochka qatori bilan bir xil ustunlarda; ichkariga surilish — nom katagining ichida */
-  .variant-row {
-    padding-left: var(--space-md);
-  }
-
-  .variant-row > .row__lead {
-    padding-left: calc(18px + var(--space-sm));
-  }
-
-  .product-row__nums {
-    display: contents;
-  }
-
-  .num-cell {
-    align-items: flex-end;
-    justify-content: center;
-    text-align: right;
-  }
-
-  .num-cell small {
-    display: none;
-  }
-
-  .num-cell__value,
-  .variant-row .num-cell__value {
-    font-size: var(--text-base);
-  }
-
-  .num-cell--value {
-    align-self: stretch;
-    padding-left: 0;
-  }
-}
-
-/* --- Narx katagi: bosib tahrirlanadi --- */
-.price-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2xs);
-  max-width: 100%;
-  min-height: 32px;
-  margin: 0 calc(-1 * var(--space-2xs));
-  padding: 0 var(--space-2xs);
-  border: 1px dashed transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  cursor: text;
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out);
-}
-
-.price-btn:hover {
-  border-color: var(--color-rule-strong);
-  background: var(--color-surface);
-}
-
-.price-btn:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-
-.price-btn.is-saving {
-  opacity: 0.5;
-}
-
-.price-btn__src {
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  color: var(--color-ink-3);
-}
-
-.price-btn__add {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-primary);
-}
-
-.price-btn.is-empty {
-  border-color: var(--color-rule);
-  cursor: pointer;
-}
-
-.price-input {
-  max-width: 112px;
-  font-size: var(--text-base);
-}
-
-.row-menu-spacer {
-  flex: none;
-  width: var(--row-menu-w);
-  margin-right: var(--space-2xs);
-}
-
-.list-foot {
-  padding: 0 var(--space-2xs);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink-3);
-}
-
-/* --- Ombordagi sonni joyida tahrirlash --- */
-.own-input {
-  width: 100%;
-  max-width: 84px;
-  height: 32px;
-  padding: 0 var(--space-xs);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-md);
-  font-weight: 600;
-  text-align: right;
-}
-
-.own-input:focus {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-
-.card-edit-bar {
-  position: sticky;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
-  border-top: 1px solid var(--color-rule);
-  background: var(--color-sunken);
-}
-
-.card-edit-bar__text {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-sm);
-  color: var(--color-ink-2);
-}
-
 @media (min-width: 960px) {
-  .card-edit-bar {
-    bottom: 0;
-  }
-
   .btn--sm {
     min-height: var(--control-h);
   }
@@ -2469,11 +2224,6 @@ body:has(.shell--focus) .toast-region {
   font-variant-numeric: tabular-nums;
 }
 
-.btn__chevron {
-  margin-left: calc(-1 * var(--space-3xs));
-  color: var(--color-ink-3);
-}
-
 .menu__text {
   display: flex;
   flex-direction: column;
@@ -2485,10 +2235,6 @@ body:has(.shell--focus) .toast-region {
   font-size: var(--text-xs);
   font-weight: 400;
   color: var(--color-ink-3);
-}
-
-.kpi__value.is-warn {
-  color: var(--color-warn);
 }
 
 /* ========== Excel'dan yuklash (oyna) ========== */
@@ -3675,8 +3421,87 @@ body:has(.shell--focus) .toast-region {
 }
 
 .report-more {
-  justify-self: start;
-  min-height: var(--tap);
+  align-self: flex-start;
+  margin-top: var(--space-xs);
+}
+
+/* Eng yaxshi / eng yomon SKU'lar: rasm bilan. Telefonda — qatorlar, kengroq ekranda — kartochkalar. */
+.report-skus {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-sku {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--color-rule);
+}
+
+.report-sku .thumb {
+  width: 72px;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-md);
+}
+
+.report-sku__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.report-sku__text strong {
+  color: var(--color-ink);
+  font-size: var(--text-xl);
+  font-weight: 650;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-sku__name {
+  color: var(--color-ink);
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.report-sku__out {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+@media (min-width: 600px) {
+  .report-skus {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 20px var(--space-md);
+  }
+
+  .report-sku {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .report-sku .thumb {
+    width: 100%;
+  }
+
+  .report-sku__text {
+    flex: none;
+  }
 }
 
 .report-returns {
@@ -3744,8 +3569,7 @@ body:has(.shell--focus) .toast-region {
     align-items: start;
   }
 
-  .report-card--wide,
-  .report-more {
+  .report-card--wide {
     grid-column: 1 / -1;
   }
 

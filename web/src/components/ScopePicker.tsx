@@ -1,4 +1,4 @@
-// Mahsulotlar ro'yxati qaysi do'kon(lar)dan: bitta do'kon yoki barchasi.
+// Ombor va Hisobotlar qaysi do'kon(lar)dan: bitta do'kon yoki barchasi.
 // Yuqorida marketplace logolari (gorizontal); bosilganda o'sha marketplace'dagi do'konlar chiqadi.
 import { useEffect, useRef, useState } from 'react';
 import type { ShopWithStats } from '../../../domain/index.ts';

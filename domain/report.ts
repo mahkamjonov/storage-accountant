@@ -78,6 +78,8 @@ export interface ReportSku {
   attributes: Attribute[];
   code: string | null;
   now: number;
+  /** SKU rasmi (Uzumdagi); bo'lmasa — null. */
+  image: string | null;
 }
 export type ReportSkuRow = ReportSku & SalesTotals;
 export type SalesReport = Omit<MonthReport, 'skus'> & { skus: ReportSkuRow[] };

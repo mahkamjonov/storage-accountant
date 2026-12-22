@@ -35,18 +35,18 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 - **Outfit** (`--font-title`) — "Slotbox" yozuvi, menyu bandlari va sahifa nomi (`--text-title`, 600). Boshqa joyda ishlatilmaydi.
 - Sarlavhalar tik, kursiv yo'q.
 
-## Mahsulotlar sahifasi
-1. Sarlavha: nom, do'kon tanlash, "Uzum: N daqiqa oldin yangilandi"; o'ngda "Yangilash", **Excel** menyusi (Excel'ga yuklab olish · Excel'dan yuklash) va "Omborga qo'shish" (qoralamada SKU bo'lsa — soni belgi ichida).
-2. Ko'rsatkichlar (4): Omborimda · Uzumda sotuvda (+ yo'lda) · Qoldiq qiymati (tannarx bo'yicha; tannarxsiz SKU bo'lsa — bosiladigan sariq belgi) · Foyda · 30 kun (sotilgan dona × bir donadan foyda).
-3. Qidiruv; ostida chapda ko'rinish (**Qoldiq** | **Narx va foyda**), o'ngda holat filtri. Surilganda tepada qoladi. Ko'rinish eslab qolinadi.
-4. Jadval — ustunlar ko'rinishga qarab (`--n`):
-   - Qoldiq: Mahsulot · Omborimda · **Uzum omborida** (Yo'lda · Sotuvda).
-   - Narx va foyda: Mahsulot · **Bir dona, so'm** (Tannarx · Narx · Foyda) · Qoldiq qiymati. Tannarx va narx katakning o'zida tahrirlanadi (bosish → yozish → Enter); bo'sh bo'lsa "+ Kiritish". Bir nechta SKU'li kartochkada — oraliq ("85–120 ming"). Zarar — qizil.
-   - "Jami", "Tugaydi" ustunlari va "Uzumga jo'nating" belgisi yo'q: ko'zni chalg'itardi, nimani jo'natish — Ta'minot rejasida. Nom ostida faqat holat: "~5 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq), "Qolmagan", "3 ta tugayapti".
-   - Nol — "—". Rangli nuqtalar ishlatilmaydi. Ustun nomi ostidagi chiziq — joy rangi.
-   - Nom ustuni eng ko'pi `--name-col`, raqamlar darhol yonida; rasm 42×56.
-5. **Excel'dan yuklash** — oyna: 3 qadamli izoh va fayl tashlash joyi (.xlsx, .csv). Fayl o'qilgach — oldindan ko'rish: nima o'zgaradi (eski qiymat chizilgan, yangisi qalin), tannarx/narx/son soni chiplarda; omborimdagi son faqat belgilansa yoziladi ("sanab tuzatish" sifatida). Mos kelmagan va noto'g'ri qatorlar yig'iladigan ro'yxatda. Qo'llangach — "Bekor qilish" bilan xabar.
-6. Pastda: "N ta kartochka · M ta SKU".
+## Ombor sahifasi (`/mahsulotlar`)
+Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi kerak: belgi o'rniga so'z, har bir sonning ustida nomi.
+1. Sarlavha: "Ombor", do'kon tanlash, "N daqiqa oldin yangilandi" (bosilsa — hozir yangilaydi); o'ngda Excel menyusi va "Omborga qo'shish" (telefonda butun kenglikda, Excel sarlavha yonida).
+2. To'rtta katta tugma — ham son, ham filtr: Hammasi · Uzumda tugagan · Tez tugaydi · Uzumga yo'lda ("Narx va foyda"da — Tannarxi yo'q). Uzumga ulanmagan do'konda — "Tugagan", yo'lda yo'q.
+3. Qidiruv (surilganda tepada qoladi) va "Nechta bor | Narx va foyda" (eslab qolinadi).
+4. Jami — oddiy gap bilan: "Hammasi: omboringizda 20 dona, Uzumda 161 dona, yo'lda 0 dona." Hisobga kirmagan narsa ochiq aytiladi. O'ngda "Tartibi" (odatda avval tugayotganlari: sotilib tugaganlari tepada, sotilmayotganlari oxirida).
+5. Kartochkalar alohida: rasm, nom, holat (gap bilan, faqat muammo bo'lsa), "do'kon · N ta SKU" va uchta son: Omborimda · Uzumda · Yo'lda yoki Tannarxi · Sotuv narxi · Foyda. Nol — "0".
+   - SKU'larni ochish — chapdagi yozuvsiz strelka va butun qator. O'ngda alohida tugma yo'q (e'tibordan chetda qolardi). Hamma joyda "SKU" deyiladi, "tur" emas.
+   - Filtr yoki qidiruvda mos SKU'lar o'zi ochiq turadi.
+   - Qalamchali son bosilsa — shu yerda yoziladi, bir nechtasini birdan; pastda izoh, "Bekor qilish" va "Saqlash" (Enter / Esc ham). Saqlangach — "Qaytarish".
+6. "Uzumda" — Uzumning o'z soni (`uzumReported`), Hisobotlar va Ta'minot rejasidagi bilan bir xil. "Tez tugaydi" — Uzumdagi son 14 kun ichida tugasa (7 kungacha qizil).
+7. **Excel'dan yuklash** — oyna: 3 qadamli izoh va fayl tashlash joyi (.xlsx, .csv). Fayl o'qilgach — oldindan ko'rish: nima o'zgaradi (eski qiymat chizilgan, yangisi qalin), tannarx/narx/son soni chiplarda; omborimdagi son faqat belgilansa yoziladi ("sanab tuzatish" sifatida). Mos kelmagan va noto'g'ri qatorlar yig'iladigan ro'yxatda. Qo'llangach — "Bekor qilish" bilan xabar.
 
 ## Omborga qo'shish (`/mahsulotlar/kirim`)
 - Alohida sahifa, menyusiz (fokus rejimi). Chapda katalog, o'ngda **Kirim** hujjati (≥1100px — yonma-yon, hujjat yopishqoq; undan torda — pastdagi qora panel "Kirim · N ta SKU · +M dona" va "Saqlash", bosilsa hujjat pastdan ochiladi).
@@ -59,7 +59,7 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 1. Oy (‹ Dekabr 2026 ›), do'kon tanlash, "Excelga yuklab olish" (telefonda sahifa oxirida).
 2. Sarlavha — javobning o'zi: "Dekabrda 146 dona sotildi"; ostida bitta solishtirish gapi va so'm.
 3. Kunlar bo'yicha ustunlar: bitta rang, tanlangan kun — matn rangida, soni yuqorida o'ngda. Tegish, sichqoncha va ← → ishlaydi.
-4. Eng yaxshi / Eng yomon SKU'lar yonma-yon, 5 tadan (tugma bilan 10). Bitta SKU ikki ro'yxatga tushmaydi.
+4. Eng yaxshi / Eng yomon SKU'lar — rasmi bilan (3:4), har biri butun kenglikda: kompyuterda qatorda 5 kartochka, telefonda rasmli qatorlar. Necha dona (yoki "Sotilmagan"), so'm, nomi, SKU, hozir Uzumda nechta. 5 tadan, har bir ro'yxatning o'z tugmasi bilan 10. Bitta SKU ikki ro'yxatga tushmaydi.
 5. Qaytarishlar: katta foiz, nimadan hisoblangani va eng ko'p qaytgan SKU'lar. Ma'lumot yo'q bo'lsa 0% emas, "hali yig'ilmagan".
 
 ## Ta'minot rejasi (`/taminot`)
@@ -80,9 +80,8 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 - `prefers-reduced-motion` da harakat o'chadi.
 
 ## Moslashuv
-- Telefon (< 600): raqamlar nom ostida, yorliqlari bilan; qidiruv va toifalar tepada yopishib turadi.
-- 600+: raqamlar nom bilan bir chiziqdan boshlanadi.
-- Jadval (raqamlar nom yonida): 880–959 px va 1180 px dan keng ekranlarda — nomga yetarli joy bo'lganda.
+- Ombor, telefon (< 600): uchta son rasm ostida, nomlari bilan; faqat qidiruv tepada yopishib turadi.
+- Sonlar nom yonida: 760–959 px va 1060 px dan keng ekranlarda — nomga yetarli joy bo'lganda.
 - 960+: chap menyu (oq, ingichka chegara bilan), pastida hisob → Profil.
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
 

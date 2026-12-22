@@ -17,6 +17,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: '/mahsulotlar', label: 'Mahsulotlar', icon: 'box' },
   { to: '/taminot', label: "Ta'minot rejasi", short: "Ta'minot", icon: 'truck' },
+  { to: '/hisobotlar', label: 'Hisobotlar', icon: 'chart' },
 ];
 const PROFILE: NavItem = { to: '/profil', label: 'Profil', icon: 'user' };
 

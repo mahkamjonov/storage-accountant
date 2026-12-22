@@ -41,8 +41,9 @@ class FakeUzum implements UzumApi {
   async fbsOrdersPage(q: { status: string; page: number; size: number }) {
     return this.fbs.filter((o) => o.status === q.status).slice(q.page * q.size, (q.page + 1) * q.size);
   }
-  async ordersPage(q: { page: number; size: number }) {
-    return { orderItems: this.orders.slice(q.page * q.size, (q.page + 1) * q.size), totalElements: this.orders.length };
+  async ordersPage(q: { page: number; size: number; dateFrom: number; dateTo: number }) {
+    const list = this.orders.filter((o) => typeof o.date !== 'number' || (o.date >= q.dateFrom && o.date <= q.dateTo));
+    return { orderItems: list.slice(q.page * q.size, (q.page + 1) * q.size), totalElements: list.length };
   }
 }
 
@@ -122,7 +123,15 @@ describe('Uzum hujjatlarini o\'qish (sof funksiyalar)', () => {
   });
 
   it('sotuvdan bekor qilingan va qaytgan sonlar ayiriladi', () => {
-    expect(orderEvent({ id: 1, amount: 3, cancelled: 1, amountReturns: 1, status: 'TO_WITHDRAW', date: NOW.getTime() })).toMatchObject({ quantity: 1, cancelled: false });
+    // `amount` qaytganlarsiz keladi: 2 tasi qolgan, 1 tasi qaytgan — sotilgani 2, xaridor olgani 3.
+    expect(orderEvent({ id: 1, amount: 2, amountReturns: 1, dateIssued: NOW.getTime(), sellPrice: 100, sellerProfit: 150, status: 'TO_WITHDRAW', date: NOW.getTime() })).toMatchObject({
+      quantity: 2,
+      cancelled: false,
+      sale: { issued: 3, returned: 1, revenue: 200, payout: 150 },
+    });
+    // Olib, keyin qaytargan — qaytarish; olishdan oldin bekor qilgan — qaytarish emas.
+    expect(orderEvent({ id: 1, amount: 0, amountReturns: 1, dateIssued: NOW.getTime(), status: 'CANCELED', date: NOW.getTime() })).toMatchObject({ cancelled: true, sale: { issued: 1, returned: 1 } });
+    expect(orderEvent({ id: 1, amount: 0, amountReturns: 1, dateIssued: null, status: 'CANCELED', date: NOW.getTime() })).toMatchObject({ cancelled: true, sale: { issued: 0, returned: 0 } });
     expect(orderEvent({ id: 2, amount: 1, status: 'CANCELED', date: NOW.getTime() }).cancelled).toBe(true);
   });
 
@@ -250,6 +259,61 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     fake.returns = [{ id: 5, status: 'COMPLETED', type: 'RETURN', completedDate: '2026-10-01T11:00:00', returnItems: [{ id: 1, skuId: 11, amount: 2 }] }];
     await sync();
     expect((await stock())['HOODIE-QORA']).toEqual({ own: 72, uzum: 25, total: 97 });
+  });
+
+  it("oylik hisobot: sotuv, summa, qaytarish; bekor qilingan — qaytarish emas; ikkinchi yangilash o'zgartirmaydi", async () => {
+    const { fake, inventory, shop, sync, uzum, user } = await setup();
+    await uzum.setSyncFrom(user.id, '2026-06-01');
+    const at = (d: string) => new Date(`${d}T10:00:00`).getTime();
+    const o = (id: number, p: Partial<RawOrderItem>): RawOrderItem => ({ id, orderId: id, shopId: 7, sellerSkuCode: 'HOODIE-QORA', skuTitle: 'HOODIE-QORA', status: 'TO_WITHDRAW', sellPrice: 100_000, date: at('2026-09-10'), ...p });
+    fake.orders = [
+      o(1, { amount: 2, sellerProfit: 150_000, dateIssued: at('2026-09-12') }),
+      o(2, { amount: 1, amountReturns: 1, sellerProfit: 75_000, dateIssued: at('2026-09-12') }), // 2 tadan 1 tasi qaytgan
+      o(3, { amount: 0, amountReturns: 1, status: 'CANCELED', dateIssued: at('2026-09-13') }), // olib, qaytargan
+      o(4, { amount: 0, amountReturns: 5, status: 'CANCELED', dateIssued: null }), // olishdan oldin bekor qilgan
+      o(5, { amount: 1, status: 'PROCESSING', sellerProfit: 70_000, dateIssued: null }), // yo'lda
+    ];
+    for (let i = 0; i < 2; i++) {
+      await sync();
+      const r = await inventory.salesReport([shop.id], '2026-09');
+      expect(r).toMatchObject({ units: 4, revenue: 400_000, payout: 295_000, pricedUnits: 4, issued: 5, returned: 2, missing: 0 });
+      expect(r.skus.find((s) => s.code === 'HOODIE-QORA')).toMatchObject({ units: 4, returned: 2, name: 'Hoodie' });
+    }
+  });
+
+  it("qoldiq yetmagani uchun kutayotgan sotuv ham sotuv tarixida va hisobotda bor — bir martadan", async () => {
+    const { fake, inventory, shop, sync, uzum } = await setup();
+    // Uzumda 0 ta ko'rinadi, lekin 2 ta sotilgan
+    fake.orders = [{ id: 1, orderId: 1, shopId: 7, amount: 2, status: 'TO_WITHDRAW', sellerSkuCode: 'HOODIE-QORA', skuTitle: 'HOODIE-QORA', date: NOW.getTime() }];
+    const sold = async () => {
+      const v = (await inventory.listProducts(shop.id)).flatMap((p) => p.variants).find((x) => x.code === 'HOODIE-QORA')!;
+      return [v.forecast.sold, (await inventory.salesReport([shop.id], '2026-10')).units];
+    };
+    await sync();
+    expect(await uzum.listEvents(shop, ['pending'])).toHaveLength(1);
+    expect(await sold()).toEqual([2, 2]);
+    // Tovar yetib borgach yoziladi — ikki marta sanalmaydi
+    fake.invoices = [invoice(1, [{ skuId: 11, qty: 30 }])];
+    await sync();
+    expect(await uzum.listEvents(shop, ['pending'])).toHaveLength(0);
+    expect(await sold()).toEqual([2, 2]);
+  });
+
+  it("45 kundan eski sotuvlarga hisobot ma'lumoti bir marta to'ldiriladi, qoldiq o'zgarmaydi", async () => {
+    const { fake, inventory, shop, sync, uzum, user, stock } = await setup();
+    await uzum.setSyncFrom(user.id, '2026-06-01');
+    const base = { kind: 'sold' as const, uzumShopId: 7, location: null, uzumSkuId: 11, skuTitle: 'HOODIE-QORA', sellerSkuCode: 'HOODIE-QORA', productTitle: 'Hoodie', label: 'Buyurtma', reason: null, variantId: null, movementId: null, sale: null };
+    // 120 ta eski sotuv — 3 sahifa; hammasi ilgari yozilgan, hisobot ma'lumotisiz.
+    fake.orders = Array.from({ length: 120 }, (_, i) => ({ id: i + 1, orderId: i + 1, shopId: 7, sellerSkuCode: 'HOODIE-QORA', skuTitle: 'HOODIE-QORA', amount: 1, amountReturns: i === 0 ? 1 : 0, status: 'TO_WITHDRAW', sellPrice: 1000, sellerProfit: 800, date: new Date('2026-07-10T10:00:00').getTime(), dateIssued: 1 }));
+    for (let i = 1; i <= 120; i++) await repo.saveUzumEvent({ ...base, externalRef: `order:${i}:HOODIE-QORA`, quantity: 1, date: '2026-07-10', status: 'applied' });
+    expect((await inventory.salesReport([shop.id], '2026-07'))).toMatchObject({ units: 120, pricedUnits: 0, missing: 120 });
+    const before = await stock();
+    await sync();
+    expect((await inventory.salesReport([shop.id], '2026-07'))).toMatchObject({ units: 120, revenue: 120_000, payout: 96_000, issued: 121, returned: 1, missing: 0 });
+    expect(await stock()).toEqual(before);
+    fake.orders = []; // to'ldirib bo'lingan — qayta so'ralmaydi
+    await sync();
+    expect((await inventory.salesReport([shop.id], '2026-07')).revenue).toBe(120_000);
   });
 
   it('qo\'lda bekor qilingan avtomatik yozuv qayta yozilmaydi', async () => {

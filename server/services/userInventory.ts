@@ -112,6 +112,15 @@ export class UserInventory {
     return lists.flat();
   }
 
+  /** Oylik sotuv hisoboti: bitta do'kon yoki (`shopId` null) barcha do'konlar birga. */
+  async salesReport(shopId: string | null, month: string) {
+    if (shopId !== null) await this.assertShop(shopId);
+    const all = await this.myShops();
+    const linked = all.filter((s) => s.uzumShopId != null);
+    const ids = shopId !== null ? [shopId] : (linked.length ? linked : all).map((s) => s.id);
+    return this.inventory.salesReport(ids, month);
+  }
+
   async getProduct(id: string) {
     await this.assertOwned('product', [id]);
     return this.inventory.getProduct(id);

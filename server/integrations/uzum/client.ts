@@ -92,9 +92,17 @@ export interface RawOrderItem {
   sellerSkuCode?: string | null;
   productTitle?: string;
   shopId?: number;
+  /** Sof son: qaytganlar allaqachon ayirilgan (summa = sellPrice × amount bilan tekshirilgan). */
   amount?: number | null;
+  /** Qaytgan son. Olishdan oldin bekor qilinganlar ham shu yerda keladi — ularni `dateIssued` ajratadi. */
   amountReturns?: number | null;
   cancelled?: number | null;
+  /** Xaridorga berilgan vaqt; berilmagan bo'lsa — yo'q. */
+  dateIssued?: number | string | null;
+  /** Bitta dona narxi, so'm (hujjatda `sellerPrice` deb yozilgan, aslida shunday keladi). */
+  sellPrice?: number | null;
+  /** Butun qator bo'yicha sotuvchiga tegadigan summa: narx × son − komissiya − yetkazish. */
+  sellerProfit?: number | null;
 }
 
 export interface RawFbsOrder {

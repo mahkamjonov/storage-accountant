@@ -15,6 +15,12 @@ const serverless = Boolean(
   process.env.OMBOR_SERVERLESS || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT,
 );
 
+/**
+ * Netlify serverlari UTC bo'yicha ishlaydi: Toshkentda 00:00–05:00 orasidagi sotuv oldingi kunga (oy boshida — oldingi oyga)
+ * tushib qolardi. Kunlar O'zbekiston vaqti bilan hisoblanadi.
+ */
+if (serverless) process.env.TZ = 'Asia/Tashkent';
+
 const dataDir = resolve(process.env.DATA_DIR ?? 'data');
 /** Postgres manzili: o'zingizniki yoki Netlify DB (Neon) avtomatik beradigan. */
 const rawDatabaseUrl = process.env.DATABASE_URL || process.env.NETLIFY_DATABASE_URL || null;

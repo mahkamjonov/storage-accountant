@@ -46,7 +46,7 @@ export interface PgDriver extends SqlClient {
 
 type Row = Record<string, unknown>;
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS shops (
@@ -199,6 +199,15 @@ const UPGRADE_3 = [
   'ALTER TABLE uzum_skus ADD COLUMN IF NOT EXISTS commission DOUBLE PRECISION',
 ];
 
+/** 4-versiya: sotuv bo'yicha berilgan/qaytgan son va summa (hisobotlar). Faqat yangi, bo'sh ustunlar — mavjud qatorlar o'zgarmaydi. */
+const UPGRADE_4 = [
+  'ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS net_quantity INTEGER',
+  'ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS issued_quantity INTEGER',
+  'ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS returned_quantity INTEGER',
+  'ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS revenue BIGINT',
+  'ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS payout BIGINT',
+];
+
 const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
@@ -300,6 +309,16 @@ function toUzumEvent(r: Row): UzumEvent {
     reason: str(r.reason),
     variantId: str(r.variant_id),
     movementId: str(r.movement_id),
+    sale:
+      r.issued_quantity === null || r.issued_quantity === undefined
+        ? null
+        : {
+            net: Number(r.net_quantity ?? r.quantity),
+            issued: Number(r.issued_quantity),
+            returned: Number(r.returned_quantity ?? 0),
+            revenue: numOrNull(r.revenue),
+            payout: numOrNull(r.payout),
+          },
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   };
@@ -395,6 +414,7 @@ export class PostgresRepository implements Repository {
         const stored = await c.query<Row>(`SELECT value FROM settings WHERE key = 'schema.version'`);
         const version = Number(stored.rows[0]?.value ?? 0);
         if (version < 3) for (const stmt of UPGRADE_3) await c.query(stmt);
+        if (version < 4) for (const stmt of UPGRADE_4) await c.query(stmt);
         await c.query(`INSERT INTO settings (key, value) VALUES ('schema.version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [
           String(SCHEMA_VERSION),
         ]);
@@ -700,14 +720,16 @@ export class PostgresRepository implements Repository {
   async saveUzumEvent(input: UzumEventInput): Promise<UzumEvent> {
     const now = this.now();
     await this.q(
-      `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
+      `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17, $18, $19, $20, $21, $22)
        ON CONFLICT (external_ref) DO UPDATE SET
          kind = EXCLUDED.kind, uzum_shop_id = EXCLUDED.uzum_shop_id, location = EXCLUDED.location,
          uzum_sku_id = EXCLUDED.uzum_sku_id, sku_title = EXCLUDED.sku_title, seller_sku_code = EXCLUDED.seller_sku_code,
          product_title = EXCLUDED.product_title, quantity = EXCLUDED.quantity, date = EXCLUDED.date, label = EXCLUDED.label,
          status = EXCLUDED.status, reason = EXCLUDED.reason, variant_id = EXCLUDED.variant_id,
-         movement_id = EXCLUDED.movement_id, updated_at = EXCLUDED.updated_at`,
+         movement_id = EXCLUDED.movement_id, updated_at = EXCLUDED.updated_at,
+         net_quantity = EXCLUDED.net_quantity, issued_quantity = EXCLUDED.issued_quantity, returned_quantity = EXCLUDED.returned_quantity,
+         revenue = EXCLUDED.revenue, payout = EXCLUDED.payout`,
       [
         randomUUID(),
         input.externalRef,
@@ -726,6 +748,11 @@ export class PostgresRepository implements Repository {
         input.variantId,
         input.movementId,
         now,
+        input.sale?.net ?? null,
+        input.sale?.issued ?? null,
+        input.sale?.returned ?? null,
+        input.sale?.revenue ?? null,
+        input.sale?.payout ?? null,
       ],
     );
     return (await this.getUzumEvent(input.externalRef))!;

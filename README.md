@@ -7,7 +7,7 @@ Uzum Market sotuvchisi uchun ombor hisobi. Har bir harakat alohida yozuv bo'lib 
 
 - **Sotuvchi faqat "Omborga qo'shish"ni bosadi.** Kartochkani tanlaydi va uning barcha rang/o'lchamlari uchun sonlarni bitta ekranda yozadi. Ombordagi sonni to'g'rilash — har bir qator oxiridagi "⋮" menyusida **Sonini tahrirlash**: son shu joyning o'zida maydonga aylanadi, Enter yoki "Saqlash" bilan yoziladi.
 - **Asosiy sahifa — Mahsulotlar**: har bir mahsulot va SKU'dan qayerda nechta borligi (Omborda / Yetkazishda / Uzumda / Jami); ustun nomini bossangiz — ko'pidan kamiga yoki kamidan ko'piga saralanadi. Toifalar sonlari bilan: Barchasi, Tugayapti, Qolmaganlar, Yetkazishdagilar. Sarlavha ostida do'kon tanlanadi: yuqorida marketplace logolari (Uzum; Ozon va Wildberries — tez orada), ostida o'sha marketplace do'konlari yoki "Barcha do'konlar". **Omborga qo'shish** shu sahifaning o'zida: tugma bosilganda har bir SKU yonida son maydoni chiqadi, pastdagi "Saqlash" bilan hammasi bir martada yoziladi. Marketplace'ga ulanmagan do'konlar (masalan, "Mening do'konim") ro'yxatda ko'rinmaydi, ma'lumoti o'chmaydi.
-- **Ko'rinish**: Profilda Avto / Yorug' / Qorong'i. Dizayn — Slotbox brendi: binafsha va sariq, sarlavhalar Outfit, matn va raqamlar Inter shriftida. Ranglar va o'lchamlar `web/src/tokens.css` da, qoidalar — `design.md` da. Ilova ikonkalari `web/public/icon.svg` dan `node scripts/make-icons.mjs` bilan yasaladi.
+- **Ko'rinish**: Profilda Avto / Yorug' / Qorong'i. Dizayn — Slotbox brendi: binafsha va sariq, sahifa va menyu nomlari Outfit, qolgan hamma matn Inter shriftida. Ranglar va o'lchamlar `web/src/tokens.css` da, qoidalar — `design.md` da. Ilova ikonkalari `web/public/icon.svg` dan `node scripts/make-icons.mjs` bilan yasaladi.
 - **Qulaylik**: Mahsulotlar ro'yxati surilganda qidiruv, toifalar va ustun nomlari tepada qoladi. Kompyuterda chapda menyu, pastida hisob (Profil); telefonda pastki tablar.
 - **Yetkazishda**: Uzumda ta'minlash yaratilib nakladnoy yozilganda, undagi sonlar Uzum nakladnoyni qabul qilguncha "Yetkazishda" turadi; qabul qilingach "Uzumda"ga o'tadi. Mahsulotlar ro'yxatida ko'rinadi.
 - **Qolganini Uzum o'zi beradi**: Uzumga jo'natish (nakladnoy), sotuvlar (FBO — Uzum omboridan, **FBS — omborimdan**) va qaytarishlar avtomatik yoziladi.
@@ -244,7 +244,7 @@ npm.cmd run uzum:tekshir
 | Yetkazib berish nakladnoyi (FBO) yaratildi | **Uzumga jo'natdim**: omborim −, Uzum + (nakladnoydagi son) | `GET /v1/invoice` |
 | Nakladnoy bekor qilindi | Yozuv bekor qilinadi (tarixda qoladi) | o'sha |
 | Nakladnoydagi son o'zgardi | Eski yozuv bekor qilinib, yangisi yoziladi | o'sha |
-| Sotuv (FBO) | **Sotildi**: Uzum − (bekor qilingan va xaridor qaytargan sonlar ayiriladi) | `GET /v1/finance/orders` |
+| Sotuv (FBO) | **Sotildi**: Uzum − sof son (`amount` bekor qilingan va qaytganlarsiz keladi) | `GET /v1/finance/orders` |
 | FBS/DBS buyurtma yaratildi | **Sotildi (FBS)**: **omborim −** (tovarni o'zingiz jo'natasiz) | `GET /v2/fbs/orders` (har bir holat bo'yicha) |
 | FBS buyurtma bekor qilindi yoki qaytarildi | Yozuv bekor qilinadi — tovar omborga qaytadi | o'sha |
 | Qaytarish nakladnoyi yakunlandi (tovar sizga topshirildi) | **Qaytdi**: omborim +, Uzum − | `GET /v1/return` |
@@ -259,6 +259,17 @@ Avval sinab ko'rilgan "bir nechta ombor" olib tashlandi: Uzumga jo'natilganda yo
 ### Excel: eksport va import
 
 Mahsulotlar → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod, omborimda, Uzumga yo'lda, Uzumda sotuvda, tannarx, narx, foyda, qoldiq qiymati, 30 kunlik sotuv, ID) `.xlsx` faylga. Shu faylda Tannarx, Narx yoki Omborimda ustunini o'zgartirib qayta yuklasa — oldindan ko'rsatiladi, keyin yoziladi (son — "sanab tuzatish" sifatida, bekor qilish mumkin). SKU ID, artikul yoki shtrix-kod bo'yicha taniladi; .xlsx va .csv o'qiladi (eski .xls — yo'q). Kutubxonasiz: `web/src/xlsx.ts`.
+
+### Hisobotlar
+
+`/hisobotlar` — bir oylik sotuv: dona va so'm, kunlar bo'yicha, eng yaxshi va eng yomon SKU'lar, qaytarishlar foizi, Excel. Hisob: `domain/report.ts`, API: `GET /api/reports/sales?month=YYYY-MM[&all=1]`.
+
+- **Sotildi** — buyurtma sanasi bo'yicha sof son; qoldiqqa yozilmagan (kutayotgan) sotuvlar ham kiradi. Sotuvchi o'zi bekor qilgan yozuv kirmaydi, qo'lda kiritilgan "Sotildi" kiradi (summasi yo'q).
+- **So'm** — `sellPrice × amount`. "Sizga" — `sellerProfit`: komissiya va yetkazishdan keyin, tannarx ayirilmagan.
+- **Qaytarishlar foizi** — xaridorga berilgan (`dateIssued` bor) donalardan nechtasi qaytgani. Olishdan oldin bekor qilingan buyurtma qaytarish emas.
+- **Solishtirish** — joriy oy oldingi oyning shu kunlari bilan, tugagan oy to'liq oy bilan.
+- Bu ma'lumotlar `uzum_events` ning yangi ustunlarida; eski sotuvlarga keyingi yangilashlarda o'zi to'ldiriladi (`history` bosqichi). To'lguncha sahifa "hali yig'ilmagan" deydi.
+- Kunlar Toshkent vaqti bilan (Netlify'da ham).
 
 ### Ta'minot rejasi
 

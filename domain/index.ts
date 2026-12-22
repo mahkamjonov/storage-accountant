@@ -7,3 +7,4 @@ export * from './variants.ts';
 export * from './uzum.ts';
 export * from './forecast.ts';
 export * from './pricing.ts';
+export * from './report.ts';

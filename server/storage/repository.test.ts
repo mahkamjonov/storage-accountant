@@ -156,6 +156,7 @@ describe.each(adapters)("Saqlash: foydalanuvchilar va a'zolik (%s)", (_name, mak
       reason: null,
       variantId: null,
       movementId: null,
+      sale: null,
     };
     await repo.saveUzumEvent({ ...base, externalRef: 'a', uzumShopId: 7 });
     await repo.saveUzumEvent({ ...base, externalRef: 'b', uzumShopId: 9 });
@@ -165,5 +166,10 @@ describe.each(adapters)("Saqlash: foydalanuvchilar va a'zolik (%s)", (_name, mak
     expect(await refs({ uzumShopIds: [7], withoutShop: true })).toEqual(['a', 'c']);
     expect(await refs({ uzumShopIds: [] })).toEqual([]);
     expect(await refs({})).toEqual(['a', 'b', 'c']);
+    // Hisobot ma'lumoti saqlanadi, yangilanadi va berilmaganda null bo'lib qoladi
+    const sale = { net: 2, issued: 3, returned: 1, revenue: 12_000_000_000, payout: null };
+    await repo.saveUzumEvent({ ...base, externalRef: 'a', uzumShopId: 7, sale });
+    expect((await repo.getUzumEvent('a'))!.sale).toEqual(sale);
+    expect((await repo.getUzumEvent('b'))!.sale).toBeNull();
   });
 });

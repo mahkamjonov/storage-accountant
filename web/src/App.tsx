@@ -7,6 +7,7 @@ import { NewProductPage } from './pages/ProductForm.tsx';
 import { ProductsPage } from './pages/Products.tsx';
 import { ProfilePage } from './pages/Profile.tsx';
 import { ReceivePage } from './pages/Receive.tsx';
+import { ReportsPage } from './pages/Reports.tsx';
 import { useSession } from './session.tsx';
 
 function RequireLogin() {
@@ -34,6 +35,7 @@ export function App() {
         <Route path="mahsulotlar/yangi" element={<NewProductPage />} />
         <Route path="mahsulotlar/kirim" element={<ReceivePage />} />
         <Route path="taminot" element={<PlanPage />} />
+        <Route path="hisobotlar" element={<ReportsPage />} />
         <Route path="profil" element={<ProfilePage />} />
         <Route path="uzum" element={<Navigate to="/profil" replace />} />
         <Route path="*" element={<Navigate to="/mahsulotlar" replace />} />

@@ -190,7 +190,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(1);
       const owner = (await c.findUserByTelegramId(OWNER))!;
       expect(await c.listShops({ userId: owner.id })).toHaveLength(2);
-      expect(await c.getSetting('schema.version')).toBe('3');
+      expect(await c.getSetting('schema.version')).toBe('4');
     } finally {
       await driver.close?.();
     }
@@ -212,6 +212,8 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
         'ALTER TABLE uzum_skus DROP COLUMN price',
         'ALTER TABLE uzum_skus DROP COLUMN purchase_price',
         'ALTER TABLE uzum_skus DROP COLUMN commission',
+        ...['net_quantity', 'issued_quantity', 'returned_quantity', 'revenue', 'payout'].map((c) => `ALTER TABLE uzum_events DROP COLUMN ${c}`),
+        "INSERT INTO uzum_events (id, external_ref, kind, quantity, date, label, status, created_at, updated_at) VALUES ('e1', 'order:1:A', 'sold', 3, '2026-11-01', 'Buyurtma', 'applied', 'x', 'x')",
       ]) await driver.query(sql);
       await a.setSetting('schema.version', '2');
 
@@ -219,10 +221,12 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       const before = await b.listMovements({ variantIds: [old.variant.id] });
       expect(before).toHaveLength(1);
       expect(before[0]!.warehouseId).toBeNull();
+      // Eski sotuv o'z joyida, hisobot ma'lumoti hali yo'q
+      expect(await b.getUzumEvent('order:1:A')).toMatchObject({ quantity: 3, status: 'applied', sale: null });
       await b.insertMovement({ variantId: old.variant.id, type: 'transfer', quantity: 1, location: null, direction: null, countedQuantity: null, note: null, date: '2026-12-01', warehouseId: null, toWarehouseId: 'x' });
       expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(2);
       expect((await b.updateVariant(old.variant.id, { costPrice: 1200 }))!.costPrice).toBe(1200);
-      expect(await b.getSetting('schema.version')).toBe('3');
+      expect(await b.getSetting('schema.version')).toBe('4');
     } finally {
       await driver.close?.();
     }

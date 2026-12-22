@@ -493,6 +493,23 @@ describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olma
     expect((await t.b.call('GET', '/movements', undefined, asA)).json.movements).toEqual([]);
   });
 
+  it("oylik hisobot: qo'lda kiritilgan sotuv ko'rinadi, boshqaga ko'rinmaydi; noto'g'ri oy — 400", async () => {
+    const t = await twoUsers();
+    const sold = (await t.a.call('POST', '/movements', { variantId: t.variantId, type: 'sold', quantity: 4, location: 'own' })).json.movement;
+    const path = `/reports/sales?month=${sold.date.slice(0, 7)}`;
+    const mine = (await t.a.call('GET', path)).json.report;
+    expect(mine).toMatchObject({ units: 4, pricedUnits: 0, issued: 0, missing: 0 });
+    expect(mine.days.reduce((x: number, y: number) => x + y, 0)).toBe(4);
+    expect((await t.a.call('GET', `${path}&all=1`)).json.report.units).toBe(4);
+    for (const q of [path, `${path}&all=1`]) {
+      const other = (await t.b.call('GET', q, undefined, { 'x-shop-id': t.aShop.id })).json.report;
+      expect(other).toMatchObject({ units: 0, skus: [] });
+    }
+    await t.a.call('POST', `/movements/${sold.id}/void`);
+    expect((await t.a.call('GET', path)).json.report.units).toBe(0);
+    expect((await t.a.call('GET', '/reports/sales?month=2026-13')).status).toBe(400);
+  });
+
   it("boshqaning do'koni, kartochkasi, varianti va yozuvlari — 404, hech narsa o'zgarmaydi", async () => {
     const t = await twoUsers();
     const before = await t.aState();

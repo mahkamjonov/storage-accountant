@@ -14,6 +14,7 @@ import {
   isValidCount,
   isValidQuantity,
   MAX_QUANTITY,
+  monthReport,
   MOVEMENT_TYPES,
   needsLocation,
   normalizeCode,
@@ -30,10 +31,15 @@ import {
   type MovementType,
   type Product,
   type ProductWithStock,
+  type ReportSku,
+  type ReportSkuRow,
   type RuleError,
+  type SaleLine,
+  type SalesReport,
   type Shop,
   type ShopWithStats,
   type Stock,
+  type UzumEvent,
   type Variant,
   type VariantWithStock,
   isIncludedInCount,
@@ -248,14 +254,16 @@ export class InventoryService {
       skus,
       transitBySku(this.repo),
     ]);
-    const [movements, ignoredEvents] = await Promise.all([
+    const [movements, unwrittenEvents] = await Promise.all([
       this.repo.listMovements({ variantIds: variants.map((v) => v.id) }),
-      this.repo.listUzumEvents({ statuses: ['ignored'] }),
+      this.repo.listUzumEvents({ statuses: ['ignored', 'pending'] }),
     ]);
-    // Sanab qo'yilgan qoldiqqa kirgan Uzum sotuvlari qoldiqqa ta'sir qilmaydi, lekin sotuv tarixi (prognoz) uchun kerak.
+    // Qoldiqqa yozilmagan, lekin haqiqatda bo'lgan sotuvlar sotuv tarixi (prognoz) uchun kerak: sanab qo'yilgan songa kirganlari
+    // va qoldiq yetmagani uchun kutayotganlari. Kutayotganning yozuvi bo'lsa (soni o'zgargan), u harakatlarda allaqachon bor.
     const countedSales = new Map<string, Movement[]>();
-    for (const e of ignoredEvents) {
-      if (e.kind !== 'sold' || e.variantId === null || e.quantity <= 0 || !isIncludedInCount(e)) continue;
+    for (const e of unwrittenEvents) {
+      if (e.kind !== 'sold' || e.variantId === null || e.quantity <= 0) continue;
+      if (e.status === 'pending' ? e.movementId !== null : !isIncludedInCount(e)) continue;
       const m = { id: e.id, variantId: e.variantId, type: 'sold', quantity: e.quantity, date: e.date, voidedAt: null } as Movement;
       const list = countedSales.get(e.variantId);
       if (list) list.push(m);
@@ -574,6 +582,63 @@ export class InventoryService {
       filter.variantIds = (await this.repo.listVariants({ shopId: q.shopId, includeArchived: true })).map((v) => v.id);
     }
     return this.repo.listMovements(filter);
+  }
+
+  /**
+   * Oylik sotuv hisoboti. Sotuvlar — Uzum hodisalari (qoldiqqa yozilgan-yozilmaganidan qat'i nazar) va qo'lda kiritilgan
+   * "Sotildi" yozuvlari. Sotuvchi o'zi bekor qilgan sotuv kirmaydi.
+   */
+  async salesReport(shopIds: string[], month: string): Promise<SalesReport> {
+    const shops = (await Promise.all(shopIds.map((id) => this.repo.getShop(id)))).filter((s): s is Shop => s !== null);
+    const uzumShopIds = shops.map((s) => s.uzumShopId).filter((x): x is number => x !== null);
+    const [events, products, variants] = await Promise.all([
+      uzumShopIds.length ? this.repo.listUzumEvents({ uzumShopIds }) : [],
+      Promise.all(shops.map((s) => this.listProducts(s.id, { includeArchived: true }))).then((x) => x.flat()),
+      Promise.all(shops.map((s) => this.repo.listVariants({ shopId: s.id, includeArchived: true }).then((vs) => vs.map((v) => ({ ...v, shopId: s.id }))))).then((x) => x.flat()),
+    ]);
+    const moves = await this.repo.listMovements({ variantIds: variants.map((v) => v.id), types: ['sold'], includeVoided: false });
+
+    const lines: SaleLine[] = [];
+    const info = new Map<string, ReportSku>();
+    const hidden = new Set<string>();
+    const shopOf = new Map(shops.map((s) => [s.uzumShopId, s.id]));
+    for (const p of products) {
+      for (const v of p.variants) {
+        const now = Math.max(0, v.uzumReported ?? v.stock.uzum - v.transit);
+        info.set(v.id, { sku: v.id, shopId: p.shopId, name: p.name, attributes: v.attributes, code: v.code, now });
+        if (p.archived || v.archived) hidden.add(v.id);
+      }
+    }
+    // Bekor qilingan (shu jumladan olib, qaytarilgan) buyurtma SKU'ga bog'lanmay saqlanadi — qaytarish alohida qator bo'lib
+    // qolmasligi uchun SKU shu yerda sinxronlashdagi tartibda topiladi: Uzum raqami, keyin artikul.
+    const byUzumSku = new Map(variants.filter((v) => v.uzumSkuId !== null).map((v) => [v.uzumSkuId, v.id]));
+    const byCode = new Map(variants.filter((v) => v.code).map((v) => [`${v.shopId}:${normalizeCode(v.code)}`, v.id]));
+    const findSku = (e: UzumEvent): string | undefined =>
+      byUzumSku.get(e.uzumSkuId) ??
+      [e.sellerSkuCode, e.skuTitle].map((c) => (c ? byCode.get(`${shopOf.get(e.uzumShopId)}:${normalizeCode(c)}`) : undefined)).find(Boolean);
+    for (const e of events) {
+      if (e.kind !== 'sold' || (e.status === 'ignored' && !isIncludedInCount(e))) continue;
+      // Bekor qilingan FBS buyurtma: sotuv ham, qaytarish ham emas.
+      if (e.status === 'cancelled' && !e.sale && e.location === 'own') continue;
+      const code = e.sellerSkuCode ?? e.skuTitle;
+      const sku = e.variantId ?? findSku(e) ?? `uzum:${e.uzumShopId}:${code ?? e.productTitle ?? ''}`;
+      if (!info.has(sku)) {
+        info.set(sku, { sku, shopId: shopOf.get(e.uzumShopId) ?? '', name: e.productTitle ?? code ?? 'Nomsiz mahsulot', attributes: code ? [{ name: 'SKU', value: code }] : [], code, now: 0 });
+      }
+      lines.push({ date: e.date, sku, units: e.sale?.net ?? (e.status === 'cancelled' ? 0 : e.quantity), sale: e.sale, manual: false });
+    }
+    for (const m of moves) if (m.source === 'manual') lines.push({ date: m.date, sku: m.variantId, units: m.quantity, sale: null, manual: true });
+
+    const report = monthReport(lines, month, todayIso(this.now()));
+    const totals = new Map(report.skus.map((s) => [s.sku, s]));
+    const skus: ReportSkuRow[] = [];
+    for (const s of info.values()) {
+      const t = totals.get(s.sku);
+      // Arxivdagi yoki tugagan va sotilmagan SKU hisobotda kerak emas.
+      if (t && (t.units > 0 || t.returned > 0 || t.issued > 0)) skus.push({ ...s, ...t });
+      else if (s.now > 0 && !hidden.has(s.sku)) skus.push({ ...s, units: 0, revenue: 0, payout: 0, pricedUnits: 0, issued: 0, returned: 0, missing: 0, known: 0 });
+    }
+    return { ...report, skus };
   }
 
   /** Bugungi (yoki berilgan kundagi) Uzumdan kelgan harakatlar xulosasi — bosh sahifa uchun. */

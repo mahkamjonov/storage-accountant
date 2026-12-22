@@ -1,5 +1,5 @@
 // Uzum javoblarini ilova tushunchalariga aylantirish — sof funksiyalar (tarmoq va bazasiz, test qilish oson).
-import { normalizeCode, todayIso, type Attribute, type UzumEventDraft, type UzumSku } from '../../../domain/index.ts';
+import { normalizeCode, todayIso, type Attribute, type SaleStats, type UzumEventDraft, type UzumSku } from '../../../domain/index.ts';
 import type { RawFbsOrder, RawInvoice, RawInvoiceProduct, RawOrderItem, RawProductCard, RawReturn } from './client.ts';
 
 /**
@@ -219,9 +219,34 @@ export function returnEvents(ret: RawReturn): UzumEventDraft[] | null {
   }));
 }
 
-/** Sotuv qatorining aniq soni: bekor qilingan va xaridor qaytargan sonlar ayiriladi. */
+/**
+ * Sotuv qatorining aniq soni. `amount` — qaytganlarsiz keladi: to'liq qaytgan buyurtmada 0, "2 tadan 1 tasi qaytgan"da
+ * qolgan son. Shuning uchun `amountReturns` qayta ayirilmaydi.
+ */
 function netAmount(o: RawOrderItem): number {
-  return int(o.amount) - int(o.cancelled) - int(o.amountReturns);
+  return o.status === 'CANCELED' ? 0 : Math.max(0, int(o.amount) - int(o.cancelled));
+}
+
+/** Hisobot uchun: xaridorga berilgan, undan qaytgan son va summa. Faqat sotuvlar ro'yxatidagi qatorda bor. */
+function saleStats(o: RawOrderItem): SaleStats {
+  const net = netAmount(o);
+  const issued = o.dateIssued !== null && o.dateIssued !== undefined && o.dateIssued !== '';
+  const returned = issued ? Math.max(0, int(o.amountReturns)) : 0;
+  const price = money(o.sellPrice);
+  const profit = Number(o.sellerProfit);
+  const revenue = net === 0 ? 0 : price === null ? null : price * net;
+  return {
+    net,
+    issued: issued ? net + returned : 0,
+    returned,
+    revenue,
+    payout: net === 0 ? 0 : revenue === null || o.sellerProfit === null || o.sellerProfit === undefined || !Number.isFinite(profit) ? null : Math.round(profit),
+  };
+}
+
+function sumStats(a: SaleStats, b: SaleStats): SaleStats {
+  const plus = (x: number | null, y: number | null) => (x === null || y === null ? null : x + y);
+  return { net: a.net + b.net, issued: a.issued + b.issued, returned: a.returned + b.returned, revenue: plus(a.revenue, b.revenue), payout: plus(a.payout, b.payout) };
 }
 
 /**
@@ -231,17 +256,19 @@ function netAmount(o: RawOrderItem): number {
  */
 export function orderEvents(
   items: RawOrderItem[],
-  opts: { location: 'own' | null; label: (orderId: number) => string; cancelled?: boolean; date?: string | null; shopId?: number },
+  opts: { location: 'own' | null; label: (orderId: number) => string; cancelled?: boolean; date?: string | null; shopId?: number; stats?: boolean },
 ): UzumEventDraft[] {
   const groups = new Map<string, UzumEventDraft>();
   for (const o of items) {
     const orderId = o.orderId ?? o.id;
     const code = str(o.sellerSkuCode) ?? str(o.skuTitle) ?? String(o.id);
     const ref = `order:${orderId}:${normalizeCode(code)}`;
-    const net = o.status === 'CANCELED' ? 0 : Math.max(0, netAmount(o));
+    const net = netAmount(o);
+    const sale = opts.stats ? saleStats(o) : undefined;
     const prev = groups.get(ref);
     if (prev) {
       prev.quantity += net;
+      if (sale && prev.sale) prev.sale = sumStats(prev.sale, sale);
       continue;
     }
     groups.set(ref, {
@@ -257,6 +284,7 @@ export function orderEvents(
       date: opts.date ?? parseUzumDate(o.date) ?? todayIso(),
       label: opts.label(orderId),
       cancelled: false,
+      ...(sale ? { sale } : {}),
     });
   }
   return [...groups.values()].map((e) => ({ ...e, cancelled: opts.cancelled === true || e.quantity <= 0 }));
@@ -264,7 +292,7 @@ export function orderEvents(
 
 /** Sotuvlar ro'yxatidagi (FBO) qatorlar — "Sotildi", Uzum omboridan. */
 export function financeOrderEvents(items: RawOrderItem[]): UzumEventDraft[] {
-  return orderEvents(items, { location: null, label: (id) => `Buyurtma №${id}` });
+  return orderEvents(items, { location: null, stats: true, label: (id) => `Buyurtma №${id}` });
 }
 
 /**

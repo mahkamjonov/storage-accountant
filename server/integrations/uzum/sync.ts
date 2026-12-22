@@ -72,6 +72,8 @@ export function keySettings(keyId: string) {
     shopFilter: `${p}shopFilter`,
     /** Oldingi tenglashtirishda Uzum bilan farq chiqqan SKU'lar: { skuId: farq }. */
     reconcile: `${p}reconcile`,
+    /** Eski sotuvlarga hisobot ma'lumotini bir marta to'ldirish: 'done' yoki { to, page }. */
+    salesHistory: `${p}salesHistory`,
   };
 }
 export type KeySettings = ReturnType<typeof keySettings>;
@@ -115,7 +117,7 @@ interface KeyRun {
 }
 
 /** Yangilash bosqichlari tartibi. */
-const STAGES = ['shops', 'catalog', 'invoices', 'returns', 'fbs', 'orders', 'reprocess', 'reconcile'] as const;
+const STAGES = ['shops', 'catalog', 'invoices', 'returns', 'fbs', 'orders', 'reprocess', 'reconcile', 'history'] as const;
 type Stage = (typeof STAGES)[number];
 
 const PAGE_LIMIT = 40;
@@ -123,6 +125,8 @@ const DOC_PAGE_SIZE = 50;
 const PRODUCT_PAGE_SIZE = 100;
 /** Sotuvlar shuncha kun orqaga qayta tekshiriladi (bekor qilish/qaytarish keyinroq bo'lishi mumkin). */
 const ORDER_WINDOW_DAYS = 45;
+/** Eski sotuvlar tarixi bir yangilashda shuncha sahifadan o'qiladi (Netlify vaqti cheklangan). */
+const HISTORY_PAGES = 3;
 
 export interface SyncReport {
   startedAt: string;
@@ -222,6 +226,7 @@ function eventToDraft(e: UzumEvent): UzumEventDraft {
     label: e.label,
     // Bekor qilinishi kutilayotgan hodisa 0 son bilan saqlanadi.
     cancelled: e.quantity === 0,
+    sale: e.sale,
   };
 }
 
@@ -662,6 +667,8 @@ export class UzumSyncService {
             if (d.date < syncFrom) continue;
             track(await this.processDraft(d, catalog));
           }
+          // FBS buyurtmalar qoldiqqa oldingi bosqichda yozilgan — bu yerdan faqat narx va qaytarish olinadi.
+          for (const d of financeOrderEvents(orderItems.filter((o) => fbsOrderIds.has(o.orderId ?? o.id)))) await this.saveSaleStats(d);
           report.documents += orderItems.length;
           if (orderItems.length < DOC_PAGE_SIZE) break;
           if (totalElements !== undefined && (page + 1) * DOC_PAGE_SIZE >= totalElements) break;
@@ -682,6 +689,26 @@ export class UzumSyncService {
         const skus = await this.fetchCatalog(api, shopIds, now.toISOString());
         await this.repo.transaction((tx) => tx.replaceUzumSkus(shopIds, skus));
         report.reconciled += await this.reconcile(run, skus, todayIso(now));
+        return;
+      }
+
+      // 9. Hisobot uchun: oddiy oynadan (45 kun) eski sotuvlarga narx va qaytarish sonini bir marta to'ldirish. Qoldiqqa tegmaydi.
+      case 'history': {
+        const stored = await this.repo.getSetting(run.s.salesHistory);
+        if (stored === 'done') return;
+        const start = new Date(`${syncFrom}T00:00:00`).getTime();
+        // Oraliq oxiri birinchi safar qotiriladi — aks holda kun o'tishi bilan sahifalar siljib ketadi.
+        const state = stored ? (JSON.parse(stored) as { to: number; page: number }) : { to: windowStart.getTime() + 86_400_000, page: 0 };
+        const shopIds = await this.uzumShopIds(run);
+        let done = state.to <= start || shopIds.length === 0;
+        for (let n = 0; n < HISTORY_PAGES && !done; n++) {
+          const { orderItems } = await api.ordersPage({ shopIds, dateFrom: start, dateTo: state.to, page: state.page, size: DOC_PAGE_SIZE });
+          for (const d of financeOrderEvents(orderItems)) await this.saveSaleStats(d);
+          done = orderItems.length < DOC_PAGE_SIZE;
+          state.page += 1;
+          await this.repo.setSetting(run.s.salesHistory, done ? 'done' : JSON.stringify(state));
+        }
+        if (done) await this.repo.setSetting(run.s.salesHistory, 'done');
         return;
       }
     }
@@ -850,6 +877,16 @@ export class UzumSyncService {
 
   // ---------- Hodisani qo'llash ----------
 
+  private async saveSaleStats(d: UzumEventDraft): Promise<void> {
+    if (!d.sale) return;
+    await this.repo.transaction(async (tx) => {
+      const e = await tx.getUzumEvent(d.externalRef);
+      if (e?.kind !== 'sold') return;
+      const { id: _id, createdAt: _created, updatedAt: _updated, ...rest } = e;
+      await tx.saveUzumEvent({ ...rest, date: d.date, sale: d.sale! });
+    });
+  }
+
   private async processDraft(d: UzumEventDraft, catalog: Catalog): Promise<UzumEventStatus | null> {
     return this.repo.transaction(async (tx) => {
       const existing = await tx.getUzumEvent(d.externalRef);
@@ -867,6 +904,7 @@ export class UzumSyncService {
         quantity: d.quantity,
         date: d.date,
         label: d.label,
+        sale: d.sale ?? existing?.sale ?? null,
       };
       const save = async (patch: Pick<UzumEventInput, 'status' | 'reason' | 'variantId' | 'movementId'> & { quantity?: number }) => {
         const unchanged =

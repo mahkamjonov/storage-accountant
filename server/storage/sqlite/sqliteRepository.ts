@@ -275,6 +275,13 @@ const MIGRATIONS: Migration[] = [
     add('uzum_skus', 'purchase_price', 'INTEGER');
     add('uzum_skus', 'commission', 'REAL');
   },
+  // 6 — sotuv bo'yicha berilgan/qaytgan son va summa (hisobotlar). Faqat yangi, bo'sh ustunlar: mavjud yozuvlar o'zgarmaydi.
+  (db) => {
+    const have = new Set((db.prepare('PRAGMA table_info(uzum_events)').all() as Row[]).map((r) => String(r.name)));
+    for (const column of ['net_quantity', 'issued_quantity', 'returned_quantity', 'revenue', 'payout']) {
+      if (!have.has(column)) db.exec(`ALTER TABLE uzum_events ADD COLUMN ${column} INTEGER`);
+    }
+  },
 ];
 
 const nullableString = (v: SQLInputValue | undefined) => (v === null || v === undefined ? null : String(v));
@@ -377,6 +384,16 @@ function toUzumEvent(r: Row): UzumEvent {
     reason: nullableString(r.reason),
     variantId: nullableString(r.variant_id),
     movementId: nullableString(r.movement_id),
+    sale:
+      r.issued_quantity === null || r.issued_quantity === undefined
+        ? null
+        : {
+            net: Number(r.net_quantity ?? r.quantity),
+            issued: Number(r.issued_quantity),
+            returned: Number(r.returned_quantity ?? 0),
+            revenue: nullableNumber(r.revenue),
+            payout: nullableNumber(r.payout),
+          },
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   };
@@ -786,15 +803,16 @@ export class SqliteRepository implements Repository {
     const now = this.now();
     this.db
       .prepare(
-        `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(external_ref) DO UPDATE SET
            kind = excluded.kind, uzum_shop_id = excluded.uzum_shop_id, location = excluded.location,
            uzum_sku_id = excluded.uzum_sku_id, sku_title = excluded.sku_title,
            seller_sku_code = excluded.seller_sku_code, product_title = excluded.product_title,
            quantity = excluded.quantity, date = excluded.date, label = excluded.label, status = excluded.status,
            reason = excluded.reason, variant_id = excluded.variant_id, movement_id = excluded.movement_id,
-           updated_at = excluded.updated_at`,
+           updated_at = excluded.updated_at, net_quantity = excluded.net_quantity, issued_quantity = excluded.issued_quantity,
+           returned_quantity = excluded.returned_quantity, revenue = excluded.revenue, payout = excluded.payout`,
       )
       .run(
         randomUUID(),
@@ -815,6 +833,11 @@ export class SqliteRepository implements Repository {
         input.movementId,
         now,
         now,
+        input.sale?.net ?? null,
+        input.sale?.issued ?? null,
+        input.sale?.returned ?? null,
+        input.sale?.revenue ?? null,
+        input.sale?.payout ?? null,
       );
     return (await this.getUzumEvent(input.externalRef))!;
   }

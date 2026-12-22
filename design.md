@@ -31,8 +31,8 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 "Yetarli" holati umuman ko'rsatilmaydi — ko'z faqat muammoga tushadi. Rangli nuqtalar ishlatilmaydi.
 
 ## Shriftlar
-- Hammasi **Inter**: sarlavhalar 600–650, matn 400–500, raqamlar `tabular-nums`.
-- **Outfit** — faqat "Slotbox" yozuvida (logotip bilan).
+- Matn, tugma, jadval va kartochka sarlavhalari — **Inter**: sarlavhalar 600–650, matn 400–500, raqamlar `tabular-nums`.
+- **Outfit** (`--font-title`) — "Slotbox" yozuvi, menyu bandlari va sahifa nomi (`--text-title`, 600). Boshqa joyda ishlatilmaydi.
 - Sarlavhalar tik, kursiv yo'q.
 
 ## Mahsulotlar sahifasi
@@ -54,6 +54,13 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 - Klaviatura: qidiruvda Enter — bitta natija bo'lsa qo'shadi, bir nechta bo'lsa birinchisiga o'tadi; ↓/↑ — ro'yxat bo'ylab; son maydonida Enter — qidiruvga qaytish; Esc — hujjat / qidiruv / sahifadan chiqish.
 - Hujjat qatori: nom, "Omborda: 0 → 12", son, ixtiyoriy tannarx (yozilsa SKU tannarxi yangilanadi; joriy tannarx placeholder'da), summa, olib tashlash. Pastda jami dona va summa, "Omborga qo'shish · +N dona".
 - Qoralama brauzerda saqlanadi — sahifadan chiqib qaytsa yo'qolmaydi. Excel'dan to'ldirish (Artikul/Shtrix-kod + Soni [+ Tannarx]) va namuna fayl.
+
+## Hisobotlar (`/hisobotlar`)
+1. Oy (‹ Dekabr 2026 ›), do'kon tanlash, "Excelga yuklab olish" (telefonda sahifa oxirida).
+2. Sarlavha — javobning o'zi: "Dekabrda 146 dona sotildi"; ostida bitta solishtirish gapi va so'm.
+3. Kunlar bo'yicha ustunlar: bitta rang, tanlangan kun — matn rangida, soni yuqorida o'ngda. Tegish, sichqoncha va ← → ishlaydi.
+4. Eng yaxshi / Eng yomon SKU'lar yonma-yon, 5 tadan (tugma bilan 10). Bitta SKU ikki ro'yxatga tushmaydi.
+5. Qaytarishlar: katta foiz, nimadan hisoblangani va eng ko'p qaytgan SKU'lar. Ma'lumot yo'q bo'lsa 0% emas, "hali yig'ilmagan".
 
 ## Ta'minot rejasi (`/taminot`)
 - Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Javob — sarlavhaning o'zi: "Uzumga 144 dona jo'nating". Jadval, ko'rsatkichlar, tab va formula yo'q.

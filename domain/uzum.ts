@@ -1,4 +1,5 @@
 // Uzum Market bilan sinxronlash tushunchalari (faqat turlar va sof funksiyalar).
+import type { SaleStats } from './report.ts';
 import type { Movement } from './types.ts';
 
 /** Uzum katalogidagi bitta SKU — oxirgi yangilashdagi holat. */
@@ -74,6 +75,8 @@ export interface UzumEvent {
   reason: string | null;
   variantId: string | null;
   movementId: string | null;
+  /** Faqat sotuvda: berilgan, qaytgan son va summa (hisobot uchun). null — hali yig'ilmagan. */
+  sale: SaleStats | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -95,6 +98,8 @@ export type UzumEventDraft = Pick<
 > & {
   /** Uzumda bekor qilingan. */
   cancelled: boolean;
+  /** Berilmasa — saqlangani o'zgarmaydi. */
+  sale?: SaleStats | null;
 };
 
 export interface UzumStatus {

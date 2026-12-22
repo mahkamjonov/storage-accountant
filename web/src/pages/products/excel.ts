@@ -3,7 +3,7 @@
 import type { ProductWithStock, VariantWithStock } from '../../../../domain/index.ts';
 import { variantName } from '../../format.ts';
 import { cellNumber, findColumns, writeXlsx, type Cell } from '../../xlsx.ts';
-import { onSale, totalOf } from './model.ts';
+import { onSale, profitOf, totalOf } from './model.ts';
 
 export const FIELDS = {
   id: ['id', 'slotboxid'],
@@ -30,7 +30,7 @@ export const FIELD_LABEL: Record<Field, string> = {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Mahsulotlar jadvali — Excel'ga. */
-export function exportProducts(products: ProductWithStock[], shopName?: (p: ProductWithStock) => string | undefined): { blob: Blob; filename: string } {
+export function exportProducts(products: ProductWithStock[], shopName?: (p: ProductWithStock) => string | undefined, taxRate: number | null = null): { blob: Blob; filename: string } {
   const withShop = !!shopName;
   const rows: Cell[][] = [];
   for (const p of products) {
@@ -48,7 +48,9 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
         onSale(v),
         pr.cost,
         pr.price,
-        pr.unitProfit !== null ? Math.round(pr.unitProfit) : null,
+        v.uzumSkuId !== null ? pr.commission : null,
+        v.uzumSkuId !== null ? pr.logistics : null,
+        profitOf(v, taxRate),
         pr.cost !== null && totalOf(v) > 0 ? totalOf(v) * pr.cost : null,
         v.forecast.sold,
         v.id,
@@ -69,6 +71,8 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
         { header: 'Uzumda sotuvda', width: 15 },
         { header: 'Tannarx', width: 12 },
         { header: 'Narx', width: 12 },
+        { header: 'Komissiya, %', width: 13 },
+        { header: 'Yetkazish (1 dona)', width: 18 },
         { header: 'Foyda (1 dona)', width: 14 },
         { header: 'Qoldiq qiymati', width: 15 },
         { header: 'Sotildi (30 kun)', width: 15 },

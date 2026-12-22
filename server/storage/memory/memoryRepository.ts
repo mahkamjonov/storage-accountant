@@ -6,6 +6,7 @@ import {
   type Product,
   type Shop,
   type UzumEvent,
+  type UzumExpense,
   type UzumSku,
   type Variant,
 } from '../../../domain/index.ts';
@@ -27,6 +28,7 @@ import type {
   TelegramProfile,
   UzumEventFilter,
   UzumEventInput,
+  UzumExpenseFilter,
   VariantPatch,
 } from '../repository.ts';
 
@@ -47,6 +49,7 @@ interface State {
   movements: Map<string, Movement>;
   uzumSkus: UzumSku[];
   uzumEvents: Map<string, UzumEvent>;
+  uzumExpenses: Map<number, UzumExpense>;
   settings: Map<string, string | null>;
   users: Map<string, AppUser>;
   /** "<shopId>|<userId>" → a'zolik */
@@ -64,6 +67,7 @@ export class MemoryRepository implements Repository {
     movements: new Map(),
     uzumSkus: [],
     uzumEvents: new Map(),
+    uzumExpenses: new Map(),
     settings: new Map(),
     users: new Map(),
     members: new Map(),
@@ -326,6 +330,20 @@ export class MemoryRepository implements Repository {
     };
     this.s.uzumEvents.set(input.externalRef, event);
     return clone(event);
+  }
+
+  async saveUzumExpenses(list: UzumExpense[]): Promise<void> {
+    for (const e of list) this.s.uzumExpenses.set(e.id, clone(e));
+  }
+
+  async listUzumExpenses(q: UzumExpenseFilter): Promise<UzumExpense[]> {
+    const mine = (e: UzumExpense) => e.uzumShopId !== null && q.uzumShopIds.includes(e.uzumShopId);
+    const all = [...this.s.uzumExpenses.values()];
+    const sellers = new Set(all.filter(mine).map((e) => e.sellerId));
+    return all
+      .filter((e) => e.date >= q.from && e.date <= q.to && (mine(e) || (e.uzumShopId === null && sellers.has(e.sellerId))))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+      .map(clone);
   }
 
   // ---------- Sozlamalar ----------

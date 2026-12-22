@@ -18,6 +18,13 @@ export function todayIso(now: Date = new Date()): string {
 
 export const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
+/** Sanaga kun qo'shish (manfiy — ayirish). */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 /** "12-mart", boshqa yil bo'lsa "12-mart, 2025". Bugun/kecha so'z bilan. */
 export function formatDateLabel(iso: string, today: string = todayIso()): string {
   if (iso === today) return 'Bugun';

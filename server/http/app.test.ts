@@ -36,6 +36,9 @@ class FakeUzum implements UzumApi {
   async returnsPage() {
     return [];
   }
+  async expensesPage() {
+    return [];
+  }
   async ordersPage() {
     return { orderItems: [], totalElements: 0 };
   }

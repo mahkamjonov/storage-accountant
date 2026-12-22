@@ -27,13 +27,14 @@ import {
   type UzumEvent,
   type UzumEventDraft,
   type UzumEventStatus,
+  type UzumExpense,
   type UzumSku,
   type UzumStatus,
   type Variant,
   UZUM_KEY_TEXT,
 } from '../../../domain/index.ts';
 import type { SecretBox } from '../../auth/secretBox.ts';
-import { AppError, type InventoryService } from '../../services/inventory.ts';
+import { AppError, expensesFromKey, type InventoryService } from '../../services/inventory.ts';
 import type { Repository, StoredUzumKey, UzumEventFilter, UzumEventInput } from '../../storage/repository.ts';
 import { OPEN_INVOICES_KEY, readOpenInvoices, transitBySku } from './transit.ts';
 import { FBS_STATUSES, UzumApiError, type RawFbsOrder, type RawInvoice, type RawShop, type UzumApi } from './client.ts';
@@ -46,6 +47,7 @@ import {
   invoiceSkuQuantities,
   invoiceStatus,
   mapCatalog,
+  mapExpense,
   parseCharacteristics,
   parseUzumDate,
   returnEvents,
@@ -72,8 +74,10 @@ export function keySettings(keyId: string) {
     shopFilter: `${p}shopFilter`,
     /** Oldingi tenglashtirishda Uzum bilan farq chiqqan SKU'lar: { skuId: farq }. */
     reconcile: `${p}reconcile`,
-    /** Eski sotuvlarga hisobot ma'lumotini bir marta to'ldirish: 'done' yoki { to, page }. */
+    /** Eski sotuvlarga hisobot ma'lumotini bir marta to'ldirish: HISTORY_DONE yoki { v, to, page }. */
     salesHistory: `${p}salesHistory`,
+    /** Uzum xarajatlarini birinchi marta (boshlang'ich sanadan) yig'ish: { from, to, page, shops }. */
+    expenses: `${p}expenses`,
   };
 }
 export type KeySettings = ReturnType<typeof keySettings>;
@@ -117,7 +121,7 @@ interface KeyRun {
 }
 
 /** Yangilash bosqichlari tartibi. */
-const STAGES = ['shops', 'catalog', 'invoices', 'returns', 'fbs', 'orders', 'reprocess', 'reconcile', 'history'] as const;
+const STAGES = ['shops', 'catalog', 'invoices', 'returns', 'fbs', 'orders', 'reprocess', 'reconcile', 'history', 'expenses'] as const;
 type Stage = (typeof STAGES)[number];
 
 const PAGE_LIMIT = 40;
@@ -127,6 +131,12 @@ const PRODUCT_PAGE_SIZE = 100;
 const ORDER_WINDOW_DAYS = 45;
 /** Eski sotuvlar tarixi bir yangilashda shuncha sahifadan o'qiladi (Netlify vaqti cheklangan). */
 const HISTORY_PAGES = 3;
+/** 2 — komissiya va yetkazish alohida qo'shilgandan keyin tarix yana bir marta o'qiladi (oldingi belgi — 'done'). */
+const HISTORY_VERSION = 2;
+const HISTORY_DONE = 'done2';
+const EXPENSE_PAGE_SIZE = 200;
+/** Xarajatlar birinchi marta yig'ilayotganda bir yangilashda shuncha sahifa. */
+const EXPENSE_PAGES = 4;
 
 export interface SyncReport {
   startedAt: string;
@@ -695,10 +705,11 @@ export class UzumSyncService {
       // 9. Hisobot uchun: oddiy oynadan (45 kun) eski sotuvlarga narx va qaytarish sonini bir marta to'ldirish. Qoldiqqa tegmaydi.
       case 'history': {
         const stored = await this.repo.getSetting(run.s.salesHistory);
-        if (stored === 'done') return;
+        if (stored === HISTORY_DONE) return;
         const start = new Date(`${syncFrom}T00:00:00`).getTime();
         // Oraliq oxiri birinchi safar qotiriladi — aks holda kun o'tishi bilan sahifalar siljib ketadi.
-        const state = stored ? (JSON.parse(stored) as { to: number; page: number }) : { to: windowStart.getTime() + 86_400_000, page: 0 };
+        const saved = stored?.startsWith('{') ? (JSON.parse(stored) as { v?: number; to: number; page: number }) : null;
+        const state = saved?.v === HISTORY_VERSION ? saved : { v: HISTORY_VERSION, to: windowStart.getTime() + 86_400_000, page: 0 };
         const shopIds = await this.uzumShopIds(run);
         let done = state.to <= start || shopIds.length === 0;
         for (let n = 0; n < HISTORY_PAGES && !done; n++) {
@@ -706,11 +717,57 @@ export class UzumSyncService {
           for (const d of financeOrderEvents(orderItems)) await this.saveSaleStats(d);
           done = orderItems.length < DOC_PAGE_SIZE;
           state.page += 1;
-          await this.repo.setSetting(run.s.salesHistory, done ? 'done' : JSON.stringify(state));
+          await this.repo.setSetting(run.s.salesHistory, done ? HISTORY_DONE : JSON.stringify(state));
         }
-        if (done) await this.repo.setSetting(run.s.salesHistory, 'done');
+        if (done) await this.repo.setSetting(run.s.salesHistory, HISTORY_DONE);
         return;
       }
+
+      // 10. Uzum xarajatlari (saqlash, reklama, boshqa xizmatlar) — oylik foyda uchun. Qoldiqqa tegmaydi.
+      case 'expenses': {
+        const shopIds = await this.uzumShopIds(run);
+        if (shopIds.length === 0) return;
+        try {
+          await this.collectExpenses(run, shopIds, syncFrom, dateFrom, now.getTime());
+        } catch (err) {
+          // Kalitda bu bo'limga ruxsat bo'lmasligi mumkin: qoldiq va sotuvlar yangilanaveradi, hisobot "yig'ilmagan" deydi.
+          if (!(err instanceof UzumApiError)) throw err;
+          console.error(`Uzum xarajatlari olinmadi (${err.status})`);
+        }
+        return;
+      }
+    }
+  }
+
+  /**
+   * Birinchi marta — boshlang'ich sanadan hammasi (bir necha yangilashga bo'linishi mumkin); to'liq yig'ilgach har bir do'konga
+   * belgi qo'yiladi va keyin faqat oxirgi 45 kun qayta o'qiladi (Uzum keyinroq qaytarishi yoki bekor qilishi mumkin).
+   */
+  private async collectExpenses(run: KeyRun, shopIds: number[], syncFrom: string, windowFrom: number, to: number): Promise<void> {
+    const read = async (page: number, range: { from: number; to: number }) => {
+      const rows = await run.api.expensesPage({ shopIds, dateFrom: range.from, dateTo: range.to, page, size: EXPENSE_PAGE_SIZE });
+      const list = rows.map(mapExpense).filter((e): e is UzumExpense => e !== null && e.date >= syncFrom);
+      if (list.length) await this.repo.transaction((tx) => tx.saveUzumExpenses(list));
+      return rows.length < EXPENSE_PAGE_SIZE;
+    };
+    const marks = await Promise.all(shopIds.map((id) => this.repo.getSetting(expensesFromKey(id))));
+    if (marks.every((m) => m !== null && m <= syncFrom)) {
+      for (let page = 0; page < PAGE_LIMIT; page++) if (await read(page, { from: windowFrom, to })) return;
+      return;
+    }
+    const stored = await this.repo.getSetting(run.s.expenses);
+    const saved = stored ? (JSON.parse(stored) as { from: string; to: number; page: number; shops: string }) : null;
+    const shops = shopIds.join(',');
+    // Oraliq oxiri qotiriladi — yangi xarajatlar qo'shilganda sahifalar siljimasin.
+    const state = saved?.from === syncFrom && saved.shops === shops ? saved : { from: syncFrom, to, page: 0, shops };
+    for (let n = 0; n < EXPENSE_PAGES; n++) {
+      if (await read(state.page, { from: new Date(`${syncFrom}T00:00:00`).getTime(), to: state.to })) {
+        for (const id of shopIds) await this.repo.setSetting(expensesFromKey(id), syncFrom);
+        await this.repo.setSetting(run.s.expenses, null);
+        return;
+      }
+      state.page += 1;
+      await this.repo.setSetting(run.s.expenses, JSON.stringify(state));
     }
   }
 

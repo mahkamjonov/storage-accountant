@@ -2,9 +2,11 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  monthProfit,
   MONTHS,
   rankSkus,
   returnRate,
+  salesProfit,
   shiftMonth,
   todayIso,
   type ReportSkuRow,
@@ -18,7 +20,9 @@ import { Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
 import { compactMoney, money, num, variantName } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
+import { useTax } from '../tax.ts';
 import { downloadBlob, writeXlsx } from '../xlsx.ts';
+import { MonthlyProfit, ProfitSkus } from './reports/Profit.tsx';
 
 const monthOf = (m: string) => MONTHS[Number(m.slice(5)) - 1]!;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -45,6 +49,7 @@ export function ReportsPage() {
   const [day, setDay] = useState<number | null>(null);
   const state = useAsync(() => api.salesReport({ month, all: allShops }), [month, allShops, shop?.id]);
   const report = state.data?.report;
+  const tax = useTax();
   const firstMonth = report?.firstDate?.slice(0, 7) ?? month;
   const ranked = useMemo(() => rankSkus(report?.skus ?? [], 10), [report]);
 
@@ -56,6 +61,8 @@ export function ReportsPage() {
   function exportExcel() {
     if (!report) return;
     const rate = returnRate(report);
+    const m = monthProfit(report, tax.rate);
+    const profit = m.units > 0;
     const skus = [...report.skus].sort((a, b) => b.units - a.units || b.now - a.now);
     downloadBlob(
       writeXlsx([
@@ -70,6 +77,17 @@ export function ReportsPage() {
             ['Xaridorga berildi, dona', report.known > 0 ? report.issued : null],
             ['Qaytdi, dona', report.known > 0 ? report.returned : null],
             ['Qaytarishlar, %', rate === null ? null : Math.round(rate * 10) / 10],
+            ["OYLIK FOYDA (tannarxi bor SKU'lar)", null],
+            ['Hisobga kirgan dona', m.units],
+            ["Sotuv, so'm", profit ? m.revenue : null],
+            ["Tovar tannarxi, so'm", profit ? m.cost : null],
+            ["Uzum komissiyasi va yetkazish, so'm", profit ? m.fees : null],
+            ["Saqlash, so'm", m.expenses?.storage ?? null],
+            ["Reklama, so'm", m.expenses?.ads ?? null],
+            ["Boshqa Uzum xizmatlari, so'm", m.expenses?.other ?? null],
+            [`Soliq${tax.rate === null ? ' (kiritilmagan)' : ''}, so'm`, profit && tax.rate !== null ? m.tax : null],
+            ["Sizga qoladi, so'm", profit ? m.net : null],
+            ["Tannarxi yo'q, hisobga kirmagan SKU", m.noCostSkus],
           ],
         },
         {
@@ -86,6 +104,8 @@ export function ReportsPage() {
             { header: 'Sotildi, dona', width: 14 },
             { header: "Summa, so'm", width: 16 },
             { header: "Komissiya va yetkazishdan keyin, so'm", width: 34 },
+            { header: 'Tannarx (1 dona)', width: 16 },
+            { header: "Foyda, so'm", width: 14 },
             { header: 'Xaridorga berildi', width: 18 },
             { header: 'Qaytdi', width: 10 },
             { header: 'Qaytarish, %', width: 14 },
@@ -95,7 +115,7 @@ export function ReportsPage() {
             const r = returnRate(s);
             const priced = s.pricedUnits > 0 || s.units === 0;
             const known = s.known > 0 || s.units === 0;
-            return [s.name, skuName(s) || null, s.code, s.units, priced ? s.revenue : null, priced ? s.payout : null, known ? s.issued : null, known ? s.returned : null, r === null ? null : Math.round(r * 10) / 10, s.now];
+            return [s.name, skuName(s) || null, s.code, s.units, priced ? s.revenue : null, priced ? s.payout : null, s.cost, salesProfit(s, tax.rate), known ? s.issued : null, known ? s.returned : null, r === null ? null : Math.round(r * 10) / 10, s.now];
           }),
         },
       ]),
@@ -168,6 +188,8 @@ export function ReportsPage() {
           ) : (
             <div className={`report-body${fresh ? '' : ' is-loading'}`}>
               <DayChart report={report} picked={day} onPick={setDay} />
+              <MonthlyProfit report={report} tax={tax} />
+              <ProfitSkus report={report} tax={tax} />
               <SkuList
                 title="Eng yaxshi SKU'lar"
                 sub="Xaridorlar eng ko'p olgan tovarlar"

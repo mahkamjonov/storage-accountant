@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { adapters, expectAppError, makeUser } from '../testing.ts';
 import type { Repository } from '../storage/repository.ts';
+import { unitMoney } from '../../domain/index.ts';
 import { InventoryService } from './inventory.ts';
 import { UserInventory } from './userInventory.ts';
 
@@ -27,9 +28,11 @@ describe.each(adapters)('Narx va tannarx (%s)', (_name, makeRepo) => {
   it('tannarx va sotuv narxi: foyda hisoblanadi, tozalash mumkin', async () => {
     const { inv, ids } = await setup();
     let p = await inv.updateVariant(ids[0]!, { costPrice: 40000, salePrice: '99 000' });
-    expect(p.variants[0]!.pricing).toMatchObject({ cost: 40000, price: 99000, priceSource: 'manual', unitProfit: 59000 });
+    expect(p.variants[0]!.pricing).toMatchObject({ cost: 40000, price: 99000, priceSource: 'manual', logistics: 0, recent: null });
+    expect(unitMoney(p.variants[0]!.pricing, null)!.profit).toBe(59000);
     p = await inv.updateVariant(ids[0]!, { salePrice: null });
-    expect(p.variants[0]!.pricing).toMatchObject({ price: null, unitProfit: null });
+    expect(p.variants[0]!.pricing).toMatchObject({ price: null });
+    expect(unitMoney(p.variants[0]!.pricing, 4)).toBeNull();
     await expectAppError(inv.updateVariant(ids[0]!, { costPrice: -5 }), 'INVALID_PRICE');
   });
 
@@ -50,6 +53,18 @@ describe.each(adapters)('Narx va tannarx (%s)', (_name, makeRepo) => {
     expect(p!.variants[0]!.costPrice).toBe(1000);
     const other = new UserInventory(repo, service, (await makeUser(repo, 502)).id);
     await expectAppError(other.updatePrices([{ variantId: ids[0], costPrice: 1 }]), 'VARIANT_NOT_FOUND');
+  });
+
+  it("soliq foizi har bir foydalanuvchida alohida; noto'g'risi saqlanmaydi", async () => {
+    const { inv, service, repo } = await setup();
+    const other = new UserInventory(repo, service, (await makeUser(repo, 502)).id);
+    expect(await inv.getTaxRate()).toBeNull();
+    await inv.setTaxRate(1.5);
+    expect([await inv.getTaxRate(), await other.getTaxRate()]).toEqual([1.5, null]);
+    await inv.setTaxRate(0);
+    expect(await inv.getTaxRate()).toBe(0);
+    for (const bad of [-1, 51, '4', NaN]) await expectAppError(inv.setTaxRate(bad), 'INVALID_TAX');
+    expect(await inv.getTaxRate()).toBe(0);
   });
 
   it("omborlar orasida ko'chirish endi yozilmaydi", async () => {

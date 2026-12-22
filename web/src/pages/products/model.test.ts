@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { VariantWithStock } from '../../../../domain/index.ts';
-import { groupsFor, inGroup, metricsOf, moneyTotals, sortBy, statusOf } from './model.ts';
+import type { RecentSales, VariantWithStock } from '../../../../domain/index.ts';
+import { groupsFor, inGroup, lossStatus, metricsOf, moneyTotals, sortBy, statusOf } from './model.ts';
 
-function sku(x: { own?: number; sale?: number; transit?: number; sold?: number; cost?: number | null; profit?: number | null; low?: boolean; commission?: number | null; reported?: number | null }): VariantWithStock {
-  const { own = 0, sale = 0, transit = 0, sold = 0, cost = null, profit = null, low = false, commission = 20, reported = null } = x;
+function sku(x: { own?: number; sale?: number; transit?: number; sold?: number; cost?: number | null; price?: number | null; low?: boolean; recent?: RecentSales | null; reported?: number | null }): VariantWithStock {
+  const { own = 0, sale = 0, transit = 0, sold = 0, cost = null, price = null, low = false, recent = null, reported = null } = x;
   const uzum = sale + transit;
   return {
     archived: false,
@@ -12,7 +12,7 @@ function sku(x: { own?: number; sale?: number; transit?: number; sold?: number; 
     transit,
     stock: { own, uzum, total: own + uzum },
     forecast: { sold, days: 30, perDay: sold / 30 },
-    pricing: { cost, price: null, priceSource: null, commission, unitProfit: profit },
+    pricing: { cost, price, priceSource: null, commission: 20, logistics: 10, logisticsFrom: 'recent', recent },
   } as unknown as VariantWithStock;
 }
 
@@ -60,14 +60,18 @@ describe('Ombor sahifasi: sonlar va tartib', () => {
   });
 
   it("tannarxsiz SKU yig'indiga jim qo'shilmaydi — sanaladi", () => {
-    expect(moneyTotals([sku({ own: 2, sale: 3, cost: 100, profit: 50, sold: 4 }), sku({ sale: 5, sold: 7 })])).toEqual({
-      worth: 500,
-      worthMissing: 1,
-      profit: 200,
-      profitMissing: 7,
-      noCommission: 0,
-    });
-    expect(moneyTotals([sku({ cost: 1, profit: 1, commission: null })]).noCommission).toBe(1);
+    const recent = { units: 4, revenue: 800, payout: 600, unknown: 1 };
+    // Haqiqiy tushgan summadan: 600 − 4×100 − 800×5%
+    expect(moneyTotals([sku({ own: 2, sale: 3, cost: 100, price: 200, recent }), sku({ sale: 5, recent })], 5)).toEqual({ worth: 500, worthMissing: 1, profit: 160, noCost: 1, unknownUnits: 1 });
+    // Uzumga ulanmagan — hozirgi narxdan: 4 × (200 − 40 − 10 − 100)
+    expect(moneyTotals([sku({ cost: 100, price: 200, sold: 4 })]).profit).toBe(200);
+  });
+
+  it('zararga sotilayotgani soliqqa ham bog\'liq', () => {
+    const v = sku({ cost: 145, price: 200 }); // 200 − 40 − 10 − 145 = 5
+    expect([inGroup(v, 'loss', true, 1), inGroup(v, 'loss', true, 4), inGroup(sku({ price: 200 }), 'loss', true, 4)]).toEqual([false, true, false]);
+    expect(lossStatus([v, sku({ cost: 1, price: 200 })], 4)).toEqual({ tone: 'danger', label: '1 ta SKU zararga sotilyapti' });
+    expect(groupsFor('money', true).map((g) => g.id)).toEqual(['all', 'loss', 'nocost']);
   });
 
   it("tugaganlardan ko'p sotilgani tepada, sotilmayotgani oxirida", () => {

@@ -1,5 +1,6 @@
 // Biznes oqimlari: kartochkalar, variantlar, harakatlar, qoldiq. Faqat Repository interfeysi va domain funksiyalariga tayanadi.
 import {
+  addDays,
   adjustmentFromCount,
   allowsLocation,
   checkVoid,
@@ -7,25 +8,31 @@ import {
   computeStock,
   isValidPrice,
   pricingOf,
+  emptySales,
   EMPTY_STOCK,
+  FORECAST_WINDOW_DAYS,
   formatRuleError,
   isIsoDate,
   isLowStock,
   isValidCount,
   isValidQuantity,
+  isValidTax,
   MAX_QUANTITY,
+  MAX_TAX,
   monthReport,
   MOVEMENT_TYPES,
   needsLocation,
   normalizeCode,
   normalizeDraft,
   previewMovement,
+  saleFees,
   salesForecast,
   sumStocks,
   todayIso,
   uzumThumbUrl,
   variantLabel,
   type Attribute,
+  type ExpenseTotals,
   type Location,
   type Movement,
   type MovementType,
@@ -35,6 +42,7 @@ import {
   type ReportSkuRow,
   type RuleError,
   type SaleLine,
+  type SaleStats,
   type SalesReport,
   type Shop,
   type ShopWithStats,
@@ -209,6 +217,20 @@ function parsePrice(value: unknown, label: string): number | null {
   return n;
 }
 
+/** Shu do'kon xarajatlari qaysi sanadan boshlab to'liq yig'ilgan (yo'q — hali yig'ilmagan). */
+export const expensesFromKey = (uzumShopId: number) => `uzum.expensesFrom.${uzumShopId}`;
+const taxKey = (userId: string) => `user.${userId}.taxRate`;
+
+/** Uzumga ulangan, lekin katalogda ko'rinmayotgan SKU. */
+const NO_UZUM_PRICES = { price: null, purchasePrice: null, commission: null };
+
+/** Hodisa — haqiqiy sotuvmi: sotuvchi o'zi bekor qilgani va bekor qilingan FBS buyurtma kirmaydi. */
+function isSale(e: UzumEvent): boolean {
+  if (e.kind !== 'sold' || (e.status === 'ignored' && !isIncludedInCount(e))) return false;
+  return !(e.status === 'cancelled' && !e.sale && e.location === 'own');
+}
+const saleUnits = (e: UzumEvent) => e.sale?.net ?? (e.status === 'cancelled' ? 0 : e.quantity);
+
 export class InventoryService {
   private listeners: StockListener[] = [];
 
@@ -254,10 +276,25 @@ export class InventoryService {
       skus,
       transitBySku(this.repo),
     ]);
-    const [movements, unwrittenEvents] = await Promise.all([
+    const uzumShopIds = shopId
+      ? shop?.uzumShopId != null
+        ? [shop.uzumShopId]
+        : []
+      : (await Promise.all([...new Set(products.map((p) => p.shopId))].map((id) => this.repo.getShop(id)))).map((s) => s?.uzumShopId ?? null).filter((x): x is number => x !== null);
+    const [movements, unwrittenEvents, shopEvents] = await Promise.all([
       this.repo.listMovements({ variantIds: variants.map((v) => v.id) }),
       this.repo.listUzumEvents({ statuses: ['ignored', 'pending'] }),
+      uzumShopIds.length ? this.repo.listUzumEvents({ uzumShopIds }) : [],
     ]);
+    // Komissiya va yetkazish — haqiqiy sotuvlardan (Hisobotlardagi bilan bir xil sotuvlar).
+    const salesByVariant = new Map<string, { date: string; sale: SaleStats | null; units: number }[]>();
+    for (const e of shopEvents) {
+      if (e.variantId === null || !isSale(e)) continue;
+      const line = { date: e.date, sale: e.sale, units: saleUnits(e) };
+      const list = salesByVariant.get(e.variantId);
+      if (list) list.push(line);
+      else salesByVariant.set(e.variantId, [line]);
+    }
     // Qoldiqqa yozilmagan, lekin haqiqatda bo'lgan sotuvlar sotuv tarixi (prognoz) uchun kerak: sanab qo'yilgan songa kirganlari
     // va qoldiq yetmagani uchun kutayotganlari. Kutayotganning yozuvi bo'lsa (soni o'zgargan), u harakatlarda allaqachon bor.
     const countedSales = new Map<string, Movement[]>();
@@ -295,9 +332,14 @@ export class InventoryService {
     }
 
     const today = todayIso(this.now());
+    const recentSince = addDays(today, -(FORECAST_WINDOW_DAYS - 1));
     const result: ProductWithStock[] = [];
     for (const p of products) {
       const all = variantsByProduct.get(p.id) ?? [];
+      const fees = new Map(all.map((v) => [v.id, saleFees(salesByVariant.get(v.id) ?? [], recentSince)]));
+      // Hali sotilmagan SKU uchun yetkazish — shu mahsulotning boshqa SKU'larinikidan (o'lchami odatda bir xil).
+      const known = [...fees.values()].map((f) => f.logistics).filter((x): x is number => x !== null);
+      const siblingLogistics = known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : null;
       const shown = hideUzumArchived ? all.filter((v) => v.uzumSkuId === null || !uzumArchived.has(v.uzumSkuId)) : all;
       if (shown.length === 0 && all.length > 0) continue;
       const productImage =
@@ -322,7 +364,7 @@ export class InventoryService {
           incoming: v.uzumSkuId !== null ? (transit.get(v.uzumSkuId) ?? 0) : 0,
           image: (v.uzumSkuId !== null ? imageBySku.get(v.uzumSkuId) : undefined) ?? productImage,
           forecast: salesForecast(countedSales.has(v.id) ? [...moves, ...countedSales.get(v.id)!] : moves, stock, inTransit, today),
-          pricing: pricingOf(v, v.uzumSkuId !== null ? (uzumById.get(v.uzumSkuId) ?? null) : null),
+          pricing: pricingOf(v, v.uzumSkuId !== null ? (uzumById.get(v.uzumSkuId) ?? NO_UZUM_PRICES) : null, fees.get(v.id), siblingLogistics),
           barcode: v.uzumSkuId !== null ? (uzumById.get(v.uzumSkuId)?.barcode ?? null) : null,
         };
       });
@@ -588,7 +630,7 @@ export class InventoryService {
    * Oylik sotuv hisoboti. Sotuvlar — Uzum hodisalari (qoldiqqa yozilgan-yozilmaganidan qat'i nazar) va qo'lda kiritilgan
    * "Sotildi" yozuvlari. Sotuvchi o'zi bekor qilgan sotuv kirmaydi.
    */
-  async salesReport(shopIds: string[], month: string): Promise<SalesReport> {
+  async salesReport(shopIds: string[], month: string, opts: { wholeAccount?: boolean } = {}): Promise<SalesReport> {
     const shops = (await Promise.all(shopIds.map((id) => this.repo.getShop(id)))).filter((s): s is Shop => s !== null);
     const uzumShopIds = shops.map((s) => s.uzumShopId).filter((x): x is number => x !== null);
     const [events, products, variants] = await Promise.all([
@@ -605,7 +647,7 @@ export class InventoryService {
     for (const p of products) {
       for (const v of p.variants) {
         const now = Math.max(0, v.uzumReported ?? v.stock.uzum - v.transit);
-        info.set(v.id, { sku: v.id, shopId: p.shopId, name: p.name, attributes: v.attributes, code: v.code, now, image: v.image });
+        info.set(v.id, { sku: v.id, shopId: p.shopId, name: p.name, attributes: v.attributes, code: v.code, now, image: v.image, cost: v.pricing.cost });
         if (p.archived || v.archived) hidden.add(v.id);
       }
     }
@@ -617,15 +659,13 @@ export class InventoryService {
       byUzumSku.get(e.uzumSkuId) ??
       [e.sellerSkuCode, e.skuTitle].map((c) => (c ? byCode.get(`${shopOf.get(e.uzumShopId)}:${normalizeCode(c)}`) : undefined)).find(Boolean);
     for (const e of events) {
-      if (e.kind !== 'sold' || (e.status === 'ignored' && !isIncludedInCount(e))) continue;
-      // Bekor qilingan FBS buyurtma: sotuv ham, qaytarish ham emas.
-      if (e.status === 'cancelled' && !e.sale && e.location === 'own') continue;
+      if (!isSale(e)) continue;
       const code = e.sellerSkuCode ?? e.skuTitle;
       const sku = e.variantId ?? findSku(e) ?? `uzum:${e.uzumShopId}:${code ?? e.productTitle ?? ''}`;
       if (!info.has(sku)) {
-        info.set(sku, { sku, shopId: shopOf.get(e.uzumShopId) ?? '', name: e.productTitle ?? code ?? 'Nomsiz mahsulot', attributes: code ? [{ name: 'SKU', value: code }] : [], code, now: 0, image: null });
+        info.set(sku, { sku, shopId: shopOf.get(e.uzumShopId) ?? '', name: e.productTitle ?? code ?? 'Nomsiz mahsulot', attributes: code ? [{ name: 'SKU', value: code }] : [], code, now: 0, image: null, cost: null });
       }
-      lines.push({ date: e.date, sku, units: e.sale?.net ?? (e.status === 'cancelled' ? 0 : e.quantity), sale: e.sale, manual: false });
+      lines.push({ date: e.date, sku, units: saleUnits(e), sale: e.sale, manual: false });
     }
     for (const m of moves) if (m.source === 'manual') lines.push({ date: m.date, sku: m.variantId, units: m.quantity, sale: null, manual: true });
 
@@ -636,9 +676,36 @@ export class InventoryService {
       const t = totals.get(s.sku);
       // Arxivdagi yoki tugagan va sotilmagan SKU hisobotda kerak emas.
       if (t && (t.units > 0 || t.returned > 0 || t.issued > 0)) skus.push({ ...s, ...t });
-      else if (s.now > 0 && !hidden.has(s.sku)) skus.push({ ...s, units: 0, revenue: 0, payout: 0, pricedUnits: 0, issued: 0, returned: 0, missing: 0, known: 0 });
+      else if (s.now > 0 && !hidden.has(s.sku)) skus.push({ ...s, ...emptySales() });
     }
-    return { ...report, skus };
+    return { ...report, skus, expenses: await this.monthExpenses(uzumShopIds, month, opts.wholeAccount ?? false) };
+  }
+
+  /**
+   * Uzum shu oyda ushlagan boshqa xarajatlar. Birorta do'konniki hali yig'ilmagan bo'lsa — null ("0" deb ko'rsatib bo'lmaydi).
+   * Do'konga bo'linmagan xarajat (pul yechib olish haqi) faqat hamma do'kon birga ko'rilganda qo'shiladi.
+   */
+  private async monthExpenses(uzumShopIds: number[], month: string, wholeAccount: boolean): Promise<ExpenseTotals | null> {
+    const t: ExpenseTotals = { storage: 0, ads: 0, other: 0, shared: 0 };
+    if (uzumShopIds.length === 0) return t;
+    const marks = await Promise.all(uzumShopIds.map((id) => this.repo.getSetting(expensesFromKey(id))));
+    if (marks.some((m) => m === null || m.slice(0, 7) > month)) return null;
+    for (const e of await this.repo.listUzumExpenses({ uzumShopIds, from: `${month}-01`, to: `${month}-31` })) {
+      t[e.uzumShopId === null && !wholeAccount ? 'shared' : e.kind] += e.amount;
+    }
+    return t;
+  }
+
+  /** Sotuvdan to'lanadigan soliq foizi; null — hali so'ralmagan. */
+  async getTaxRate(userId: string): Promise<number | null> {
+    const stored = await this.repo.getSetting(taxKey(userId));
+    return stored === null || stored === '' || !isValidTax(Number(stored)) ? null : Number(stored);
+  }
+
+  async setTaxRate(userId: string, rate: unknown): Promise<number | null> {
+    if (rate !== null && !isValidTax(rate)) throw new AppError(400, 'INVALID_TAX', `Soliq foizi 0 dan ${MAX_TAX} gacha bo'lsin.`);
+    await this.repo.setSetting(taxKey(userId), rate === null ? null : String(rate));
+    return rate;
   }
 
   /** Bugungi (yoki berilgan kundagi) Uzumdan kelgan harakatlar xulosasi — bosh sahifa uchun. */

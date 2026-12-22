@@ -11,6 +11,7 @@ import type {
   Shop,
   UzumEvent,
   UzumEventStatus,
+  UzumExpense,
   UzumSku,
   Variant,
 } from '../../domain/index.ts';
@@ -143,6 +144,13 @@ export interface UzumEventFilter {
   limit?: number;
 }
 
+export interface UzumExpenseFilter {
+  uzumShopIds: number[];
+  /** YYYY-MM-DD, ikkalasi ham kiradi. */
+  from: string;
+  to: string;
+}
+
 export interface Repository {
   // Do'konlar
   /** `userId` berilsa — faqat shu foydalanuvchi a'zo bo'lgan do'konlar. */
@@ -187,6 +195,11 @@ export interface Repository {
   listUzumEvents(filter?: UzumEventFilter): Promise<UzumEvent[]>;
   /** externalRef bo'yicha qo'shadi yoki yangilaydi. */
   saveUzumEvent(input: UzumEventInput): Promise<UzumEvent>;
+
+  /** Uzum xarajatlari — Uzumdagi raqami (id) bo'yicha qo'shadi yoki yangilaydi. */
+  saveUzumExpenses(list: UzumExpense[]): Promise<void>;
+  /** Shu do'konlarning xarajatlari va o'sha sotuvchining do'konga bo'linmagan (umumiy) xarajatlari. */
+  listUzumExpenses(filter: UzumExpenseFilter): Promise<UzumExpense[]>;
 
   // Sozlamalar (kalit → qiymat)
   getSetting(key: string): Promise<string | null>;

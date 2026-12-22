@@ -190,7 +190,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(1);
       const owner = (await c.findUserByTelegramId(OWNER))!;
       expect(await c.listShops({ userId: owner.id })).toHaveLength(2);
-      expect(await c.getSetting('schema.version')).toBe('4');
+      expect(await c.getSetting('schema.version')).toBe('5');
     } finally {
       await driver.close?.();
     }
@@ -226,7 +226,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       await b.insertMovement({ variantId: old.variant.id, type: 'transfer', quantity: 1, location: null, direction: null, countedQuantity: null, note: null, date: '2026-12-01', warehouseId: null, toWarehouseId: 'x' });
       expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(2);
       expect((await b.updateVariant(old.variant.id, { costPrice: 1200 }))!.costPrice).toBe(1200);
-      expect(await b.getSetting('schema.version')).toBe('4');
+      expect(await b.getSetting('schema.version')).toBe('5');
     } finally {
       await driver.close?.();
     }

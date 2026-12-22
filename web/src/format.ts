@@ -4,7 +4,7 @@ const nf = new Intl.NumberFormat('ru-RU');
 
 /** 12 345 ko'rinishida (bo'sh joy bilan ajratilgan). */
 export function num(n: number): string {
-  return nf.format(n).replace(/ | /g, ' ');
+  return nf.format(n).replace('-', '−').replace(/ | /g, ' ');
 }
 
 /** Pul: "45 000" (so'msiz — ustun sarlavhasida yoziladi). */
@@ -33,7 +33,8 @@ export function moneyRange(min: number, max: number): string {
     const r = div === 1e6 && Math.abs(v) < 100 ? Math.round(v * 10) / 10 : Math.round(v);
     return (r < 0 ? '−' : '') + num(Math.abs(r)).replace('.', ',');
   };
-  return `${f(min)}–${f(max)}${unit}`;
+  // Manfiy son bo'lsa, chiziqcha minus bilan qo'shilib ketmasin: "−8 649 … −8 399".
+  return `${f(min)}${min < 0 ? ' … ' : '–'}${f(max)}${unit}`;
 }
 
 export function signed(n: number): string {

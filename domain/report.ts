@@ -5,6 +5,7 @@
 //  - qaytarishlar foizi — xaridor qo'liga tekkan (`issued`) donalardan nechtasi qaytgan. Olishdan oldin bekor
 //    qilingan buyurtma qaytarish emas, shuning uchun u foizga kirmaydi.
 
+import type { ExpenseTotals } from './profit.ts';
 import type { Attribute } from './types.ts';
 
 /** Bitta sotuv bo'yicha Uzum bergan qo'shimcha ma'lumot. */
@@ -19,6 +20,9 @@ export interface SaleStats {
   revenue: number | null;
   /** Sotuvchiga tegadigan summa, so'm: komissiya va yetkazishdan keyin (tannarx ayirilmagan). */
   payout: number | null;
+  /** Uzum komissiyasi va yetkazish haqi, so'm (butun qator uchun). Doim: revenue − commission − logistics = payout. null — yig'ilmagan. */
+  commission: number | null;
+  logistics: number | null;
 }
 
 export interface SaleLine {
@@ -37,6 +41,10 @@ export interface SalesTotals {
   units: number;
   revenue: number;
   payout: number;
+  commission: number;
+  logistics: number;
+  /** Komissiya va yetkazishi alohida ma'lum bo'lmagan qatorlar (faqat ikkalasining yig'indisi ma'lum). */
+  unsplit: number;
   /** Summasi ma'lum bo'lgan dona (revenue shularniki). */
   pricedUnits: number;
   issued: number;
@@ -80,9 +88,15 @@ export interface ReportSku {
   now: number;
   /** SKU rasmi (Uzumdagi); bo'lmasa — null. */
   image: string | null;
+  /** Hozirgi tannarx (1 dona), so'm; kiritilmagan bo'lsa — null. */
+  cost: number | null;
 }
 export type ReportSkuRow = ReportSku & SalesTotals;
-export type SalesReport = Omit<MonthReport, 'skus'> & { skus: ReportSkuRow[] };
+export type SalesReport = Omit<MonthReport, 'skus'> & {
+  skus: ReportSkuRow[];
+  /** Uzum shu oyda ushlagan boshqa xarajatlar. null — hali yig'ilmagan. */
+  expenses: ExpenseTotals | null;
+};
 
 export function isMonth(v: unknown): v is string {
   return typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
@@ -99,7 +113,7 @@ export function monthLength(month: string): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-const empty = (): SalesTotals => ({ units: 0, revenue: 0, payout: 0, pricedUnits: 0, issued: 0, returned: 0, missing: 0, known: 0 });
+export const emptySales = (): SalesTotals => ({ units: 0, revenue: 0, payout: 0, commission: 0, logistics: 0, unsplit: 0, pricedUnits: 0, issued: 0, returned: 0, missing: 0, known: 0 });
 
 function add(t: SalesTotals, l: SaleLine): void {
   t.units += l.units;
@@ -110,6 +124,11 @@ function add(t: SalesTotals, l: SaleLine): void {
     if (l.sale.revenue !== null) {
       t.revenue += l.sale.revenue;
       t.payout += l.sale.payout ?? 0;
+      if (l.sale.commission === null || l.sale.logistics === null) t.unsplit += 1;
+      else {
+        t.commission += l.sale.commission;
+        t.logistics += l.sale.logistics;
+      }
       t.pricedUnits += l.units;
     }
   } else if (!l.manual) t.missing += 1;
@@ -125,8 +144,8 @@ export function monthReport(lines: readonly SaleLine[], month: string, today: st
   const prev = shiftMonth(month, -1);
   const prevLast = current ? passed : 31;
 
-  const total = empty();
-  const before = empty();
+  const total = emptySales();
+  const before = emptySales();
   const days = Array.from({ length: passed }, () => 0);
   const skus = new Map<string, SalesTotals>();
   let firstDate: string | null = null;
@@ -138,7 +157,7 @@ export function monthReport(lines: readonly SaleLine[], month: string, today: st
       add(total, l);
       days[day - 1]! += l.units;
       let s = skus.get(l.sku);
-      if (!s) skus.set(l.sku, (s = empty()));
+      if (!s) skus.set(l.sku, (s = emptySales()));
       add(s, l);
     } else if (m === prev && day <= prevLast) add(before, l);
   }

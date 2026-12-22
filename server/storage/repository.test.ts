@@ -167,9 +167,22 @@ describe.each(adapters)("Saqlash: foydalanuvchilar va a'zolik (%s)", (_name, mak
     expect(await refs({ uzumShopIds: [] })).toEqual([]);
     expect(await refs({})).toEqual(['a', 'b', 'c']);
     // Hisobot ma'lumoti saqlanadi, yangilanadi va berilmaganda null bo'lib qoladi
-    const sale = { net: 2, issued: 3, returned: 1, revenue: 12_000_000_000, payout: null };
+    const sale = { net: 2, issued: 3, returned: 1, revenue: 12_000_000_000, payout: null, commission: 2_700_000_000, logistics: null };
     await repo.saveUzumEvent({ ...base, externalRef: 'a', uzumShopId: 7, sale });
     expect((await repo.getUzumEvent('a'))!.sale).toEqual(sale);
     expect((await repo.getUzumEvent('b'))!.sale).toBeNull();
+  });
+
+  it("Uzum xarajatlari: qayta yozilganda takrorlanmaydi, umumiy xarajat faqat o'sha sotuvchida ko'rinadi", async () => {
+    repo = await makeRepo();
+    const e = (id: number, uzumShopId: number | null, amount: number, sellerId = 1, date = '2026-11-10') => ({ id, sellerId, uzumShopId, date, kind: 'storage' as const, amount });
+    await repo.saveUzumExpenses([e(1, 7, 100), e(2, 8, 200), e(3, null, 50), e(4, null, 70, 2), e(5, 9, 5, 2), e(6, 7, 1, 1, '2026-12-01')]);
+    await repo.saveUzumExpenses([e(1, 7, 100), e(2, 8, -30)]);
+    await repo.saveUzumExpenses([]);
+    const list = async (uzumShopIds: number[]) => (await repo.listUzumExpenses({ uzumShopIds, from: '2026-11-01', to: '2026-11-31' })).map((x) => [x.id, x.amount]);
+    expect(await list([7])).toEqual([[1, 100], [3, 50]]);
+    expect(await list([7, 8])).toEqual([[1, 100], [2, -30], [3, 50]]);
+    expect(await list([9])).toEqual([[4, 70], [5, 5]]);
+    expect(await list([])).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isMonth, monthReport, rankSkus, returnRate, shiftMonth, type SaleLine, type SaleStats } from './report.ts';
 
-const stats = (issued: number, returned: number, revenue: number | null = 0): SaleStats => ({ net: issued - returned, issued, returned, revenue, payout: revenue });
+const stats = (issued: number, returned: number, revenue: number | null = 0): SaleStats => ({ net: issued - returned, issued, returned, revenue, payout: revenue, commission: revenue === null ? null : 0, logistics: revenue === null ? null : 0 });
 const line = (date: string, units: number, sale: SaleStats | null = null, sku = 'a', manual = false): SaleLine => ({ date, units, sale, sku, manual });
 
 describe('Oylik hisobot', () => {

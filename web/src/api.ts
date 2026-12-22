@@ -192,6 +192,8 @@ export const api = {
   overview: () => request<Overview>('GET', '/overview'),
 
   products: (opts: { all?: boolean } = {}) => request<{ products: ProductWithStock[] }>('GET', `/products${opts.all ? '?all=1' : ''}`),
+  taxRate: () => request<{ rate: number | null }>('GET', '/settings/tax'),
+  setTaxRate: (rate: number | null) => request<{ rate: number | null }>('PUT', '/settings/tax', { rate }),
   salesReport: (q: { month: string; all?: boolean }) =>
     request<{ report: SalesReport }>('GET', `/reports/sales?month=${id(q.month)}${q.all ? '&all=1' : ''}`),
   product: (productId: string) => request<{ product: ProductWithStock }>('GET', `/products/${id(productId)}`),

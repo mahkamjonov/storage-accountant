@@ -1671,8 +1671,190 @@ body:has(.shell--focus) .toast-region {
   color: var(--color-warn);
 }
 
+.stock-tile--loss strong {
+  color: var(--color-danger);
+}
+
 .stock-tile.is-zero strong {
   color: var(--color-ink-3);
+}
+
+/* Uchta tugmada (narx ko'rinishi) telefonda "Hammasi" butun qatorda */
+.stock-tile--all:first-child:nth-last-child(3) {
+  grid-column: 1 / -1;
+}
+
+/* Matn ichidagi havola-tugma */
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-link:hover {
+  color: var(--color-ink);
+}
+
+/* Soliq foizi: savol yoki bitta qator */
+.tax-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-sm);
+  margin: calc(-1 * var(--space-xs)) 0;
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+}
+
+.tax-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.tax-card__title {
+  font-size: var(--text-lg);
+}
+
+.tax-card__sub {
+  margin-top: var(--space-2xs);
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+
+.tax-card__options,
+.tax-card__other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.tax-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+button.tax-option:hover {
+  background: var(--color-hover);
+}
+
+.tax-option[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.tax-option input {
+  width: 3rem;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-ink-3);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  text-align: right;
+}
+
+.tax-card__other .btn {
+  min-height: var(--tap);
+}
+
+/* "Nega?" — 1 dona foydasi qatorma-qator */
+.stock-why {
+  align-self: flex-start;
+  min-height: 32px;
+  margin-top: -6px;
+  font-size: var(--text-sm);
+}
+
+.slip {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px var(--space-xl);
+  padding: 14px var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-sunken);
+}
+
+.slip__lines {
+  flex: 1 1 250px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.slip__lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.slip__lines dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.slip__lines .slip__end {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-rule-strong);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.slip__notes {
+  flex: 1 1 250px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+  text-wrap: pretty;
+}
+
+.slip__notes strong {
+  color: var(--color-ink);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.slip__end.is-good dd,
+.profit__net.is-good,
+.profit__line.is-good .profit__value,
+.profit-sku .is-good {
+  color: var(--color-ok);
+}
+
+.slip__end.is-danger dd,
+.profit__net.is-danger,
+.profit__line.is-danger .profit__value,
+.profit-sku .is-danger {
+  color: var(--color-danger);
 }
 
 /* Qidiruv (surilganda tepada qoladi) va "Nechta bor | Narx va foyda" */
@@ -1922,6 +2104,10 @@ body:has(.shell--focus) .toast-region {
   white-space: nowrap;
 }
 
+.stock-nums--money {
+  align-items: start;
+}
+
 .stock-nums--money .stock-num__value {
   font-size: var(--text-base);
 }
@@ -2045,6 +2231,10 @@ body:has(.shell--focus) .toast-region {
     gap: var(--space-sm);
   }
 
+  .stock-tile--all:first-child:nth-last-child(3) {
+    grid-column: auto;
+  }
+
   .stock-tile {
     min-height: 88px;
     padding: 14px var(--space-md);
@@ -2070,6 +2260,26 @@ body:has(.shell--focus) .toast-region {
 
   .stock-switch {
     margin-top: 0;
+  }
+}
+
+/* Tor telefonda uchta narx sig'ishi uchun chapdagi bo'sh joy olinadi, qalamcha yashirinadi (ramka tugma ekanini ko'rsatadi) */
+@media (max-width: 419.98px) {
+  .stock-nums--money {
+    gap: 14px;
+    padding-left: 9px;
+  }
+
+  /* Oraliq ("−8 … 17 ming") ikki qatorga tushishi mumkin, sonning o'zi bo'linmaydi */
+  .stock-nums--money .stock-num__value {
+    line-height: 1.3;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .stock-nums--money .stock-edit svg {
+    display: none;
   }
 }
 
@@ -3521,6 +3731,113 @@ body:has(.shell--focus) .toast-region {
 
   .report-sku__text {
     flex: none;
+  }
+}
+
+/* Oylik foyda: har bir qator — nomi, chizig'i, summasi */
+.profit__net {
+  display: block;
+  margin: var(--space-2xs) 0;
+  font-size: clamp(1.75rem, 1.5rem + 1.2vw, 2.125rem);
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.profit__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profit__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px var(--space-md);
+  padding: 10px 0;
+}
+
+.profit__name small {
+  display: block;
+  color: var(--color-ink-3);
+  font-size: var(--text-sm);
+}
+
+.profit__value {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.profit__bar {
+  grid-column: 1 / -1;
+}
+
+.profit__bar span {
+  display: block;
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: var(--color-ink-4);
+}
+
+.profit__line.is-sale .profit__bar span {
+  background: var(--color-accent);
+}
+
+.profit__line.is-net {
+  margin-top: var(--space-2xs);
+  padding-top: 14px;
+  border-top: 1px solid var(--color-rule-strong);
+  font-weight: 600;
+}
+
+.profit__line.is-good .profit__bar span {
+  background: var(--color-ok);
+}
+
+.profit__line.is-danger .profit__bar span {
+  background: var(--color-danger);
+}
+
+.profit__notes {
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+  text-wrap: pretty;
+}
+
+.profit-skus {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-md);
+}
+
+.profit-sku .thumb {
+  width: 51px;
+  height: 68px;
+  border-radius: var(--radius-md);
+}
+
+.profit-sku strong {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 600px) {
+  .profit__line {
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr) 130px;
+    gap: var(--space-md);
+  }
+
+  .profit__bar {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .profit__value {
+    grid-column: 3;
   }
 }
 

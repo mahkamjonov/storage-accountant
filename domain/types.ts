@@ -129,8 +129,22 @@ export interface Pricing {
   priceSource: 'manual' | 'uzum' | null;
   /** Uzum komissiyasi, foiz (Uzum bergan bo'lsa). */
   commission: number | null;
-  /** Bitta donadan foyda: narx − komissiya − tannarx. Narx yoki tannarx bo'lmasa — null. */
-  unitProfit: number | null;
+  /** 1 dona uchun Uzum oladigan yetkazish haqi, so'm (haqiqiy sotuvlardan). null — noma'lum. Uzumga ulanmagan SKU'da — 0. */
+  logistics: number | null;
+  /** Yetkazish haqi qayerdan olingan: shu SKU'ning 30 kunlik sotuvlari, undan oldingi sotuvi yoki shu mahsulotning boshqa SKU'lari. */
+  logisticsFrom: 'recent' | 'earlier' | 'siblings' | null;
+  /** Oxirgi 30 kunda Uzumda sotilgani: haqiqiy summalar. null — Uzum ma'lumoti yo'q. */
+  recent: RecentSales | null;
+}
+
+export interface RecentSales {
+  /** Summasi ma'lum bo'lgan sotilgan dona. */
+  units: number;
+  revenue: number;
+  /** Komissiya va yetkazishdan keyin sotuvchiga tegadigani. */
+  payout: number;
+  /** Sotilgan, lekin summasi hali yig'ilmagan dona. */
+  unknown: number;
 }
 
 /** "Qachon tugaydi" prognozi (domain/forecast.ts). */

@@ -232,6 +232,13 @@ export function createApp(deps: AppDeps) {
     return c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, month) });
   });
 
+  app.get('/settings/tax', async (c) => c.json({ rate: await c.get('inv').getTaxRate() }));
+
+  app.put('/settings/tax', async (c) => {
+    const { rate } = (await readJson(c)) as { rate?: unknown };
+    return c.json({ rate: await c.get('inv').setTaxRate(rate ?? null) });
+  });
+
   app.post('/products', async (c) => {
     const product = await c.get('inv').createProduct(c.get('shop').id, await readJson(c));
     return c.json({ product }, 201);

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { adapters, expectAppError, makeUser, testBox } from '../../testing.ts';
 import { InventoryService } from '../../services/inventory.ts';
 import type { Repository } from '../../storage/repository.ts';
-import { UzumApiError, type RawFbsOrder, type RawInvoice, type RawOrderItem, type RawProductCard, type RawReturn, type RawShop, type UzumApi } from './client.ts';
+import { UzumApiError, type RawExpense, type RawFbsOrder, type RawInvoice, type RawOrderItem, type RawProductCard, type RawReturn, type RawShop, type UzumApi } from './client.ts';
 import { invoiceEvents, mapCatalog, orderEvent, parseCharacteristics, parseUzumDate, returnEvents } from './mapping.ts';
 import { UzumSyncService } from './sync.ts';
 
@@ -40,6 +40,14 @@ class FakeUzum implements UzumApi {
   }
   async fbsOrdersPage(q: { status: string; page: number; size: number }) {
     return this.fbs.filter((o) => o.status === q.status).slice(q.page * q.size, (q.page + 1) * q.size);
+  }
+  expenses: RawExpense[] = [];
+  expenseCalls: { page: number; dateFrom: number }[] = [];
+  noExpenseAccess = false;
+  async expensesPage(q: { dateFrom: number; dateTo: number; page: number; size: number }) {
+    if (this.noExpenseAccess) throw new UzumApiError(403, 'ruxsat yo\'q');
+    this.expenseCalls.push({ page: q.page, dateFrom: q.dateFrom });
+    return this.expenses.filter((e) => Number(e.dateCreated) >= q.dateFrom && Number(e.dateCreated) <= q.dateTo).slice(q.page * q.size, (q.page + 1) * q.size);
   }
   async ordersPage(q: { page: number; size: number; dateFrom: number; dateTo: number }) {
     const list = this.orders.filter((o) => typeof o.date !== 'number' || (o.date >= q.dateFrom && o.date <= q.dateTo));
@@ -314,6 +322,64 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     fake.orders = []; // to'ldirib bo'lingan — qayta so'ralmaydi
     await sync();
     expect((await inventory.salesReport([shop.id], '2026-07')).revenue).toBe(120_000);
+  });
+
+  it("haqiqiy foyda: komissiya va yetkazish sotuvdan, tarix oldin tugagan bo'lsa ham bir marta to'ldiriladi", async () => {
+    const { fake, inventory, shop, sync, uzum, user } = await setup();
+    await uzum.setSyncFrom(user.id, '2026-06-01');
+    const key = (await repo.getUzumKey(user.id))!;
+    await repo.setSetting(`uzum.k.${key.id}.salesHistory`, 'done'); // oldingi versiya belgisi
+    const at = (d: string) => new Date(`${d}T10:00:00`).getTime();
+    const o = (id: number, date: string, p: Partial<RawOrderItem>): RawOrderItem => ({ id, orderId: id, shopId: 7, sellerSkuCode: 'HOODIE-QORA', skuTitle: 'HOODIE-QORA', status: 'TO_WITHDRAW', sellPrice: 100_000, date: at(date), dateIssued: at(date), ...p });
+    fake.orders = [
+      o(1, '2026-09-20', { amount: 2, commission: 45_000, logisticDeliveryFee: 14_000, sellerProfit: 141_000 }),
+      o(2, '2026-09-21', { amount: 1, commission: 22_500, logisticDeliveryFee: 8_500, sellerProfit: 69_000 }),
+      o(3, '2026-07-10', { amount: 1, commission: 20_000, logisticDeliveryFee: 5_000, sellerProfit: 75_000 }),
+      o(4, '2026-09-22', { amount: 1, commission: 22_500, logisticDeliveryFee: 9_000, sellerProfit: 60_000 }), // hisob chiqmaydi — bo'linmaydi
+    ];
+    await repo.saveUzumEvent({ externalRef: 'order:3:HOODIE-QORA', kind: 'sold', uzumShopId: 7, location: null, uzumSkuId: 11, skuTitle: 'HOODIE-QORA', sellerSkuCode: 'HOODIE-QORA', productTitle: 'Hoodie', quantity: 1, date: '2026-07-10', label: 'Buyurtma', status: 'applied', reason: null, variantId: null, movementId: null, sale: { net: 1, issued: 1, returned: 0, revenue: 100_000, payout: 75_000, commission: null, logistics: null } });
+    await sync();
+    const v = (await inventory.listProducts(shop.id)).flatMap((p) => p.variants).find((x) => x.code === 'HOODIE-QORA')!;
+    // 3 dona: 67 500 / 300 000 = 22,5%; yetkazish 22 500 / 3
+    expect(v.pricing).toMatchObject({ commission: 22.5, logistics: 7_500, logisticsFrom: 'recent', recent: { units: 4, revenue: 400_000, payout: 270_000, unknown: 0 } });
+    expect((await inventory.salesReport([shop.id], '2026-07')).skus.find((s) => s.units > 0)).toMatchObject({ commission: 20_000, logistics: 5_000, unsplit: 0 });
+    expect(await inventory.salesReport([shop.id], '2026-09')).toMatchObject({ revenue: 400_000, payout: 270_000, commission: 67_500, logistics: 22_500, unsplit: 1 });
+  });
+
+  it("Uzum xarajatlari: turi bo'yicha, yetkazish ikki marta sanalmaydi, qayta yangilash takrorlamaydi", async () => {
+    const { fake, inventory, shop, sync, uzum, user } = await setup();
+    const at = new Date('2026-09-15T10:00:00').getTime();
+    const x = (id: number, p: Partial<RawExpense>): RawExpense => ({ id, sellerId: 1, shopId: 7, amount: 1, status: 'CONFIRMED', type: 'OUTCOME', source: 'Склад', code: 'С1', name: "Saqlash xizmatlari uchun to'lov", dateCreated: at, dateService: at, ...p });
+    fake.noExpenseAccess = true;
+    await sync();
+    expect((await inventory.salesReport([shop.id], '2026-09')).expenses).toBeNull(); // yig'ilmagan — 0 emas
+    fake.noExpenseAccess = false;
+    await uzum.setSyncFrom(user.id, '2026-09-01');
+    fake.expenses = [
+      x(1, { paymentPrice: 1000, amount: 3 }),
+      x(2, { paymentPrice: 500, type: 'INCOME' }),
+      x(3, { source: 'Маркетинг', paymentPrice: 700 }),
+      x(4, { source: 'Логистика', code: 'logistics-volume', paymentPrice: 9000 }),
+      x(5, { source: 'Логистика', code: 'return-logistics-volume', type: 'INCOME', paymentPrice: 9000 }),
+      x(6, { source: 'Uzum Market', shopId: 0, paymentPrice: 200 }),
+      x(7, { paymentPrice: 400, status: 'CANCELED' }),
+      x(8, { name: 'farqlar uchun jarima', paymentPrice: 50 }),
+      x(9, { paymentPrice: 999, dateService: new Date('2026-08-30T10:00:00').getTime() }),
+      // 5 sahifa — birinchi yig'ish ikki yangilashga bo'linadi
+      ...Array.from({ length: 850 }, (_, i) => x(100 + i, { paymentPrice: 1 })),
+    ];
+    await sync();
+    expect((await inventory.salesReport([shop.id], '2026-09')).expenses).toBeNull();
+    for (let i = 0; i < 2; i++) {
+      await sync();
+      expect((await inventory.salesReport([shop.id], '2026-09')).expenses).toEqual({ storage: 3350, ads: 700, other: 50, shared: 200 });
+    }
+    expect((await inventory.salesReport([shop.id], '2026-09', { wholeAccount: true })).expenses).toEqual({ storage: 3350, ads: 700, other: 250, shared: 0 });
+    expect((await inventory.salesReport([shop.id], '2026-08')).expenses).toBeNull();
+    // Keyinroq bekor qilingan xarajat tuzatiladi
+    fake.expenses[2] = x(3, { source: 'Маркетинг', paymentPrice: 700, status: 'REFUNDED' });
+    await sync();
+    expect((await inventory.salesReport([shop.id], '2026-09')).expenses!.ads).toBe(0);
   });
 
   it('qo\'lda bekor qilingan avtomatik yozuv qayta yozilmaydi', async () => {

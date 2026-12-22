@@ -1,6 +1,6 @@
 // Uzum javoblarini ilova tushunchalariga aylantirish — sof funksiyalar (tarmoq va bazasiz, test qilish oson).
-import { normalizeCode, todayIso, type Attribute, type SaleStats, type UzumEventDraft, type UzumSku } from '../../../domain/index.ts';
-import type { RawFbsOrder, RawInvoice, RawInvoiceProduct, RawOrderItem, RawProductCard, RawReturn } from './client.ts';
+import { normalizeCode, todayIso, type Attribute, type SaleStats, type UzumEventDraft, type UzumExpense, type UzumSku } from '../../../domain/index.ts';
+import type { RawExpense, RawFbsOrder, RawInvoice, RawInvoiceProduct, RawOrderItem, RawProductCard, RawReturn } from './client.ts';
 
 /**
  * Uzum sanalari turlicha keladi: ms (son), ISO qator yoki "dd.MM.yyyy HH:mm".
@@ -235,18 +235,32 @@ function saleStats(o: RawOrderItem): SaleStats {
   const price = money(o.sellPrice);
   const profit = Number(o.sellerProfit);
   const revenue = net === 0 ? 0 : price === null ? null : price * net;
+  const payout = net === 0 ? 0 : revenue === null || o.sellerProfit === null || o.sellerProfit === undefined || !Number.isFinite(profit) ? null : Math.round(profit);
+  // Komissiya va yetkazish alohida faqat hisob to'g'ri chiqsa olinadi: summa − komissiya − yetkazish = sotuvchiga tegadigani.
+  const commission = Math.round(Number(o.commission ?? NaN));
+  const logistics = Math.round(Number(o.logisticDeliveryFee ?? NaN));
+  const split = net === 0 ? { commission: 0, logistics: 0 } : revenue !== null && payout !== null && revenue - commission - logistics === payout ? { commission, logistics } : { commission: null, logistics: null };
   return {
     net,
     issued: issued ? net + returned : 0,
     returned,
     revenue,
-    payout: net === 0 ? 0 : revenue === null || o.sellerProfit === null || o.sellerProfit === undefined || !Number.isFinite(profit) ? null : Math.round(profit),
+    payout,
+    ...split,
   };
 }
 
 function sumStats(a: SaleStats, b: SaleStats): SaleStats {
   const plus = (x: number | null, y: number | null) => (x === null || y === null ? null : x + y);
-  return { net: a.net + b.net, issued: a.issued + b.issued, returned: a.returned + b.returned, revenue: plus(a.revenue, b.revenue), payout: plus(a.payout, b.payout) };
+  return {
+    net: a.net + b.net,
+    issued: a.issued + b.issued,
+    returned: a.returned + b.returned,
+    revenue: plus(a.revenue, b.revenue),
+    payout: plus(a.payout, b.payout),
+    commission: plus(a.commission, b.commission),
+    logistics: plus(a.logistics, b.logistics),
+  };
 }
 
 /**
@@ -288,6 +302,33 @@ export function orderEvents(
     });
   }
   return [...groups.values()].map((e) => ({ ...e, cancelled: opts.cancelled === true || e.quantity <= 0 }));
+}
+
+/**
+ * Uzum xarajati. Buyurtmani yetkazish (va uning qaytarilishi) olinmaydi — o'sha pul sotuvning o'zida (`logisticDeliveryFee`)
+ * hisoblangan, ikki marta ayirilmasin. Bekor qilingani 0 bilan saqlanadi (oldin yozilgan bo'lsa, tuzalishi uchun).
+ */
+export function mapExpense(x: RawExpense): UzumExpense | null {
+  const date = parseUzumDate(x.dateService) ?? parseUzumDate(x.dateCreated);
+  const price = Number(x.paymentPrice);
+  if (typeof x.id !== 'number' || !date || !Number.isFinite(price)) return null;
+  if (/logistics-volume/i.test(x.code ?? '')) return null;
+  const source = x.source ?? '';
+  const kind = /маркетинг|marketing|reklama/i.test(source)
+    ? 'ads'
+    : /склад|warehouse|ombor/i.test(source) && !/jarima|farqlar|штраф|расхожд/i.test(x.name ?? '')
+      ? 'storage'
+      : 'other';
+  const sum = Math.round(price * (x.amount ?? 1));
+  const cancelled = x.status === 'CANCELED' || x.status === 'REFUNDED';
+  return {
+    id: x.id,
+    sellerId: x.sellerId ?? 0,
+    uzumShopId: x.shopId ? x.shopId : null,
+    date,
+    kind,
+    amount: cancelled || sum === 0 ? 0 : x.type === 'INCOME' ? -sum : sum,
+  };
 }
 
 /** Sotuvlar ro'yxatidagi (FBO) qatorlar — "Sotildi", Uzum omboridan. */

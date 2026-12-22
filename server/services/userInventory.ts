@@ -118,7 +118,15 @@ export class UserInventory {
     const all = await this.myShops();
     const linked = all.filter((s) => s.uzumShopId != null);
     const ids = shopId !== null ? [shopId] : (linked.length ? linked : all).map((s) => s.id);
-    return this.inventory.salesReport(ids, month);
+    return this.inventory.salesReport(ids, month, { wholeAccount: shopId === null || linked.length <= 1 });
+  }
+
+  getTaxRate() {
+    return this.inventory.getTaxRate(this.userId);
+  }
+
+  setTaxRate(rate: unknown) {
+    return this.inventory.setTaxRate(this.userId, rate);
   }
 
   async getProduct(id: string) {

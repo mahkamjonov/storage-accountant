@@ -8,3 +8,4 @@ export * from './uzum.ts';
 export * from './forecast.ts';
 export * from './pricing.ts';
 export * from './report.ts';
+export * from './profit.ts';

@@ -55,12 +55,17 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
 - Hujjat qatori: nom, "Omborda: 0 → 12", son, ixtiyoriy tannarx (yozilsa SKU tannarxi yangilanadi; joriy tannarx placeholder'da), summa, olib tashlash. Pastda jami dona va summa, "Omborga qo'shish · +N dona".
 - Qoralama brauzerda saqlanadi — sahifadan chiqib qaytsa yo'qolmaydi. Excel'dan to'ldirish (Artikul/Shtrix-kod + Soni [+ Tannarx]) va namuna fayl.
 
+**Narx va foyda**: tugmalar Hammasi · Zararga sotilyapti · Tannarxi yo'q. Qidiruv ostida soliq savoli (birinchi marta kartochka, keyin bitta qator va "O'zgartirish"). Foyda ostida "Nega?" — kartochka ichida hisob-kitob paneli (`.slip`): qatorlar, yakuniy son va manba gapi; zararda "Zararsiz sotish uchun narx kamida…". Noma'lum haq "noma'lum" deb yoziladi, taxmin qilinmaydi. Bir nechta SKU'li kartochka sarlavhasi — tugma, ichida "Nega?" bo'lmaydi.
+
 ## Hisobotlar (`/hisobotlar`)
+
 1. Oy (‹ Dekabr 2026 ›), do'kon tanlash, "Excelga yuklab olish" (telefonda sahifa oxirida).
 2. Sarlavha — javobning o'zi: "Dekabrda 146 dona sotildi"; ostida bitta solishtirish gapi va so'm.
 3. Kunlar bo'yicha ustunlar: bitta rang, tanlangan kun — matn rangida, ustun tepasida yozuv ("15-dekabr: 12 dona sotildi"); yuqorida o'ngda eng ko'p sotilgan kun. Tegish, sichqoncha va ← → ishlaydi.
 4. Eng yaxshi / Eng yomon SKU'lar — rasmi bilan (3:4), har biri butun kenglikda: kompyuterda qatorda 5 kartochka, telefonda rasmli qatorlar. "N dona sotildi" (yoki "Sotilmagan"), so'm, nomi, SKU, hozir Uzumda nechta. 5 tadan, har bir ro'yxatning o'z tugmasi bilan 10. Bitta SKU ikki ro'yxatga tushmaydi.
 5. Qaytarishlar: katta foiz, nimadan hisoblangani va eng ko'p qaytgan SKU'lar. Ma'lumot yo'q bo'lsa 0% emas, "hali yig'ilmagan".
+
+Grafikdan keyin **Oylik foyda** (`.profit`): katta son, "Har 100 so'mlik sotuvdan…", qatorlar (nomi, ingichka chiziq, summa; chiziq uzunligi sotuvga nisbatan), ostida izohlar. Keyin ikki ro'yxat: eng ko'p foyda bergan va zararga sotilgan SKU'lar. Yashil va qizil faqat yakuniy foyda/zararda.
 
 ## Ta'minot rejasi (`/taminot`)
 - Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Javob — sarlavhaning o'zi: "Uzumga 144 dona jo'nating". Jadval, ko'rsatkichlar, tab va formula yo'q. Do'kon tanlash — sarlavha ostida, Ombordagidek.

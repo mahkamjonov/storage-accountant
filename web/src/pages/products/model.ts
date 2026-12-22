@@ -1,10 +1,10 @@
 // "Ombor" sahifasining hisob-kitobi: tepadagi tugmalar (guruhlar), holat, tartib va qator sonlari (sof funksiyalar).
-import { SOON_DAYS, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
+import { SOON_DAYS, unitMoney, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 
 /** Nima ko'rsatiladi: nechta borligi (dona) yoki narx va foyda (so'm). */
 export type View = 'stock' | 'money';
 
-export type Group = 'all' | 'out' | 'low' | 'transit' | 'nocost';
+export type Group = 'all' | 'out' | 'low' | 'transit' | 'loss' | 'nocost';
 
 /**
  * Uzumda sotuvda turgani (yo'ldagisisiz). Uzumning o'z soni bo'lsa — o'sha: Hisobotlar, Ta'minot rejasi va Uzum
@@ -25,7 +25,10 @@ export function daysOf(v: VariantWithStock, uzum: boolean): number | null {
   return v.forecast.perDay > 0 ? Math.floor(n / v.forecast.perDay) : null;
 }
 
-export function inGroup(v: VariantWithStock, group: Group, uzum: boolean): boolean {
+/** 1 dona foydasi (soliq ham ayirilgan); narx yoki tannarx yo'q — null. */
+export const profitOf = (v: VariantWithStock, taxRate: number | null) => unitMoney(v.pricing, taxRate)?.profit ?? null;
+
+export function inGroup(v: VariantWithStock, group: Group, uzum: boolean, taxRate: number | null = null): boolean {
   switch (group) {
     case 'all':
       return true;
@@ -38,6 +41,8 @@ export function inGroup(v: VariantWithStock, group: Group, uzum: boolean): boole
     }
     case 'transit':
       return v.transit > 0;
+    case 'loss':
+      return (profitOf(v, taxRate) ?? 0) < 0;
     case 'nocost':
       return v.pricing.cost === null;
   }
@@ -45,13 +50,19 @@ export function inGroup(v: VariantWithStock, group: Group, uzum: boolean): boole
 
 /** Tepadagi tugmalar. `uzum` — ro'yxatda Uzumga ulangan do'kon bor. */
 export function groupsFor(view: View, uzum: boolean): { id: Group; label: string }[] {
+  if (view === 'money') {
+    return [
+      { id: 'all', label: 'Hammasi' },
+      { id: 'loss', label: 'Zararga sotilyapti' },
+      { id: 'nocost', label: "Tannarxi yo'q" },
+    ];
+  }
   const list: { id: Group; label: string }[] = [
     { id: 'all', label: 'Hammasi' },
     { id: 'out', label: uzum ? 'Uzumda tugagan' : 'Tugagan' },
     { id: 'low', label: 'Tez tugaydi' },
   ];
-  if (view === 'money') list.push({ id: 'nocost', label: "Tannarxi yo'q" });
-  else if (uzum) list.push({ id: 'transit', label: "Uzumga yo'lda" });
+  if (uzum) list.push({ id: 'transit', label: "Uzumga yo'lda" });
   return list;
 }
 
@@ -82,14 +93,14 @@ function range(values: (number | null)[]): Range | null {
 
 const sum = (list: VariantWithStock[], pick: (v: VariantWithStock) => number) => list.reduce((n, v) => n + pick(v), 0);
 
-export function metricsOf(variants: VariantWithStock[]): Metrics {
+export function metricsOf(variants: VariantWithStock[], taxRate: number | null = null): Metrics {
   return {
     own: sum(variants, (v) => v.stock.own),
     sale: sum(variants, onSale),
     transit: sum(variants, (v) => v.transit),
     cost: range(variants.map((v) => v.pricing.cost)),
     price: range(variants.map((v) => v.pricing.price)),
-    profit: range(variants.map((v) => v.pricing.unitProfit)),
+    profit: range(variants.map((v) => profitOf(v, taxRate))),
   };
 }
 
@@ -98,16 +109,20 @@ export interface MoneyTotals {
   worth: number;
   /** Qoldig'i bor, lekin tannarxi yo'q SKU'lar — `worth`ga kirmagan. */
   worthMissing: number;
-  /** Oxirgi 30 kundagi foyda; birorta sotuv uchun ham ma'lum bo'lmasa — null. */
+  /** Oxirgi 30 kundagi foyda (saqlash va reklamasiz); birorta sotuv uchun ham ma'lum bo'lmasa — null. */
   profit: number | null;
-  /** Foydasi hisoblanmagan sotilgan dona (narx yoki tannarx yo'q). */
-  profitMissing: number;
-  /** Foydasidan komissiya ayirilmagan SKU'lar (Uzum komissiyani bermagan). */
-  noCommission: number;
+  /** Sotilgan, lekin tannarxi yo'q SKU'lar — foydaga qo'shilmagan. */
+  noCost: number;
+  /** Tannarxi bor, lekin summasi noma'lum sotilgan dona. */
+  unknownUnits: number;
 }
 
-export function moneyTotals(variants: VariantWithStock[]): MoneyTotals {
-  const t: MoneyTotals = { worth: 0, worthMissing: 0, profit: null, profitMissing: 0, noCommission: 0 };
+/**
+ * Uzumdagi sotuv — haqiqiy tushgan summadan (komissiya va yetkazish Uzum ushlaganicha), Hisobotlardagi bilan bir xil.
+ * Uzumga ulanmagan SKU — hozirgi narx bo'yicha.
+ */
+export function moneyTotals(variants: VariantWithStock[], taxRate: number | null = null): MoneyTotals {
+  const t: MoneyTotals = { worth: 0, worthMissing: 0, profit: null, noCost: 0, unknownUnits: 0 };
   for (const v of variants) {
     const { pricing, forecast } = v;
     const total = totalOf(v);
@@ -115,11 +130,18 @@ export function moneyTotals(variants: VariantWithStock[]): MoneyTotals {
       if (pricing.cost === null) t.worthMissing += 1;
       else t.worth += total * pricing.cost;
     }
-    if (forecast.sold > 0) {
-      if (pricing.unitProfit === null) t.profitMissing += forecast.sold;
-      else t.profit = (t.profit ?? 0) + forecast.sold * pricing.unitProfit;
+    const { recent } = pricing;
+    const sold = recent ? recent.units + recent.unknown : forecast.sold;
+    if (sold <= 0) continue;
+    if (pricing.cost === null) t.noCost += 1;
+    else if (recent) {
+      t.unknownUnits += recent.unknown;
+      if (recent.units > 0) t.profit = (t.profit ?? 0) + recent.payout - pricing.cost * recent.units - Math.round((recent.revenue * (taxRate ?? 0)) / 100);
+    } else {
+      const one = profitOf(v, taxRate);
+      if (one === null) t.unknownUnits += sold;
+      else t.profit = (t.profit ?? 0) + sold * one;
     }
-    if (pricing.unitProfit !== null && pricing.commission === null) t.noCommission += 1;
   }
   return t;
 }
@@ -174,6 +196,13 @@ export function sortBy<T>(list: T[], sort: SortId, of: (x: T) => { name: string;
 export interface Status {
   tone: 'warn' | 'danger';
   label: string;
+}
+
+/** "Narx va foyda"da: faqat zararga sotilayotgani aytiladi. */
+export function lossStatus(variants: VariantWithStock[], taxRate: number | null): Status | null {
+  const n = variants.filter((v) => inGroup(v, 'loss', true, taxRate)).length;
+  if (n === 0) return null;
+  return { tone: 'danger', label: variants.length === 1 ? 'Zararga sotilyapti' : `${n} ta SKU zararga sotilyapti` };
 }
 
 /** Bitta SKU yoki kartochkaning holati oddiy gap bilan — faqat muammo bo'lsa. */

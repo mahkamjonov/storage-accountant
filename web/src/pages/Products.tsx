@@ -4,7 +4,7 @@
 // Excel: ro'yxatni yuklab olish va fayldan tannarx, narx, omborimdagi sonni yangilash (./products/ImportDialog.tsx).
 // "Omborga qo'shish" — alohida sahifa (./Receive.tsx).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { ProductWithStock, VariantWithStock } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
@@ -16,17 +16,22 @@ import { Empty, ErrorBox, SearchInput, SkeletonList, Thumb } from '../components
 import { compactMoney, money, moneyRange, num, timeAgo, variantName } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
+import { useTax } from '../tax.ts';
 import { useUzumSync } from '../uzumSync.ts';
 import { downloadBlob } from '../xlsx.ts';
 import { exportProducts } from './products/excel.ts';
 import { ImportDialog } from './products/ImportDialog.tsx';
+import { ProfitSlip } from './products/ProfitSlip.tsx';
+import { TaxLine } from './products/TaxLine.tsx';
 import { useDraft } from './receive/draft.ts';
 import {
   activeVariants,
   groupsFor,
   inGroup,
+  lossStatus,
   metricsOf,
   moneyTotals,
+  profitOf,
   SORTS,
   sortBy,
   statusOf,
@@ -52,8 +57,11 @@ function storedView(): View {
 export function ProductsPage() {
   const { shop, shops, uzumLinked, allShops } = useShop();
   const [query, setQuery] = useState('');
-  const [view, setViewState] = useState<View>(storedView);
-  const [picked, setPicked] = useState<Group>('all');
+  // Hisobotlardagi "Tannarxni kiritish" to'g'ri kerakli ko'rinishni ochadi.
+  const from = useLocation().state as { view?: View; group?: Group } | null;
+  const [view, setViewState] = useState<View>(() => from?.view ?? storedView());
+  const [picked, setPicked] = useState<Group>(from?.group ?? 'all');
+  const tax = useTax();
   const [sort, setSort] = useState<SortId>('urgent');
   // Foydalanuvchi o'zi bosgan kartochkalar (odatdagi holatdan teskarisi).
   const [toggled, setToggled] = useState<Set<string>>(new Set());
@@ -74,7 +82,7 @@ export function ProductsPage() {
   const anyUzum = allShops ? uzumShops.size > 0 : uzumLinked;
   const groups = groupsFor(view, anyUzum);
   const group = groups.some((g) => g.id === picked) ? picked : 'all';
-  const variantsIn = (p: ProductWithStock, g: Group) => activeVariants(p).filter((v) => inGroup(v, g, isUzum(p)));
+  const variantsIn = (p: ProductWithStock, g: Group) => activeVariants(p).filter((v) => inGroup(v, g, isUzum(p), tax.rate));
 
   function setView(v: View) {
     setViewState(v);
@@ -109,7 +117,7 @@ export function ProductsPage() {
     return sortBy(found.length ? found : list, sort, (v) => ({ name: variantName(v), variants: [v], uzum: isUzum(p) }));
   };
 
-  const loaded = !(state.loading && !state.data) && !state.error;
+  const loaded = !(state.loading && !state.data) && !state.error && tax.loaded;
   const uzumStatus = uzum.data;
   const busy = syncing || !!uzumStatus?.running;
 
@@ -148,7 +156,7 @@ export function ProductsPage() {
             <ExcelMenu
               disabled={!loaded || products.length === 0}
               onExport={() => {
-                const { blob, filename } = exportProducts(products, allShops ? (p) => shopName.get(p.shopId) : undefined);
+                const { blob, filename } = exportProducts(products, allShops ? (p) => shopName.get(p.shopId) : undefined, tax.rate);
                 downloadBlob(blob, filename);
               }}
               onImport={() => setImporting(true)}
@@ -219,9 +227,11 @@ export function ProductsPage() {
             </div>
           </div>
 
+          {view === 'money' && <TaxLine tax={tax} />}
+
           {visible.length === 0 ? (
             <Empty
-              title={searching ? `"${query}" bo'yicha hech narsa topilmadi` : group === 'nocost' ? "Hamma SKU'da tannarx bor" : "Bunday mahsulot yo'q"}
+              title={searching ? `"${query}" bo'yicha hech narsa topilmadi` : group === 'nocost' ? "Hamma SKU'da tannarx bor" : group === 'loss' ? "Zararga sotilayotgan mahsulot yo'q" : "Bunday mahsulot yo'q"}
               action={
                 <button
                   type="button"
@@ -240,7 +250,7 @@ export function ProductsPage() {
           ) : (
             <>
               <div className="stock-summary">
-                <Summary view={view} variants={visible.flatMap(activeVariants)} all={visible.length === products.length} uzum={anyUzum} />
+                <Summary view={view} variants={visible.flatMap(activeVariants)} all={visible.length === products.length} uzum={anyUzum} taxRate={tax.rate} />
                 <label className="stock-sort">
                   Tartibi
                   <select value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
@@ -264,6 +274,7 @@ export function ProductsPage() {
                       open={multi && toggled.has(p.id) !== filtered}
                       shopName={allShops ? shopName.get(p.shopId) : undefined}
                       view={view}
+                      taxRate={tax.rate}
                       uzum={isUzum(p)}
                       transit={anyUzum}
                       onToggle={() =>
@@ -288,7 +299,7 @@ export function ProductsPage() {
 }
 
 /** Jami — oddiy gap bilan. Hisobga kirmagani bo'lsa, ochiq aytiladi. */
-function Summary({ view, variants, all, uzum }: { view: View; variants: VariantWithStock[]; all: boolean; uzum: boolean }) {
+function Summary({ view, variants, all, uzum, taxRate }: { view: View; variants: VariantWithStock[]; all: boolean; uzum: boolean; taxRate: number | null }) {
   const lead = all ? 'Hammasi' : "Ko'rinib turgani";
   if (view === 'stock') {
     const m = metricsOf(variants);
@@ -304,31 +315,31 @@ function Summary({ view, variants, all, uzum }: { view: View; variants: VariantW
       </p>
     );
   }
-  const t = moneyTotals(variants);
-  const notes = [
-    t.worthMissing > 0 && t.worth > 0 && `${num(t.worthMissing)} ta SKU'da tannarx yo'q, ular tannarxga qo'shilmagan.`,
-    t.profitMissing > 0 && t.profit !== null && `${num(t.profitMissing)} dona sotuvning foydasi noma'lum (narx yoki tannarx yo'q).`,
-    t.noCommission > 0 && `${num(t.noCommission)} ta SKU'da Uzum komissiyasi noma'lum, foydadan ayirilmagan.`,
-  ].filter(Boolean);
+  const t = moneyTotals(variants, taxRate);
   return (
     <div className="stock-summary__text" aria-live="polite">
       <p>
-        {t.worth > 0 ? (
+        {t.profit !== null ? (
           <>
-            {all ? 'Tovaringiz' : "Ko'rinib turgan tovar"} tannarxi <b>{compactMoney(t.worth)} so'm</b>.{' '}
+            Oxirgi 30 kunda {all ? 'tovarlardan' : "ko'rinib turganlardan"} {t.profit < 0 ? 'zarar' : 'foyda'} <b className="nowrap">{money(Math.abs(t.profit))} so'm</b>.
           </>
         ) : (
-          t.worthMissing > 0 && "Tannarxni kiriting, foyda o'zi hisoblanadi. "
+          t.noCost > 0 && "Tannarxni kiriting, foyda o'zi hisoblanadi."
         )}
-        {t.profit !== null && (
+        {t.noCost > 0 && t.profit !== null && ` ${num(t.noCost)} ta SKU'da tannarx yo'q, ular qo'shilmagan.`}
+        {t.unknownUnits > 0 && ` ${num(t.unknownUnits)} dona sotuvning summasi hali noma'lum.`}
+        {t.worth > 0 && (
           <>
-            Oxirgi 30 kunda {t.profit < 0 ? 'zarar' : 'foyda'} <b>{compactMoney(Math.abs(t.profit))} so'm</b>.
+            {' '}
+            {all ? 'Tovaringiz' : 'Shu tovarlar'} tannarxi <b className="nowrap">{compactMoney(t.worth)} so'm</b>.
           </>
         )}
       </p>
       <small>
-        Pastdagi narxlar 1 dona uchun, so'mda. Foyda: narxdan Uzum komissiyasi va tannarx ayirilgani.
-        {notes.length > 0 && ` ${notes.join(' ')}`}
+        Pastdagi narxlar 1 dona uchun, so'mda. Foydadan {uzum && 'komissiya, yetkazish'}
+        {taxRate ? `${uzum ? ', ' : ''}soliq va tannarx` : `${uzum ? ' va ' : ''}tannarx`} ayirilgan.
+        {taxRate === null && ' Soliq hali ayirilmagan.'}
+        {uzum && ' Saqlash haqi va reklama Hisobotlardagi oylik foydadan ayiriladi.'}
       </small>
     </div>
   );
@@ -354,6 +365,7 @@ function ProductCard({
   open,
   shopName,
   view,
+  taxRate,
   uzum,
   transit,
   onToggle,
@@ -364,6 +376,7 @@ function ProductCard({
   /** "Barcha do'konlar" ko'rinishida — qaysi do'kondan. */
   shopName?: string;
   view: View;
+  taxRate: number | null;
   uzum: boolean;
   /** "Yo'lda" soni ko'rsatiladi. */
   transit: boolean;
@@ -374,13 +387,15 @@ function ProductCard({
   const [edit, setEdit] = useState<Record<string, string> | null>(null);
   const [last, setLast] = useState<Field>('own');
   const [saving, setSaving] = useState(false);
+  /** "Nega?" ochilgan SKU. */
+  const [why, setWhy] = useState<string | null>(null);
   const active = activeVariants(p);
   const single = active.length <= 1;
   const only = active[0];
   // Yozib turilgan son yashirinib qolmasin.
   const shown = !single && (open || edit !== null);
   const list = edit ? [...variants, ...active.filter((v) => !variants.includes(v) && Object.keys(edit).some((k) => k.startsWith(`${v.id}:`)))] : variants;
-  const status = view === 'stock' ? statusOf(active, uzum) : null;
+  const status = view === 'stock' ? statusOf(active, uzum) : lossStatus(active, taxRate);
   const meta = [shopName, single ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') : `${active.length} ta SKU`]
     .filter(Boolean)
     .join(' · ');
@@ -492,9 +507,28 @@ function ProductCard({
     );
   }
 
+  function whyButton(v: VariantWithStock) {
+    const open = why === v.id;
+    return (
+      <button
+        type="button"
+        className="text-link stock-why"
+        aria-expanded={open}
+        aria-controls={`slip-${v.id}`}
+        aria-label={`${single ? p.name : variantName(v)}: foyda qanday hisoblangani`}
+        onClick={() => setWhy(open ? null : v.id)}
+      >
+        {open ? 'Yopish' : 'Nega?'}
+      </button>
+    );
+  }
+  const slip = (v: VariantWithStock | undefined) =>
+    view === 'money' && v && why === v.id && profitOf(v, taxRate) !== null && <ProfitSlip id={`slip-${v.id}`} variant={v} taxRate={taxRate} />;
+
   /** Uchta son — har birining ustida nomi. `v` berilsa, qalamchali sonlar tahrirlanadi. */
   function numbers(of: VariantWithStock[], v: VariantWithStock | null) {
-    const m = metricsOf(of);
+    const m = metricsOf(of, taxRate);
+    const loss = !!m.profit && m.profit.min < 0;
     return (
       <span className={`stock-nums stock-nums--${view}`}>
         {view === 'stock' ? (
@@ -519,7 +553,7 @@ function ProductCard({
             <Num label="Sotuv narxi" zero={!v && !m.price}>
               {v ? editable(v, 'price') : rangeText(m.price)}
             </Num>
-            <Num label={m.profit && m.profit.max < 0 ? 'Zarar' : 'Foyda'} zero={!m.profit} danger={!!m.profit && m.profit.max < 0} good={!!m.profit && m.profit.min > 0}>
+            <Num label={loss && m.profit!.max < 0 ? 'Zarar' : 'Foyda'} zero={!m.profit} danger={loss} good={!!m.profit && m.profit.min > 0} after={v && m.profit && whyButton(v)}>
               {rangeText(m.profit)}
             </Num>
           </>
@@ -549,7 +583,10 @@ function ProductCard({
     <li className="stock-card">
       {/* Kartochka bosilsa — SKU'lari ochiladi yoki yopiladi. Bitta SKU'li kartochkada ochiladigan narsa yo'q. */}
       {single ? (
-        <div className="stock-row">{head}</div>
+        <div className="stock-row">
+          {head}
+          {slip(only)}
+        </div>
       ) : (
         <button type="button" className="stock-row stock-row--button" onClick={onToggle} aria-expanded={shown}>
           {head}
@@ -565,10 +602,11 @@ function ProductCard({
                 <span className="stock-row__name clamp-2" title={variantName(v)}>
                   {variantName(v)}
                 </span>
-                <StatusText status={view === 'stock' ? statusOf([v], uzum) : null} />
+                <StatusText status={view === 'stock' ? statusOf([v], uzum) : lossStatus([v], taxRate)} />
                 {v.code && <span className="stock-row__meta">{v.code}</span>}
               </span>
               {numbers([v], v)}
+              {slip(v)}
             </li>
           ))}
         </ul>
@@ -591,11 +629,12 @@ function ProductCard({
 
 const rangeText = (r: Range | null) => (r ? moneyRange(r.min, r.max) : "yo'q");
 
-function Num({ label, zero, danger, good, children }: { label: string; zero?: boolean; danger?: boolean; good?: boolean; children: ReactNode }) {
+function Num({ label, zero, danger, good, after, children }: { label: string; zero?: boolean; danger?: boolean; good?: boolean; after?: ReactNode; children: ReactNode }) {
   return (
     <span className={`stock-num${zero ? ' is-zero' : ''}${danger ? ' is-danger' : ''}${good ? ' is-good' : ''}`}>
       <small>{label}</small>
       <span className="stock-num__value">{children}</span>
+      {after}
     </span>
   );
 }

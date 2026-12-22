@@ -103,6 +103,27 @@ export interface RawOrderItem {
   sellPrice?: number | null;
   /** Butun qator bo'yicha sotuvchiga tegadigan summa: narx × son − komissiya − yetkazish. */
   sellerProfit?: number | null;
+  /** Uzum komissiyasi va yetkazish haqi, so'm — butun qator uchun. */
+  commission?: number | null;
+  logisticDeliveryFee?: number | null;
+}
+
+/** Uzum xarajati (saqlash, reklama, yetkazish...). Summa = paymentPrice × amount. */
+export interface RawExpense {
+  id: number;
+  name?: string | null;
+  source?: string | null;
+  code?: string | null;
+  sellerId?: number | null;
+  /** 0 yoki yo'q — butun hisobga tegishli. */
+  shopId?: number | null;
+  paymentPrice?: number | null;
+  amount?: number | null;
+  status?: string | null;
+  /** OUTCOME — ushlangan, INCOME — qaytarilgan. */
+  type?: string | null;
+  dateCreated?: number | string | null;
+  dateService?: number | string | null;
 }
 
 export interface RawFbsOrder {
@@ -146,6 +167,8 @@ export interface UzumApi {
   }>;
   /** FBS/DBS buyurtmalari (sotuvchi o'z omboridan jo'natadi). size ≤ 50. */
   fbsOrdersPage(q: { shopIds: number[]; status: string; dateFrom: number; dateTo: number; page: number; size: number }): Promise<RawFbsOrder[]>;
+  /** Uzum xarajatlari, yangidan eskiga. Sana — `dateCreated` bo'yicha. */
+  expensesPage(q: { shopIds: number[]; dateFrom: number; dateTo: number; page: number; size: number }): Promise<RawExpense[]>;
 }
 
 export class UzumApiError extends Error {
@@ -258,6 +281,17 @@ export class HttpUzumApi implements UzumApi {
 
   async fbsOrdersPage(q: { shopIds: number[]; status: string; dateFrom: number; dateTo: number; page: number; size: number }) {
     return fetchFbsOrdersPage((path, query) => this.get(path, query), q);
+  }
+
+  async expensesPage(q: { shopIds: number[]; dateFrom: number; dateTo: number; page: number; size: number }): Promise<RawExpense[]> {
+    const data = await this.get<{ payload?: { payments?: RawExpense[] } }>('/v1/finance/expenses', {
+      shopIds: q.shopIds,
+      dateFrom: q.dateFrom,
+      dateTo: q.dateTo,
+      page: q.page,
+      size: q.size,
+    });
+    return data.payload?.payments ?? [];
   }
 }
 

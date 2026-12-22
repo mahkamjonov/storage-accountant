@@ -10,6 +10,7 @@ import {
   type Product,
   type Shop,
   type UzumEvent,
+  type UzumExpense,
   type UzumEventStatus,
   type UzumSku,
   type Variant,
@@ -33,6 +34,7 @@ import type {
   UserLanguage,
   UzumEventFilter,
   UzumEventInput,
+  UzumExpenseFilter,
   VariantPatch,
 } from '../repository.ts';
 
@@ -282,6 +284,24 @@ const MIGRATIONS: Migration[] = [
       if (!have.has(column)) db.exec(`ALTER TABLE uzum_events ADD COLUMN ${column} INTEGER`);
     }
   },
+  // 7 — haqiqiy foyda: sotuvdagi komissiya va yetkazish, Uzumning boshqa xarajatlari. Faqat yangi ustun va jadval.
+  (db) => {
+    const have = new Set((db.prepare('PRAGMA table_info(uzum_events)').all() as Row[]).map((r) => String(r.name)));
+    for (const column of ['commission', 'logistics']) {
+      if (!have.has(column)) db.exec(`ALTER TABLE uzum_events ADD COLUMN ${column} INTEGER`);
+    }
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uzum_expenses (
+        id INTEGER PRIMARY KEY,
+        seller_id INTEGER NOT NULL,
+        uzum_shop_id INTEGER,
+        date TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        amount INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS uzum_expenses_date ON uzum_expenses(date);
+    `);
+  },
 ];
 
 const nullableString = (v: SQLInputValue | undefined) => (v === null || v === undefined ? null : String(v));
@@ -393,9 +413,22 @@ function toUzumEvent(r: Row): UzumEvent {
             returned: Number(r.returned_quantity ?? 0),
             revenue: nullableNumber(r.revenue),
             payout: nullableNumber(r.payout),
+            commission: nullableNumber(r.commission),
+            logistics: nullableNumber(r.logistics),
           },
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
+  };
+}
+
+function toUzumExpense(r: Row): UzumExpense {
+  return {
+    id: Number(r.id),
+    sellerId: Number(r.seller_id),
+    uzumShopId: nullableNumber(r.uzum_shop_id),
+    date: String(r.date),
+    kind: r.kind as UzumExpense['kind'],
+    amount: Number(r.amount),
   };
 }
 
@@ -803,8 +836,8 @@ export class SqliteRepository implements Repository {
     const now = this.now();
     this.db
       .prepare(
-        `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout, commission, logistics)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(external_ref) DO UPDATE SET
            kind = excluded.kind, uzum_shop_id = excluded.uzum_shop_id, location = excluded.location,
            uzum_sku_id = excluded.uzum_sku_id, sku_title = excluded.sku_title,
@@ -812,7 +845,8 @@ export class SqliteRepository implements Repository {
            quantity = excluded.quantity, date = excluded.date, label = excluded.label, status = excluded.status,
            reason = excluded.reason, variant_id = excluded.variant_id, movement_id = excluded.movement_id,
            updated_at = excluded.updated_at, net_quantity = excluded.net_quantity, issued_quantity = excluded.issued_quantity,
-           returned_quantity = excluded.returned_quantity, revenue = excluded.revenue, payout = excluded.payout`,
+           returned_quantity = excluded.returned_quantity, revenue = excluded.revenue, payout = excluded.payout,
+           commission = excluded.commission, logistics = excluded.logistics`,
       )
       .run(
         randomUUID(),
@@ -838,8 +872,32 @@ export class SqliteRepository implements Repository {
         input.sale?.returned ?? null,
         input.sale?.revenue ?? null,
         input.sale?.payout ?? null,
+        input.sale?.commission ?? null,
+        input.sale?.logistics ?? null,
       );
     return (await this.getUzumEvent(input.externalRef))!;
+  }
+
+  async saveUzumExpenses(list: UzumExpense[]): Promise<void> {
+    const stmt = this.db.prepare(
+      `INSERT INTO uzum_expenses (id, seller_id, uzum_shop_id, date, kind, amount) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET seller_id = excluded.seller_id, uzum_shop_id = excluded.uzum_shop_id,
+         date = excluded.date, kind = excluded.kind, amount = excluded.amount`,
+    );
+    for (const e of list) stmt.run(e.id, e.sellerId, e.uzumShopId, e.date, e.kind, e.amount);
+  }
+
+  async listUzumExpenses(q: UzumExpenseFilter): Promise<UzumExpense[]> {
+    if (q.uzumShopIds.length === 0) return [];
+    const ids = placeholders(q.uzumShopIds.length);
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM uzum_expenses WHERE date >= ? AND date <= ? AND (uzum_shop_id IN (${ids})
+           OR (uzum_shop_id IS NULL AND seller_id IN (SELECT seller_id FROM uzum_expenses WHERE uzum_shop_id IN (${ids}))))
+         ORDER BY date, id`,
+      )
+      .all(q.from, q.to, ...q.uzumShopIds, ...q.uzumShopIds) as Row[];
+    return rows.map(toUzumExpense);
   }
 
   // ---------- Sozlamalar ----------

@@ -1,74 +1,58 @@
-// Hisobotlar: bir oyda qancha sotildi, nima yaxshi va nima yomon sotildi, nechtasi qaytdi. Hisob — domain/report.ts.
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  monthProfit,
-  MONTHS,
-  rankSkus,
-  returnRate,
-  salesProfit,
-  shiftMonth,
-  todayIso,
-  type ReportSkuRow,
-  type SalesReport,
-} from '../../../domain/index.ts';
+// Hisobotlar: tanlangan muddatda qancha foyda qoldi, pul nimaga ketdi, qaysi SKU yaxshi va qaysi biri yomon. Hisob — domain/report.ts.
+import { useState, type CSSProperties } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { addDays, chartBars, formatDateLabel, MONTHS, periodProfit, returnRate, salesProfit, todayIso, type ReportSkuRow, type SalesReport } from '../../../domain/index.ts';
 import { api } from '../api.ts';
+import { Calc, type CalcRow } from '../components/Calc.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
+import { Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { compactMoney, money, num, variantName } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
-import { useTax } from '../tax.ts';
+import { useTax, type Tax } from '../tax.ts';
 import { downloadBlob, writeXlsx } from '../xlsx.ts';
-import { MonthlyProfit, ProfitSkus } from './reports/Profit.tsx';
+import { previousProfit } from './reports/model.ts';
+import { periodOf, rangeLabel, readChoice, writeChoice, type Choice } from './reports/period.ts';
+import { PeriodPicker } from './reports/PeriodPicker.tsx';
+import { MoneyFlow } from './reports/Profit.tsx';
+import { SkuBoard } from './reports/SkuBoard.tsx';
 
-const monthOf = (m: string) => MONTHS[Number(m.slice(5)) - 1]!;
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const percent = (n: number) => `${num(Math.round(n * 10) / 10)}%`;
 const skuName = (s: ReportSkuRow) => (s.attributes.length ? variantName(s) : '');
-
-/** Oldingi oy bilan solishtirish — bitta gap. */
-function comparison(r: SalesReport): string {
-  const name = monthOf(r.month);
-  const lead = r.current ? `1–${r.days.length}-${name}. ` : '';
-  const prevName = cap(monthOf(shiftMonth(r.month, -1)));
-  if (r.previousPartial) return `${lead}${prevName} ma'lumoti oy boshidan emas, shuning uchun solishtirilmadi.`;
-  if (!r.previous) return `${lead}${prevName} uchun ma'lumot yo'q, shuning uchun solishtirilmadi.`;
-  const diff = r.units - r.previous.units;
-  const was = `${prevName}${r.previous.sameDays ? 'ning shu kunlarida' : 'da'} ${num(r.previous.units)} dona edi`;
-  return `${lead}${was}${diff === 0 ? ', teng.' : `, ${num(Math.abs(diff))} dona ${diff > 0 ? "ko'paydi" : 'kamaydi'}.`}`;
-}
 
 export function ReportsPage() {
   const { allShops, shop } = useShop();
   const toast = useToast();
-  const thisMonth = todayIso().slice(0, 7);
-  const [month, setMonth] = useState(thisMonth);
-  const [day, setDay] = useState<number | null>(null);
-  const state = useAsync(() => api.salesReport({ month, all: allShops }), [month, allShops, shop?.id]);
+  const today = todayIso();
+  const [query, setQuery] = useSearchParams();
+  const choice = readChoice(query, today);
+  const period = periodOf(choice, today);
+  const [picked, setPicked] = useState<number | null>(null);
+  const key = `${period.from}/${period.to}/${allShops}/${shop?.id}`;
+  // Javob qaysi muddatniki ekani birga saqlanadi: yangisi kelguncha eski sonlar yangi nom ostida ko'rinmaydi.
+  const state = useAsync(() => api.salesReport({ ...period, all: allShops }).then((r) => ({ key, report: r.report })), [key]);
   const report = state.data?.report;
+  const fresh = state.data?.key === key;
   const tax = useTax();
-  const firstMonth = report?.firstDate?.slice(0, 7) ?? month;
-  const ranked = useMemo(() => rankSkus(report?.skus ?? [], 10), [report]);
 
-  function go(by: number) {
-    setMonth((m) => shiftMonth(m, by));
-    setDay(null);
+  function choose(c: Choice) {
+    setPicked(null);
+    setQuery(writeChoice(c), { replace: true });
   }
 
   function exportExcel() {
     if (!report) return;
     const rate = returnRate(report);
-    const m = monthProfit(report, tax.rate);
+    const m = periodProfit(report, tax.rate);
     const profit = m.units > 0;
     const skus = [...report.skus].sort((a, b) => b.units - a.units || b.now - a.now);
     downloadBlob(
       writeXlsx([
         {
-          name: 'Oy',
-          columns: [{ header: `${cap(monthOf(report.month))} ${report.month.slice(0, 4)}`, width: 38 }, { header: 'Qiymat', width: 18 }],
+          name: 'Davr',
+          columns: [{ header: `${report.from} – ${report.to}`, width: 38 }, { header: 'Qiymat', width: 18 }],
           rows: [
             ['Sotildi, dona', report.units],
             ["Sotuv summasi, so'm", report.pricedUnits > 0 ? report.revenue : null],
@@ -77,7 +61,7 @@ export function ReportsPage() {
             ['Xaridorga berildi, dona', report.known > 0 ? report.issued : null],
             ['Qaytdi, dona', report.known > 0 ? report.returned : null],
             ['Qaytarishlar, %', rate === null ? null : Math.round(rate * 10) / 10],
-            ["OYLIK FOYDA (tannarxi bor SKU'lar)", null],
+            ["FOYDA (tannarxi bor SKU'lar)", null],
             ['Hisobga kirgan dona', m.units],
             ["Sotuv, so'm", profit ? m.revenue : null],
             ["Tovar tannarxi, so'm", profit ? m.cost : null],
@@ -93,7 +77,7 @@ export function ReportsPage() {
         {
           name: 'Kunlar',
           columns: [{ header: 'Sana', width: 14 }, { header: 'Sotildi, dona', width: 14 }],
-          rows: report.days.map((n, i) => [`${report.month}-${String(i + 1).padStart(2, '0')}`, n]),
+          rows: report.days.map((n, i) => [addDays(report.from, i), n]),
         },
         {
           name: "SKU'lar",
@@ -104,7 +88,7 @@ export function ReportsPage() {
             { header: 'Sotildi, dona', width: 14 },
             { header: "Summa, so'm", width: 16 },
             { header: "Komissiya va logistikadan keyin, so'm", width: 34 },
-            { header: 'Tannarx (1 dona)', width: 16 },
+            { header: 'Hozirgi tannarx (1 dona)', width: 24 },
             { header: "Foyda, so'm", width: 14 },
             { header: 'Xaridorga berildi', width: 18 },
             { header: 'Qaytdi', width: 10 },
@@ -119,61 +103,38 @@ export function ReportsPage() {
           }),
         },
       ]),
-      `slotbox-hisobot-${report.month}.xlsx`,
+      `slotbox-hisobot-${report.from}-${report.to}.xlsx`,
     );
-    toast.show({ tone: 'ok', message: "Hisobot yuklab olindi: oy, kunlar va hamma SKU'lar." });
+    toast.show({ tone: 'ok', message: "Hisobot yuklab olindi: jami, kunlar va hamma SKU'lar." });
   }
 
-  const name = cap(monthOf(month));
-  const fresh = report?.month === month;
   const hasSales = !!report && (report.units > 0 || report.issued > 0);
+  const m = report && periodProfit(report, tax.rate);
+  const label = report ? rangeLabel(report.from, report.to, today) : '';
 
   return (
     <div className="page report-page">
       <div className="report-controls">
-        <div className="report-month" role="group" aria-label="Oy">
-          <button type="button" className="report-month__step" aria-label="Oldingi oy" disabled={month <= firstMonth} onClick={() => go(-1)}>
-            <Icon name="back" size={20} />
-          </button>
-          <span className="report-month__name">
-            {name} {month.slice(0, 4)}
-          </span>
-          <button type="button" className="report-month__step" aria-label="Keyingi oy" disabled={month >= thisMonth} onClick={() => go(1)}>
-            <Icon name="chevron" size={20} />
-          </button>
-        </div>
+        <h1 className="report-page__name">Hisobotlar</h1>
         <ScopePicker />
         {hasSales && (
-          <button type="button" className="btn btn--primary report-controls__export" onClick={exportExcel} disabled={!fresh}>
+          <button type="button" className="btn btn--secondary report-controls__export" onClick={exportExcel} disabled={!fresh}>
             <Icon name="download" size={18} />
             Excelga yuklab olish
           </button>
         )}
       </div>
+      <PeriodPicker choice={choice} firstDate={report?.firstDate ?? null} today={today} onChange={choose} />
 
-      {!report ? (
-        <>
-          <h1 className="report-head__title">Hisobotlar</h1>
-          {state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={6} />}
-        </>
+      {!report || !m || !tax.loaded ? (
+        state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={6} />
       ) : (
         <>
-          <header>
-            <h1 className="report-head__title" aria-live="polite">
-              {!fresh ? name : hasSales ? `${name}da ${num(report.units)} dona sotildi` : `${name}da ${report.current ? 'hali ' : ''}sotuv yo'q`}
-            </h1>
-            {fresh && hasSales && (
-              <>
-                <p className="report-head__sub">{comparison(report)}</p>
-                <Money report={report} />
-              </>
-            )}
-          </header>
           {state.error && <ErrorBox error={state.error} onRetry={state.reload} />}
-          {!hasSales ? (
-            fresh && (
+          <div className={`report-body${fresh ? '' : ' is-loading'}`} aria-busy={!fresh}>
+            {!hasSales ? (
               <Empty
-                title={report.firstDate ? 'Bu oyda sotuv topilmadi' : "Hali sotuv ma'lumoti yo'q"}
+                title={report.firstDate ? "Bu davrda sotuv yo'q" : "Hali sotuv ma'lumoti yo'q"}
                 action={
                   report.firstDate ? undefined : (
                     <Link to="/profil" className="btn btn--secondary btn--sm">
@@ -182,97 +143,122 @@ export function ReportsPage() {
                   )
                 }
               >
-                {report.firstDate ? "O'tgan oylarni yuqoridagi strelka bilan ochasiz." : 'Birinchi sotuvdan keyin hisobot shu yerda chiqadi.'}
+                {report.firstDate ? `Birinchi sotuv: ${formatDateLabel(report.firstDate, today)}. Boshqa muddatni tanlang.` : 'Birinchi sotuvdan keyin hisobot shu yerda chiqadi.'}
               </Empty>
-            )
-          ) : (
-            <div className={`report-body${fresh ? '' : ' is-loading'}`}>
-              <DayChart report={report} picked={day} onPick={setDay} />
-              <MonthlyProfit report={report} tax={tax} />
-              <ProfitSkus report={report} tax={tax} />
-              <SkuList
-                title="Eng yaxshi SKU'lar"
-                sub="Xaridorlar eng ko'p olgan tovarlar"
-                empty="Bu oyda sotilgan SKU yo'q."
-                rows={ranked.best}
-                left="qoldi"
-              />
-              <SkuList
-                title="Eng yomon SKU'lar"
-                sub="Uzumda turibdi, lekin sotilmagan yoki kam sotilgan"
-                empty="Uzumda bor SKU'larning hammasi yaxshi sotilgan."
-                rows={ranked.worst}
-                left="turibdi"
-              />
-              <Returns report={report} />
-            </div>
-          )}
+            ) : (
+              <>
+                <Answer report={report} tax={tax} label={label} today={today} />
+                <MoneyFlow report={report} tax={tax} />
+                <SalesChart report={report} today={today} picked={picked} onPick={setPicked} />
+                <SkuBoard key={key} report={report} tax={tax} />
+                <Returns report={report} />
+              </>
+            )}
+          </div>
         </>
       )}
     </div>
   );
 }
 
-function Money({ report: r }: { report: SalesReport }) {
-  if (r.units === 0) return null;
-  if (r.pricedUnits === 0) return <p className="report-head__sub">Bu oy uchun summa hali yig'ilmagan.</p>;
-  const partial = r.pricedUnits < r.units;
+/** Sahifaning javobi: shu davrda sizga qancha qoldi va oldingi davrga nisbatan qanday. */
+function Answer({ report: r, tax, label, today }: { report: SalesReport; tax: Tax; label: string; today: string }) {
+  const m = periodProfit(r, tax.rate);
+  const known = m.units > 0;
+  const loss = m.net < 0;
+  const prev = r.previous;
+  const prevLabel = prev && rangeLabel(prev.from, prev.to, today);
+  const before = known ? previousProfit(r, tax.rate) : null;
+  const priced = r.pricedUnits > 0;
+  const share = m.revenue > 0 ? Math.round((m.net / m.revenue) * 1000) / 10 : 0;
+  const than = (now: number, was: number, show: (n: number) => string) => (now === was ? 'teng' : `${show(Math.abs(now - was))} ${now > was ? "ko'p" : 'kam'}`);
+
+  const rows: CalcRow[] = [
+    { name: 'Sotildi', value: `${num(r.units)} dona`, note: prev ? `${prevLabel}: ${num(prev.units)} dona` : 'Bekor qilingan va qaytganlarsiz' },
+    {
+      name: 'Sotuv summasi',
+      value: priced ? `${money(r.revenue)} so'm` : "noma'lum",
+      note: !priced ? "Uzumdan hali yig'ilmagan" : r.pricedUnits < r.units ? `${num(r.units - r.pricedUnits)} dona summasi noma'lum` : prev && prev.pricedUnits === prev.units ? `${prevLabel}: ${compactMoney(prev.revenue)} so'm` : `O'rtacha ${money(r.revenue / r.pricedUnits)} so'mdan`,
+    },
+  ];
+  if (known) rows.push({ name: loss ? 'Zarar ulushi' : 'Foyda ulushi', value: percent(Math.abs(share)), note: `Har 100 so'mlik sotuvdan ${num(Math.abs(Math.round(share)))} so'm` });
+
   return (
-    <p className="report-head__money">
-      <span className="nowrap">{money(r.revenue)} so'mlik</span> sotuv
-      <small>
-        Uzum komissiyasi va logistikadan keyin sizga <span className="nowrap">{money(r.payout)} so'm.</span>
-        {partial && ` ${num(r.units - r.pricedUnits)} dona uchun summa ma'lum emas, u qo'shilmagan.`}
-      </small>
-    </p>
+    <section className="calc-card report-card--wide" aria-labelledby="report-answer">
+      <div>
+        <h2 id="report-answer" className="calc-card__title">
+          {label[0]!.toUpperCase() + label.slice(1)}: {known ? (loss ? 'zarar' : 'sizga qoldi') : 'sotildi'}
+        </h2>
+        <strong className={`calc-card__sum report-answer__sum ${known ? (loss ? 'is-danger' : 'is-good') : ''}`} aria-live="polite">
+          {known ? `${money(Math.abs(m.net))} so'm` : `${num(r.units)} dona`}
+        </strong>
+        <p className="report-card__sub">
+          {before !== null
+            ? `Oldingi davrda (${prevLabel}) ${before < 0 ? 'zarar ' : ''}${money(Math.abs(before))} so'm edi, hozir ${than(m.net, before, (n) => `${compactMoney(n)} so'm`)}.`
+            : prev
+              ? `Oldingi davrda (${prevLabel}) ${num(prev.units)} dona sotilgan, hozir ${than(r.units, prev.units, (n) => `${num(n)} dona`)}.`
+              : r.previousPartial
+                ? "Oldingi davr ma'lumoti to'liq emas, shuning uchun solishtirilmadi."
+                : null}
+          {r.late && ` Birinchi sotuv ${formatDateLabel(r.firstDate!, today)} kuni bo'lgan, hisob shundan boshlanadi.`}
+        </p>
+      </div>
+      <Calc rows={rows} />
+    </section>
   );
 }
 
-function DayChart({ report: r, picked, onPick }: { report: SalesReport; picked: number | null; onPick: (day: number | null) => void }) {
-  const name = monthOf(r.month);
-  const max = Math.max(1, ...r.days);
-  const peak = r.days.indexOf(Math.max(...r.days));
-  const shown = picked !== null && picked < r.days.length ? picked : peak;
-  const label = (i: number) => `${i + 1}-${name}, ${num(r.days[i] ?? 0)} dona`;
+function SalesChart({ report: r, today, picked, onPick }: { report: SalesReport; today: string; picked: number | null; onPick: (bar: number | null) => void }) {
+  const bars = chartBars(r.from, r.days);
+  if (bars.length < 2) return null;
+  const step = bars.length === r.days.length ? 'Kunlar' : r.days.length <= 124 ? 'Haftalar' : 'Oylar';
+  const max = Math.max(1, ...bars.map((b) => b.units));
+  const peak = bars.findIndex((b) => b.units === Math.max(...bars.map((x) => x.units)));
+  const shown = picked !== null && picked < bars.length ? picked : peak;
+  const name = (i: number) => rangeLabel(bars[i]!.from, bars[i]!.to, today);
+  const short = (i: number) => (step === 'Oylar' ? MONTHS[Number(bars[i]!.from.slice(5, 7)) - 1]!.slice(0, 3) : `${Number(bars[i]!.from.slice(8, 10))}.${bars[i]!.from.slice(5, 7)}`);
+  // O'q ostida ko'pi bilan 6 ta yozuv: birinchisi va teng oraliqda.
+  const every = Math.ceil(bars.length / 6);
   return (
     <section className="report-card report-card--wide" aria-labelledby="report-days">
       <div className="report-card__head">
         <h2 className="report-card__title" id="report-days">
-          Kunlar bo'yicha
+          {step} bo'yicha sotuv
         </h2>
-        <span className="report-card__sub">Eng ko'p: {label(peak)}</span>
+        <span className="report-card__sub">
+          Eng ko'p: {name(peak)}, {num(bars[peak]!.units)} dona
+        </span>
       </div>
       <div className="report-chart">
         <div className="report-chart__plot" onMouseLeave={() => onPick(null)} onBlur={() => onPick(null)}>
-          {Array.from({ length: r.length }, (_, i) => (
+          {bars.map((b, i) => (
             <button
-              key={i}
+              key={b.from}
               type="button"
               className={`report-chart__day${picked === i ? ' is-picked' : ''}`}
-              aria-label={i < r.days.length ? label(i) : `${i + 1}-${name}, hali kelmagan`}
-              disabled={i >= r.days.length}
+              aria-label={`${name(i)}, ${num(b.units)} dona`}
               tabIndex={i === shown ? 0 : -1}
               onMouseEnter={() => onPick(i)}
               onFocus={() => onPick(i)}
               onClick={() => onPick(i)}
               onKeyDown={(e) => {
                 const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null;
-                if (to === null || to < 0 || to >= r.days.length) return;
+                if (to === null || to < 0 || to >= bars.length) return;
                 e.preventDefault();
                 (e.currentTarget.parentElement!.children[to] as HTMLElement).focus();
               }}
             >
-              <span className="report-chart__bar" style={{ height: `${((r.days[i] ?? 0) / max) * 100}%` }} />
+              <span className="report-chart__bar" style={{ height: `${(b.units / max) * 100}%` }} />
             </button>
           ))}
-          {/* Tanlangan kun soni — ustunning tepasida; chetki kunlarda grafikdan chiqib ketmaydi. */}
-          {picked !== null && picked < r.days.length && (
+          {/* Tanlangan ustun soni — tepasida; chetkilarida grafikdan chiqib ketmaydi. */}
+          {picked !== null && picked < bars.length && (
             <span
               className="report-chart__tip"
               aria-hidden="true"
-              style={{ '--x': `${((picked + 0.5) / r.length) * 100}%`, bottom: `calc(${((r.days[picked] ?? 0) / max) * 100}% + 6px)` } as CSSProperties}
+              style={{ '--x': `${((picked + 0.5) / bars.length) * 100}%`, bottom: `calc(${(bars[picked]!.units / max) * 100}% + 6px)` } as CSSProperties}
             >
-              {picked + 1}-{name}: <b>{num(r.days[picked] ?? 0)} dona sotildi</b>
+              {name(picked)}: <b>{num(bars[picked]!.units)} dona</b>
             </span>
           )}
         </div>
@@ -281,8 +267,8 @@ function DayChart({ report: r, picked, onPick }: { report: SalesReport; picked: 
           <span>0</span>
         </div>
         <div className="report-chart__ticks" aria-hidden="true">
-          {Array.from({ length: r.length }, (_, i) => (
-            <span key={i}>{[0, 9, 19, r.length - 1].includes(i) ? i + 1 : ''}</span>
+          {bars.map((b, i) => (
+            <span key={b.from}>{i % every === 0 ? short(i) : ''}</span>
           ))}
         </div>
       </div>
@@ -309,48 +295,6 @@ function SkuRows({ rows, fact, value }: { rows: ReportSkuRow[]; fact: (s: Report
   );
 }
 
-/** SKU'lar rasmi bilan: necha dona, so'm, nomi va hozir Uzumda nechta. Avval 5 ta, tugma bilan 10 ta. */
-function SkuList({ title, sub, empty, rows, left }: { title: string; sub: string; empty: string; rows: ReportSkuRow[]; left: 'qoldi' | 'turibdi' }) {
-  const [more, setMore] = useState(false);
-  return (
-    <section className="report-card report-card--wide" aria-label={title}>
-      <div>
-        <h2 className="report-card__title">{title}</h2>
-        <p className="report-card__sub">{rows.length ? sub : empty}</p>
-      </div>
-      {rows.length > 0 && (
-        <ol className="report-skus" role="list">
-          {rows.slice(0, more ? 10 : 5).map((s) => (
-            <li key={s.sku} className="report-sku">
-              <Thumb src={s.image} />
-              <div className="report-sku__text">
-                <strong>{s.units > 0 ? `${num(s.units)} dona sotildi` : 'Sotilmagan'}</strong>
-                {s.pricedUnits > 0 && s.units > 0 && <span>{compactMoney(s.revenue)} so'm</span>}
-                <span className="report-sku__name clamp-2" title={s.name}>
-                  {s.name}
-                </span>
-                {skuName(s) && <span>{skuName(s)}</span>}
-                {s.now > 0 ? (
-                  <span>
-                    Uzumda {num(s.now)} ta {left}
-                  </span>
-                ) : (
-                  <span className="report-sku__out">Uzumda tugagan</span>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
-      {rows.length > 5 && (
-        <button type="button" className="btn btn--secondary report-more" aria-expanded={more} onClick={() => setMore((v) => !v)}>
-          {more ? "Kamroq ko'rsatish" : "Yana ko'rsatish"}
-        </button>
-      )}
-    </section>
-  );
-}
-
 function Returns({ report: r }: { report: SalesReport }) {
   const rate = returnRate(r);
   const prev = r.previous && r.previous.missing === 0 ? returnRate(r.previous) : null;
@@ -366,16 +310,16 @@ function Returns({ report: r }: { report: SalesReport }) {
         </h2>
         {rate === null ? (
           <p className="report-card__sub">
-            {r.missing > 0 ? "Bu oy uchun qaytarish ma'lumoti hali yig'ilmagan. Uzum yangilangach, o'zi chiqadi." : 'Xaridorga hali tovar berilmagan.'}
+            {r.missing > 0 ? "Bu davr uchun qaytarish ma'lumoti hali yig'ilmagan. Uzum yangilangach, o'zi chiqadi." : 'Xaridorga hali tovar berilmagan.'}
           </p>
         ) : (
           <>
             <p className="report-returns__rate">{percent(rate)}</p>
             <p className="report-card__sub">
               Xaridorlar olgan {num(r.issued)} donadan {num(r.returned)} tasi qaytgan.
-              {prev !== null && ` ${cap(monthOf(r.previous!.month))}${r.previous!.sameDays ? 'ning shu kunlarida' : 'da'} ${percent(prev)} edi.`}
+              {prev !== null && ` Oldingi davrda ${percent(prev)} edi.`}
               {r.missing > 0 && " Ma'lumot hali to'liq yig'ilmagan, foiz o'zgaradi."}
-              {r.current && r.missing === 0 && " Oy tugamagan, foiz hali o'zgaradi."}
+              {r.current && r.missing === 0 && " Oxirgi buyurtmalar hali qaytishi mumkin."}
             </p>
           </>
         )}

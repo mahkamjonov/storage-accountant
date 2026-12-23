@@ -1,27 +1,26 @@
-// Hisobotlar: oylik foyda (nimaga qancha ketdi) va eng ko'p foyda / zarar bergan SKU'lar. Hisob — domain/profit.ts.
+// Hisobotlar: sotuvdan tushgan pul nimaga ketgani va sizga qancha qolgani. Hisob — domain/profit.ts.
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { monthProfit, salesProfit, type ReportSkuRow, type SalesReport } from '../../../../domain/index.ts';
-import { Thumb } from '../../components/ui.tsx';
-import { money, num, variantName } from '../../format.ts';
+import { periodProfit, type SalesReport } from '../../../../domain/index.ts';
+import { money, num } from '../../format.ts';
 import { taxText, type Tax } from '../../tax.ts';
 
 const som = (n: number) => `${n < 0 ? '−' : ''}${money(Math.abs(n))} so'm`;
 /** "Narx va foyda" sahifasi (kerak bo'lsa, faqat tannarxi yo'qlari). */
 const toMoney = (group?: 'nocost') => ({ to: '/narx', state: { group } });
 
-export function MonthlyProfit({ report: r, tax }: { report: SalesReport; tax: Tax }) {
+export function MoneyFlow({ report: r, tax }: { report: SalesReport; tax: Tax }) {
   if (r.pricedUnits === 0 || !tax.loaded) return null;
-  const m = monthProfit(r, tax.rate);
+  const m = periodProfit(r, tax.rate);
   const missing = m.noCostSkus > 0 && `${num(m.noCostSkus)} ta SKU'da tannarx yo'q`;
   if (m.units === 0) {
     return (
       <section className="report-card report-card--wide" aria-labelledby="report-profit">
         <div>
           <h2 className="report-card__title" id="report-profit">
-            Oylik foyda
+            Qancha foyda qoldi?
           </h2>
-          <p className="report-card__sub">Sotilgan SKU'larning tannarxini kiriting, oylik foyda shu yerda chiqadi.</p>
+          <p className="report-card__sub">Sotilgan SKU'larning tannarxini kiriting, foyda o'zi hisoblanadi.</p>
         </div>
         <Link {...toMoney('nocost')} className="btn btn--primary report-more">
           Tannarxni kiritish
@@ -30,7 +29,6 @@ export function MonthlyProfit({ report: r, tax }: { report: SalesReport; tax: Ta
     );
   }
   const e = m.expenses;
-  const share = m.revenue > 0 ? Math.round((m.net / m.revenue) * 100) : 0;
   const lines: { name: string; note?: string; value: number }[] = [
     { name: 'Tovar tannarxi', value: m.cost },
     ...(m.split
@@ -52,21 +50,15 @@ export function MonthlyProfit({ report: r, tax }: { report: SalesReport; tax: Ta
   const tone = m.net < 0 ? 'is-danger' : 'is-good';
   return (
     <section className="report-card report-card--wide profit" aria-labelledby="report-profit">
-      <div>
-        <h2 className="report-card__title" id="report-profit">
-          Oylik {m.net < 0 ? 'zarar' : 'foyda'}
-        </h2>
-        <strong className={`profit__net ${tone}`}>{som(m.net)}</strong>
-        <p className="report-card__sub">
-          {share >= 0 ? `Har 100 so'mlik sotuvdan sizga ${share} so'm qoladi.` : `Har 100 so'mlik sotuvda ${-share} so'm zarar bo'lyapti.`}
-        </p>
-      </div>
+      <h2 className="report-card__title" id="report-profit">
+        Pul qayerga ketdi
+      </h2>
       <ul className="profit__lines" role="list">
-        <Line name="Sotuv" note={`${num(m.units)} dona`} value={money(m.revenue)} width="100%" kind="is-sale" />
+        <Line name="Sotuv" note={`${num(m.units)} dona${missing ? ", tannarxi borlari" : ''}`} value={money(m.revenue)} width="100%" kind="is-sale" />
         {lines.map((l) => (
-          <Line key={l.name} name={l.name} note={l.note} value={l.value < 0 ? `+${money(-l.value)}` : l.value === 0 ? '0' : `−${money(l.value)}`} width={width(l.value)} />
+          <Line key={l.name} name={l.name} note={l.note} value={l.value < 0 ? `+${money(-l.value)}` : money(l.value)} width={width(l.value)} />
         ))}
-        <Line name={m.net < 0 ? 'Zarar' : 'Sizga qoladi'} value={som(m.net)} width={width(m.net)} kind={`is-net ${tone}`} />
+        <Line name={m.net < 0 ? 'Zarar' : 'Sizga qoladi'} value={money(Math.abs(m.net))} width={width(m.net)} kind={`is-net ${tone}`} />
       </ul>
       <div className="profit__notes">
         {missing && (
@@ -78,11 +70,11 @@ export function MonthlyProfit({ report: r, tax }: { report: SalesReport; tax: Ta
         {tax.rate === null && !tax.error && (
           <Note action={<Link {...toMoney()} className="text-link">Soliq foizini tanlash</Link>}>Soliq hali ayirilmagan.</Note>
         )}
-        {!e && <Note>Saqlash haqi va reklama hali kirmagan: Uzumdan yig'ilmoqda. Yig'ilgach, foydadan ayiriladi.</Note>}
+        {!e && <Note>Saqlash haqi va reklama ayirilmagan: Uzumdan bu davr uchun to'liq olinmagan.</Note>}
         {!!e && e.shared !== 0 && (
           <Note>Uzum hamma do'koningiz uchun birga ushlagan {som(e.shared)} (masalan, pul yechib olish) bu yerda yo'q. U "Barcha do'konlar" hisobida ayiriladi.</Note>
         )}
-        {r.current && <Note>Oy tugamagan, foyda hali o'zgaradi.</Note>}
+        {r.current && <Note>Oxirgi kunlar sotuvi hali o'zgarishi mumkin: xaridor bekor qilsa yoki qaytarsa, foyda ham kamayadi.</Note>}
       </div>
     </section>
   );
@@ -108,56 +100,5 @@ function Line({ name, note, value, width, kind = '' }: { name: string; note?: st
         <span style={{ width }} />
       </span>
     </li>
-  );
-}
-
-/** Eng ko'p foyda bergan va zararga sotilgan SKU'lar. Zarar bo'lmasa — faqat birinchisi. */
-export function ProfitSkus({ report: r, tax }: { report: SalesReport; tax: Tax }) {
-  if (!tax.loaded) return null;
-  const rows = r.skus
-    .flatMap((s) => {
-      const total = salesProfit(s, tax.rate);
-      return total === null ? [] : [{ s, total }];
-    })
-    .sort((a, b) => b.total - a.total);
-  const best = rows.filter((x) => x.total > 0).slice(0, 5);
-  const lost = rows
-    .filter((x) => x.total < 0)
-    .reverse()
-    .slice(0, 5);
-  if (!best.length && !lost.length) return null;
-  return (
-    <div className="profit-skus">
-      {best.length > 0 && <SkuProfit title="Eng ko'p foyda bergan SKU'lar" rows={best} />}
-      {lost.length > 0 && <SkuProfit title="Zararga sotilgan SKU'lar" rows={lost} />}
-    </div>
-  );
-}
-
-function SkuProfit({ title, rows }: { title: string; rows: { s: ReportSkuRow; total: number }[] }) {
-  return (
-    <section className="report-card" aria-label={title}>
-      <div>
-        <h2 className="report-card__title">{title}</h2>
-        <p className="report-card__sub">Saqlash va reklama bu yerda ayirilmagan</p>
-      </div>
-      <ol className="report-list" role="list">
-        {rows.map(({ s, total }) => (
-          <li key={s.sku} className="report-row profit-sku">
-            <Thumb src={s.image} />
-            <div className="report-row__text">
-              <strong className={total < 0 ? 'is-danger' : 'is-good'}>{som(total)}</strong>
-              <div className="report-row__name clamp-2" title={s.name}>
-                {s.name}
-              </div>
-              {s.attributes.length > 0 && <div className="report-row__sku">{variantName(s)}</div>}
-              <div className="report-row__fact">
-                {num(s.pricedUnits)} dona sotildi, 1 donadan {money(Math.abs(total) / s.pricedUnits)} so'm {total < 0 ? 'zarar' : 'foyda'}
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

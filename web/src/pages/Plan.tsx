@@ -1,6 +1,6 @@
 // Ta'minot rejasi: Uzumga nimadan nechta jo'natish kerak. Bitta javob (sarlavhada), bitta ro'yxat, bitta asosiy tugma.
 // Muddat va qo'lda o'zgartirilgan sonlar brauzerda saqlanadi. Hisob — plan/model.ts.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { todayIso } from '../../../domain/index.ts';
 import { api } from '../api.ts';
@@ -11,6 +11,7 @@ import { Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
 import { num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
+import { InvoiceCta } from './plan/InvoiceCta.tsx';
 import { InvoiceDialog } from './plan/InvoiceDialog.tsx';
 import {
   buildPlan,
@@ -64,6 +65,15 @@ export function PlanPage() {
   const [showRest, setShowRest] = useState(false);
   const [done, setDone] = useState(false);
   const [invoice, setInvoice] = useState(false);
+  // Tepadagi katta blok ko'rinmay qolsa, tugma panelda (telefonda — pastda) chiqadi.
+  const [ctaSeen, setCtaSeen] = useState(true);
+  const observer = useRef<IntersectionObserver | null>(null);
+  const watchCta = useCallback((el: HTMLButtonElement | null) => {
+    observer.current?.disconnect();
+    if (!el) return;
+    observer.current = new IntersectionObserver(([e]) => setCtaSeen(e!.isIntersecting));
+    observer.current.observe(el);
+  }, []);
   const [added, setAdded] = useState<string | null>(null);
   const today = todayIso();
   const products = useMemo(() => state.data?.products ?? [], [state.data]);
@@ -180,6 +190,13 @@ export function PlanPage() {
           Nechta jo'natish kerakligi Uzumdagi sotuvlardan hisoblanadi. Birinchi sotuvlar kelgach, ro'yxat shu yerda chiqadi.
         </Empty>
       ) : (
+        <>
+        {ship.length > 0 && (
+          <div className="plan-cta">
+            <InvoiceCta ref={watchCta} ship={ship} onClick={() => setInvoice(true)} />
+            {doneNote}
+          </div>
+        )}
         <div className="plan-layout">
           <aside className="plan-panel" aria-label="Reja sozlamalari">
             <h2 className="plan-panel__title" id="plan-cover">
@@ -207,23 +224,11 @@ export function PlanPage() {
             {quietZero && (
               <p className="plan-note">
                 Ro'yxatdagi {num(plan.noOwn)} ta tovar omboringizda 0 ta deb turibdi. Sonini kiritsangiz, yetish-yetmasligini ham aytamiz.{' '}
-                <Link to="/mahsulotlar/kirim">Qoldiqni kiritish</Link>
-              </p>
-            )}
-            {ship.length > 0 && (
-              <p className="plan-tip">
-                <Icon name="sheet" size={20} />
-                <span>
-                  <strong>Nakladnoyni qo'lda yozmang.</strong> Tayyor faylni Uzum kabinetiga yuklasangiz, o'zi to'ladi.
-                </span>
+                <Link to="/mahsulotlar" state={{ receive: true }}>Qoldiqni kiritish</Link>
               </p>
             )}
             {listed.length > 0 && (
               <div className="plan-actions">
-                <button type="button" className="btn btn--primary" onClick={() => setInvoice(true)} disabled={!ship.length}>
-                  <Icon name="download" size={18} />
-                  Nakladnoy faylini olish
-                </button>
                 <div className="plan-actions__more">
                   <button type="button" className="btn btn--secondary" onClick={copy} disabled={!ship.length}>
                     <Icon name="copy" size={18} />
@@ -234,7 +239,12 @@ export function PlanPage() {
                     Chop etish
                   </button>
                 </div>
-                {doneNote}
+                {!ctaSeen && ship.length > 0 && (
+                  <button type="button" className="btn btn--invoice" onClick={() => setInvoice(true)}>
+                    <Icon name="download" size={18} />
+                    Nakladnoyni olish
+                  </button>
+                )}
               </div>
             )}
           </aside>
@@ -299,13 +309,12 @@ export function PlanPage() {
             )}
           </div>
 
-          {listed.length > 0 && (
+          {ship.length > 0 && !ctaSeen && (
             <div className="plan-bar">
-              {doneNote}
               <div className="plan-bar__row">
-                <button type="button" className="btn btn--primary" onClick={() => setInvoice(true)} disabled={!ship.length}>
+                <button type="button" className="btn btn--invoice" onClick={() => setInvoice(true)}>
                   <Icon name="download" size={18} />
-                  Nakladnoy faylini olish
+                  Nakladnoyni olish
                 </button>
                 <button type="button" className="btn btn--secondary plan-bar__icon" aria-label="Nusxalash" onClick={copy} disabled={!ship.length}>
                   <Icon name="copy" size={20} />
@@ -314,6 +323,7 @@ export function PlanPage() {
             </div>
           )}
         </div>
+        </>
       )}
 
       <InvoiceDialog

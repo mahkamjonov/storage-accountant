@@ -8,6 +8,8 @@ import type {
   Movement,
   MovementType,
   ProductWithStock,
+  CostHistory,
+  Period,
   SalesReport,
   Shop,
   ShopWithStats,
@@ -181,6 +183,16 @@ export interface NotifyStatus {
 
 const id = (s: string) => encodeURIComponent(s);
 
+export interface PriceItem {
+  variantId: string;
+  costPrice?: number | null;
+  salePrice?: number | null;
+  /** Yangi tannarx oldingi sotuvlarga ham (xato tuzatish). */
+  costForAll?: boolean;
+  /** `costForAll` ni qaytarish uchun: server bergan oldingi tarix. */
+  costHistory?: CostHistory;
+}
+
 export const api = {
   me: () => request<{ user: User }>('GET', '/auth/me'),
   authOptions: () => request<AuthOptions>('GET', '/auth/options'),
@@ -197,8 +209,8 @@ export const api = {
   products: (opts: { all?: boolean } = {}) => request<{ products: ProductWithStock[] }>('GET', `/products${opts.all ? '?all=1' : ''}`),
   taxRate: () => request<{ rate: number | null }>('GET', '/settings/tax'),
   setTaxRate: (rate: number | null) => request<{ rate: number | null }>('PUT', '/settings/tax', { rate }),
-  salesReport: (q: { month: string; all?: boolean }) =>
-    request<{ report: SalesReport }>('GET', `/reports/sales?month=${id(q.month)}${q.all ? '&all=1' : ''}`),
+  salesReport: (q: Period & { all?: boolean }) =>
+    request<{ report: SalesReport }>('GET', `/reports/sales?to=${id(q.to)}${q.from ? `&from=${id(q.from)}` : ''}${q.all ? '&all=1' : ''}`),
   lost: (opts: { all: boolean }) => request<{ report: LostReport }>('GET', `/lost${opts.all ? '?all=1' : ''}`),
   /** Uzum hujjatlarini o'qish; `done: false` — davom ettirish uchun yana chaqiriladi. */
   lostScan: () => request<{ done: boolean }>('POST', '/lost/scan'),
@@ -234,8 +246,8 @@ export const api = {
   voidBatch: (ids: string[]) => request<{ voided: number }>('POST', '/movements/void', { ids }),
 
   /** Bir nechta SKU tannarxi/narxini birdan (Excel'dan import). null — o'chirish. */
-  updatePrices: (items: { variantId: string; costPrice?: number | null; salePrice?: number | null }[]) =>
-    request<{ updated: number }>('POST', '/variants/prices', { items }),
+  updatePrices: (items: PriceItem[]) =>
+    request<{ updated: number; costHistory?: Record<string, CostHistory> }>('POST', '/variants/prices', { items }),
 
   uzumStatus: () => request<UzumShopStatus>('GET', '/uzum/status'),
   uzumSync: () => request<{ report: SyncReport; status: UzumShopStatus }>('POST', '/uzum/sync'),

@@ -55,6 +55,44 @@ describe.each(adapters)('Narx va tannarx (%s)', (_name, makeRepo) => {
     await expectAppError(other.updatePrices([{ variantId: ids[0], costPrice: 1 }]), 'VARIANT_NOT_FOUND');
   });
 
+  it("tannarx o'zgarsa, oldingi sotuvlar foydasi o'zgarmaydi; xohlasa hammasiga; qaytarish tarixni tiklaydi", async () => {
+    repo = await makeRepo();
+    let now = new Date(2026, 5, 1, 12);
+    const service = new InventoryService(repo, () => now);
+    const user = await makeUser(repo, 501);
+    const inv = new UserInventory(repo, service, user.id);
+    const shop = (await inv.listShops())[0]!.id;
+    await repo.updateShop(shop, { uzumShopId: 7 });
+    const id = (await inv.createProduct(shop, { name: 'Parda', variants: [{ attributes: [], code: 'P-1' }] })).variants[0]!.id;
+    const event = (ref: string, date: string) => repo.saveUzumEvent({ externalRef: ref, kind: 'sold', uzumShopId: 7, location: null, uzumSkuId: 1, skuTitle: 'P-1', sellerSkuCode: 'P-1', productTitle: 'Parda', quantity: 2, date, label: 'x', status: 'applied', reason: null, variantId: id, movementId: null, sale: { net: 2, issued: 2, returned: 0, revenue: 2000, payout: 1500, commission: 400, logistics: 100 } } as never);
+    await event('order:1:P-1', '2026-05-02');
+    await event('order:2:P-1', '2026-06-10');
+    const costs = async () => {
+      const r = await inv.salesReport(shop, { from: '2026-05-01', to: '2026-05-31' });
+      const q = await inv.salesReport(shop, { from: '2026-06-01', to: '2026-06-30' });
+      return [r.costSum, q.costSum, q.previous?.costed.costSum];
+    };
+    await inv.updatePrices([{ variantId: id, costPrice: 100 }]);
+    now = new Date(2026, 5, 20, 12);
+    expect(await costs()).toEqual([200, 200, 200]);
+    // Tarix hali bo'sh: "hammasiga" va uni qaytarish ham izsiz ishlaydi
+    const first = await inv.updatePrices([{ variantId: id, costPrice: 120, costForAll: true }]);
+    expect(await costs()).toEqual([240, 240, 240]);
+    await inv.updatePrices([{ variantId: id, costPrice: 100, costHistory: first.costHistory![id] }]);
+    expect(await costs()).toEqual([200, 200, 200]);
+    now = new Date(2026, 5, 5, 12);
+    await inv.updateVariant(id, { costPrice: 150 });
+    now = new Date(2026, 5, 20, 12);
+    expect(await costs()).toEqual([200, 300, 200]);
+    const r = await inv.updatePrices([{ variantId: id, costPrice: 170, costForAll: true }]);
+    expect(await costs()).toEqual([340, 340, 340]);
+    await inv.updatePrices([{ variantId: id, costPrice: 150, costHistory: r.costHistory![id] }]);
+    expect(await costs()).toEqual([200, 300, 200]);
+    await inv.recordBatch({ type: 'received', items: [{ variantId: id, quantity: 1, cost: 500 }] });
+    expect(await costs()).toEqual([200, 300, 200]);
+    await expectAppError(inv.updatePrices([{ variantId: id, costPrice: 1, costHistory: [['x', 1]] }]), 'INVALID_PRICE');
+  });
+
   it("soliq foizi har bir foydalanuvchida alohida; noto'g'risi saqlanmaydi", async () => {
     const { inv, service, repo } = await setup();
     const other = new UserInventory(repo, service, (await makeUser(repo, 502)).id);

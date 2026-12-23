@@ -1,10 +1,11 @@
-// Oylik sotuv hisoboti — sof funksiyalar. Hech narsa saqlanmaydi: har safar sotuvlardan hisoblanadi.
+// Tanlangan davr uchun sotuv hisoboti — sof funksiyalar. Hech narsa saqlanmaydi: har safar sotuvlardan hisoblanadi.
 //
 // Ikki xil son bor va ular aralashtirilmaydi:
 //  - sotilgan (`units`) — buyurtmalardagi sof son: bekor qilingan va qaytganlarsiz;
 //  - qaytarishlar foizi — xaridor qo'liga tekkan (`issued`) donalardan nechtasi qaytgan. Olishdan oldin bekor
 //    qilingan buyurtma qaytarish emas, shuning uchun u foizga kirmaydi.
 
+import { addDays } from './dates.ts';
 import type { ExpenseTotals } from './profit.ts';
 import type { Attribute } from './types.ts';
 
@@ -33,6 +34,8 @@ export interface SaleLine {
   units: number;
   /** null — qo'lda kiritilgan sotuv yoki Uzum ma'lumoti hali yig'ilmagan. */
   sale: SaleStats | null;
+  /** Sotilgan kundagi tannarx (1 dona); noma'lum bo'lsa — null. */
+  cost?: number | null;
   /** Qo'lda kiritilgan: Uzumda bunday sotuv yo'q, qaytarish ham kutilmaydi. */
   manual: boolean;
 }
@@ -47,6 +50,8 @@ export interface SalesTotals {
   unsplit: number;
   /** Summasi ma'lum bo'lgan dona (revenue shularniki). */
   pricedUnits: number;
+  /** O'sha donalarning tannarxi, har biri sotilgan kunidagi narxda. */
+  costSum: number;
   issued: number;
   returned: number;
   /** Qaytarish ma'lumoti yig'ilmagan Uzum sotuvlari (qatorlar soni). 0 — foiz to'liq. */
@@ -55,26 +60,30 @@ export interface SalesTotals {
   known: number;
 }
 
-export interface MonthComparison extends SalesTotals {
-  month: string;
-  /** Joriy oy: oldingi oyning faqat shu kunlari olingan. */
-  sameDays: boolean;
+/** Solishtirish uchun oldingi davr. */
+export interface PreviousPeriod extends SalesTotals {
+  from: string;
+  to: string;
+  /** Tannarxi va summasi ma'lum sotuvlar — foydani solishtirish uchun. */
+  costed: { units: number; revenue: number; payout: number; costSum: number };
+  expenses: ExpenseTotals | null;
 }
 
-export interface MonthReport extends SalesTotals {
-  /** YYYY-MM */
-  month: string;
-  /** Oy hali tugamagan. */
+export interface PeriodReport extends SalesTotals {
+  /** YYYY-MM-DD, ikkala chekka kiradi. */
+  from: string;
+  to: string;
+  /** Davr bugun bilan tugaydi: sonlar hali o'zgaradi. */
   current: boolean;
-  /** Oydagi kunlar soni. */
-  length: number;
-  /** Har bir o'tgan kundagi sotuv (joriy oyda — bugungacha). */
+  /** Har bir kundagi sotuv, `from` dan `to` gacha. */
   days: number[];
   skus: (SalesTotals & { sku: string })[];
-  previous: MonthComparison | null;
+  previous: PreviousPeriod | null;
   /** Birinchi sotuv sanasi (hisobot shundan boshlanadi). */
   firstDate: string | null;
-  /** Oldingi oy ma'lumoti oy boshidan emas — solishtirilmaydi. */
+  /** Birinchi sotuv tanlangan davr boshidan keyin. */
+  late: boolean;
+  /** Oldingi davr ma'lumoti boshidan emas — solishtirilmaydi. */
   previousPartial: boolean;
 }
 
@@ -92,15 +101,11 @@ export interface ReportSku {
   cost: number | null;
 }
 export type ReportSkuRow = ReportSku & SalesTotals;
-export type SalesReport = Omit<MonthReport, 'skus'> & {
+export type SalesReport = Omit<PeriodReport, 'skus'> & {
   skus: ReportSkuRow[];
-  /** Uzum shu oyda ushlagan boshqa xarajatlar. null — hali yig'ilmagan. */
+  /** Uzum shu davrda ushlagan boshqa xarajatlar. null — hali yig'ilmagan. */
   expenses: ExpenseTotals | null;
 };
-
-export function isMonth(v: unknown): v is string {
-  return typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
-}
 
 export function shiftMonth(month: string, by: number): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
@@ -113,7 +118,7 @@ export function monthLength(month: string): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-export const emptySales = (): SalesTotals => ({ units: 0, revenue: 0, payout: 0, commission: 0, logistics: 0, unsplit: 0, pricedUnits: 0, issued: 0, returned: 0, missing: 0, known: 0 });
+export const emptySales = (): SalesTotals => ({ units: 0, revenue: 0, payout: 0, commission: 0, logistics: 0, unsplit: 0, pricedUnits: 0, costSum: 0, issued: 0, returned: 0, missing: 0, known: 0 });
 
 function add(t: SalesTotals, l: SaleLine): void {
   t.units += l.units;
@@ -130,69 +135,119 @@ function add(t: SalesTotals, l: SaleLine): void {
         t.logistics += l.sale.logistics;
       }
       t.pricedUnits += l.units;
+      t.costSum += (l.cost ?? 0) * l.units;
     }
   } else if (!l.manual) t.missing += 1;
 }
 
-/** Shuncha kundan kech boshlangan birinchi oy to'liq emas deb hisoblanadi. */
-const FULL_MONTH_START = 3;
+/** Sanalar oralig'i (ikkala chekka kiradi). `from` null — birinchi sotuvdan. */
+export interface Period {
+  from: string | null;
+  to: string;
+}
 
-export function monthReport(lines: readonly SaleLine[], month: string, today: string): MonthReport {
-  const current = month === today.slice(0, 7);
-  const length = monthLength(month);
-  const passed = current ? Number(today.slice(8, 10)) : month > today.slice(0, 7) ? 0 : length;
-  const prev = shiftMonth(month, -1);
-  const prevLast = current ? passed : 31;
+export const monthPeriod = (month: string): Period => ({ from: `${month}-01`, to: `${month}-${monthLength(month)}` });
+
+const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
+/** Ikki sana orasidagi kunlar soni (ikkala chekka bilan). */
+export const daysBetween = (from: string, to: string) => dayNumber(to) - dayNumber(from) + 1;
+
+/**
+ * Solishtiriladigan oldingi davr. Oy boshidan boshlangan davr — kalendar bo'yicha: dekabrning 1–23-kunlari noyabrning
+ * 1–23-kunlari bilan, yil boshidan boshlangani o'tgan yilning shu kunlari bilan. Qolganlari — bundan oldingi shuncha kun.
+ */
+export function previousPeriod(from: string, to: string, today: string): { from: string; to: string } {
+  const last = monthLength(to.slice(0, 7));
+  const day = Number(to.slice(8, 10));
+  if (from.endsWith('-01') && (day === last || to === today)) {
+    const [a, b] = [from, to].map((d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7))) as [number, number];
+    const months = b - a + 1;
+    const by = from.endsWith('-01-01') && months > 3 && months <= 12 ? 12 : months;
+    const end = shiftMonth(to.slice(0, 7), -by);
+    const full = monthLength(end);
+    return { from: `${shiftMonth(from.slice(0, 7), -by)}-01`, to: `${end}-${String(day === last ? full : Math.min(day, full)).padStart(2, '0')}` };
+  }
+  return { from: addDays(from, -daysBetween(from, to)), to: addDays(from, -1) };
+}
+
+/** Davr boshidan shuncha kun kech boshlangan ma'lumot ham to'liq deb olinadi. */
+const lateDays = (from: string, to: string) => Math.min(2, Math.floor(daysBetween(from, to) / 10));
+
+export function periodReport(lines: readonly SaleLine[], period: Period, today: string): PeriodReport {
+  let firstDate: string | null = null;
+  for (const l of lines) if (l.units > 0 && (firstDate === null || l.date < firstDate)) firstDate = l.date;
+  const to = period.to > today ? today : period.to;
+  const from = period.from ?? (firstDate !== null && firstDate <= to ? firstDate : to);
+  const length = Math.max(0, daysBetween(from, to));
+  const prev = period.from === null || length === 0 ? null : previousPeriod(from, to, today);
 
   const total = emptySales();
   const before = emptySales();
-  const days = Array.from({ length: passed }, () => 0);
+  const costed = { units: 0, revenue: 0, payout: 0, costSum: 0 };
+  const days = Array.from({ length }, () => 0);
   const skus = new Map<string, SalesTotals>();
-  let firstDate: string | null = null;
+  const start = dayNumber(from);
   for (const l of lines) {
-    if (l.units > 0 && (firstDate === null || l.date < firstDate)) firstDate = l.date;
-    const m = l.date.slice(0, 7);
-    const day = Number(l.date.slice(8, 10));
-    if (m === month && day <= passed) {
+    if (l.date >= from && l.date <= to) {
       add(total, l);
-      days[day - 1]! += l.units;
+      days[dayNumber(l.date) - start]! += l.units;
       let s = skus.get(l.sku);
       if (!s) skus.set(l.sku, (s = emptySales()));
       add(s, l);
-    } else if (m === prev && day <= prevLast) add(before, l);
+    } else if (prev && l.date >= prev.from && l.date <= prev.to) {
+      add(before, l);
+      if (l.cost != null && l.sale && l.sale.revenue !== null) {
+        costed.units += l.units;
+        costed.revenue += l.sale.revenue;
+        costed.payout += l.sale.payout ?? 0;
+        costed.costSum += l.cost * l.units;
+      }
+    }
   }
 
-  const hasPrev = firstDate !== null && firstDate.slice(0, 7) <= prev;
-  const previousPartial = firstDate !== null && firstDate.slice(0, 7) === prev && Number(firstDate.slice(8, 10)) > FULL_MONTH_START;
+  const hasPrev = prev !== null && firstDate !== null && firstDate <= prev.to;
+  const previousPartial = hasPrev && firstDate! > addDays(prev!.from, lateDays(prev!.from, prev!.to));
   return {
     ...total,
-    month,
-    current,
-    length,
+    from,
+    to,
+    current: to === today,
     days,
     skus: [...skus].map(([sku, t]) => ({ sku, ...t })),
-    previous: hasPrev && !previousPartial ? { month: prev, sameDays: current, ...before } : null,
+    previous: hasPrev && !previousPartial ? { ...prev!, ...before, costed, expenses: null } : null,
     firstDate,
+    late: firstDate !== null && firstDate <= to && firstDate > addDays(from, lateDays(from, to)),
     previousPartial,
   };
+}
+
+export interface ChartBar {
+  from: string;
+  to: string;
+  units: number;
+}
+
+/** Grafik ustunlari: 31 kungacha — har kun, 4 oygacha — haftalar (oxirgisi to'liq bo'lsin deb oxiridan), undan uzuni — oylar. */
+export function chartBars(from: string, days: readonly number[]): ChartBar[] {
+  const n = days.length;
+  const sum = (a: number, b: number): ChartBar => ({ from: addDays(from, a), to: addDays(from, b - 1), units: days.slice(a, b).reduce((x, y) => x + y, 0) });
+  const cuts: number[] = [];
+  if (n <= 31) for (let i = 0; i < n; i++) cuts.push(i);
+  else if (n <= 124) {
+    for (let i = n - 7; i > 0; i -= 7) cuts.unshift(i);
+    cuts.unshift(0);
+  } else {
+    let i = 0;
+    while (i < n) {
+      cuts.push(i);
+      const d = addDays(from, i);
+      i += monthLength(d.slice(0, 7)) - Number(d.slice(8, 10)) + 1;
+    }
+  }
+  return cuts.map((a, i) => sum(a, cuts[i + 1] ?? n));
 }
 
 /** Qaytarishlar foizi (0–100). Xaridorga hali hech narsa berilmagan yoki ma'lumot yo'q — null. */
 export function returnRate(t: Pick<SalesTotals, 'issued' | 'returned'>): number | null {
   return t.issued > 0 ? (t.returned / t.issued) * 100 : null;
-}
-
-/**
- * Eng yaxshi va eng yomon SKU'lar. Yaxshi — ko'p sotilganlar (sotilganlarning yarmidan oshmaydi, bitta SKU ikki ro'yxatga
- * tushmasin). Yomon — hozir Uzumda bor, lekin eng kam sotilganlar; teng bo'lsa — ko'proq turib qolgani tepada.
- */
-export function rankSkus<T extends { units: number; revenue: number; now: number }>(skus: readonly T[], limit: number): { best: T[]; worst: T[] } {
-  const sold = skus.filter((s) => s.units > 0).sort((a, b) => b.units - a.units || b.revenue - a.revenue);
-  const best = sold.slice(0, Math.min(limit, Math.ceil(sold.length / 2)));
-  const top = new Set(best);
-  const worst = skus
-    .filter((s) => s.now > 0 && !top.has(s))
-    .sort((a, b) => a.units - b.units || b.now - a.now)
-    .slice(0, limit);
-  return { best, worst };
 }

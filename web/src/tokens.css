@@ -30,7 +30,7 @@
   --color-accent: oklch(50.9% 0.275 288);
   --color-accent-soft: oklch(96% 0.025 295);
   --color-accent-ink: oklch(45% 0.23 288);
-  --color-brand-yellow: oklch(91.7% 0.192 101); /* faqat logotip */
+  --color-brand-yellow: oklch(91.7% 0.192 101); /* logotip va nakladnoy tugmasi */
 
   /* Holatlar — yumshoq, "badge" uchun */
   --color-ok: oklch(52% 0.12 155);
@@ -67,6 +67,7 @@
   --color-doc-ink: oklch(24% 0.01 286);
   --color-doc-ink-2: oklch(50% 0.01 286);
   --color-doc-rule: oklch(84% 0.006 286);
+  --color-doc-head: oklch(94% 0.012 286); /* jadval sarlavhasi */
 
   /* Shriftlar */
   --font-body: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

@@ -177,6 +177,9 @@ export interface Change {
   price?: { from: number | null; to: number };
 }
 
+/** Fayldagi narxi hozirgidan farq qiladi, lekin Uzumdagisi ishlatiladigan SKU'lar soni. */
+export const uzumPriced = (parsed: ParsedImport) => parsed.rows.filter(({ variant: v, values }) => values.price != null && v.pricing.priceSource === 'uzum' && values.price !== v.pricing.price).length;
+
 export function diffImport(parsed: ParsedImport): Change[] {
   const out: Change[] = [];
   for (const row of parsed.rows) {
@@ -185,7 +188,8 @@ export function diffImport(parsed: ParsedImport): Change[] {
     const { own, cost, price } = row.values;
     if (own != null && own !== v.stock.own) c.own = { from: v.stock.own, to: own };
     if (cost != null && cost !== v.costPrice) c.cost = { from: v.costPrice, to: cost };
-    if (price != null && price !== v.salePrice) c.price = { from: v.salePrice, to: price };
+    // Uzumda narxi bor SKU'da narx Uzumdan olinadi — fayldagisi yozilmaydi (qancha ekani oynada aytiladi).
+    if (price != null && v.pricing.priceSource !== 'uzum' && price !== v.salePrice) c.price = { from: v.salePrice, to: price };
     if (c.own || c.cost || c.price) out.push(c);
   }
   return out;

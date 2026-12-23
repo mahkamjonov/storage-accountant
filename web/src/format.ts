@@ -3,8 +3,9 @@ import { LOCATION_LABEL, movementEffect, variantLabel, type Movement, type Produ
 const nf = new Intl.NumberFormat('ru-RU');
 
 /** 12 345 ko'rinishida (bo'sh joy bilan ajratilgan). */
+// Minglar orasida bo'linmas tor bo'shliq: son hech qachon ikki qatorga ajralmaydi.
 export function num(n: number): string {
-  return nf.format(n).replace('-', '−').replace(/ | /g, ' ');
+  return nf.format(n).replace('-', '−').replace(/[\u00a0\u202f ]/g, '\u202f');
 }
 
 /** Pul: "45 000" (so'msiz — ustun sarlavhasida yoziladi). */

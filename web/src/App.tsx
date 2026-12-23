@@ -7,7 +7,6 @@ import { LostPage } from './pages/Lost.tsx';
 import { NewProductPage } from './pages/ProductForm.tsx';
 import { ProductsPage } from './pages/Products.tsx';
 import { ProfilePage } from './pages/Profile.tsx';
-import { ReceivePage } from './pages/Receive.tsx';
 import { ReportsPage } from './pages/Reports.tsx';
 import { useSession } from './session.tsx';
 
@@ -35,7 +34,7 @@ export function App() {
         <Route path="mahsulotlar" element={<ProductsPage key="stock" view="stock" />} />
         <Route path="narx" element={<ProductsPage key="money" view="money" />} />
         <Route path="mahsulotlar/yangi" element={<NewProductPage />} />
-        <Route path="mahsulotlar/kirim" element={<ReceivePage />} />
+        <Route path="mahsulotlar/kirim" element={<Navigate to="/mahsulotlar" replace state={{ receive: true }} />} />
         <Route path="taminot" element={<PlanPage />} />
         <Route path="yoqolgan" element={<LostPage />} />
         <Route path="hisobotlar" element={<ReportsPage />} />

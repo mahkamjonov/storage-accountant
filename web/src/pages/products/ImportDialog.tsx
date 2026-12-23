@@ -3,12 +3,12 @@
 // Omborimdagi son "sanab tuzatish" sifatida yoziladi (tarixda ko'rinadi, bekor qilsa bo'ladi).
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { ProductWithStock } from '../../../../domain/index.ts';
-import { api } from '../../api.ts';
+import { api, type PriceItem } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { useToast } from '../../components/Toast.tsx';
 import { money, num, variantName } from '../../format.ts';
 import { readSheet } from '../../xlsx.ts';
-import { diffImport, ImportError, parseImport, type Change, type ParsedImport } from './excel.ts';
+import { uzumPriced, diffImport, ImportError, parseImport, type Change, type ParsedImport } from './excel.ts';
 
 export const SHEET_ACCEPT = '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
 
@@ -64,6 +64,8 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [withCounts, setWithCounts] = useState(true);
+  /** Yangi tannarx oldingi sotuvlarga ham (xato tuzatish). */
+  const [forAll, setForAll] = useState(false);
 
   useEffect(() => {
     const d = ref.current;
@@ -86,6 +88,7 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
       setParsed(parseImport(rows, products, ['own', 'cost', 'price']));
       setFile(f.name);
       setWithCounts(true);
+      setForAll(false);
     } catch (e) {
       setParsed(null);
       setError(e instanceof Error ? e.message : String(e));
@@ -97,6 +100,8 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
   const changes: Change[] = parsed ? diffImport(parsed) : [];
   const costN = changes.filter((c) => c.cost).length;
   const priceN = changes.filter((c) => c.price).length;
+  const recostN = changes.filter((c) => c.cost && c.cost.from !== null).length;
+  const fromUzum = parsed ? uzumPriced(parsed) : 0;
   const ownN = changes.filter((c) => c.own).length;
   const applied = changes.filter((c) => c.cost || c.price || (withCounts && c.own));
 
@@ -106,19 +111,23 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
     try {
       const prices = applied.filter((c) => c.cost || c.price);
       const counts = withCounts ? applied.filter((c) => c.own) : [];
-      const undoPrices = prices.map((c) => ({
+      const undoPrices: PriceItem[] = prices.map((c) => ({
         variantId: c.row.variant.id,
         ...(c.cost ? { costPrice: c.cost.from } : {}),
         ...(c.price ? { salePrice: c.price.from } : {}),
       }));
       if (prices.length) {
-        await api.updatePrices(
+        const saved = await api.updatePrices(
           prices.map((c) => ({
             variantId: c.row.variant.id,
-            ...(c.cost ? { costPrice: c.cost.to } : {}),
+            ...(c.cost ? { costPrice: c.cost.to, ...(forAll ? { costForAll: true } : {}) } : {}),
             ...(c.price ? { salePrice: c.price.to } : {}),
           })),
         );
+        for (const u of undoPrices) {
+          const costHistory = saved.costHistory?.[u.variantId];
+          if (costHistory) u.costHistory = costHistory;
+        }
       }
       let movementIds: string[] = [];
       if (counts.length) {
@@ -215,6 +224,12 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
               {ownN > 0 && withCounts && (
                 <p className="import-note">Son «sanab tuzatish» sifatida yoziladi — tarixda ko'rinadi, kerak bo'lsa bekor qilasiz.</p>
               )}
+              {recostN > 0 && (
+                <label className="stock-save__all">
+                  <input type="checkbox" checked={forAll} onChange={(e) => setForAll(e.target.checked)} />
+                  <span>Oldingi sotuvlar ham yangi tannarxda hisoblansin (xatoni tuzatayotgan bo'lsangiz). Belgilanmasa, bugundan boshlab.</span>
+                </label>
+              )}
               <div className="import-table" role="table" aria-label="O'zgarishlar">
                 <div className="import-table__row import-table__row--head" role="row">
                   <span role="columnheader">SKU</span>
@@ -238,6 +253,8 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
               </div>
             </>
           )}
+
+          {fromUzum > 0 && <p className="import-note">{num(fromUzum)} ta SKU'da fayldagi narx yozilmaydi: ular Uzumdagi narxda hisoblanadi. Narxni Uzum kabinetida o'zgartiring.</p>}
 
           {(parsed.unmatched.length > 0 || parsed.invalid.length > 0) && (
             <details className="import-warn">

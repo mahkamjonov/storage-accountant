@@ -1,0 +1,109 @@
+// SKU'lar: bitta ro'yxat, tepasida nima bo'yicha ko'rish tanlanadi. Rasmi bilan, avval 5 ta, tugma bilan 20 ta.
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import type { ReportSkuRow, SalesReport } from '../../../../domain/index.ts';
+import { Thumb } from '../../components/ui.tsx';
+import { compactMoney, money, num, variantName } from '../../format.ts';
+import type { Tax } from '../../tax.ts';
+import { boardRows, type Board } from './model.ts';
+
+const TABS: { id: Board; label: string; sub: string; empty: string }[] = [
+  { id: 'profit', label: "Ko'p foyda", sub: 'Sizga eng ko\'p pul qoldirgan SKU\'lar. Saqlash va reklama ayirilmagan.', empty: "Foydani ko'rish uchun sotilgan SKU'larning tannarxini kiriting." },
+  { id: 'loss', label: 'Zarar', sub: "Sotilgani sayin pul yo'qotgan SKU'lar. Saqlash va reklama ayirilmagan.", empty: "Zararga sotilgan SKU yo'q." },
+  { id: 'sold', label: "Ko'p sotilgan", sub: "Xaridorlar eng ko'p olgan SKU'lar.", empty: "Bu davrda sotilgan SKU yo'q." },
+  { id: 'idle', label: 'Sotilmagan', sub: "Hozir Uzumda turibdi, lekin bu davrda bittasi ham sotilmagan.", empty: "Uzumda bor SKU'larning hammasidan sotilgan." },
+];
+
+export function SkuBoard({ report, tax }: { report: SalesReport; tax: Tax }) {
+  const [picked, setPicked] = useState<Board | null>(null);
+  const [more, setMore] = useState(false);
+  const all = { profit: boardRows(report.skus, 'profit', tax.rate), loss: boardRows(report.skus, 'loss', tax.rate), sold: boardRows(report.skus, 'sold', tax.rate), idle: boardRows(report.skus, 'idle', tax.rate) };
+  const tab = picked ?? (all.profit.length ? 'profit' : 'sold');
+  const info = TABS.find((t) => t.id === tab)!;
+  const rows = all[tab];
+  return (
+    <section className="report-card report-card--wide" aria-labelledby="report-skus">
+      <h2 className="report-card__title" id="report-skus">
+        SKU'lar
+      </h2>
+      <div className="period__modes board__tabs" role="radiogroup" aria-label="Qaysi SKU'lar">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="radio"
+            aria-checked={tab === t.id}
+            className="period__mode"
+            onClick={() => {
+              setPicked(t.id);
+              setMore(false);
+            }}
+          >
+            {t.label}
+            <span className="segmented__count">{num(all[t.id].length)}</span>
+          </button>
+        ))}
+      </div>
+      <p className="report-card__sub">{rows.length ? info.sub : info.empty}</p>
+      {rows.length > 0 && (
+        <ol className="report-skus" role="list">
+          {rows.slice(0, more ? 20 : 5).map(({ s, profit }) => (
+            <li key={s.sku} className="report-sku">
+              <Thumb src={s.image} />
+              <div className="report-sku__text">
+                <Main tab={tab} s={s} profit={profit} />
+                <span className="report-sku__name clamp-2" title={s.name}>
+                  {s.name}
+                </span>
+                {s.attributes.length > 0 && <span>{variantName(s)}</span>}
+                {tab !== 'idle' && (s.now > 0 ? <span>Uzumda {num(s.now)} ta qoldi</span> : <span className="report-sku__out">Uzumda tugagan</span>)}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="board__more">
+        {rows.length > 5 && (
+          <button type="button" className="btn btn--secondary" aria-expanded={more} onClick={() => setMore((v) => !v)}>
+            {more ? "Kamroq ko'rsatish" : "Yana ko'rsatish"}
+          </button>
+        )}
+        {tab === 'loss' && rows.length > 0 && (
+          <Link to="/narx" state={{ group: 'loss' }} className="text-link">
+            Narxini tekshirish
+          </Link>
+        )}
+        {tab === 'profit' && rows.length === 0 && (
+          <Link to="/narx" state={{ group: 'nocost' }} className="text-link">
+            Tannarxni kiritish
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Tanlangan ro'yxatga mos asosiy son. */
+function Main({ tab, s, profit }: { tab: Board; s: ReportSkuRow; profit: number | null }) {
+  if (tab === 'idle') return <strong>{num(s.now)} ta turibdi</strong>;
+  if (tab === 'sold') {
+    return (
+      <>
+        <strong>{num(s.units)} dona sotildi</strong>
+        {s.pricedUnits > 0 && <span>{compactMoney(s.revenue)} so'm</span>}
+      </>
+    );
+  }
+  const p = profit ?? 0;
+  return (
+    <>
+      <strong className={p < 0 ? 'is-danger' : 'is-good'}>{compactMoney(Math.abs(p))} so'm</strong>
+      <span>
+        <span className="report-sku__nb">{num(s.pricedUnits)} dona,</span> har biridan{' '}
+        <span className="report-sku__nb">
+          {money(Math.abs(p) / s.pricedUnits)} so'm{p < 0 ? ' zarar' : ''}
+        </span>
+      </span>
+    </>
+  );
+}

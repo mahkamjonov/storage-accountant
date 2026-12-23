@@ -28,6 +28,12 @@ export function daysOf(v: VariantWithStock, uzum: boolean): number | null {
 /** 1 dona foydasi (soliq ham ayirilgan); narx yoki tannarx yo'q — null. */
 export const profitOf = (v: VariantWithStock, taxRate: number | null) => unitMoney(v.pricing, taxRate)?.profit ?? null;
 
+/** Foyda narxning necha foizi (butun son); hisoblab bo'lmasa — null. */
+export function marginOf(v: VariantWithStock, taxRate: number | null): number | null {
+  const m = unitMoney(v.pricing, taxRate);
+  return m && m.price > 0 ? Math.round((m.profit / m.price) * 100) : null;
+}
+
 export function inGroup(v: VariantWithStock, group: Group, uzum: boolean, taxRate: number | null = null): boolean {
   switch (group) {
     case 'all':
@@ -84,6 +90,8 @@ export interface Metrics {
   cost: Range | null;
   price: Range | null;
   profit: Range | null;
+  /** Foydaning narxdagi ulushi, %. */
+  margin: Range | null;
 }
 
 function range(values: (number | null)[]): Range | null {
@@ -101,68 +109,8 @@ export function metricsOf(variants: VariantWithStock[], taxRate: number | null =
     cost: range(variants.map((v) => v.pricing.cost)),
     price: range(variants.map((v) => v.pricing.price)),
     profit: range(variants.map((v) => profitOf(v, taxRate))),
+    margin: range(variants.map((v) => marginOf(v, taxRate))),
   };
-}
-
-export interface MoneyTotals {
-  /** Tovar tannarxi (omborim, yo'lda va Uzumda), so'm. */
-  worth: number;
-  /** Qoldig'i bor, lekin tannarxi yo'q SKU'lar — `worth`ga kirmagan. */
-  worthMissing: number;
-  /** Oxirgi 30 kundagi foyda (saqlash va reklamasiz); birorta sotuv uchun ham ma'lum bo'lmasa — null. */
-  profit: number | null;
-  /** Foyda nimadan chiqqani: revenue − commission − logistics − unsplit − cost − tax = profit. */
-  units: number;
-  revenue: number;
-  commission: number;
-  logistics: number;
-  /** Uzum ushlagan, lekin komissiya va logistikaga bo'linishi noma'lum summa. */
-  unsplit: number;
-  cost: number;
-  tax: number;
-  /** Sotilgan, lekin tannarxi yo'q SKU'lar — foydaga qo'shilmagan. */
-  noCost: number;
-  /** Tannarxi bor, lekin summasi noma'lum sotilgan dona. */
-  unknownUnits: number;
-}
-
-type Parts = Pick<MoneyTotals, 'units' | 'revenue' | 'commission' | 'logistics' | 'unsplit' | 'cost' | 'tax'>;
-
-function add(t: MoneyTotals, p: Parts) {
-  for (const k of ['units', 'revenue', 'commission', 'logistics', 'unsplit', 'cost', 'tax'] as const) t[k] += p[k];
-  t.profit = t.revenue - t.commission - t.logistics - t.unsplit - t.cost - t.tax;
-}
-
-/**
- * Uzumdagi sotuv — haqiqiy tushgan summadan (komissiya va logistika Uzum ushlaganicha), Hisobotlardagi bilan bir xil.
- * Uzumga ulanmagan SKU — hozirgi narx bo'yicha.
- */
-export function moneyTotals(variants: VariantWithStock[], taxRate: number | null = null): MoneyTotals {
-  const t: MoneyTotals = { worth: 0, worthMissing: 0, profit: null, units: 0, revenue: 0, commission: 0, logistics: 0, unsplit: 0, cost: 0, tax: 0, noCost: 0, unknownUnits: 0 };
-  for (const v of variants) {
-    const { pricing, forecast } = v;
-    const total = totalOf(v);
-    if (total > 0) {
-      if (pricing.cost === null) t.worthMissing += 1;
-      else t.worth += total * pricing.cost;
-    }
-    const { recent } = pricing;
-    const sold = recent ? recent.units + recent.unknown : forecast.sold;
-    if (sold <= 0) continue;
-    if (pricing.cost === null) t.noCost += 1;
-    else if (recent) {
-      t.unknownUnits += recent.unknown;
-      if (recent.units > 0) {
-        const { units, revenue, commission, logistics } = recent;
-        add(t, { units, revenue, commission, logistics, unsplit: revenue - recent.payout - commission - logistics, cost: pricing.cost * units, tax: Math.round((revenue * (taxRate ?? 0)) / 100) });
-      }
-    } else {
-      const one = unitMoney(pricing, taxRate);
-      if (one === null) t.unknownUnits += sold;
-      else add(t, { units: sold, revenue: one.price * sold, commission: one.commission * sold, logistics: one.logistics * sold, unsplit: 0, cost: one.cost * sold, tax: one.tax * sold });
-    }
-  }
-  return t;
 }
 
 // ---------- Tartib ----------

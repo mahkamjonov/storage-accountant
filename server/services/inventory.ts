@@ -19,7 +19,9 @@ import {
   isValidTax,
   MAX_QUANTITY,
   MAX_TAX,
-  monthReport,
+  periodReport,
+  costAt,
+  nextCostHistory,
   MOVEMENT_TYPES,
   needsLocation,
   normalizeCode,
@@ -32,6 +34,8 @@ import {
   uzumThumbUrl,
   variantLabel,
   type Attribute,
+  type CostHistory,
+  type Period,
   type ExpenseTotals,
   type Location,
   type Movement,
@@ -219,6 +223,8 @@ function parsePrice(value: unknown, label: string): number | null {
 
 /** Shu do'kon xarajatlari qaysi sanadan boshlab to'liq yig'ilgan (yo'q — hali yig'ilmagan). */
 export const expensesFromKey = (uzumShopId: number) => `uzum.expensesFrom.${uzumShopId}`;
+/** Do'kondagi SKU'larning oldingi tannarxlari: variant id → tarix. */
+const costsKey = (shopId: string) => `costs.${shopId}`;
 const taxKey = (userId: string) => `user.${userId}.taxRate`;
 
 /** Uzumga ulangan, lekin katalogda ko'rinmayotgan SKU. */
@@ -230,6 +236,25 @@ function isSale(e: UzumEvent): boolean {
   return !(e.status === 'cancelled' && !e.sale && e.location === 'own');
 }
 const saleUnits = (e: UzumEvent) => e.sale?.net ?? (e.status === 'cancelled' ? 0 : e.quantity);
+
+interface CostChange {
+  /** O'zgarishdan oldingi holati. */
+  variant: Variant;
+  cost: number | null | undefined;
+  forAll?: boolean;
+  history?: CostHistory;
+}
+
+async function readCosts(repo: Repository, shopId: string): Promise<Record<string, CostHistory>> {
+  const stored = await repo.getSetting(costsKey(shopId));
+  return stored ? (JSON.parse(stored) as Record<string, CostHistory>) : {};
+}
+
+function parseCostHistory(v: unknown): CostHistory {
+  const ok = Array.isArray(v) && v.length <= 1000 && v.every((r) => Array.isArray(r) && r.length === 2 && isIsoDate(r[0]) && isValidPrice(r[1]));
+  if (!ok) throw bad('INVALID_PRICE', "Tannarx tarixi noto'g'ri.");
+  return v as CostHistory;
+}
 
 export class InventoryService {
   private listeners: StockListener[] = [];
@@ -581,6 +606,7 @@ export class InventoryService {
       if (input.costPrice !== undefined) patch.costPrice = parsePrice(input.costPrice, 'Tannarx');
       if (input.salePrice !== undefined) patch.salePrice = parsePrice(input.salePrice, 'Sotuv narxi');
       await tx.updateVariant(id, patch);
+      await this.keepCosts(tx, [{ variant, cost: patch.costPrice }]);
       return variant.productId;
     });
     return this.getProduct(productId);
@@ -588,14 +614,17 @@ export class InventoryService {
 
   /**
    * Bir nechta SKU tannarxi va narxini birdan yangilash (Excel'dan import). Hammasi yoziladi yoki hech biri.
-   * Har qatorda `costPrice` va/yoki `salePrice`; null — o'chirish, berilmasa — o'zgarmaydi.
+   * Har qatorda `costPrice` va/yoki `salePrice`; null — o'chirish, berilmasa — o'zgarmaydi. Yangi tannarx bugundan amal
+   * qiladi; `costForAll` — oldingi sotuvlarga ham (xato tuzatish), bunda o'chirilgan tarix qaytariladi va uni
+   * `costHistory` bilan tiklash mumkin.
    */
-  async updatePrices(items: unknown): Promise<{ updated: number }> {
+  async updatePrices(items: unknown): Promise<{ updated: number; costHistory?: Record<string, CostHistory> }> {
     if (!Array.isArray(items) || items.length === 0) throw bad('ITEMS_REQUIRED', "O'zgaradigan narx yo'q.");
     if (items.length > MAX_VARIANTS) throw bad('TOO_MANY_ITEMS', `Bir martada ${MAX_VARIANTS} tadan ko'p qator kiritib bo'lmaydi.`);
-    const rows = items as { variantId?: unknown; costPrice?: unknown; salePrice?: unknown }[];
-    const updated = await this.repo.transaction(async (tx) => {
+    const rows = items as { variantId?: unknown; costPrice?: unknown; salePrice?: unknown; costForAll?: unknown; costHistory?: unknown }[];
+    return this.repo.transaction(async (tx) => {
       let n = 0;
+      const costs: CostChange[] = [];
       for (const row of rows) {
         if (!row || typeof row.variantId !== 'string') throw bad('VARIANT_REQUIRED', 'Mahsulotni tanlang.');
         const variant = await tx.getVariant(row.variantId);
@@ -606,11 +635,35 @@ export class InventoryService {
         if (row.salePrice !== undefined) patch.salePrice = parsePrice(row.salePrice, `${name}: narx`);
         if (patch.costPrice === undefined && patch.salePrice === undefined) continue;
         await tx.updateVariant(row.variantId, patch);
+        costs.push({ variant, cost: patch.costPrice, forAll: row.costForAll === true, history: row.costHistory === undefined ? undefined : parseCostHistory(row.costHistory) });
         n += 1;
       }
-      return n;
+      const removed = await this.keepCosts(tx, costs);
+      return Object.keys(removed).length ? { updated: n, costHistory: removed } : { updated: n };
     });
-    return { updated };
+  }
+
+  /** Tannarx o'zgarishini tarixga yozadi: o'tgan davrlar foydasi o'zgarib ketmasin. `costForAll` o'chirgan tarixni qaytaradi. */
+  private async keepCosts(tx: Repository, changes: CostChange[]): Promise<Record<string, CostHistory>> {
+    const removed: Record<string, CostHistory> = {};
+    const byShop = new Map<string, Record<string, CostHistory>>();
+    const touched = new Set<string>();
+    for (const { variant, cost, forAll, history } of changes) {
+      if (cost === undefined) continue;
+      const shopId = (await tx.getProduct(variant.productId))!.shopId;
+      let all = byShop.get(shopId);
+      if (!all) byShop.set(shopId, (all = await readCosts(tx, shopId)));
+      const before = all[variant.id] ?? [];
+      const next = history ?? (forAll ? [] : nextCostHistory(before, variant.costPrice, cost, todayIso(this.now())));
+      // Tarix bo'sh bo'lsa ham qaytariladi: usiz "Qaytarish" yangi o'zgarish deb yozilib, oldingi sotuvlar tiklanmasdi.
+      if (forAll) removed[variant.id] = before;
+      if (next === before || (!next.length && !before.length)) continue;
+      if (next.length) all[variant.id] = next;
+      else delete all[variant.id];
+      touched.add(shopId);
+    }
+    for (const shopId of touched) await tx.setSetting(costsKey(shopId), JSON.stringify(byShop.get(shopId)));
+    return removed;
   }
 
   // ---------- Harakatlar ----------
@@ -627,21 +680,26 @@ export class InventoryService {
   }
 
   /**
-   * Oylik sotuv hisoboti. Sotuvlar — Uzum hodisalari (qoldiqqa yozilgan-yozilmaganidan qat'i nazar) va qo'lda kiritilgan
+   * Tanlangan davr uchun sotuv hisoboti. Sotuvlar — Uzum hodisalari (qoldiqqa yozilgan-yozilmaganidan qat'i nazar) va qo'lda kiritilgan
    * "Sotildi" yozuvlari. Sotuvchi o'zi bekor qilgan sotuv kirmaydi.
    */
-  async salesReport(shopIds: string[], month: string, opts: { wholeAccount?: boolean } = {}): Promise<SalesReport> {
+  async salesReport(shopIds: string[], period: Period, opts: { wholeAccount?: boolean } = {}): Promise<SalesReport> {
     const shops = (await Promise.all(shopIds.map((id) => this.repo.getShop(id)))).filter((s): s is Shop => s !== null);
     const uzumShopIds = shops.map((s) => s.uzumShopId).filter((x): x is number => x !== null);
-    const [events, products, variants] = await Promise.all([
+    const [events, products, variants, costs] = await Promise.all([
       uzumShopIds.length ? this.repo.listUzumEvents({ uzumShopIds }) : [],
       Promise.all(shops.map((s) => this.listProducts(s.id, { includeArchived: true }))).then((x) => x.flat()),
       Promise.all(shops.map((s) => this.repo.listVariants({ shopId: s.id, includeArchived: true }).then((vs) => vs.map((v) => ({ ...v, shopId: s.id }))))).then((x) => x.flat()),
+      Promise.all(shops.map((s) => readCosts(this.repo, s.id))).then((x) => Object.assign({}, ...x) as Record<string, CostHistory>),
     ]);
     const moves = await this.repo.listMovements({ variantIds: variants.map((v) => v.id), types: ['sold'], includeVoided: false });
 
     const lines: SaleLine[] = [];
     const info = new Map<string, ReportSku>();
+    const costOn = (sku: string, date: string) => {
+      const now = info.get(sku)?.cost ?? null;
+      return now === null ? null : costAt(costs[sku], now, date);
+    };
     const hidden = new Set<string>();
     const shopOf = new Map(shops.map((s) => [s.uzumShopId, s.id]));
     for (const p of products) {
@@ -665,11 +723,11 @@ export class InventoryService {
       if (!info.has(sku)) {
         info.set(sku, { sku, shopId: shopOf.get(e.uzumShopId) ?? '', name: e.productTitle ?? code ?? 'Nomsiz mahsulot', attributes: code ? [{ name: 'SKU', value: code }] : [], code, now: 0, image: null, cost: null });
       }
-      lines.push({ date: e.date, sku, units: saleUnits(e), sale: e.sale, manual: false });
+      lines.push({ date: e.date, sku, units: saleUnits(e), sale: e.sale, cost: costOn(sku, e.date), manual: false });
     }
     for (const m of moves) if (m.source === 'manual') lines.push({ date: m.date, sku: m.variantId, units: m.quantity, sale: null, manual: true });
 
-    const report = monthReport(lines, month, todayIso(this.now()));
+    const report = periodReport(lines, period, todayIso(this.now()));
     const totals = new Map(report.skus.map((s) => [s.sku, s]));
     const skus: ReportSkuRow[] = [];
     for (const s of info.values()) {
@@ -678,19 +736,26 @@ export class InventoryService {
       if (t && (t.units > 0 || t.returned > 0 || t.issued > 0)) skus.push({ ...s, ...t });
       else if (s.now > 0 && !hidden.has(s.sku)) skus.push({ ...s, ...emptySales() });
     }
-    return { ...report, skus, expenses: await this.monthExpenses(uzumShopIds, month, opts.wholeAccount ?? false) };
+    const whole = opts.wholeAccount ?? false;
+    // Birinchi sotuvdan oldingi kunlar uchun xarajat yig'ilgan-yig'ilmagani ahamiyatsiz.
+    const start = report.late ? report.firstDate! : report.from;
+    const [expenses, before] = await Promise.all([
+      this.expensesIn(uzumShopIds, start, report.to, whole),
+      report.previous && this.expensesIn(uzumShopIds, report.previous.from, report.previous.to, whole),
+    ]);
+    return { ...report, skus, expenses, previous: report.previous && { ...report.previous, expenses: before } };
   }
 
   /**
-   * Uzum shu oyda ushlagan boshqa xarajatlar. Birorta do'konniki hali yig'ilmagan bo'lsa — null ("0" deb ko'rsatib bo'lmaydi).
+   * Uzum shu kunlarda ushlagan boshqa xarajatlar. Birorta do'konniki hali yig'ilmagan bo'lsa — null ("0" deb ko'rsatib bo'lmaydi).
    * Do'konga bo'linmagan xarajat (pul yechib olish haqi) faqat hamma do'kon birga ko'rilganda qo'shiladi.
    */
-  private async monthExpenses(uzumShopIds: number[], month: string, wholeAccount: boolean): Promise<ExpenseTotals | null> {
+  private async expensesIn(uzumShopIds: number[], from: string, to: string, wholeAccount: boolean): Promise<ExpenseTotals | null> {
     const t: ExpenseTotals = { storage: 0, ads: 0, other: 0, shared: 0 };
     if (uzumShopIds.length === 0) return t;
     const marks = await Promise.all(uzumShopIds.map((id) => this.repo.getSetting(expensesFromKey(id))));
-    if (marks.some((m) => m === null || m.slice(0, 7) > month)) return null;
-    for (const e of await this.repo.listUzumExpenses({ uzumShopIds, from: `${month}-01`, to: `${month}-31` })) {
+    if (marks.some((m) => m === null || m.slice(0, 7) > from.slice(0, 7))) return null;
+    for (const e of await this.repo.listUzumExpenses({ uzumShopIds, from, to })) {
       t[e.uzumShopId === null && !wholeAccount ? 'shared' : e.kind] += e.amount;
     }
     return t;
@@ -818,7 +883,10 @@ export class InventoryService {
         const preview = previewMovement(before, draft);
         if (!preview.ok) throw new AppError(409, preview.error.code, `${name}: ${formatRuleError(preview.error)}`);
         const movement = await tx.insertMovement({ ...draft, variantId, note, date });
-        if (cost !== null && cost !== variant.costPrice) await tx.updateVariant(variantId, { costPrice: cost });
+        if (cost !== null && cost !== variant.costPrice) {
+          await tx.updateVariant(variantId, { costPrice: cost });
+          await this.keepCosts(tx, [{ variant, cost }]);
+        }
         out.movements.push(movement);
         out.changes.push({ variantId, before, after: preview.after });
       }

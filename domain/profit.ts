@@ -1,6 +1,6 @@
-// Haqiqiy foyda — sof funksiyalar. Bitta dona uchun va bir oy uchun, bitta qoida bilan:
+// Haqiqiy foyda — sof funksiyalar. Bitta dona uchun va tanlangan davr uchun, bitta qoida bilan:
 //   sotuv narxi − Uzum komissiyasi − yetkazish − soliq − tannarx = sotuvchiga qoladigani.
-// Oylik hisobda yana Uzum ushlagan saqlash, reklama va boshqa xizmatlar ayiriladi.
+// Davr hisobida yana Uzum ushlagan saqlash, reklama va boshqa xizmatlar ayiriladi.
 // Noma'lum son hech qachon o'ylab topilmaydi: u null bo'lib qoladi va interfeys buni ochiq aytadi.
 import type { SalesReport, SalesTotals } from './report.ts';
 import type { Pricing } from './types.ts';
@@ -60,13 +60,13 @@ export function breakEvenPrice(p: Pricing, taxRate: number | null): number | nul
   return left > 0 ? Math.ceil((p.cost + p.logistics) / left / 100 - 1e-9) * 100 : null;
 }
 
-/** Bitta SKU'ning bir oylik foydasi (saqlash va reklamasiz). Tannarx yoki summa yo'q — null. */
+/** Bitta SKU'ning davrdagi foydasi (saqlash va reklamasiz). Tannarx yoki summa yo'q — null. */
 export function salesProfit(s: SalesTotals & { cost: number | null }, taxRate: number | null): number | null {
   if (s.cost === null || s.pricedUnits <= 0) return null;
-  return s.payout - s.cost * s.pricedUnits - Math.round((s.revenue * (taxRate ?? 0)) / 100);
+  return s.payout - s.costSum - Math.round((s.revenue * (taxRate ?? 0)) / 100);
 }
 
-export interface MonthProfit {
+export interface PeriodProfit {
   /** Hisobga kirgan sotilgan dona. */
   units: number;
   revenue: number;
@@ -83,9 +83,9 @@ export interface MonthProfit {
   noCostUnits: number;
 }
 
-/** Oylik foyda. Tannarxi va summasi ma'lum birorta sotuv bo'lmasa — `units` 0. */
-export function monthProfit(r: Pick<SalesReport, 'skus' | 'expenses'>, taxRate: number | null): MonthProfit {
-  const m: MonthProfit = { units: 0, revenue: 0, cost: 0, fees: 0, split: { commission: 0, logistics: 0 }, expenses: r.expenses, tax: 0, net: 0, noCostSkus: 0, noCostUnits: 0 };
+/** Davrdagi foyda. Tannarxi va summasi ma'lum birorta sotuv bo'lmasa — `units` 0. */
+export function periodProfit(r: Pick<SalesReport, 'skus' | 'expenses'>, taxRate: number | null): PeriodProfit {
+  const m: PeriodProfit = { units: 0, revenue: 0, cost: 0, fees: 0, split: { commission: 0, logistics: 0 }, expenses: r.expenses, tax: 0, net: 0, noCostSkus: 0, noCostUnits: 0 };
   for (const s of r.skus) {
     if (s.cost === null) {
       if (s.units > 0) {
@@ -97,7 +97,7 @@ export function monthProfit(r: Pick<SalesReport, 'skus' | 'expenses'>, taxRate: 
     if (s.pricedUnits <= 0) continue;
     m.units += s.pricedUnits;
     m.revenue += s.revenue;
-    m.cost += s.cost * s.pricedUnits;
+    m.cost += s.costSum;
     m.fees += s.revenue - s.payout;
     m.tax += Math.round((s.revenue * (taxRate ?? 0)) / 100);
     if (s.unsplit > 0) m.split = null;

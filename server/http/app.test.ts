@@ -498,10 +498,10 @@ describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olma
     expect((await t.b.call('GET', '/movements', undefined, asA)).json.movements).toEqual([]);
   });
 
-  it("oylik hisobot: qo'lda kiritilgan sotuv ko'rinadi, boshqaga ko'rinmaydi; noto'g'ri oy — 400", async () => {
+  it("hisobot: qo'lda kiritilgan sotuv ko'rinadi, boshqaga ko'rinmaydi; noto'g'ri sana — 400", async () => {
     const t = await twoUsers();
     const sold = (await t.a.call('POST', '/movements', { variantId: t.variantId, type: 'sold', quantity: 4, location: 'own' })).json.movement;
-    const path = `/reports/sales?month=${sold.date.slice(0, 7)}`;
+    const path = `/reports/sales?from=${sold.date.slice(0, 7)}-01&to=${sold.date}`;
     const mine = (await t.a.call('GET', path)).json.report;
     expect(mine).toMatchObject({ units: 4, pricedUnits: 0, issued: 0, missing: 0 });
     expect(mine.days.reduce((x: number, y: number) => x + y, 0)).toBe(4);
@@ -512,7 +512,10 @@ describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olma
     }
     await t.a.call('POST', `/movements/${sold.id}/void`);
     expect((await t.a.call('GET', path)).json.report.units).toBe(0);
-    expect((await t.a.call('GET', '/reports/sales?month=2026-13')).status).toBe(400);
+    expect((await t.a.call('GET', `/reports/sales?to=${sold.date}`)).status).toBe(200);
+    for (const q of ['from=2026-13-01&to=2026-12-31', 'from=2026-05-02&to=2026-05-01', 'from=2999-01-01&to=2999-01-02', 'month=2026-05', 'from=2026-05-01']) {
+      expect((await t.a.call('GET', `/reports/sales?${q}`)).status).toBe(400);
+    }
   });
 
   it("yo'qolgan tovarlar: natija va belgilar faqat o'z do'koniniki", async () => {

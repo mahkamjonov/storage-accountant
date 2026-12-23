@@ -1,7 +1,7 @@
 // Foydalanuvchi nomidan ishlash: har bir o'qish va yozish faqat u a'zo bo'lgan do'konlar bilan cheklanadi.
 // HTTP qatlami InventoryService'ni to'g'ridan-to'g'ri emas, faqat shu orqali chaqiradi. Boshqa odamning
 // kartochkasi, varianti yoki yozuvi so'ralsa — "topilmadi" (borligi ham oshkor qilinmaydi).
-import type { Shop, ShopWithStats } from '../../domain/index.ts';
+import type { Period, Shop, ShopWithStats } from '../../domain/index.ts';
 import { USER_TEXT } from '../../domain/index.ts';
 import type { OwnedKind, Repository } from '../storage/repository.ts';
 import {
@@ -113,13 +113,13 @@ export class UserInventory {
     return lists.flat();
   }
 
-  /** Oylik sotuv hisoboti: bitta do'kon yoki (`shopId` null) barcha do'konlar birga. */
-  async salesReport(shopId: string | null, month: string) {
+  /** Davr uchun sotuv hisoboti: bitta do'kon yoki (`shopId` null) barcha do'konlar birga. */
+  async salesReport(shopId: string | null, period: Period) {
     if (shopId !== null) await this.assertShop(shopId);
     const all = await this.myShops();
     const linked = all.filter((s) => s.uzumShopId != null);
     const ids = shopId !== null ? [shopId] : (linked.length ? linked : all).map((s) => s.id);
-    return this.inventory.salesReport(ids, month, { wholeAccount: shopId === null || linked.length <= 1 });
+    return this.inventory.salesReport(ids, period, { wholeAccount: shopId === null || linked.length <= 1 });
   }
 
   /** Uzumda yo'qolgan tovarlar: bitta do'kon yoki (`shopId` null) barcha do'konlar. */

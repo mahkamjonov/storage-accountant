@@ -2,7 +2,7 @@
 // Kirgandan keyingi har bir yo'l faqat UserInventory orqali ishlaydi: foydalanuvchi faqat o'z do'konlarini ko'radi va o'zgartiradi.
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { AUTH_TEXT, isIsoDate, isMonth, MOVEMENT_TYPES, todayIso, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
+import { AUTH_TEXT, isIsoDate, MOVEMENT_TYPES, todayIso, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
 import { toPublicUser, type AuthProvider, type User } from '../auth/authProvider.ts';
 import type { SessionSigner } from '../auth/session.ts';
@@ -228,11 +228,14 @@ export function createApp(deps: AppDeps) {
     return c.json({ products });
   });
 
-  // Oylik sotuv hisoboti: ?month=YYYY-MM (berilmasa — joriy oy), ?all=1 — barcha do'konlar
+  // Sotuv hisoboti: ?from=YYYY-MM-DD&to=YYYY-MM-DD (`from` berilmasa — birinchi sotuvdan), ?all=1 — barcha do'konlar
   app.get('/reports/sales', async (c) => {
-    const month = c.req.query('month') ?? todayIso().slice(0, 7);
-    if (!isMonth(month)) throw new AppError(400, 'INVALID_MONTH', "Oy noto'g'ri ko'rsatilgan.");
-    return c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, month) });
+    const from = c.req.query('from') ?? null;
+    const to = c.req.query('to');
+    if (!isIsoDate(to) || (from !== null && (!isIsoDate(from) || from > to || from > todayIso()))) {
+      throw new AppError(400, 'INVALID_PERIOD', "Sanalar noto'g'ri. Sahifani yangilab, qaytadan tanlang.");
+    }
+    return c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, { from, to }) });
   });
 
   // Uzumda yo'qolgan tovarlar: ?all=1 — barcha do'konlar

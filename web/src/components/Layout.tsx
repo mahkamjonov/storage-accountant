@@ -16,7 +16,7 @@ interface NavItem {
 /** Asosiy bo'limlar. Profil bu yerda emas: kompyuterda chap menyuning pastida, telefonda — yuqori o'ng burchakda. */
 const NAV: NavItem[] = [
   { to: '/mahsulotlar', label: 'Ombor', icon: 'box' },
-  { to: '/narx', label: 'Narx va foyda', short: 'Foyda', icon: 'tag' },
+  { to: '/narx', label: 'Narx va foyda', short: 'Narx', icon: 'tag' },
   { to: '/taminot', label: "Ta'minot rejasi", short: "Ta'minot", icon: 'truck' },
   { to: '/yoqolgan', label: "Yo'qolgan tovarlar", short: "Yo'qolgan", icon: 'lost' },
   { to: '/hisobotlar', label: 'Hisobotlar', icon: 'chart' },
@@ -34,7 +34,7 @@ export function Layout() {
   const { user } = useSession();
   const name = user?.displayName || USER_TEXT.fallbackName;
   // Kiritish ekranlarida telefondagi pastki menyu yashiriladi: diqqat bitta vazifada, "Saqlash" pastda.
-  const focus = pathname.endsWith('/yangi') || pathname.endsWith('/tahrirlash') || pathname.endsWith('/kirim');
+  const focus = pathname.endsWith('/yangi') || pathname.endsWith('/tahrirlash');
 
   return (
     <div className={`shell${focus ? ' shell--focus' : ''}`}>

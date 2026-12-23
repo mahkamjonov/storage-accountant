@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecentSales, VariantWithStock } from '../../../../domain/index.ts';
-import { groupsFor, inGroup, lossStatus, metricsOf, moneyTotals, sortBy, statusOf } from './model.ts';
+import { groupsFor, inGroup, lossStatus, metricsOf, sortBy, statusOf } from './model.ts';
 
 function sku(x: { own?: number; sale?: number; transit?: number; sold?: number; cost?: number | null; price?: number | null; low?: boolean; recent?: RecentSales | null; reported?: number | null }): VariantWithStock {
   const { own = 0, sale = 0, transit = 0, sold = 0, cost = null, price = null, low = false, recent = null, reported = null } = x;
@@ -55,20 +55,13 @@ describe('Ombor sahifasi: sonlar va tartib', () => {
     const v = sku({ sale: 0, sold: 30, reported: 10, cost: 100 });
     expect(metricsOf([v]).sale).toBe(10);
     expect(statusOf([v], true)?.label).toBe('10 kunda tugaydi');
-    expect(moneyTotals([v]).worth).toBe(1000);
     expect(inGroup(sku({ sale: 5, reported: 0 }), 'out', true)).toBe(true);
   });
 
-  it("tannarxsiz SKU yig'indiga jim qo'shilmaydi — sanaladi", () => {
-    const recent = { units: 4, revenue: 800, payout: 600, commission: 150, logistics: 50, unknown: 1 };
-    // Haqiqiy tushgan summadan: 600 − 4×100 − 800×5%
-    expect(moneyTotals([sku({ own: 2, sale: 3, cost: 100, price: 200, recent }), sku({ sale: 5, recent })], 5)).toEqual({
-      worth: 500, worthMissing: 1, profit: 160, units: 4, revenue: 800, commission: 150, logistics: 50, unsplit: 0, cost: 400, tax: 40, noCost: 1, unknownUnits: 1,
-    });
-    // Komissiya va logistikaga bo'linmagan qismi yo'qolmaydi
-    expect(moneyTotals([sku({ cost: 100, recent: { ...recent, commission: 0, logistics: 0 } })], 5)).toMatchObject({ profit: 160, unsplit: 200 });
-    // Uzumga ulanmagan — hozirgi narxdan: 4 × (200 − 40 − 10 − 100)
-    expect(moneyTotals([sku({ cost: 100, price: 200, sold: 4 })]).profit).toBe(200);
+  it("foyda foizi — narxdan; tannarxi yo'q SKU oraliqqa kirmaydi", () => {
+    // 200 − 40 − 10 − 100 = 50 → 25%; 200 − 40 − 10 − 160 = −10 → −5%
+    expect(metricsOf([sku({ cost: 100, price: 200 }), sku({ cost: 160, price: 200 }), sku({ price: 200 })]).margin).toEqual({ min: -5, max: 25 });
+    expect(metricsOf([sku({ price: 200 })]).margin).toBeNull();
   });
 
   it('zararga sotilayotgani soliqqa ham bog\'liq', () => {

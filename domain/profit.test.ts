@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { saleFees } from './pricing.ts';
-import { breakEvenPrice, monthProfit, salesProfit, unitMoney } from './profit.ts';
+import { costAt, nextCostHistory, saleFees, type CostHistory } from './pricing.ts';
+import { breakEvenPrice, periodProfit, salesProfit, unitMoney } from './profit.ts';
 import { emptySales, type ReportSkuRow, type SaleStats } from './report.ts';
 import type { Pricing } from './types.ts';
 
@@ -41,19 +41,39 @@ describe('Sotuvlardan haqlar', () => {
   });
 });
 
-describe('Oylik foyda', () => {
-  const sold = row({ units: 3, pricedUnits: 3, revenue: 1000, payout: 700, commission: 200, logistics: 100 });
+describe('Davr foydasi', () => {
+  const sold = row({ units: 3, pricedUnits: 3, revenue: 1000, payout: 700, costSum: 300, commission: 200, logistics: 100 });
 
   it("qatorlar yig'indisi sotuvga teng, tannarxsiz SKU sanaladi", () => {
-    const m = monthProfit({ skus: [sold, row({ units: 2, pricedUnits: 2, revenue: 500, payout: 400, cost: null })], expenses: { storage: 50, ads: 20, other: -5, shared: 99 } }, 4);
+    const m = periodProfit({ skus: [sold, row({ units: 2, pricedUnits: 2, revenue: 500, payout: 400, cost: null })], expenses: { storage: 50, ads: 20, other: -5, shared: 99 } }, 4);
     expect(m).toMatchObject({ units: 3, revenue: 1000, cost: 300, fees: 300, split: { commission: 200, logistics: 100 }, tax: 40, net: 295, noCostSkus: 1, noCostUnits: 2 });
     expect(m.cost + m.fees + m.tax + 65 + m.net).toBe(m.revenue);
     expect(salesProfit(sold, 4)).toBe(360);
     expect(salesProfit({ ...sold, cost: null }, 4)).toBeNull();
+    // Tannarx keyin o'zgarsa ham, sotilgan kundagisi olinadi
+    expect(salesProfit({ ...sold, cost: 999 }, 4)).toBe(360);
   });
 
   it("bittasida bo'linishi noma'lum bo'lsa — komissiya va yetkazish birga; xarajat yig'ilmagan — null", () => {
-    const m = monthProfit({ skus: [sold, { ...sold, unsplit: 1, commission: 0, logistics: 0 }], expenses: null }, null);
+    const m = periodProfit({ skus: [sold, { ...sold, unsplit: 1, commission: 0, logistics: 0 }], expenses: null }, null);
     expect(m).toMatchObject({ split: null, fees: 600, expenses: null, net: 800 });
+  });
+});
+
+describe('Tannarx tarixi', () => {
+  it("yangi tannarx bugundan: oldingi sotuvlar eskisida qoladi", () => {
+    let h: CostHistory = nextCostHistory([], null, 100, '2026-05-01');
+    expect(h).toEqual([]); // birinchi marta kiritilgani hamma sotuvga
+    h = nextCostHistory(h, 100, 120, '2026-06-01');
+    h = nextCostHistory(h, 120, 130, '2026-07-01');
+    expect(['2026-05-31', '2026-06-01', '2026-06-30', '2026-07-01'].map((d) => costAt(h, 130, d))).toEqual([100, 120, 120, 130]);
+    expect(costAt(undefined, 50, '2026-01-01')).toBe(50);
+  });
+
+  it("bir kunda qayta-qayta o'zgarsa — bitta yozuv, qaytarilsa — yozuv yo'q", () => {
+    const h = nextCostHistory([], 100, 120, '2026-06-01');
+    expect(nextCostHistory(h, 120, 140, '2026-06-01')).toEqual([['2026-06-01', 100]]);
+    expect(nextCostHistory(h, 120, 100, '2026-06-01')).toEqual([]);
+    expect(nextCostHistory(nextCostHistory(h, 120, null, '2026-06-02'), null, 120, '2026-06-02')).toEqual(h);
   });
 });

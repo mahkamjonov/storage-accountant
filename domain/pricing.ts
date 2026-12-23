@@ -9,6 +9,23 @@ export function isValidPrice(n: unknown): n is number {
   return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= MAX_PRICE;
 }
 
+/** Tannarx tarixi: `[sana, tannarx]` — shu sanadan OLDINGI sotuvlar shu tannarxda. Sana bo'yicha tartiblangan. */
+export type CostHistory = [until: string, cost: number][];
+
+/** Sotilgan kundagi tannarx. */
+export const costAt = (history: CostHistory | undefined, current: number, date: string): number => history?.find(([until]) => date < until)?.[1] ?? current;
+
+/**
+ * Tannarx o'zgarganda tarix: oldingi sotuvlar eski tannarxda qoladi. Bir kunda bir necha marta o'zgarsa — kun boshidagisi
+ * eslab qolinadi, qaytarilsa yozuv yo'qoladi. Birinchi marta kiritilgani hamma sotuvga tegishli.
+ */
+export function nextCostHistory(history: CostHistory, from: number | null, to: number | null, today: string): CostHistory {
+  if (from === to) return history;
+  const last = history.at(-1);
+  if (last?.[0] === today) return last[1] === to ? history.slice(0, -1) : history;
+  return from === null ? history : [...history, [today, from]];
+}
+
 /** Bitta SKU'ning Uzumdagi haqiqiy sotuvlaridan olingan haqlar. */
 export interface SaleFees {
   recent: RecentSales;
@@ -61,7 +78,8 @@ export function saleFees(sales: readonly { date: string; sale: SaleStats | null;
 const percent = (part: number, whole: number) => Math.round((part / whole) * 10_000) / 100;
 
 /**
- * Bitta SKU narxlari. Qo'lda kiritilgani ustun; bo'lmasa — Uzumdagisi. Komissiya — oxirgi 30 kunlik sotuvlarda haqiqatda
+ * Bitta SKU narxlari. Tannarx: qo'lda kiritilgani ustun. Sotuv narxi: Uzumdagisi ustun (xaridor shuni to'laydi),
+ * qo'lda kiritilgani faqat Uzumda narx bo'lmasa. Komissiya — oxirgi 30 kunlik sotuvlarda haqiqatda
  * ushlangani; sotuv bo'lmasa — Uzum katalogidagi foiz. `uzum` null — SKU Uzumga ulanmagan: Uzum haqlari yo'q.
  */
 export function pricingOf(
@@ -72,8 +90,8 @@ export function pricingOf(
 ): Pricing {
   const cost = v.costPrice ?? (uzum?.purchasePrice && uzum.purchasePrice > 0 ? uzum.purchasePrice : null);
   const uzumPrice = uzum?.price && uzum.price > 0 ? uzum.price : null;
-  const price = v.salePrice ?? uzumPrice;
-  const priceSource = v.salePrice !== null ? 'manual' : uzumPrice !== null ? 'uzum' : null;
+  const price = uzumPrice ?? v.salePrice;
+  const priceSource = uzumPrice !== null ? 'uzum' : v.salePrice !== null ? 'manual' : null;
   const listed = uzum?.commission !== null && uzum?.commission !== undefined && uzum.commission >= 0 && uzum.commission < 100 ? uzum.commission : null;
   return {
     cost,

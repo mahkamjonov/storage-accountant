@@ -12,7 +12,7 @@ Manba: brend fayllari «10 · Slotbox chipta, binafsha va sariq» (logotip, rang
 
 ## Ohang
 Sotuvchi o'zini katta kompaniya boshqaruv panelida his qilishi kerak: sokin neytral fon, to'q siyoh, rang — faqat ma'no uchun.
-Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda va "Nakladnoyni olish" tugmasida, binafsha — faol holat va fokusda.
+Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda va fayl olish tugmalarida ("Nakladnoyni olish", "Hisobotni yuklab olish"), binafsha — faol holat va fokusda.
 
 ## Ranglar
 | Token | Qayerda |
@@ -23,7 +23,7 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda va "Nakladnoy
 | `--color-ink` … `--color-ink-4` | matn darajalari; `ink-4` — nol qiymatlar (nollar ko'zga tashlanmaydi) |
 | `--color-primary` | asosiy tugma — brend "tun" rangi (to'q siyoh) |
 | `--color-accent` (#6C1DF5) | faol menyu ikonkasi, fokus halqasi, tahrirlanayotgan maydon |
-| `--color-brand-yellow` | logotip va "Nakladnoyni olish" tugmasi |
+| `--color-brand-yellow` | logotip, "Nakladnoyni olish" va "Hisobotni yuklab olish" tugmalari |
 | `--color-brand-night` | kirish sahifasidagi brend bloki va "Ariza uchun tayyor hisobot" |
 | `--color-inverse` | toast |
 | `--color-ok / warn / danger / info` | holat: yetarli / tugayapti / qolmagan / yetkazishda — yumshoq fonli "badge" |

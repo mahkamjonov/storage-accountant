@@ -200,7 +200,7 @@ function Answer({ report: r, tax, label, today }: { report: SalesReport; tax: Ta
               : r.previousPartial
                 ? "Oldingi davr ma'lumoti to'liq emas, shuning uchun solishtirilmadi."
                 : null}
-          {r.late && ` Birinchi sotuv ${formatDateLabel(r.firstDate!, today)} kuni bo'lgan, hisob shundan boshlanadi.`}
+          {r.late && ` Hisobdagi birinchi sotuv: ${formatDateLabel(r.firstDate!, today)}. Slotbox Uzumga ulanishdan oldingi sotuvlarni yig'maydi.`}
         </p>
       </div>
       <Calc rows={rows} />

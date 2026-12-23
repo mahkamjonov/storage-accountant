@@ -4640,14 +4640,21 @@ button.tax-option:hover {
 .report-cta__go {
   display: inline-flex;
   align-items: center;
-  min-height: var(--tap);
+  gap: var(--space-xs);
+  min-height: 52px;
   margin-top: var(--space-xs);
-  padding: 0 20px;
+  padding: 0 24px;
   border-radius: var(--radius-md);
-  background: var(--color-on-brand-night);
+  background: var(--color-brand-yellow);
   color: var(--color-brand-night);
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: 650;
   white-space: nowrap;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.report-cta__go svg {
+  flex: none;
 }
 
 .report-cta__paper {
@@ -4710,13 +4717,24 @@ button.tax-option:hover {
   .report-cta:hover .report-cta__paper {
     transform: translateY(-10px) rotate(0deg);
   }
+
+  .report-cta:hover .report-cta__go {
+    transform: scale(1.03);
+  }
 }
 
 .report-cta:active .report-cta__go {
   transform: translateY(1px);
 }
 
-/* Nakladnoy: shu blokning sariq tugmali ko'rinishi, qog'oz o'rnida yuklanadigan jadval */
+@container (max-width: 300px) {
+  .report-cta .report-cta__go {
+    padding: 0 var(--space-xs);
+    font-size: var(--text-md);
+  }
+}
+
+/* Nakladnoy: shu blok, qog'oz o'rnida yuklanadigan jadval */
 .plan-cta {
   container-type: inline-size;
   display: flex;
@@ -4724,19 +4742,10 @@ button.tax-option:hover {
   gap: var(--space-sm);
 }
 
-.report-cta--invoice .report-cta__go,
 .btn--invoice {
   gap: var(--space-xs);
   background: var(--color-brand-yellow);
   color: var(--color-brand-night);
-}
-
-.report-cta--invoice .report-cta__go {
-  min-height: 52px;
-  padding: 0 24px;
-  font-size: var(--text-lg);
-  font-weight: 650;
-  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .btn--invoice:hover {
@@ -4766,12 +4775,6 @@ button.tax-option:hover {
 @container (max-width: 640px) {
   .report-cta--invoice .report-cta__paper {
     transform: rotate(-1.5deg);
-  }
-}
-
-@media (hover: hover) {
-  .report-cta--invoice:hover .report-cta__go {
-    transform: scale(1.03);
   }
 }
 

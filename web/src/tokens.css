@@ -62,11 +62,17 @@
   --color-skeleton: oklch(94.5% 0.004 286);
   --color-qr-bg: oklch(100% 0 0);
   --color-qr-ink: oklch(0% 0 0);
+  /* Hujjat ko'rinishi (ariza varag'i) — ikki ko'rinishda ham oq qog'oz */
+  --color-doc: oklch(100% 0 0);
+  --color-doc-ink: oklch(24% 0.01 286);
+  --color-doc-ink-2: oklch(50% 0.01 286);
+  --color-doc-rule: oklch(84% 0.006 286);
 
   /* Shriftlar */
   --font-body: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-brand: 'Outfit Variable', 'Outfit', var(--font-body);
   --font-title: 'Outfit Variable', 'Outfit', var(--font-body); /* sahifa va menyu nomlari */
+  --font-doc: 'Times New Roman', Times, serif; /* faqat ariza varag'i */
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
 
   /* Matn o'lchamlari */

@@ -626,8 +626,13 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
       return { ...base, totalAccepted: accepted, dateAccepted: date };
     };
     fake.invoices = [inv(1, 50, 48, '2026-08-01T09:00:00'), inv(2, 2, 2, '2024-01-01T09:00:00')];
-    fake.returns = [{ id: 1, status: 'COMPLETED', type: 'RETURN', returnItems: [{ id: 1, skuId: 11, amount: 9, packedAmount: 4 }] }, { id: 2, status: 'COMPLETED', type: 'FBS', returnItems: [{ id: 2, skuId: 11, amount: 9 }] }];
-    fake.fbs = [fbsOrder('COMPLETED')];
+    fake.returns = [{ id: 1, status: 'COMPLETED', type: 'RETURN', completedDate: '2026-08-05T09:00:00', returnItems: [{ id: 1, skuId: 11, amount: 9, packedAmount: 4 }] }, { id: 2, status: 'COMPLETED', type: 'FBS', returnItems: [{ id: 2, skuId: 11, amount: 1 }] }];
+    // FBS: 4 dona qaytgan (bittasi yaqinda), 1 tasi sotuvchiga berilgan; topshirilmay bekor bo'lgani hisobga kirmaydi.
+    const backOrder = (id: number, amount: number, daysAgo: number, handed = true) => ({
+      ...fbsOrder('RETURNED'), id, orderItems: [{ id, skuId: 11, skuTitle: 'HOODIE-QORA', amount }],
+      deliveringDate: handed ? 1 : null, returnDate: NOW.getTime() - daysAgo * day,
+    });
+    fake.fbs = [fbsOrder('COMPLETED'), backOrder(901, 3, 100), backOrder(902, 1, 3), backOrder(903, 5, 100, false)];
     fake.orders = [
       fbsSale(),
       fbsSale({ id: 1, orderId: 1, amount: 2, sellPrice: 200, commission: 80, date: NOW.getTime() - 5 * day, dateIssued: NOW.getTime() - 4 * day }),
@@ -640,15 +645,22 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     };
     expect(await scan()).toBeGreaterThan(3);
     const stored = (await readLost(repo, 7))!;
-    // 50 qabul − (23 − 3 FBS) sotilgan − 2 yo'lda − 4 qaytgan − 1 brak − 10 sotuvda = 13; ikkinchi SKU hech qabul qilinmagan
-    expect(stored.skus).toEqual([{ skuId: 11, accepted: 50, sold: 20, way: 2, returned: 4, defected: 1, active: 10, price: { unit: 120, from: '30' } }]);
+    // 50 qabul − (23 − 3 FBS) sotilgan − 1 yaqinda qaytgan − 4 qaytgan − 1 brak − 10 sotuvda = 14 (yo'ldagi buyurtma "sotilgan"ning
+    // ichida, ikki marta ayirilmaydi); ikkinchi SKU hech qabul qilinmagan
+    const [fbo, fbs] = stored.skus;
+    expect(fbo).toMatchObject({ skuId: 11, scheme: 'fbo', accepted: 50, sold: 20, way: 1, returned: 4, defected: 1, active: 10, mixed: 0, price: { from: '30' } });
+    expect(fbo!.since.reduce((n, [, k]) => n + k, 0)).toBe(14);
+    expect(fbo!.since.at(-1)![0]).toBe('2026-08-01');
+    expect(fbs).toMatchObject({ skuId: 11, scheme: 'fbs', accepted: 4, sold: 0, way: 1, returned: 1 });
+    expect(fbs!.since.reduce((n, [, k]) => n + k, 0)).toBe(2);
+    expect(stored.skus.length).toBe(2);
     expect(stored.short).toEqual([{ id: 1, number: '1001', shop: 7, date: '2026-08-01', sent: 50, accepted: 48 }]);
     expect(await stock()).toEqual(before);
 
     await uzum.sync(user.id);
     const mine = [(await repo.getShop(shop.id))!];
-    expect((await lostReport(repo, mine)).skus).toMatchObject([{ skuId: 11, lost: 13, productName: 'Hoodie', claim: { sent: 0, done: 0 } }]);
-    await setLostClaims(repo, mine, [{ skuId: 11, sent: 10, done: 1 }]);
+    expect((await lostReport(repo, mine)).skus).toMatchObject([{ skuId: 11, lost: 14, productName: 'Hoodie', claim: { sent: 0, done: 0 } }, { scheme: 'fbs', lost: 2 }]);
+    await setLostClaims(repo, mine, [{ skuId: 11, sent: 10, done: 1 }, { skuId: 11, scheme: 'fbs', sent: 0, done: 2 }]);
     await expectAppError(setLostClaims(repo, mine, [{ skuId: 99, sent: 1, done: 0 }]), 'SKU_NOT_FOUND');
     await expectAppError(setLostClaims(repo, mine, [{ skuId: 11, sent: -1, done: 0 }]), 'INVALID_CLAIMS');
 
@@ -656,11 +668,13 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     const cards = fake.cards;
     fake.cards = [];
     await scan();
-    expect(await readClaims(repo, 7)).toEqual({ 11: { sent: 10, done: 1 } });
+    expect(await readClaims(repo, 7)).toEqual({ 11: { sent: 10, done: 1 }, 'fbs:11': { sent: 0, done: 2 } });
     fake.cards = cards;
     fake.cards[0]!.skuList![0]!.quantityActive = 18;
     await scan();
-    expect((await lostReport(repo, mine)).skus).toMatchObject([{ lost: 5, claim: { sent: 4, done: 1 } }]);
+    // 6 topilmagan + 1 yaqinda qaytgan: belgi vaqtincha yashiringan donani ham eslab qoladi
+    expect(await readClaims(repo, 7)).toMatchObject({ 11: { sent: 6, done: 1 } });
+    expect((await lostReport(repo, mine)).skus).toMatchObject([{ lost: 6, claim: { sent: 5, done: 1 } }, { scheme: 'fbs', claim: { done: 2 } }]);
   });
 
   it("boshqa do'kondagi bir xil artikul aralashmaydi", async () => {

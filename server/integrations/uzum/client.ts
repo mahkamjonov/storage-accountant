@@ -140,6 +140,10 @@ export interface RawFbsOrder {
   scheme?: string | null;
   shopId?: number;
   dateCreated?: string | number | null;
+  /** Uzumga topshirilgani: yo'lga chiqqan yoki berish punktiga yetgan vaqt. */
+  deliveringDate?: string | number | null;
+  deliveredToDeliveryPointDate?: string | number | null;
+  returnDate?: string | number | null;
   orderItems?: RawOrderItem[] | null;
 }
 

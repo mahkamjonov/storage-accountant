@@ -275,12 +275,17 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 
 ### Yo'qolgan tovarlar
 
-`/yoqolgan` — Uzum qabul qilgan, lekin hech qayerda yo'q tovarlar. SKU bo'yicha: qabul qilingan (hamma nakladnoylar) − sotilgan (FBS'siz) − yo'lda − sotuvchiga qaytgan − brak − hozir sotuvda. Yaqinda qaytgan (45 kun) va noaniq dona yo'qolgan deb sanalmaydi.
+`/yoqolgan` — Uzumda izsiz yo'qolgan tovarlar, FBO va FBS alohida.
 
-- **Summa** (`domain/lost.ts`) — Uzum qoidasi: haqiqiy narx − komissiya. Narx: oxirgi 30 kundagi o'rtacha sotuv narxi, bo'lmasa 90 kundagi, bo'lmasa oxirgi sotuv, bo'lmasa hozirgi narx. Da'vo kamida 500 000 so'm.
+- **FBO** — qabul qilingan (hamma nakladnoylar) − sotilgan (Uzumning o'z soni, yo'ldagilari ichida; FBS'siz) − sotuvchiga qaytgan − brak − hozir sotuvda.
+- **FBS** — xaridor qaytargan − sotuvchiga berilgan (FBS qaytarish hujjatlari).
+- Ikkalasida ham yaqinda qaytgan (45 kun) va shu mahsulotning boshqa SKU'siga yozilib ketgan dona yo'qolgan deb sanalmaydi.
+- **Qachon yo'qolgan** — Uzum aytmaydi. Kunlik hujjat qoldig'idan har bir dona uchun "shu kundan oldin yo'qolgan bo'lishi mumkin emas" chegarasi chiqadi (`lostSince`), davr shu bo'yicha tanlanadi. Keyingi hisoblarda yangi yo'qolgani oldingi hisob kuniga bog'lanadi.
+- **Summa** (`domain/lost.ts`) — Uzum qoidasi: haqiqiy narx − komissiya. Narx: oxirgi 30 kundagi o'rtacha sotuv narxi, bo'lmasa 90 kundagi, bo'lmasa oxirgi sotuv (hamma sotuv tarixidan), hech sotilmagan bo'lsa hozirgi narx. Da'vo kamida 500 000 so'm.
+- **Hal bo'lgan da'volar** — Uzum API'da to'langan da'vo haqida yozuv yo'q, sotuvchi eski da'vo fayli yoki sana bilan ko'rsatadi; belgilangan dona qayta sanalmaydi.
 - **Yig'ish** (`server/integrations/uzum/lost.ts`) — yangilashning oxirgi `lost` bosqichi, kuniga bir marta; vaqt tugasa, keyingi safar davom etadi. Natija va belgilar `settings`da (`uzum.lost.*`, `uzum.lostClaims.*`), yangi jadval yo'q, qoldiqqa tegmaydi.
-- **Da'vo fayli** (`web/src/pages/lost/claimFile.ts`) — Uzum shabloni `web/public/davo-shabloni.docx` brauzerda to'ldiriladi. Rekvizitlar bo'sh qoladi.
-- API: `GET /api/lost[?all=1]`, `POST /api/lost/scan`, `PUT /api/lost/claims`.
+- **Ariza** (`web/src/pages/lost/claimFile.ts`) — Uzum shabloni `web/public/davo-shabloni.docx` brauzerda to'ldiriladi. Rekvizitlar (`server/services/requisites.ts`) `user.requisites.*` da shifrlangan holda (AES-256-GCM, egasiga bog'langan).
+- API: `GET /api/lost[?all=1]`, `POST /api/lost/scan`, `PUT /api/lost/claims`, `GET|PUT /api/settings/requisites`.
 
 ### Ta'minot rejasi
 

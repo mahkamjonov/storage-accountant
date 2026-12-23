@@ -9,6 +9,7 @@ import type { SessionSigner } from '../auth/session.ts';
 import { LOGIN_TTL_MS, PICKUP_GRACE_MS, type TelegramLogin } from '../auth/telegramLogin.ts';
 import { AppError, type InventoryService } from '../services/inventory.ts';
 import type { NotificationService } from '../services/notifications.ts';
+import type { RequisitesService } from '../services/requisites.ts';
 import { UserInventory } from '../services/userInventory.ts';
 import type { Repository } from '../storage/repository.ts';
 
@@ -26,6 +27,8 @@ export interface AppDeps {
   telegram: TelegramLogin;
   /** Telegram bildirishnomalari (berilmasa — o'chiq). */
   notifications?: NotificationService;
+  /** Ariza rekvizitlari (berilmasa — saqlanmaydi). */
+  requisites?: RequisitesService;
   /** Faqat lokal ishlab chiqish: botsiz kirish. Netlify'da har doim null. */
   devLogin?: { telegramId: number } | null;
   /** Bazadagi bir martalik tayyorgarlik (ko'p foydalanuvchiga o'tish) — har so'rovdan oldin kutiladi. */
@@ -243,6 +246,15 @@ export function createApp(deps: AppDeps) {
     const { items } = await readJson(c);
     await c.get('inv').setLostClaims(items);
     return c.json({ report: await lost(c) });
+  });
+
+  // Ariza uchun ism, INN va hisob raqami: faqat o'ziniki, bazada shifrlangan
+  app.get('/settings/requisites', async (c) => c.json({ requisites: deps.requisites ? await deps.requisites.get(c.get('user').id) : null }));
+
+  app.put('/settings/requisites', async (c) => {
+    if (!deps.requisites) throw new AppError(503, 'UNAVAILABLE', "Ma'lumotlarni saqlash serverda yoqilmagan.");
+    const { requisites } = await readJson(c);
+    return c.json({ requisites: await deps.requisites.set(c.get('user').id, requisites) });
   });
 
   app.get('/settings/tax', async (c) => c.json({ rate: await c.get('inv').getTaxRate() }));

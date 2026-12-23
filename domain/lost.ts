@@ -2,23 +2,101 @@
 // ketyapti, sotuvchiga qaytgan, brak yoki sotuvda. Hech qayerda yo'g'i — "topilmadi".
 // Shubhali holatda kamroq aytiladi: noaniq dona yo'qolgan deb hisoblanmaydi.
 
-/** Bitta SKU bo'yicha Uzumning o'z sonlari (butun davr, faqat Uzum ombori — FBS kirmaydi). */
+/**
+ * fbo — Uzum omboridagi tovar; fbs — sotuvchi o'z omboridan jo'natgan, xaridor qaytargan, lekin sotuvchiga berilmagan tovar.
+ */
+export type LostScheme = 'fbo' | 'fbs';
+
+/** Bitta SKU bo'yicha Uzumning o'z sonlari (butun davr). FBO va FBS alohida hisoblanadi. */
 export interface LostBalance {
-  /** Nakladnoylar bo'yicha Uzum qabul qilgan. */
+  /** FBO: nakladnoylar bo'yicha Uzum qabul qilgan. FBS: xaridor qaytargan, ya'ni Uzum sizga berishi kerak. */
   accepted: number;
-  /** Uzum omboridan sotilgan. */
+  /** Uzum omboridan sotilgan, xaridorga ketayotganlari bilan (Uzumning o'z soni). FBS'da 0. */
   sold: number;
-  /** Hali xaridorga berilmagan buyurtmalar va yaqinda qaytgan (omborga yetib kelmagan bo'lishi mumkin) tovar. */
+  /** Yaqinda xaridordan qaytgan: hali yetib kelmagan bo'lishi mumkin. */
   way: number;
   /** Sotuvchiga qaytarilgan. */
   returned: number;
   defected: number;
   /** Hozir sotuvda. */
   active: number;
+  /** Shu mahsulotning boshqa SKU'sida hujjatdagidan ortiq chiqqan: Uzum almashtirib yozgan, yo'qolgan emas. */
+  mixed: number;
 }
 
 export function lostUnits(b: LostBalance): number {
-  return Math.max(0, b.accepted - b.sold - b.way - b.returned - b.defected - b.active);
+  return Math.max(0, b.accepted - b.sold - b.way - b.returned - b.defected - b.active - b.mixed);
+}
+
+/** Yo'qolgan donalar: [eng erta mumkin bo'lgan kun, nechta], eskidan yangiga. */
+export type LostSince = [day: string, units: number][];
+
+/**
+ * Uzum yo'qolgan kunni aytmaydi, lekin hujjatlardan "bu kundan oldin yo'qolmagan" degan chegara chiqadi: bir kuni Uzumda
+ * hujjat bo'yicha 3 dona qolgan bo'lsa, shu kungacha 3 tadan ortiq yo'qolgan bo'lishi mumkin emas, qolgani keyin yo'qolgan.
+ * `net` — kunlik o'zgarish (qabul − sotuv − qaytarish), `now` — hujjat bo'yicha hozir Uzumda bo'lishi kerak bo'lgan son.
+ */
+export function lostSince(lost: number, now: number, net: Record<string, number>, bounds: { today: string; first: string; horizon?: string }): LostSince {
+  const out: LostSince = [];
+  let left = lost;
+  let stock = now;
+  let later = bounds.today;
+  for (const day of Object.keys(net).filter((d) => !bounds.horizon || d >= bounds.horizon).sort().reverse()) {
+    if (left <= 0) break;
+    const possible = Math.max(0, stock);
+    if (possible < left) {
+      out.unshift([later, left - possible]);
+      left = possible;
+    }
+    stock -= net[day]!;
+    later = day;
+  }
+  if (left > 0) out.unshift([bounds.first, left]);
+  return mergeSince(out);
+}
+
+const mergeSince = (list: LostSince): LostSince => {
+  const out: LostSince = [];
+  for (const [day, n] of list) {
+    const last = out.at(-1);
+    if (last && last[0] === day) last[1] += n;
+    else out.push([day, n]);
+  }
+  return out;
+};
+
+/** Avvalgi hisobda bo'lmagan donalar o'sha hisobdan keyin yo'qolgan; avval aniqlangan chegara ham yo'qolib ketmaydi. */
+export function refineSince(since: LostSince, before: { at: string; known: number; since: LostSince }): LostSince {
+  const old = before.since.flatMap(([d, n]) => Array<string>(n).fill(d));
+  let i = 0;
+  let max = '';
+  const days = since.flatMap(([d, n]) => Array<string>(n).fill(d)).map((d) => {
+    const floor = i < old.length ? old[i]! : i >= before.known ? before.at : '';
+    i += 1;
+    max = [d, floor, max].sort().at(-1)!;
+    return max;
+  });
+  return mergeSince(days.map((d) => [d, 1]));
+}
+
+/** Shu kundan oldin yo'qolmagani aniq bo'lgan donalar. */
+export const lostFrom = (since: LostSince, from: string | null): number => since.reduce((n, [d, k]) => (from === null || d >= from ? n + k : n), 0);
+
+/** Xato almashtirib yozilgan donalar: bitta mahsulotning bir SKU'sida ortiqcha chiqsa, boshqasidagi kamomaddan ayiriladi. */
+export function spreadSurplus<T extends LostBalance & { productId: number }>(rows: T[]): T[] {
+  const surplus = new Map<number, number>();
+  for (const r of rows) {
+    const diff = r.accepted - r.sold - r.returned - r.defected - r.active;
+    // Umuman qabul qilinmagan SKU — hujjati o'qilmagan, "ortiqcha" emas.
+    if (r.accepted > 0 && diff < 0) surplus.set(r.productId, (surplus.get(r.productId) ?? 0) - diff);
+  }
+  for (const r of [...rows].sort((a, b) => lostUnits(b) - lostUnits(a))) {
+    const n = Math.min(surplus.get(r.productId) ?? 0, lostUnits(r));
+    if (n <= 0) continue;
+    r.mixed += n;
+    surplus.set(r.productId, surplus.get(r.productId)! - n);
+  }
+  return rows;
 }
 
 /** Kompensatsiya narxi nimadan olingan: 30 yoki 90 kunlik o'rtacha, oxirgi sotuv, kabinetdagi hozirgi narx. */
@@ -103,6 +181,7 @@ export function splitLost(lost: number, claim: LostClaim | undefined): Record<Lo
 
 export interface LostSku extends LostBalance {
   skuId: number;
+  scheme: LostScheme;
   shopId: string;
   uzumProductId: number;
   productName: string;
@@ -113,6 +192,7 @@ export interface LostSku extends LostBalance {
   barcode: string | null;
   image: string | null;
   lost: number;
+  since: LostSince;
   price: LostPrice | null;
   claim: LostClaim;
 }

@@ -6,6 +6,7 @@ import type { RawShop, UzumApi } from '../integrations/uzum/client.ts';
 import { UzumApiError } from '../integrations/uzum/client.ts';
 import { UzumSyncService } from '../integrations/uzum/sync.ts';
 import { InventoryService } from '../services/inventory.ts';
+import { RequisitesService } from '../services/requisites.ts';
 import { MemoryRepository } from '../storage/memory/memoryRepository.ts';
 import { testBox } from '../testing.ts';
 import { createApp } from './app.ts';
@@ -69,6 +70,7 @@ function makeEnv(opts: { devLogin?: { telegramId: number } | null; botUsername?:
     auth: new RepositoryAuthProvider(repo),
     sessions: new SessionSigner('test-session-secret'),
     telegram,
+    requisites: new RequisitesService(repo, testBox()),
     devLogin: opts.devLogin ?? null,
     secureCookies: opts.secureCookies,
   });
@@ -518,8 +520,8 @@ describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olma
     const aShop = (await t.env.repo.getShop(t.aShop.id))!;
     await t.env.repo.updateShop(aShop.id, { uzumShopId: 77 });
     await t.env.repo.replaceUzumSkus([77], [{ skuId: 5, productId: 1, shopId: 77, skuTitle: 'AZIZ-5', sellerItemCode: null, article: null, barcode: null, characteristics: null, productTitle: 'Azizniki' } as never]);
-    const row = { skuId: 5, accepted: 10, sold: 2, way: 0, returned: 0, defected: 0, active: 3, price: null };
-    await t.env.repo.setSetting('uzum.lost.77', JSON.stringify({ v: 1, at: '2026-10-01T00:00:00.000Z', skus: [row], short: [] }));
+    const row = { skuId: 5, accepted: 10, sold: 2, way: 0, returned: 0, defected: 0, active: 3, mixed: 0, scheme: 'fbo', since: [['2026-01-01', 5]], price: null };
+    await t.env.repo.setSetting('uzum.lost.77', JSON.stringify({ v: 2, at: '2026-10-01T00:00:00.000Z', skus: [row], short: [] }));
     expect((await t.a.call('GET', '/lost')).json.report).toMatchObject({ linked: true, skus: [{ skuId: 5, lost: 5 }] });
     for (const q of ['/lost', '/lost?all=1']) expect(JSON.stringify((await t.b.call('GET', q, undefined, { 'x-shop-id': t.aShop.id })).json)).not.toContain('Aziz');
     const items = [{ skuId: 5, sent: 9, done: 1 }];
@@ -527,6 +529,20 @@ describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olma
     expect((await t.a.call('PUT', '/lost/claims', { items: 'x' })).status).toBe(400);
     expect((await t.a.call('PUT', '/lost/claims', { items })).json.report.skus[0].claim).toEqual({ sent: 4, done: 1 });
     expect((await t.b.call('POST', '/lost/scan')).status).toBe(409);
+  });
+
+  it("ariza ma'lumotlari: faqat egasiga ko'rinadi, bazada ochiq yotmaydi, xatosi saqlanmaydi", async () => {
+    const t = await twoUsers();
+    const requisites = { fullName: ' Test  Sotuvchi ', company: 'YaTT Test', tin: '123 456 789', account: '20208000 0000 0000 0001', mfo: '00001' };
+    expect((await t.a.call('GET', '/settings/requisites')).json).toEqual({ requisites: null });
+    expect((await t.a.call('PUT', '/settings/requisites', { requisites: { ...requisites, mfo: '12' } })).status).toBe(400);
+    const saved = { ...requisites, fullName: 'Test Sotuvchi', tin: '123456789', account: '20208000000000000001' };
+    expect((await t.a.call('PUT', '/settings/requisites', { requisites })).json).toEqual({ requisites: saved });
+    expect((await t.a.call('GET', '/settings/requisites')).json).toEqual({ requisites: saved });
+    expect((await t.b.call('GET', '/settings/requisites')).json).toEqual({ requisites: null });
+    const { id } = (await t.a.call('GET', '/auth/me')).json.user;
+    expect(await t.env.repo.getSetting(`user.requisites.${id}`)).not.toContain('123456789');
+    expect((await t.a.call('PUT', '/settings/requisites', { requisites: null })).json).toEqual({ requisites: null });
   });
 
   it("boshqaning do'koni, kartochkasi, varianti va yozuvlari — 404, hech narsa o'zgarmaydi", async () => {

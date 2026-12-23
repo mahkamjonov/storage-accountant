@@ -24,7 +24,7 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, binafsha —
 | `--color-primary` | asosiy tugma — brend "tun" rangi (to'q siyoh) |
 | `--color-accent` (#6C1DF5) | faol menyu ikonkasi, fokus halqasi, tahrirlanayotgan maydon |
 | `--color-brand-yellow` | faqat logotip |
-| `--color-brand-night` | kirish sahifasidagi brend bloki |
+| `--color-brand-night` | kirish sahifasidagi brend bloki va "Ariza uchun tayyor hisobot" |
 | `--color-inverse` | toast va pastki "Saqlash" paneli |
 | `--color-ok / warn / danger / info` | holat: yetarli / tugayapti / qolmagan / yetkazishda — yumshoq fonli "badge" |
 
@@ -60,11 +60,12 @@ Alohida sahifa (menyuda Ombordan keyin, telefonda "Foyda"): Ombor ichidagi tugma
 Tugmalar: Hammasi · Zararga sotilyapti · Tannarxi yo'q. Tepada **hisob kartochkasi** (`.calc-card`): "Oxirgi 30 kunda sizga qoldi" + katta son, qatorlar (`components/Calc.tsx`, keng kartada yonma-yon, torda ustma-ust): Sotuvdan tushdi − Uzum komissiyasi − Logistika − Tovar tannarxi − Soliq. Uzun matn yo'q. Bajarilishi kerak bo'lgan ish sariq fonda, tugmasi bilan (`.calc-todo`): soliq foizi (keyin bitta qator va "O'zgartirish"), tannarxi yo'q SKU'lar. Foyda ostida "Nega?" — kartochka ichida hisob-kitob paneli (`.slip`): qatorlar, yakuniy son va manba gapi; zararda "Zararsiz sotish uchun narx kamida…". Noma'lum haq "noma'lum" deb yoziladi, taxmin qilinmaydi. Bir nechta SKU'li kartochka sarlavhasi — tugma, ichida "Nega?" bo'lmaydi.
 
 ## Yo'qolgan tovarlar (`/yoqolgan`)
-- Sarlavha — javobning o'zi: "229 dona tovaringiz topilmadi". Kartochkada taxminiy summa, "Uzumdan pulini so'rash" (asosiy tugma) va hisob: Uzum qabul qilgan − Sotilgan − Sizga qaytgan − Hozir Uzumda = Topilmadi (qizil).
-- Holatlar uchta tugmada: Topilmagan · Da'vo yuborilgan · Hal bo'lgan. Belgilash darrov, "Qaytarish" bilan.
-- Kartochka ochilsa — SKU'lar; "Nega?" — shu SKU hisobi va 1 dona narxi qayerdan olingani. Telefonda son va summa nom ostida.
-- "Yo'qolgan" deb faqat Uzumning o'z sonlaridan aytiladi, tasdig'i Uzumdan. Shubhali dona sanalmaydi.
-- Oyna, 4 qadam: da'vo fayli (Uzum shabloni) → yuborish → kelishuv → javob. Ism, INN va hisob raqami so'ralmaydi.
+- Sarlavha — javobning o'zi: "234 dona tovaringiz topilmadi". Ostida ikki tanlov: **FBO / FBS** (alohida hisob) va "Qachon yo'qolgan" (butun davr, 3 / 6 oy, 1 yil, sanadan boshlab). Davrga faqat o'sha kundan keyin yo'qolgani aniq donalar kiradi, qolgani ochiq aytiladi.
+- Kartochka: taxminiy summa, bosh harakat va hisob. Sonlarda minus belgisi yo'q: qatorlar nomi o'zi tushuntiradi.
+- **"Ariza uchun tayyor hisobot"** (`.report-cta`) — sahifadagi yagona to'q blok (`--color-brand-night`), o'ngda haqiqiy arizaning bir bo'lagi, qatorlari ketma-ket yoziladi, ustiga kelganda varaq ko'tariladi. Boshqa sahifada bunday blok ishlatilmaydi.
+- Oyna: chapda F.I.Sh., tashkilot, INN, hisob raqami, MFO (bir marta) va yuklab olish; o'ngda tayyor varaq, yozilgan sari to'ladi (`--color-doc`, `--font-doc` — faqat shu varaqda).
+- Holatlar uchta tugmada: Topilmagan · Da'vo yuborilgan · Hal bo'lgan. Belgilash darrov, "Qaytarish" bilan. Oldin hal bo'lgan da'volar — alohida oynada: eski da'vo fayli yoki sana; saqlashdan oldin nechta dona belgilanishi ko'rinadi.
+- Kartochka ochilsa — SKU'lar; "Nega?" — hisob, 1 dona narxi va taxminiy vaqti. "Yo'qolgan" deb faqat Uzumning o'z sonlaridan aytiladi, shubhali dona sanalmaydi.
 
 ## Hisobotlar (`/hisobotlar`)
 

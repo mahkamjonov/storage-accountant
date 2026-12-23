@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { LostSku } from '../../../../domain/index.ts';
+import type { LostSku, LostState } from '../../../../domain/index.ts';
 import { unzip, zipStore } from '../../xlsx.ts';
-import { claimLines, fillClaim } from './claimFile.ts';
-import { balanceOf, move, productsIn, sumOf } from './model.ts';
+import { claimLines, fillClaim, oldClaimRows } from './claimFile.ts';
+import { balanceOf, monthsAgo, move as moveView, productsIn as productsView, settleRows, settleUntil, sumOf, viewOf } from './model.ts';
 
 const sku = (skuId: number, lost: number, p: Partial<LostSku> = {}): LostSku => ({
   skuId, shopId: 's', uzumProductId: 1, productName: 'Kitob', label: `SKU${skuId}`, code: `K-${skuId}`, barcode: `100${skuId}`, image: null,
-  accepted: 100, sold: 80 - lost, way: 5, returned: 4, defected: 1, active: 10, lost, price: { unit: 50_000, from: '30' }, claim: { sent: 0, done: 0 }, ...p,
+  scheme: 'fbo', mixed: 0, since: [['2026-01-01', lost]], accepted: 100, sold: 80 - lost, way: 5, returned: 4, defected: 1, active: 10, lost, price: { unit: 50_000, from: '30' }, claim: { sent: 0, done: 0 }, ...p,
 });
+
+const move = (l: LostSku[], from: LostState, to: LostState) => moveView(viewOf(l, 'fbo', null), from, to).map(({ scheme: _s, ...m }) => m);
+const productsIn = (l: LostSku[], state: LostState) => productsView(viewOf(l, 'fbo', null), state);
 
 describe("Yo'qolgan tovarlar sahifasi", () => {
   const list = [sku(1, 10, { claim: { sent: 4, done: 1 } }), sku(2, 3, { price: null }), sku(3, 7, { uzumProductId: 2, productName: 'Quti' })];
@@ -21,7 +24,7 @@ describe("Yo'qolgan tovarlar sahifasi", () => {
 
   it('hisob qatorlari topilmaganga teng chiqadi', () => {
     const b = balanceOf(list);
-    expect(b.accepted - b.sold - b.back - b.active).toBe(b.lost);
+    expect(b.accepted - b.sold - b.way - b.back - b.active).toBe(b.lost);
   });
 
   it("holatlar orasida o'tkazish", () => {
@@ -47,6 +50,34 @@ describe("Yo'qolgan tovarlar sahifasi", () => {
     }
     const again = await unzip(zipStore([...files].map(([name, data]) => ({ name, data }))));
     expect([...again.keys()]).toEqual([...files.keys()]);
+  });
+
+  it("davr: faqat shu kundan keyin yo'qolgani aniqlari; eski donalar avval hal bo'lgan hisoblanadi", () => {
+    const s = sku(1, 10, { since: [['2025-01-01', 6], ['2026-10-01', 4]], claim: { sent: 1, done: 5 } });
+    const [v] = viewOf([s, sku(2, 3, { scheme: 'fbs' })], 'fbo', '2026-09-23');
+    expect(v).toMatchObject({ lost: 4, claim: { sent: 0, done: 0 }, full: { sent: 1, done: 5, lost: 10 } });
+    expect(moveView([v!], 'open', 'sent')).toEqual([{ skuId: 1, scheme: 'fbo', sent: 5, done: 5 }]);
+    expect(viewOf([s], 'fbs', null)).toEqual([]);
+    expect(monthsAgo('2026-12-31', 3)).toBe('2026-09-30');
+    expect(monthsAgo('2026-02-15', 6)).toBe('2025-08-15');
+  });
+
+  it("oldingi da'vo: sana yoki fayl bo'yicha hal bo'lgan, ortiqchasi yo'qolgan sondan oshmaydi", () => {
+    const list = [sku(1, 10, { since: [['2025-01-01', 6], ['2026-10-01', 4]], claim: { sent: 8, done: 0 } }), sku(2, 3)];
+    expect(settleUntil(list, '2025-12-31')).toEqual([{ skuId: 1, scheme: 'fbo', sent: 4, done: 6 }]);
+    const r = settleRows(list, [{ barcode: '1001', quantity: 2 }, { barcode: '1002', quantity: 5 }, { barcode: '999999', quantity: 1 }]);
+    expect(r).toEqual({ marks: [{ skuId: 1, scheme: 'fbo', sent: 6, done: 2 }, { skuId: 2, scheme: 'fbo', sent: 0, done: 3 }], units: 5, unknown: 1, over: 2 });
+  });
+
+  it("ariza: ism, INN, hisob raqami o'z joyiga tushadi va o'sha fayl qayta o'qiladi", async () => {
+    const files = await unzip(new Uint8Array(readFileSync('web/public/davo-shabloni.docx')));
+    const template = new TextDecoder().decode(files.get('word/document.xml')!);
+    const who = { fullName: 'Test <Sotuvchi>', company: 'YaTT Test', tin: '123456789', account: '20208000000000000001', mfo: '00001' };
+    const xml = fillClaim(template, claimLines([sku(1, 10, { barcode: '1000000001' }), sku(2, 3, { barcode: '1000000002', price: null })]), who);
+    const text = [...xml.matchAll(/<w:t[ >][^<]*/g)].map((m) => m[0].replace(/^.*?>/, '')).join('');
+    expect(text).toMatch(/^ОТ \(ФИО\): Test &lt;Sotuvchi&gt;ИП\/ООО: YaTT TestИНН\/ПИНФЛ: 123456789РАСЧЕТНЫЙ СЧЕТ: 20208000000000000001МФО: 00001Претензия/);
+    expect(xml).not.toMatch(/_{5,}/);
+    expect(oldClaimRows(xml)).toEqual([{ barcode: '1000000001', quantity: 10 }, { barcode: '1000000002', quantity: 3 }]);
   });
 
   it("boshqa shablon — jim buzilmaydi, xato beradi", () => {

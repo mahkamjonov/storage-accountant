@@ -10,6 +10,7 @@ import { UzumSyncService } from './integrations/uzum/sync.ts';
 import { InventoryService } from './services/inventory.ts';
 import { migrateToMultiUser } from './services/multiUserMigration.ts';
 import { NotificationService } from './services/notifications.ts';
+import { RequisitesService } from './services/requisites.ts';
 import type { Repository } from './storage/repository.ts';
 
 /** Adapterlar faqat kerak bo'lganda yuklanadi (Netlify'da SQLite moduli umuman kerak emas). */
@@ -67,6 +68,7 @@ export async function createContainer() {
     notifications: new NotificationService(repo, inventory, config.telegramBotToken ? new HttpTelegramBot(config.telegramBotToken, config.telegramApiUrl) : null, {
       appUrl: config.appUrl,
     }),
+    requisites: new RequisitesService(repo, box),
     devLogin,
     ready,
   };

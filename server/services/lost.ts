@@ -10,7 +10,7 @@ import {
   type Shop,
   type ShortInvoice,
 } from '../../domain/index.ts';
-import { readClaims, readLost, saveClaims } from '../integrations/uzum/lost.ts';
+import { claimId, readClaims, readLost, saveClaims } from '../integrations/uzum/lost.ts';
 import { parseCharacteristics } from '../integrations/uzum/mapping.ts';
 import type { Repository } from '../storage/repository.ts';
 import { AppError } from './inventory.ts';
@@ -40,7 +40,7 @@ export async function lostReport(repo: Repository, shops: Shop[]): Promise<LostR
       const sku = bySku.get(row.skuId);
       const lost = lostUnits(row);
       if (!sku || lost === 0) continue;
-      const { sent, done } = splitLost(lost, claims[String(row.skuId)]);
+      const { sent, done } = splitLost(lost, claims[claimId(row.skuId, row.scheme)]);
       skus.push({
         ...row,
         shopId: shop.id,
@@ -69,19 +69,20 @@ export async function setLostClaims(repo: Repository, shops: Shop[], input: unkn
     const known = await Promise.all(
       linkedOf(shops).map(async (s) => ({
         id: s.uzumShopId,
-        lost: new Map(((await readLost(tx, s.uzumShopId))?.skus ?? []).map((k) => [k.skuId, lostUnits(k)])),
+        lost: new Map(((await readLost(tx, s.uzumShopId))?.skus ?? []).map((k) => [claimId(k.skuId, k.scheme), lostUnits(k)])),
         claims: await readClaims(tx, s.uzumShopId),
         changed: false,
       })),
     );
     for (const raw of input) {
-      const { skuId, sent, done } = (raw && typeof raw === 'object' ? raw : {}) as { skuId?: unknown; sent?: unknown; done?: unknown };
+      const { skuId, scheme, sent, done } = (raw && typeof raw === 'object' ? raw : {}) as { skuId?: unknown; scheme?: unknown; sent?: unknown; done?: unknown };
       const claim: LostClaim | null = count(sent) === null || count(done) === null ? null : { sent: sent as number, done: done as number };
       if (!claim) throw new AppError(400, 'INVALID_CLAIMS', "Belgilar noto'g'ri yuborildi.");
-      const shop = known.find((k) => typeof skuId === 'number' && k.lost.has(skuId));
+      const id = typeof skuId === 'number' ? claimId(skuId, scheme === 'fbs' ? 'fbs' : 'fbo') : '';
+      const shop = known.find((k) => k.lost.has(id));
       if (!shop) throw new AppError(404, 'SKU_NOT_FOUND', "Bu SKU ro'yxatda yo'q. Sahifani yangilang.");
-      const split = splitLost(shop.lost.get(skuId as number)!, claim);
-      shop.claims[String(skuId)] = { sent: split.sent, done: split.done };
+      const split = splitLost(shop.lost.get(id)!, claim);
+      shop.claims[id] = { sent: split.sent, done: split.done };
       shop.changed = true;
     }
     for (const k of known) if (k.changed) await saveClaims(tx, k.id, k.claims);

@@ -3,6 +3,8 @@ import type {
   Attribute,
   Location,
   LostReport,
+  LostScheme,
+  Requisites,
   Movement,
   MovementType,
   ProductWithStock,
@@ -200,7 +202,9 @@ export const api = {
   lost: (opts: { all: boolean }) => request<{ report: LostReport }>('GET', `/lost${opts.all ? '?all=1' : ''}`),
   /** Uzum hujjatlarini o'qish; `done: false` — davom ettirish uchun yana chaqiriladi. */
   lostScan: () => request<{ done: boolean }>('POST', '/lost/scan'),
-  setLostClaims: (items: { skuId: number; sent: number; done: number }[], opts: { all: boolean }) =>
+  requisites: () => request<{ requisites: Requisites | null }>('GET', '/settings/requisites'),
+  saveRequisites: (requisites: Requisites | null) => request<{ requisites: Requisites | null }>('PUT', '/settings/requisites', { requisites }),
+  setLostClaims: (items: { skuId: number; scheme: LostScheme; sent: number; done: number }[], opts: { all: boolean }) =>
     request<{ report: LostReport }>('PUT', `/lost/claims${opts.all ? '?all=1' : ''}`, { items }),
   product: (productId: string) => request<{ product: ProductWithStock }>('GET', `/products/${id(productId)}`),
   createProduct: (input: ProductForm & { variants: VariantForm[] }) =>

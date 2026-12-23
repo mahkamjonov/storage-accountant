@@ -60,9 +60,13 @@ describe('Ombor sahifasi: sonlar va tartib', () => {
   });
 
   it("tannarxsiz SKU yig'indiga jim qo'shilmaydi — sanaladi", () => {
-    const recent = { units: 4, revenue: 800, payout: 600, unknown: 1 };
+    const recent = { units: 4, revenue: 800, payout: 600, commission: 150, logistics: 50, unknown: 1 };
     // Haqiqiy tushgan summadan: 600 − 4×100 − 800×5%
-    expect(moneyTotals([sku({ own: 2, sale: 3, cost: 100, price: 200, recent }), sku({ sale: 5, recent })], 5)).toEqual({ worth: 500, worthMissing: 1, profit: 160, noCost: 1, unknownUnits: 1 });
+    expect(moneyTotals([sku({ own: 2, sale: 3, cost: 100, price: 200, recent }), sku({ sale: 5, recent })], 5)).toEqual({
+      worth: 500, worthMissing: 1, profit: 160, units: 4, revenue: 800, commission: 150, logistics: 50, unsplit: 0, cost: 400, tax: 40, noCost: 1, unknownUnits: 1,
+    });
+    // Komissiya va logistikaga bo'linmagan qismi yo'qolmaydi
+    expect(moneyTotals([sku({ cost: 100, recent: { ...recent, commission: 0, logistics: 0 } })], 5)).toMatchObject({ profit: 160, unsplit: 200 });
     // Uzumga ulanmagan — hozirgi narxdan: 4 × (200 − 40 − 10 − 100)
     expect(moneyTotals([sku({ cost: 100, price: 200, sold: 4 })]).profit).toBe(200);
   });

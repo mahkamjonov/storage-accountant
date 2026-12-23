@@ -232,6 +232,19 @@ export function createApp(deps: AppDeps) {
     return c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, month) });
   });
 
+  // Uzumda yo'qolgan tovarlar: ?all=1 — barcha do'konlar
+  const lost = (c: Context<Env>) => c.get('inv').lost(c.req.query('all') === '1' ? null : c.get('shop').id);
+  app.get('/lost', async (c) => c.json({ report: await lost(c) }));
+
+  /** Uzum hujjatlarini o'qib, hisobni yangilaydi. `done: false` — vaqt tugadi, davom ettirish uchun yana chaqiriladi. */
+  app.post('/lost/scan', async (c) => c.json(await uzum.scanLost(c.get('user').id, { budgetMs: deps.syncBudgetMs })));
+
+  app.put('/lost/claims', async (c) => {
+    const { items } = await readJson(c);
+    await c.get('inv').setLostClaims(items);
+    return c.json({ report: await lost(c) });
+  });
+
   app.get('/settings/tax', async (c) => c.json({ rate: await c.get('inv').getTaxRate() }));
 
   app.put('/settings/tax', async (c) => {

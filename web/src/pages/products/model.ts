@@ -111,10 +111,26 @@ export interface MoneyTotals {
   worthMissing: number;
   /** Oxirgi 30 kundagi foyda (saqlash va reklamasiz); birorta sotuv uchun ham ma'lum bo'lmasa — null. */
   profit: number | null;
+  /** Foyda nimadan chiqqani: revenue − commission − logistics − unsplit − cost − tax = profit. */
+  units: number;
+  revenue: number;
+  commission: number;
+  logistics: number;
+  /** Uzum ushlagan, lekin komissiya va logistikaga bo'linishi noma'lum summa. */
+  unsplit: number;
+  cost: number;
+  tax: number;
   /** Sotilgan, lekin tannarxi yo'q SKU'lar — foydaga qo'shilmagan. */
   noCost: number;
   /** Tannarxi bor, lekin summasi noma'lum sotilgan dona. */
   unknownUnits: number;
+}
+
+type Parts = Pick<MoneyTotals, 'units' | 'revenue' | 'commission' | 'logistics' | 'unsplit' | 'cost' | 'tax'>;
+
+function add(t: MoneyTotals, p: Parts) {
+  for (const k of ['units', 'revenue', 'commission', 'logistics', 'unsplit', 'cost', 'tax'] as const) t[k] += p[k];
+  t.profit = t.revenue - t.commission - t.logistics - t.unsplit - t.cost - t.tax;
 }
 
 /**
@@ -122,7 +138,7 @@ export interface MoneyTotals {
  * Uzumga ulanmagan SKU — hozirgi narx bo'yicha.
  */
 export function moneyTotals(variants: VariantWithStock[], taxRate: number | null = null): MoneyTotals {
-  const t: MoneyTotals = { worth: 0, worthMissing: 0, profit: null, noCost: 0, unknownUnits: 0 };
+  const t: MoneyTotals = { worth: 0, worthMissing: 0, profit: null, units: 0, revenue: 0, commission: 0, logistics: 0, unsplit: 0, cost: 0, tax: 0, noCost: 0, unknownUnits: 0 };
   for (const v of variants) {
     const { pricing, forecast } = v;
     const total = totalOf(v);
@@ -136,11 +152,14 @@ export function moneyTotals(variants: VariantWithStock[], taxRate: number | null
     if (pricing.cost === null) t.noCost += 1;
     else if (recent) {
       t.unknownUnits += recent.unknown;
-      if (recent.units > 0) t.profit = (t.profit ?? 0) + recent.payout - pricing.cost * recent.units - Math.round((recent.revenue * (taxRate ?? 0)) / 100);
+      if (recent.units > 0) {
+        const { units, revenue, commission, logistics } = recent;
+        add(t, { units, revenue, commission, logistics, unsplit: revenue - recent.payout - commission - logistics, cost: pricing.cost * units, tax: Math.round((revenue * (taxRate ?? 0)) / 100) });
+      }
     } else {
-      const one = profitOf(v, taxRate);
+      const one = unitMoney(pricing, taxRate);
       if (one === null) t.unknownUnits += sold;
-      else t.profit = (t.profit ?? 0) + sold * one;
+      else add(t, { units: sold, revenue: one.price * sold, commission: one.commission * sold, logistics: one.logistics * sold, unsplit: 0, cost: one.cost * sold, tax: one.tax * sold });
     }
   }
   return t;

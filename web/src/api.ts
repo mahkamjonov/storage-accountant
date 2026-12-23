@@ -2,6 +2,7 @@
 import type {
   Attribute,
   Location,
+  LostReport,
   Movement,
   MovementType,
   ProductWithStock,
@@ -196,6 +197,11 @@ export const api = {
   setTaxRate: (rate: number | null) => request<{ rate: number | null }>('PUT', '/settings/tax', { rate }),
   salesReport: (q: { month: string; all?: boolean }) =>
     request<{ report: SalesReport }>('GET', `/reports/sales?month=${id(q.month)}${q.all ? '&all=1' : ''}`),
+  lost: (opts: { all: boolean }) => request<{ report: LostReport }>('GET', `/lost${opts.all ? '?all=1' : ''}`),
+  /** Uzum hujjatlarini o'qish; `done: false` — davom ettirish uchun yana chaqiriladi. */
+  lostScan: () => request<{ done: boolean }>('POST', '/lost/scan'),
+  setLostClaims: (items: { skuId: number; sent: number; done: number }[], opts: { all: boolean }) =>
+    request<{ report: LostReport }>('PUT', `/lost/claims${opts.all ? '?all=1' : ''}`, { items }),
   product: (productId: string) => request<{ product: ProductWithStock }>('GET', `/products/${id(productId)}`),
   createProduct: (input: ProductForm & { variants: VariantForm[] }) =>
     request<{ product: ProductWithStock }>('POST', '/products', input),

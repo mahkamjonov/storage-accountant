@@ -13,6 +13,7 @@ import {
   computeStockByVariant,
   countBaseline,
   includedInCount,
+  isIncludedInCount,
   INCLUDED_IN_COUNT_REASON,
   RECONCILE_LABEL,
   formatRuleError,
@@ -37,10 +38,12 @@ import type { SecretBox } from '../../auth/secretBox.ts';
 import { AppError, expensesFromKey, type InventoryService } from '../../services/inventory.ts';
 import type { Repository, StoredUzumKey, UzumEventFilter, UzumEventInput } from '../../storage/repository.ts';
 import { OPEN_INVOICES_KEY, readOpenInvoices, transitBySku } from './transit.ts';
+import { collectLost, lostScanDue } from './lost.ts';
 import { FBS_STATUSES, UzumApiError, type RawFbsOrder, type RawInvoice, type RawShop, type UzumApi } from './client.ts';
 import {
   candidateCodes,
   fbsOrderEvents,
+  financeFbsEvents,
   financeOrderEvents,
   invoiceEvents,
   invoiceInTransit,
@@ -66,6 +69,8 @@ export function keySettings(keyId: string) {
     /** Yangilash qulfi: shu vaqtgacha (ms) shu kalit bilan boshqa yangilash boshlanmaydi. */
     lock: `${p}lockUntil`,
     fbsOrderIds: `${p}fbsOrderIds`,
+    /** Shulardan qaytarilganlari: qolgan soni sotuvlar ro'yxatidan olinadi. */
+    fbsReturnedIds: `${p}fbsReturnedIds`,
     /** Qaytarishlar ro'yxatini shu sahifadan o'qish (eskidan yangiga tartiblangan). */
     returnsFrom: `${p}returnsFrom`,
     /** Oxirgi yangilashda Uzum qaytargan do'konlar (keyingi bosqichlar shu ro'yxat bilan ishlaydi). */
@@ -78,6 +83,8 @@ export function keySettings(keyId: string) {
     salesHistory: `${p}salesHistory`,
     /** Uzum xarajatlarini birinchi marta (boshlang'ich sanadan) yig'ish: { from, to, page, shops }. */
     expenses: `${p}expenses`,
+    /** Yo'qolgan tovarlar hisobi: yarim qolgan o'qish (lost.ts). */
+    lost: `${p}lost`,
   };
 }
 export type KeySettings = ReturnType<typeof keySettings>;
@@ -118,10 +125,12 @@ interface KeyRun {
   userId: string;
   api: UzumApi;
   s: KeySettings;
+  /** Shu vaqtdan (ms) keyin yangi uzun ish boshlanmaydi. */
+  deadline: number;
 }
 
 /** Yangilash bosqichlari tartibi. */
-const STAGES = ['shops', 'catalog', 'invoices', 'returns', 'fbs', 'orders', 'reprocess', 'reconcile', 'history', 'expenses'] as const;
+const STAGES = ['shops', 'catalog', 'invoices', 'returns', 'fbs', 'orders', 'reprocess', 'reconcile', 'history', 'expenses', 'lost'] as const;
 type Stage = (typeof STAGES)[number];
 
 const PAGE_LIMIT = 40;
@@ -129,6 +138,8 @@ const DOC_PAGE_SIZE = 50;
 const PRODUCT_PAGE_SIZE = 100;
 /** Sotuvlar shuncha kun orqaga qayta tekshiriladi (bekor qilish/qaytarish keyinroq bo'lishi mumkin). */
 const ORDER_WINDOW_DAYS = 45;
+/** FBS ro'yxati sotuvlarnikidan shuncha kun oldindan o'qiladi: chegaradagi buyurtma FBO deb olinmasin. */
+const FBS_MARGIN_MS = 3 * 86_400_000;
 /** Eski sotuvlar tarixi bir yangilashda shuncha sahifadan o'qiladi (Netlify vaqti cheklangan). */
 const HISTORY_PAGES = 3;
 /** 2 — komissiya va yetkazish alohida qo'shilgandan keyin tarix yana bir marta o'qiladi (oldingi belgi — 'done'). */
@@ -457,10 +468,9 @@ export class UzumSyncService {
       await this.repo.setSetting(s.lastError, UZUM_KEY_TEXT.keyUnreadable);
       throw new AppError(409, 'UZUM_KEY_UNREADABLE', UZUM_KEY_TEXT.keyUnreadable);
     }
-    const run: KeyRun = { keyId: key.id, userId: key.userId, api: apiFor(plain), s };
-
     const budget = opts.budgetMs ?? Infinity;
     const started = Date.now();
+    const run: KeyRun = { keyId: key.id, userId: key.userId, api: apiFor(plain), s, deadline: started + budget * 0.7 };
     await this.acquireLock(run, budget);
     this.running.add(key.id);
     const startedAt = this.now().toISOString();
@@ -643,10 +653,11 @@ export class UzumSyncService {
         const shopIds = await this.uzumShopIds(run);
         const catalog = await this.loadCatalog(shopIds);
         const fbsOrderIds = new Set<number>();
+        const returnedIds: number[] = [];
         const fbsOrders: RawFbsOrder[] = [];
         for (const status of FBS_STATUSES) {
           for (let page = 0; page < PAGE_LIMIT; page++) {
-            const orders = await api.fbsOrdersPage({ shopIds, status, dateFrom, dateTo: now.getTime(), page, size: DOC_PAGE_SIZE });
+            const orders = await api.fbsOrdersPage({ shopIds, status, dateFrom: dateFrom - FBS_MARGIN_MS, dateTo: now.getTime(), page, size: DOC_PAGE_SIZE });
             fbsOrders.push(...orders);
             if (orders.length < DOC_PAGE_SIZE) break;
           }
@@ -654,14 +665,21 @@ export class UzumSyncService {
         for (const order of fbsOrders) {
           if (fbsOrderIds.has(order.id)) continue;
           fbsOrderIds.add(order.id);
+          if (order.status === 'RETURNED') returnedIds.push(order.id);
           for (const d of fbsOrderEvents(order)) {
             if (d.date < syncFrom) continue;
+            if (order.status === 'RETURNED') {
+              // Bir qismi qaytgan bo'lishi mumkin: qolgani sotuvlar ro'yxatidan ma'lum (birinchi marta — keyingi bosqichda).
+              const kept = (await this.repo.getUzumEvent(d.externalRef))?.sale?.net ?? 0;
+              if (kept > 0) Object.assign(d, { quantity: Math.min(kept, d.quantity), cancelled: false });
+            }
             track(await this.processDraft(d, catalog));
           }
           report.documents += 1;
         }
         // Keyingi bosqich (sotuvlar ro'yxati) shu buyurtmalarni ikkinchi marta hisoblamasligi uchun.
         await this.repo.setSetting(run.s.fbsOrderIds, JSON.stringify([...fbsOrderIds]));
+        await this.repo.setSetting(run.s.fbsReturnedIds, returnedIds.length ? JSON.stringify(returnedIds) : null);
         return;
       }
 
@@ -670,6 +688,7 @@ export class UzumSyncService {
         const shopIds = await this.uzumShopIds(run);
         const catalog = await this.loadCatalog(shopIds);
         const fbsOrderIds = new Set<number>(JSON.parse((await this.repo.getSetting(run.s.fbsOrderIds)) ?? '[]'));
+        const returnedIds = new Set<number>(JSON.parse((await this.repo.getSetting(run.s.fbsReturnedIds)) ?? '[]'));
         for (let page = 0; page < PAGE_LIMIT * 5; page++) {
           const { orderItems, totalElements } = await api.ordersPage({ shopIds, dateFrom, dateTo: now.getTime(), page, size: DOC_PAGE_SIZE });
           const fbo = orderItems.filter((o) => !fbsOrderIds.has(o.orderId ?? o.id));
@@ -678,7 +697,11 @@ export class UzumSyncService {
             track(await this.processDraft(d, catalog));
           }
           // FBS buyurtmalar qoldiqqa oldingi bosqichda yozilgan — bu yerdan faqat narx va qaytarish olinadi.
-          for (const d of financeOrderEvents(orderItems.filter((o) => fbsOrderIds.has(o.orderId ?? o.id)))) await this.saveSaleStats(d);
+          const fbs = orderItems.filter((o) => fbsOrderIds.has(o.orderId ?? o.id));
+          for (const d of financeOrderEvents(fbs)) await this.saveSaleStats(d);
+          for (const d of financeFbsEvents(fbs.filter((o) => returnedIds.has(o.orderId ?? o.id)))) {
+            if (d.date >= syncFrom) track(await this.processDraft(d, catalog));
+          }
           report.documents += orderItems.length;
           if (orderItems.length < DOC_PAGE_SIZE) break;
           if (totalElements !== undefined && (page + 1) * DOC_PAGE_SIZE >= totalElements) break;
@@ -736,6 +759,51 @@ export class UzumSyncService {
         }
         return;
       }
+
+      // 11. Yo'qolgan tovarlar: Uzum hujjatlarining butun tarixi, kuniga bir marta. Qoldiqqa tegmaydi.
+      case 'lost': {
+        const shopIds = await this.uzumShopIds(run);
+        if (shopIds.length === 0 || !(await lostScanDue(this.repo, run.s.lost, shopIds, now))) return;
+        try {
+          await collectLost(this.repo, api, { stateKey: run.s.lost, shopIds, now, deadline: run.deadline });
+        } catch (err) {
+          // Bu qo'shimcha hisob: xatosi qoldiq va sotuvlar yangilanishini to'xtatmasin (keyingi safar davom etadi).
+          if (!(err instanceof UzumApiError)) throw err;
+          console.error(`Yo'qolgan tovarlar hisoblanmadi (${err.status})`);
+        }
+        return;
+      }
+    }
+  }
+
+  /**
+   * Yo'qolgan tovarlar hisobini hoziroq boshlash yoki davom ettirish ("Yo'qolgan tovarlar" sahifasi). `done: false` — vaqt
+   * tugadi, yana chaqirilsa to'xtagan joyidan davom etadi.
+   */
+  async scanLost(userId: string, opts: { budgetMs?: number } = {}): Promise<{ done: boolean }> {
+    const { apiFor, box } = this.requireConfigured();
+    const key = await this.requireKey(userId);
+    if (key.invalidAt) throw new AppError(409, 'UZUM_KEY_INVALID', UZUM_KEY_TEXT.invalid);
+    let plain: string;
+    try {
+      plain = box.open(key.secret, key.userId);
+    } catch {
+      throw new AppError(409, 'UZUM_KEY_UNREADABLE', UZUM_KEY_TEXT.keyUnreadable);
+    }
+    const budget = opts.budgetMs ?? Infinity;
+    const run: KeyRun = { keyId: key.id, userId, api: apiFor(plain), s: keySettings(key.id), deadline: Date.now() + budget * 0.7 };
+    const shopIds = await this.uzumShopIds(run);
+    if (shopIds.length === 0) return { done: true };
+    await this.acquireLock(run, budget);
+    this.running.add(key.id);
+    try {
+      return { done: await collectLost(this.repo, run.api, { stateKey: run.s.lost, shopIds, now: this.now(), deadline: run.deadline }) };
+    } catch (err) {
+      if (err instanceof UzumApiError) throw new AppError(502, 'UZUM_SYNC_FAILED', err.message);
+      throw err;
+    } finally {
+      this.running.delete(key.id);
+      await this.repo.setSetting(run.s.lock, null);
     }
   }
 
@@ -944,9 +1012,11 @@ export class UzumSyncService {
     });
   }
 
-  private async processDraft(d: UzumEventDraft, catalog: Catalog): Promise<UzumEventStatus | null> {
+  private async processDraft(draft: UzumEventDraft, catalog: Catalog): Promise<UzumEventStatus | null> {
     return this.repo.transaction(async (tx) => {
-      const existing = await tx.getUzumEvent(d.externalRef);
+      const existing = await tx.getUzumEvent(draft.externalRef);
+      // FBS ekani bir marta aniqlangan sotuv qaytib FBO bo'lmaydi (sotuvlar ro'yxatida FBS belgisi yo'q).
+      const d = existing?.location === 'own' && draft.kind === 'sold' ? { ...draft, location: 'own' as const } : draft;
       const nowIso = this.now().toISOString();
       const sku = catalogSku(d, catalog);
       const base = {
@@ -980,8 +1050,19 @@ export class UzumSyncService {
       const stored = existing?.movementId ? await tx.getMovement(existing.movementId) : null;
       const live = stored && stored.voidedAt === null ? stored : null;
 
-      // Sotuvchi qo'lda bekor qilgan — tegmaymiz.
-      if (existing?.status === 'ignored' || (stored && stored.voidedAt !== null && existing?.status === 'applied')) {
+      const moved = existing !== null && existing.location !== d.location;
+      const baselineOf = async (variant: Variant) => {
+        // SKU ilovada qachondan beri bor (soat nomuvofiq bo'lib, "bugun"dan keyin chiqsa — hisobga olinmaydi).
+        const created = todayIso(new Date(variant.createdAt));
+        return countBaseline(
+          await tx.listMovements({ variantIds: [variant.id] }),
+          (await readVerified(tx))[variant.id] ?? null,
+          created <= todayIso(this.now()) ? created : null,
+        );
+      };
+
+      // Sotuvchi qo'lda bekor qilgan — tegmaymiz. (Uzum omborida sanalganiga kirgan sotuv FBS bo'lib chiqsa — omborim bo'yicha qayta qaraladi.)
+      if ((existing?.status === 'ignored' && !(moved && isIncludedInCount(existing))) || (stored && stored.voidedAt !== null && existing?.status === 'applied')) {
         return save({
           status: 'ignored',
           reason: existing?.reason ?? "Siz qo'lda bekor qildingiz",
@@ -1027,13 +1108,18 @@ export class UzumSyncService {
         if (live.quantity === d.quantity && (live.location ?? null) === location) {
           return save({ status: 'applied', reason: null, variantId: variant.id, movementId: live.id });
         }
+        // Joyi o'zgardi (FBO deb yozilgan sotuv FBS ekan): omborim shu sotuvdan keyin sanalgan bo'lsa, u songa kirgan.
+        if ((live.location ?? null) !== location && includedInCount(d, await baselineOf(variant))) {
+          await tx.voidMovement(live.id, nowIso);
+          return save({ status: 'ignored', reason: INCLUDED_IN_COUNT_REASON, variantId: variant.id, movementId: null });
+        }
         const stock = computeStock(await tx.listMovements({ variantIds: [variant.id] }));
         const withoutOld = applyEffect(stock, movementEffect(live), -1);
         const preview = previewMovement(withoutOld, { type: d.kind, quantity: d.quantity, location });
         if (!preview.ok) {
           return save({
             status: 'pending',
-            reason: `Uzumda o'zgardi (${live.quantity} → ${d.quantity} ta). ${pendingReason(d, preview.error, withoutOld)}`,
+            reason: `${live.quantity !== d.quantity ? `Uzumda o'zgardi (${live.quantity} → ${d.quantity} ta). ` : ''}${pendingReason(d, preview.error, withoutOld)}`,
             variantId: variant.id,
             movementId: live.id,
           });
@@ -1056,14 +1142,7 @@ export class UzumSyncService {
 
       // Sanab qo'yilgan songa (boshlang'ich qoldiq, sanab tuzatish, Uzum bilan tenglashtirish) allaqachon kirgan hodisa
       // qayta ayirilmaydi — aks holda bir sotuv yoki jo'natma ikki marta hisoblanadi.
-      // SKU ilovada qachondan beri bor (soat nomuvofiq bo'lib, "bugun"dan keyin chiqsa — hisobga olinmaydi).
-      const created = todayIso(new Date(variant.createdAt));
-      const baseline = countBaseline(
-        await tx.listMovements({ variantIds: [variant.id] }),
-        (await readVerified(tx))[variant.id] ?? null,
-        created <= todayIso(this.now()) ? created : null,
-      );
-      if (includedInCount(d, baseline)) {
+      if (includedInCount(d, await baselineOf(variant))) {
         return save({ status: 'ignored', reason: INCLUDED_IN_COUNT_REASON, variantId: variant.id, movementId: null });
       }
 

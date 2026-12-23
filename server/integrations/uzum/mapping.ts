@@ -336,13 +336,20 @@ export function financeOrderEvents(items: RawOrderItem[]): UzumEventDraft[] {
   return orderEvents(items, { location: null, stats: true, label: (id) => `Buyurtma №${id}` });
 }
 
+/** Sotuvlar ro'yxatidagi FBS qatorlar: qolgan son va summa shu yerdan, joyi — omborim. */
+export function financeFbsEvents(items: RawOrderItem[]): UzumEventDraft[] {
+  return orderEvents(items, { location: 'own', stats: true, label: (id) => `FBS buyurtma №${id}` });
+}
+
 /**
  * FBS/DBS buyurtma — "Sotildi (FBS)": tovar sotuvchining o'z omboridan jo'natiladi, buyurtma yaratilishi bilan ayiriladi.
- * Bekor qilingan yoki qaytarilgan buyurtma — yozuv bekor qilinadi (tovar omborga qaytadi).
+ * Bekor qilingan yoki qaytarilgan buyurtma — yozuv bekor qilinadi (tovar omborga qaytadi). Bir qismi qaytgan bo'lsa,
+ * qolgan soni sotuvlar ro'yxatida bo'ladi (sync.ts, "orders" bosqichi).
+ * Qatorda buyurtma raqami yo'q (`id` — qatorniki), shuning uchun buyurtmaniki qo'yiladi: kalit sotuvlar ro'yxatidagi bilan bir xil chiqsin.
  */
 export function fbsOrderEvents(order: RawFbsOrder): UzumEventDraft[] {
   const status = str(order.status) ?? '';
-  return orderEvents(order.orderItems ?? [], {
+  return orderEvents((order.orderItems ?? []).map((o) => ({ ...o, orderId: order.id })), {
     location: 'own',
     label: (id) => `FBS buyurtma №${id}`,
     cancelled: status === 'CANCELED' || status === 'RETURNED',

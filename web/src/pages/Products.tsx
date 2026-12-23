@@ -13,7 +13,7 @@ import { matchesVariant } from '../components/ProductPicker.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Empty, ErrorBox, SearchInput, SkeletonList, Thumb } from '../components/ui.tsx';
-import { compactMoney, money, moneyRange, num, timeAgo, variantName } from '../format.ts';
+import { money, moneyRange, num, timeAgo, variantName } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
 import { useTax } from '../tax.ts';
@@ -21,8 +21,8 @@ import { useUzumSync } from '../uzumSync.ts';
 import { downloadBlob } from '../xlsx.ts';
 import { exportProducts } from './products/excel.ts';
 import { ImportDialog } from './products/ImportDialog.tsx';
+import { MoneyCard } from './products/MoneyCard.tsx';
 import { ProfitSlip } from './products/ProfitSlip.tsx';
-import { TaxLine } from './products/TaxLine.tsx';
 import { useDraft } from './receive/draft.ts';
 import {
   activeVariants,
@@ -30,7 +30,6 @@ import {
   inGroup,
   lossStatus,
   metricsOf,
-  moneyTotals,
   profitOf,
   sortsFor,
   sortBy,
@@ -55,6 +54,7 @@ export function ProductsPage({ view }: { view: View }) {
   // Foydalanuvchi o'zi bosgan kartochkalar (odatdagi holatdan teskarisi).
   const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
+  const tiles = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const draft = useDraft();
   const state = useAsync(() => api.products({ all: allShops }), [allShops]);
@@ -179,7 +179,19 @@ export function ProductsPage({ view }: { view: View }) {
         )
       ) : (
         <>
-          <div className="stock-tiles" role="group" aria-label="Qaysi mahsulotlar ko'rinsin">
+          {view === 'money' && (
+            <MoneyCard
+              variants={products.flatMap(activeVariants)}
+              uzum={anyUzum}
+              tax={tax}
+              onNoCost={() => {
+                pick('nocost');
+                setQuery('');
+                tiles.current?.scrollIntoView({ block: 'start' });
+              }}
+            />
+          )}
+          <div ref={tiles} className="stock-tiles" role="group" aria-label="Qaysi mahsulotlar ko'rinsin">
             {groups.map((g) => {
               const n = g.id === 'all' ? products.length : products.filter((p) => variantsIn(p, g.id).length > 0).length;
               return (
@@ -197,8 +209,6 @@ export function ProductsPage({ view }: { view: View }) {
           <div className="stock-toolbar">
             <SearchInput value={query} onChange={search} placeholder="Mahsulot nomini yozing" />
           </div>
-
-          {view === 'money' && <TaxLine tax={tax} />}
 
           {visible.length === 0 ? (
             <Empty
@@ -221,7 +231,11 @@ export function ProductsPage({ view }: { view: View }) {
           ) : (
             <>
               <div className="stock-summary">
-                <Summary view={view} variants={visible.flatMap(activeVariants)} all={visible.length === products.length} uzum={anyUzum} taxRate={tax.rate} />
+                {view === 'money' ? (
+                  <p className="stock-summary__text">Narxlar 1 dona uchun, so'mda</p>
+                ) : (
+                  <Summary variants={visible.flatMap(activeVariants)} all={visible.length === products.length} uzum={anyUzum} />
+                )}
                 <label className="stock-sort">
                   Tartibi
                   <select value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
@@ -269,50 +283,19 @@ export function ProductsPage({ view }: { view: View }) {
   );
 }
 
-/** Jami — oddiy gap bilan. Hisobga kirmagani bo'lsa, ochiq aytiladi. */
-function Summary({ view, variants, all, uzum, taxRate }: { view: View; variants: VariantWithStock[]; all: boolean; uzum: boolean; taxRate: number | null }) {
-  const lead = all ? 'Hammasi' : "Ko'rinib turgani";
-  if (view === 'stock') {
-    const m = metricsOf(variants);
-    return (
-      <p className="stock-summary__text" aria-live="polite">
-        {lead}: omboringizda <b>{num(m.own)}</b> dona, Uzumda <b>{num(m.sale)}</b> dona
-        {uzum && (
-          <>
-            , yo'lda <b>{num(m.transit)}</b> dona
-          </>
-        )}
-        .
-      </p>
-    );
-  }
-  const t = moneyTotals(variants, taxRate);
+/** Jami — oddiy gap bilan. */
+function Summary({ variants, all, uzum }: { variants: VariantWithStock[]; all: boolean; uzum: boolean }) {
+  const m = metricsOf(variants);
   return (
-    <div className="stock-summary__text" aria-live="polite">
-      <p>
-        {t.profit !== null ? (
-          <>
-            Oxirgi 30 kunda {all ? 'tovarlardan' : "ko'rinib turganlardan"} {t.profit < 0 ? 'zarar' : 'foyda'} <b className="nowrap">{money(Math.abs(t.profit))} so'm</b>.
-          </>
-        ) : (
-          t.noCost > 0 && "Tannarxni kiriting, foyda o'zi hisoblanadi."
-        )}
-        {t.noCost > 0 && t.profit !== null && ` ${num(t.noCost)} ta SKU'da tannarx yo'q, ular qo'shilmagan.`}
-        {t.unknownUnits > 0 && ` ${num(t.unknownUnits)} dona sotuvning summasi hali noma'lum.`}
-        {t.worth > 0 && (
-          <>
-            {' '}
-            {all ? 'Tovaringiz' : 'Shu tovarlar'} tannarxi <b className="nowrap">{compactMoney(t.worth)} so'm</b>.
-          </>
-        )}
-      </p>
-      <small>
-        Pastdagi narxlar 1 dona uchun, so'mda. Foydadan {uzum && 'komissiya, logistika'}
-        {taxRate ? `${uzum ? ', ' : ''}soliq va tannarx` : `${uzum ? ' va ' : ''}tannarx`} ayirilgan.
-        {taxRate === null && ' Soliq hali ayirilmagan.'}
-        {uzum && ' Saqlash haqi va reklama Hisobotlardagi oylik foydadan ayiriladi.'}
-      </small>
-    </div>
+    <p className="stock-summary__text" aria-live="polite">
+      {all ? 'Hammasi' : "Ko'rinib turgani"}: omboringizda <b>{num(m.own)}</b> dona, Uzumda <b>{num(m.sale)}</b> dona
+      {uzum && (
+        <>
+          , yo'lda <b>{num(m.transit)}</b> dona
+        </>
+      )}
+      .
+    </p>
   );
 }
 

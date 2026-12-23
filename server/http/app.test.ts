@@ -513,6 +513,22 @@ describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olma
     expect((await t.a.call('GET', '/reports/sales?month=2026-13')).status).toBe(400);
   });
 
+  it("yo'qolgan tovarlar: natija va belgilar faqat o'z do'koniniki", async () => {
+    const t = await twoUsers();
+    const aShop = (await t.env.repo.getShop(t.aShop.id))!;
+    await t.env.repo.updateShop(aShop.id, { uzumShopId: 77 });
+    await t.env.repo.replaceUzumSkus([77], [{ skuId: 5, productId: 1, shopId: 77, skuTitle: 'AZIZ-5', sellerItemCode: null, article: null, barcode: null, characteristics: null, productTitle: 'Azizniki' } as never]);
+    const row = { skuId: 5, accepted: 10, sold: 2, way: 0, returned: 0, defected: 0, active: 3, price: null };
+    await t.env.repo.setSetting('uzum.lost.77', JSON.stringify({ v: 1, at: '2026-10-01T00:00:00.000Z', skus: [row], short: [] }));
+    expect((await t.a.call('GET', '/lost')).json.report).toMatchObject({ linked: true, skus: [{ skuId: 5, lost: 5 }] });
+    for (const q of ['/lost', '/lost?all=1']) expect(JSON.stringify((await t.b.call('GET', q, undefined, { 'x-shop-id': t.aShop.id })).json)).not.toContain('Aziz');
+    const items = [{ skuId: 5, sent: 9, done: 1 }];
+    expect((await t.b.call('PUT', '/lost/claims?all=1', { items }, { 'x-shop-id': t.aShop.id })).status).toBe(404);
+    expect((await t.a.call('PUT', '/lost/claims', { items: 'x' })).status).toBe(400);
+    expect((await t.a.call('PUT', '/lost/claims', { items })).json.report.skus[0].claim).toEqual({ sent: 4, done: 1 });
+    expect((await t.b.call('POST', '/lost/scan')).status).toBe(409);
+  });
+
   it("boshqaning do'koni, kartochkasi, varianti va yozuvlari — 404, hech narsa o'zgarmaydi", async () => {
     const t = await twoUsers();
     const before = await t.aState();

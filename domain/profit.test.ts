@@ -37,7 +37,7 @@ describe('Sotuvlardan haqlar', () => {
     const older = { date: '2026-07-01', units: 1, sale: sale(1, 50) };
     expect(saleFees([older, old], '2026-09-01')).toMatchObject({ logistics: 70, commission: 20, from: 'earlier', recent: { units: 0 } });
     expect(saleFees([old, { date: '2026-09-01', units: 2, sale: sale(2, 200) }], '2026-09-01')).toMatchObject({ logistics: 100, from: 'recent', recent: { units: 2 } });
-    expect(saleFees([{ date: '2026-09-02', units: 3, sale: null }], '2026-09-01')).toEqual({ recent: { units: 0, revenue: 0, payout: 0, unknown: 3 }, commission: null, logistics: null, from: null });
+    expect(saleFees([{ date: '2026-09-02', units: 3, sale: null }], '2026-09-01')).toEqual({ recent: { units: 0, revenue: 0, payout: 0, commission: 0, logistics: 0, unknown: 3 }, commission: null, logistics: null, from: null });
   });
 });
 

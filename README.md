@@ -8,7 +8,7 @@ Uzum Market sotuvchisi uchun ombor hisobi. Har bir harakat alohida yozuv bo'lib 
 - **Sotuvchi faqat "Omborga qo'shish"ni bosadi.** Kartochkani tanlaydi va uning barcha rang/o'lchamlari uchun sonlarni bitta ekranda yozadi. Ombordagi sonni to'g'rilash — har bir qator oxiridagi "⋮" menyusida **Sonini tahrirlash**: son shu joyning o'zida maydonga aylanadi, Enter yoki "Saqlash" bilan yoziladi.
 - **Asosiy sahifa — Ombor**: har bir mahsulot va SKU'dan nechta borligi (Omborimda / Uzumda / Yo'lda) yoki narxi va foydasi. Tepadagi katta tugmalar ham son, ham filtr: Hammasi, Uzumda tugagan, Tez tugaydi, Uzumga yo'lda (narx ko'rinishida — Tannarxi yo'q). Kartochka bosilsa SKU'lari ochiladi; qalamchali son shu yerning o'zida o'zgartiriladi. Sarlavha ostida do'kon tanlanadi: yuqorida marketplace logolari (Uzum; Ozon va Wildberries — tez orada), ostida o'sha marketplace do'konlari yoki "Barcha do'konlar". Marketplace'ga ulanmagan do'konlar (masalan, "Mening do'konim") ro'yxatda ko'rinmaydi, ma'lumoti o'chmaydi.
 - **Ko'rinish**: Profilda Avto / Yorug' / Qorong'i. Dizayn — Slotbox brendi: binafsha va sariq, sahifa va menyu nomlari Outfit, qolgan hamma matn Inter shriftida. Ranglar va o'lchamlar `web/src/tokens.css` da, qoidalar — `design.md` da. Ilova ikonkalari `web/public/icon.svg` dan `node scripts/make-icons.mjs` bilan yasaladi.
-- **Qulaylik**: Ombor ro'yxati surilganda qidiruv tepada qoladi. Kompyuterda chapda menyu, pastida hisob (Profil); telefonda pastki tablar.
+- **Qulaylik**: Ombor ro'yxati surilganda qidiruv tepada qoladi. Kompyuterda chapda menyu, pastida hisob (Profil); telefonda pastki tablar, Profil yuqori o'ng burchakda.
 - **Yo'lda**: Uzumda ta'minlash yaratilib nakladnoy yozilganda, undagi sonlar Uzum nakladnoyni qabul qilguncha "Yo'lda" turadi; qabul qilingach "Uzumda"ga o'tadi. Ombor sahifasida ko'rinadi.
 - **Qolganini Uzum o'zi beradi**: Uzumga jo'natish (nakladnoy), sotuvlar (FBO — Uzum omboridan, **FBS — omborimdan**) va qaytarishlar avtomatik yoziladi.
 - **Har bir do'kon alohida**: Uzumdagi har bir do'kon ilovada alohida; kartochkalar, qoldiq va tarix aralashmaydi. Do'kon Ombor sarlavhasi ostida almashtiriladi.
@@ -272,6 +272,15 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 - **Solishtirish** — joriy oy oldingi oyning shu kunlari bilan, tugagan oy to'liq oy bilan.
 - Bu ma'lumotlar `uzum_events` ning yangi ustunlarida; eski sotuvlarga keyingi yangilashlarda o'zi to'ldiriladi (`history` bosqichi). To'lguncha sahifa "hali yig'ilmagan" deydi.
 - Kunlar Toshkent vaqti bilan (Netlify'da ham).
+
+### Yo'qolgan tovarlar
+
+`/yoqolgan` — Uzum qabul qilgan, lekin hech qayerda yo'q tovarlar. SKU bo'yicha: qabul qilingan (hamma nakladnoylar) − sotilgan (FBS'siz) − yo'lda − sotuvchiga qaytgan − brak − hozir sotuvda. Yaqinda qaytgan (45 kun) va noaniq dona yo'qolgan deb sanalmaydi.
+
+- **Summa** (`domain/lost.ts`) — Uzum qoidasi: haqiqiy narx − komissiya. Narx: oxirgi 30 kundagi o'rtacha sotuv narxi, bo'lmasa 90 kundagi, bo'lmasa oxirgi sotuv, bo'lmasa hozirgi narx. Da'vo kamida 500 000 so'm.
+- **Yig'ish** (`server/integrations/uzum/lost.ts`) — yangilashning oxirgi `lost` bosqichi, kuniga bir marta; vaqt tugasa, keyingi safar davom etadi. Natija va belgilar `settings`da (`uzum.lost.*`, `uzum.lostClaims.*`), yangi jadval yo'q, qoldiqqa tegmaydi.
+- **Da'vo fayli** (`web/src/pages/lost/claimFile.ts`) — Uzum shabloni `web/public/davo-shabloni.docx` brauzerda to'ldiriladi. Rekvizitlar bo'sh qoladi.
+- API: `GET /api/lost[?all=1]`, `POST /api/lost/scan`, `PUT /api/lost/claims`.
 
 ### Ta'minot rejasi
 

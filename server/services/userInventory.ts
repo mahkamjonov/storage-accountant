@@ -14,6 +14,7 @@ import {
   type RecordMovementInput,
   type VariantInput,
 } from './inventory.ts';
+import { lostReport, setLostClaims } from './lost.ts';
 
 const NOT_FOUND: Record<OwnedKind | 'shop', () => AppError> = {
   shop: () => new AppError(404, 'SHOP_NOT_FOUND', "Do'kon topilmadi."),
@@ -119,6 +120,20 @@ export class UserInventory {
     const linked = all.filter((s) => s.uzumShopId != null);
     const ids = shopId !== null ? [shopId] : (linked.length ? linked : all).map((s) => s.id);
     return this.inventory.salesReport(ids, month, { wholeAccount: shopId === null || linked.length <= 1 });
+  }
+
+  /** Uzumda yo'qolgan tovarlar: bitta do'kon yoki (`shopId` null) barcha do'konlar. */
+  async lost(shopId: string | null) {
+    return lostReport(this.repo, await this.lostShops(shopId));
+  }
+
+  async setLostClaims(items: unknown) {
+    await setLostClaims(this.repo, await this.myShops(), items);
+  }
+
+  private async lostShops(shopId: string | null): Promise<Shop[]> {
+    if (shopId !== null) await this.assertShop(shopId);
+    return (await this.myShops()).filter((s) => shopId === null || s.id === shopId);
   }
 
   getTaxRate() {

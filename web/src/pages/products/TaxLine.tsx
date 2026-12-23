@@ -20,7 +20,7 @@ export function TaxLine({ tax }: { tax: Tax }) {
   if (tax.rate !== null && !asking) {
     return (
       <p className="tax-line">
-        {tax.rate > 0 ? `Soliq: har bir sotuvdan ${taxText(tax.rate)}` : "Soliq hisobga qo'shilmagan"}
+        {tax.rate > 0 ? `Soliq: sotuvdan ${taxText(tax.rate)}.` : "Soliq to'lamaysiz."}
         <button
           type="button"
           className="text-link"
@@ -57,20 +57,15 @@ export function TaxLine({ tax }: { tax: Tax }) {
   }
 
   return (
-    <section className="tax-card" aria-labelledby="tax-title">
-      <div>
-        <h2 id="tax-title" className="tax-card__title">
-          Sotuvdan necha foiz soliq to'laysiz?
-        </h2>
-        <p className="tax-card__sub">Bir marta so'raymiz, foyda shunga qarab hisoblanadi. Bilmasangiz, buxgalteringizdan so'rang.</p>
-      </div>
-      <div className="tax-card__options">
+    <div className="calc-todo">
+      <p id="tax-title">Sotuvdan necha foiz soliq to'laysiz? Shuni ham ayiramiz.</p>
+      <div className="tax-options" role="group" aria-labelledby="tax-title">
         {OPTIONS.map((o) => (
           <button key={o.rate} type="button" className="tax-option" aria-pressed={tax.rate === o.rate} disabled={saving} onClick={() => save(o.rate)}>
             {o.label}
           </button>
         ))}
-        <span className="tax-card__other">
+        <span className="tax-options__other">
           <label className="tax-option">
             Boshqa
             <input
@@ -92,6 +87,6 @@ export function TaxLine({ tax }: { tax: Tax }) {
           )}
         </span>
       </div>
-    </section>
+    </div>
   );
 }

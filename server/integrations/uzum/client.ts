@@ -17,6 +17,9 @@ export interface RawSku {
   barcode?: number | string | null;
   characteristics?: string | null;
   quantityActive?: number | null;
+  /** Butun davrda sotilgani (FBS bilan birga, qaytganlarsiz) va brakka chiqarilgani. */
+  quantitySold?: number | null;
+  quantityDefected?: number | null;
   archived?: boolean;
   previewImage?: string | null;
   /** Sotuv narxi (Uzum bersa). */
@@ -68,6 +71,8 @@ export interface RawReturnItem {
   id: number;
   skuId?: number | null;
   amount?: number | null;
+  /** Haqiqatda yig'ib berilgani. */
+  packedAmount?: number | null;
   skuTitle?: string;
   productTitle?: string;
 }
@@ -91,6 +96,8 @@ export interface RawOrderItem {
   skuTitle?: string;
   sellerSkuCode?: string | null;
   productTitle?: string;
+  /** Faqat FBS buyurtma qatorida bor. */
+  skuId?: number | null;
   shopId?: number;
   /** Sof son: qaytganlar allaqachon ayirilgan (summa = sellPrice × amount bilan tekshirilgan). */
   amount?: number | null;
@@ -165,8 +172,8 @@ export interface UzumApi {
     orderItems: RawOrderItem[];
     totalElements?: number;
   }>;
-  /** FBS/DBS buyurtmalari (sotuvchi o'z omboridan jo'natadi). size ≤ 50. */
-  fbsOrdersPage(q: { shopIds: number[]; status: string; dateFrom: number; dateTo: number; page: number; size: number }): Promise<RawFbsOrder[]>;
+  /** FBS/DBS buyurtmalari (sotuvchi o'z omboridan jo'natadi), sanalar ms'da; sanasiz — butun davr. size ≤ 50. */
+  fbsOrdersPage(q: { shopIds: number[]; status: string; dateFrom?: number; dateTo?: number; page: number; size: number }): Promise<RawFbsOrder[]>;
   /** Uzum xarajatlari, yangidan eskiga. Sana — `dateCreated` bo'yicha. */
   expensesPage(q: { shopIds: number[]; dateFrom: number; dateTo: number; page: number; size: number }): Promise<RawExpense[]>;
 }
@@ -279,7 +286,7 @@ export class HttpUzumApi implements UzumApi {
     return { orderItems: body.orderItems ?? [], totalElements: body.totalElements };
   }
 
-  async fbsOrdersPage(q: { shopIds: number[]; status: string; dateFrom: number; dateTo: number; page: number; size: number }) {
+  async fbsOrdersPage(q: { shopIds: number[]; status: string; dateFrom?: number; dateTo?: number; page: number; size: number }) {
     return fetchFbsOrdersPage((path, query) => this.get(path, query), q);
   }
 
@@ -297,13 +304,15 @@ export class HttpUzumApi implements UzumApi {
 
 export async function fetchFbsOrdersPage(
   get: <T>(path: string, query: Record<string, string | number | number[] | undefined>) => Promise<T>,
-  q: { shopIds: number[]; status: string; dateFrom: number; dateTo: number; page: number; size: number },
+  q: { shopIds: number[]; status: string; dateFrom?: number; dateTo?: number; page: number; size: number },
 ): Promise<RawFbsOrder[]> {
+  // Bu so'rovda sana SEKUNDDA (moliya so'rovlarida ms). ms yuborilsa, Uzum xato bermaydi — jimgina bo'sh ro'yxat qaytaradi.
+  const seconds = (ms: number | undefined) => (ms === undefined ? undefined : Math.floor(ms / 1000));
   const data = await get<{ payload?: { orders?: RawFbsOrder[] } }>('/v2/fbs/orders', {
     shopIds: q.shopIds,
     status: q.status,
-    dateFrom: q.dateFrom,
-    dateTo: q.dateTo,
+    dateFrom: seconds(q.dateFrom),
+    dateTo: seconds(q.dateTo),
     page: q.page,
     size: q.size,
   });

@@ -57,7 +57,14 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
 
 ## Narx va foyda (`/narx`)
 Alohida sahifa (menyuda Ombordan keyin, telefonda "Foyda"): Ombor ichidagi tugma e'tibordan chetda qolardi. Ro'yxat Ombordagidek, uchta son: Tannarxi · Sotuv narxi · Foyda; odatdagi tartib — avval foydasi kami. "Yetkazish" emas, **"logistika"** deyiladi.
-Tugmalar: Hammasi · Zararga sotilyapti · Tannarxi yo'q. Qidiruv ostida soliq savoli (birinchi marta kartochka, keyin bitta qator va "O'zgartirish"). Foyda ostida "Nega?" — kartochka ichida hisob-kitob paneli (`.slip`): qatorlar, yakuniy son va manba gapi; zararda "Zararsiz sotish uchun narx kamida…". Noma'lum haq "noma'lum" deb yoziladi, taxmin qilinmaydi. Bir nechta SKU'li kartochka sarlavhasi — tugma, ichida "Nega?" bo'lmaydi.
+Tugmalar: Hammasi · Zararga sotilyapti · Tannarxi yo'q. Tepada **hisob kartochkasi** (`.calc-card`): "Oxirgi 30 kunda sizga qoldi" + katta son, qatorlar (`components/Calc.tsx`, keng kartada yonma-yon, torda ustma-ust): Sotuvdan tushdi − Uzum komissiyasi − Logistika − Tovar tannarxi − Soliq. Uzun matn yo'q. Bajarilishi kerak bo'lgan ish sariq fonda, tugmasi bilan (`.calc-todo`): soliq foizi (keyin bitta qator va "O'zgartirish"), tannarxi yo'q SKU'lar. Foyda ostida "Nega?" — kartochka ichida hisob-kitob paneli (`.slip`): qatorlar, yakuniy son va manba gapi; zararda "Zararsiz sotish uchun narx kamida…". Noma'lum haq "noma'lum" deb yoziladi, taxmin qilinmaydi. Bir nechta SKU'li kartochka sarlavhasi — tugma, ichida "Nega?" bo'lmaydi.
+
+## Yo'qolgan tovarlar (`/yoqolgan`)
+- Sarlavha — javobning o'zi: "229 dona tovaringiz topilmadi". Kartochkada taxminiy summa, "Uzumdan pulini so'rash" (asosiy tugma) va hisob: Uzum qabul qilgan − Sotilgan − Sizga qaytgan − Hozir Uzumda = Topilmadi (qizil).
+- Holatlar uchta tugmada: Topilmagan · Da'vo yuborilgan · Hal bo'lgan. Belgilash darrov, "Qaytarish" bilan.
+- Kartochka ochilsa — SKU'lar; "Nega?" — shu SKU hisobi va 1 dona narxi qayerdan olingani. Telefonda son va summa nom ostida.
+- "Yo'qolgan" deb faqat Uzumning o'z sonlaridan aytiladi, tasdig'i Uzumdan. Shubhali dona sanalmaydi.
+- Oyna, 4 qadam: da'vo fayli (Uzum shabloni) → yuborish → kelishuv → javob. Ism, INN va hisob raqami so'ralmaydi.
 
 ## Hisobotlar (`/hisobotlar`)
 
@@ -91,6 +98,7 @@ Grafikdan keyin **Oylik foyda** (`.profit`): katta son, "Har 100 so'mlik sotuvda
 - Ombor, telefon (< 600): uchta son rasm ostida, nomlari bilan; faqat qidiruv tepada yopishib turadi.
 - Sonlar nom yonida: 760–959 px va 1060 px dan keng ekranlarda — nomga yetarli joy bo'lganda.
 - 960+: chap menyu (oq, ingichka chegara bilan), pastida hisob → Profil.
+- 960 gacha: pastda beshta tab, Profil — yuqori o'ng burchakdagi dumaloq tugma; sarlavha unga joy qoldiradi.
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
 
 ## Profil sahifasi

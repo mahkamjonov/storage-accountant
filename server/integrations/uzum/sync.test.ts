@@ -4,6 +4,8 @@ import { InventoryService } from '../../services/inventory.ts';
 import type { Repository } from '../../storage/repository.ts';
 import { UzumApiError, type RawExpense, type RawFbsOrder, type RawInvoice, type RawOrderItem, type RawProductCard, type RawReturn, type RawShop, type UzumApi } from './client.ts';
 import { invoiceEvents, mapCatalog, orderEvent, parseCharacteristics, parseUzumDate, returnEvents } from './mapping.ts';
+import { readClaims, readLost } from './lost.ts';
+import { lostReport, setLostClaims } from '../../services/lost.ts';
 import { UzumSyncService } from './sync.ts';
 
 /** Xotiradagi soxta Uzum: testda hujjatlarni qo'shib, sinxronlashni tekshiramiz. */
@@ -341,7 +343,7 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     await sync();
     const v = (await inventory.listProducts(shop.id)).flatMap((p) => p.variants).find((x) => x.code === 'HOODIE-QORA')!;
     // 3 dona: 67 500 / 300 000 = 22,5%; yetkazish 22 500 / 3
-    expect(v.pricing).toMatchObject({ commission: 22.5, logistics: 7_500, logisticsFrom: 'recent', recent: { units: 4, revenue: 400_000, payout: 270_000, unknown: 0 } });
+    expect(v.pricing).toMatchObject({ commission: 22.5, logistics: 7_500, logisticsFrom: 'recent', recent: { units: 4, revenue: 400_000, payout: 270_000, commission: 67_500, logistics: 22_500, unknown: 0 } });
     expect((await inventory.salesReport([shop.id], '2026-07')).skus.find((s) => s.units > 0)).toMatchObject({ commission: 20_000, logistics: 5_000, unsplit: 0 });
     expect(await inventory.salesReport([shop.id], '2026-09')).toMatchObject({ revenue: 400_000, payout: 270_000, commission: 67_500, logistics: 22_500, unsplit: 1 });
   });
@@ -568,6 +570,99 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     expect((await stock())['HOODIE-QORA']).toEqual({ own: 100, uzum: 0, total: 100 });
   });
 
+  // Haqiqiy javobdagidek: FBS qatorida buyurtma raqami yo'q, `id` — sotuvlar ro'yxatidagi qatorniki.
+  const fbsSale = (p: Partial<RawOrderItem> = {}): RawOrderItem => ({ id: 9001, orderId: 555, shopId: 7, amount: 3, status: 'TO_WITHDRAW', skuTitle: 'HOODIE-QORA', sellPrice: 100, sellerProfit: 240, commission: 60, logisticDeliveryFee: 0, date: NOW.getTime(), dateIssued: NOW.getTime(), ...p });
+  const fbsOrder = (status: string, amount = 3): RawFbsOrder => ({ id: 555, status, scheme: 'FBS', shopId: 7, dateCreated: NOW.getTime(), orderItems: [{ id: 9001, skuId: 11, amount, skuTitle: 'HOODIE-QORA' }] });
+
+  it("FBS qatorida buyurtma raqami bo'lmasa ham bir marta ayiriladi", async () => {
+    const { fake, stock, sync } = await setup();
+    fake.fbs = [fbsOrder('COMPLETED')];
+    fake.orders = [fbsSale()];
+    await sync();
+    await sync();
+    expect((await stock())['HOODIE-QORA']).toEqual({ own: 97, uzum: 0, total: 97 });
+    expect(await repo.getUzumEvent('order:555:HOODIE-QORA')).toMatchObject({ location: 'own', quantity: 3, sale: { net: 3 } });
+  });
+
+  it("oldin Uzum omboridan deb yozilgan FBS sotuv omborimga o'tadi va qaytib o'zgarmaydi", async () => {
+    const { fake, stock, sync, inventory, qora } = await setup();
+    await inventory.recordMovement({ variantId: qora.id, type: 'to_uzum', quantity: 20 });
+    fake.cards[0]!.skuList![0]!.quantityActive = 20; // Uzumdagi haqiqiy son: FBS sotuv undan ayirilmagan
+    fake.orders = [fbsSale()];
+    await sync(); // FBS ro'yxati bo'sh keldi — Uzum omboridan deb yozildi
+    expect((await stock())['HOODIE-QORA']).toEqual({ own: 80, uzum: 17, total: 97 });
+    fake.fbs = [fbsOrder('COMPLETED')];
+    await sync();
+    expect((await stock())['HOODIE-QORA']).toEqual({ own: 77, uzum: 20, total: 97 });
+    fake.fbs = [];
+    await sync();
+    expect((await stock())['HOODIE-QORA']).toEqual({ own: 77, uzum: 20, total: 97 });
+  });
+
+  it("FBS'dan bir qismi qaytsa, qolgani sotilgan bo'lib turadi", async () => {
+    const { fake, stock, sync } = await setup();
+    fake.fbs = [fbsOrder('RETURNED')];
+    fake.orders = [fbsSale({ amount: 1, amountReturns: 2 })];
+    await sync();
+    expect((await stock())['HOODIE-QORA']!.own).toBe(99);
+    await sync();
+    expect((await stock())['HOODIE-QORA']!.own).toBe(99);
+  });
+
+  it("yo'qolgan tovarlar: butun tarixdan, bo'lib-bo'lib o'qilsa ham bir xil; belgilar saqlanadi, qoldiqqa tegmaydi", async () => {
+    const { fake, uzum, user, shop, stock } = await setup();
+    const day = 86_400_000;
+    const before = await stock();
+    fake.cards = [{
+      productId: 500, title: 'Hoodie',
+      skuList: [
+        { skuId: 11, skuTitle: 'HOODIE-QORA', quantityActive: 10, quantitySold: 23, quantityDefected: 1, price: 200, commission: 20 },
+        { skuId: 12, skuTitle: 'HOODIE-OQ', quantityActive: 5, quantitySold: 0, quantityDefected: 0, price: 200, commission: 20 },
+      ],
+    }];
+    const inv = (id: number, sent: number, accepted: number, date: string): RawInvoice => {
+      const base = invoice(id, [{ skuId: 11, qty: sent }], 'ACCEPTED', date);
+      base.productForInvoiceDto![0]!.skuForInvoiceDtoList![0]!.quantityAccepted = accepted;
+      return { ...base, totalAccepted: accepted, dateAccepted: date };
+    };
+    fake.invoices = [inv(1, 50, 48, '2026-08-01T09:00:00'), inv(2, 2, 2, '2024-01-01T09:00:00')];
+    fake.returns = [{ id: 1, status: 'COMPLETED', type: 'RETURN', returnItems: [{ id: 1, skuId: 11, amount: 9, packedAmount: 4 }] }, { id: 2, status: 'COMPLETED', type: 'FBS', returnItems: [{ id: 2, skuId: 11, amount: 9 }] }];
+    fake.fbs = [fbsOrder('COMPLETED')];
+    fake.orders = [
+      fbsSale(),
+      fbsSale({ id: 1, orderId: 1, amount: 2, sellPrice: 200, commission: 80, date: NOW.getTime() - 5 * day, dateIssued: NOW.getTime() - 4 * day }),
+      fbsSale({ id: 2, orderId: 2, amount: 1, status: 'PROCESSING', dateIssued: null }),
+      fbsSale({ id: 3, orderId: 3, amount: 0, amountReturns: 1, status: 'CANCELED' }),
+    ];
+    const scan = async () => {
+      for (let i = 0; i < 30; i++) if ((await uzum.scanLost(user.id, { budgetMs: 0 })).done) return i;
+      throw new Error('tugamadi');
+    };
+    expect(await scan()).toBeGreaterThan(3);
+    const stored = (await readLost(repo, 7))!;
+    // 50 qabul − (23 − 3 FBS) sotilgan − 2 yo'lda − 4 qaytgan − 1 brak − 10 sotuvda = 13; ikkinchi SKU hech qabul qilinmagan
+    expect(stored.skus).toEqual([{ skuId: 11, accepted: 50, sold: 20, way: 2, returned: 4, defected: 1, active: 10, price: { unit: 120, from: '30' } }]);
+    expect(stored.short).toEqual([{ id: 1, number: '1001', shop: 7, date: '2026-08-01', sent: 50, accepted: 48 }]);
+    expect(await stock()).toEqual(before);
+
+    await uzum.sync(user.id);
+    const mine = [(await repo.getShop(shop.id))!];
+    expect((await lostReport(repo, mine)).skus).toMatchObject([{ skuId: 11, lost: 13, productName: 'Hoodie', claim: { sent: 0, done: 0 } }]);
+    await setLostClaims(repo, mine, [{ skuId: 11, sent: 10, done: 1 }]);
+    await expectAppError(setLostClaims(repo, mine, [{ skuId: 99, sent: 1, done: 0 }]), 'SKU_NOT_FOUND');
+    await expectAppError(setLostClaims(repo, mine, [{ skuId: 11, sent: -1, done: 0 }]), 'INVALID_CLAIMS');
+
+    // Uzum SKU'ni qaytarmasa — belgi o'chmaydi; 8 tasini topsa — belgi ham kamayadi.
+    const cards = fake.cards;
+    fake.cards = [];
+    await scan();
+    expect(await readClaims(repo, 7)).toEqual({ 11: { sent: 10, done: 1 } });
+    fake.cards = cards;
+    fake.cards[0]!.skuList![0]!.quantityActive = 18;
+    await scan();
+    expect((await lostReport(repo, mine)).skus).toMatchObject([{ lost: 5, claim: { sent: 4, done: 1 } }]);
+  });
+
   it("boshqa do'kondagi bir xil artikul aralashmaydi", async () => {
     const { uzum, fake, stock, inventory, sync, user } = await setup();
     const other = await repo.createShop({ name: 'Boshqa', uzumShopId: 8 });
@@ -616,7 +711,8 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     // Uzumning o'z soni hujjatlarga mos (aks holda tenglashtirish uni o'zgartiradi)
     fake.cards = [card(500, 'Hoodie', [{ skuId: 11, code: 'HOODIE-QORA', qty: 50 }, { skuId: 12, code: 'HOODIE-OQ' }])];
     await sync();
-    expect(fake.returnsPageCalls).toEqual([0, 1, 2]);
+    // Ikkinchi marta — yo'qolgan tovarlar hisobi (butun tarix, kuniga bir marta).
+    expect(fake.returnsPageCalls).toEqual([0, 1, 2, 0, 1, 2]);
 
     // Ikkinchi safar: yakunlanmagan qaytarish bor sahifadan (0) boshlanadi; keyin u yakunlanadi
     fake.returnsPageCalls = [];

@@ -13,11 +13,12 @@ interface NavItem {
   icon: IconName;
 }
 
-/** Asosiy bo'limlar. Kompyuterda Profil chap menyuning pastida (hisob bloki), telefonda — pastki tablarda. */
+/** Asosiy bo'limlar. Profil bu yerda emas: kompyuterda chap menyuning pastida, telefonda — yuqori o'ng burchakda. */
 const NAV: NavItem[] = [
   { to: '/mahsulotlar', label: 'Ombor', icon: 'box' },
   { to: '/narx', label: 'Narx va foyda', short: 'Foyda', icon: 'tag' },
   { to: '/taminot', label: "Ta'minot rejasi", short: "Ta'minot", icon: 'truck' },
+  { to: '/yoqolgan', label: "Yo'qolgan tovarlar", short: "Yo'qolgan", icon: 'lost' },
   { to: '/hisobotlar', label: 'Hisobotlar', icon: 'chart' },
 ];
 const PROFILE: NavItem = { to: '/profil', label: 'Profil', icon: 'user' };
@@ -62,11 +63,16 @@ export function Layout() {
       </aside>
 
       <main className="main">
+        {!focus && (
+          <NavLink to={PROFILE.to} className="profile-btn" aria-label={PROFILE.label}>
+            <Icon name={PROFILE.icon} />
+          </NavLink>
+        )}
         <Outlet />
       </main>
 
       <nav className="tabbar" aria-label="Asosiy menyu">
-        {[...NAV, PROFILE].map((n) => (
+        {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} className="tabbar__link">
             <span className="tabbar__icon">
               <Icon name={n.icon} />

@@ -24,7 +24,7 @@ export interface SaleFees {
  * bo'lmasa — undan oldingi eng oxirgi sotuv. `since` — oxirgi 30 kunning boshi (shu kun ham kiradi).
  */
 export function saleFees(sales: readonly { date: string; sale: SaleStats | null; units: number }[], since: string): SaleFees {
-  const recent: RecentSales = { units: 0, revenue: 0, payout: 0, unknown: 0 };
+  const recent: RecentSales = { units: 0, revenue: 0, payout: 0, commission: 0, logistics: 0, unknown: 0 };
   let units = 0;
   let revenue = 0;
   let commission = 0;
@@ -39,6 +39,10 @@ export function saleFees(sales: readonly { date: string; sale: SaleStats | null;
         recent.units += s.units;
         recent.revenue += sale.revenue;
         recent.payout += sale.payout;
+        if (sale.commission !== null && sale.logistics !== null) {
+          recent.commission += sale.commission;
+          recent.logistics += sale.logistics;
+        }
       }
     }
     if (!sale?.revenue || sale.commission === null || sale.logistics === null || sale.net <= 0) continue;

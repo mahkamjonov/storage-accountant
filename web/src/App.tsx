@@ -3,6 +3,7 @@ import { Layout } from './components/Layout.tsx';
 import { Loading } from './components/ui.tsx';
 import { LoginPage } from './pages/Login.tsx';
 import { PlanPage } from './pages/Plan.tsx';
+import { LostPage } from './pages/Lost.tsx';
 import { NewProductPage } from './pages/ProductForm.tsx';
 import { ProductsPage } from './pages/Products.tsx';
 import { ProfilePage } from './pages/Profile.tsx';
@@ -36,6 +37,7 @@ export function App() {
         <Route path="mahsulotlar/yangi" element={<NewProductPage />} />
         <Route path="mahsulotlar/kirim" element={<ReceivePage />} />
         <Route path="taminot" element={<PlanPage />} />
+        <Route path="yoqolgan" element={<LostPage />} />
         <Route path="hisobotlar" element={<ReportsPage />} />
         <Route path="profil" element={<ProfilePage />} />
         <Route path="uzum" element={<Navigate to="/profil" replace />} />

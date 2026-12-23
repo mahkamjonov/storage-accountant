@@ -143,6 +143,9 @@ export interface RecentSales {
   revenue: number;
   /** Komissiya va yetkazishdan keyin sotuvchiga tegadigani. */
   payout: number;
+  /** Uzum ushlaganining bo'linishi. Ba'zi sotuvda bo'linishi noma'lum bo'lsa, ular yig'indisi revenue − payout dan kam. */
+  commission: number;
+  logistics: number;
   /** Sotilgan, lekin summasi hali yig'ilmagan dona. */
   unknown: number;
 }

@@ -20,6 +20,7 @@ import {
   MAX_QUANTITY,
   MAX_TAX,
   periodReport,
+  previousPeriod,
   costAt,
   nextCostHistory,
   MOVEMENT_TYPES,
@@ -57,6 +58,7 @@ import {
   isIncludedInCount,
 } from '../../domain/index.ts';
 import type { MovementFilter, NewMovement, Repository } from '../storage/repository.ts';
+import { PAST_START, readPastMark } from './past.ts';
 import { transitBySku } from '../integrations/uzum/transit.ts';
 
 export class AppError extends Error {
@@ -227,6 +229,9 @@ export const expensesFromKey = (uzumShopId: number) => `uzum.expensesFrom.${uzum
 const costsKey = (shopId: string) => `costs.${shopId}`;
 const taxKey = (userId: string) => `user.${userId}.taxRate`;
 
+/** Kartochka hisoblari (komissiya, logistika, prognoz) shuncha kunlik sotuvdan chiqadi. */
+const EVENT_DAYS = 365;
+
 /** Uzumga ulangan, lekin katalogda ko'rinmayotgan SKU. */
 const NO_UZUM_PRICES = { price: null, purchasePrice: null, commission: null };
 
@@ -306,10 +311,12 @@ export class InventoryService {
         ? [shop.uzumShopId]
         : []
       : (await Promise.all([...new Set(products.map((p) => p.shopId))].map((id) => this.repo.getShop(id)))).map((s) => s?.uzumShopId ?? null).filter((x): x is number => x !== null);
+    // Komissiya va prognozga yaqindagi sotuvlar yetarli — butun tarix har sahifada o'qilmaydi.
+    const eventsFrom = addDays(todayIso(this.now()), -EVENT_DAYS);
     const [movements, unwrittenEvents, shopEvents] = await Promise.all([
       this.repo.listMovements({ variantIds: variants.map((v) => v.id) }),
-      this.repo.listUzumEvents({ statuses: ['ignored', 'pending'] }),
-      uzumShopIds.length ? this.repo.listUzumEvents({ uzumShopIds }) : [],
+      this.repo.listUzumEvents({ statuses: ['ignored', 'pending'], uzumShopIds, withoutShop: true, dateFrom: eventsFrom }),
+      uzumShopIds.length ? this.repo.listUzumEvents({ uzumShopIds, dateFrom: eventsFrom }) : [],
     ]);
     // Komissiya va yetkazish — haqiqiy sotuvlardan (Hisobotlardagi bilan bir xil sotuvlar).
     const salesByVariant = new Map<string, { date: string; sale: SaleStats | null; units: number }[]>();
@@ -686,11 +693,17 @@ export class InventoryService {
   async salesReport(shopIds: string[], period: Period, opts: { wholeAccount?: boolean } = {}): Promise<SalesReport> {
     const shops = (await Promise.all(shopIds.map((id) => this.repo.getShop(id)))).filter((s): s is Shop => s !== null);
     const uzumShopIds = shops.map((s) => s.uzumShopId).filter((x): x is number => x !== null);
-    const [events, products, variants, costs] = await Promise.all([
-      uzumShopIds.length ? this.repo.listUzumEvents({ uzumShopIds }) : [],
+    const today = todayIso(this.now());
+    // Faqat tanlangan va solishtiriladigan davr o'qiladi; birinchi sotuv kuni alohida so'raladi.
+    const to = period.to > today ? today : period.to;
+    const dateFrom = period.from === null || period.from > to ? undefined : [period.from, previousPeriod(period.from, to, today).from].sort()[0];
+    const [events, firstSale, products, variants, costs, past] = await Promise.all([
+      uzumShopIds.length ? this.repo.listUzumEvents({ uzumShopIds, dateFrom }) : [],
+      this.repo.firstSaleDate(uzumShopIds),
       Promise.all(shops.map((s) => this.listProducts(s.id, { includeArchived: true }))).then((x) => x.flat()),
       Promise.all(shops.map((s) => this.repo.listVariants({ shopId: s.id, includeArchived: true }).then((vs) => vs.map((v) => ({ ...v, shopId: s.id }))))).then((x) => x.flat()),
       Promise.all(shops.map((s) => readCosts(this.repo, s.id))).then((x) => Object.assign({}, ...x) as Record<string, CostHistory>),
+      Promise.all(uzumShopIds.map(async (id) => ({ sales: await readPastMark(this.repo, id), expenses: await this.repo.getSetting(expensesFromKey(id)) }))),
     ]);
     const moves = await this.repo.listMovements({ variantIds: variants.map((v) => v.id), types: ['sold'], includeVoided: false });
 
@@ -727,7 +740,7 @@ export class InventoryService {
     }
     for (const m of moves) if (m.source === 'manual') lines.push({ date: m.date, sku: m.variantId, units: m.quantity, sale: null, manual: true });
 
-    const report = periodReport(lines, period, todayIso(this.now()));
+    const report = periodReport(lines, period, today, firstSale);
     const totals = new Map(report.skus.map((s) => [s.sku, s]));
     const skus: ReportSkuRow[] = [];
     for (const s of info.values()) {
@@ -743,7 +756,8 @@ export class InventoryService {
       this.expensesIn(uzumShopIds, start, report.to, whole),
       report.previous && this.expensesIn(uzumShopIds, report.previous.from, report.previous.to, whole),
     ]);
-    return { ...report, skus, expenses, previous: report.previous && { ...report.previous, expenses: before } };
+    const collecting = past.some((x) => !x.sales) ? 'sales' : past.some((x) => x.expenses === null || x.expenses > PAST_START) ? 'expenses' : null;
+    return { ...report, skus, expenses, collecting, previous: report.previous && { ...report.previous, expenses: before } };
   }
 
   /**

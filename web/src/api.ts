@@ -91,7 +91,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       data?.error?.message ?? `Server javob bermadi (${res.status}). Bir ozdan keyin qaytadan urinib ko'ring.`,
     );
   }
-  if (method !== 'GET' && !path.startsWith('/auth/')) dataChanged.dispatchEvent(new Event('change'));
+  if (method !== 'GET' && !path.startsWith('/auth/') && path !== '/reports/collect') dataChanged.dispatchEvent(new Event('change'));
   return data as T;
 }
 
@@ -211,6 +211,8 @@ export const api = {
   setTaxRate: (rate: number | null) => request<{ rate: number | null }>('PUT', '/settings/tax', { rate }),
   salesReport: (q: Period & { all?: boolean }) =>
     request<{ report: SalesReport }>('GET', `/reports/sales?to=${id(q.to)}${q.from ? `&from=${id(q.from)}` : ''}${q.all ? '&all=1' : ''}`),
+  /** Ulanishdan oldingi sotuvlarni yig'ish; `done: false` — davom ettirish uchun yana chaqiriladi. */
+  collectPast: () => request<{ done: boolean; percent: number }>('POST', '/reports/collect'),
   lost: (opts: { all: boolean }) => request<{ report: LostReport }>('GET', `/lost${opts.all ? '?all=1' : ''}`),
   /** Uzum hujjatlarini o'qish; `done: false` — davom ettirish uchun yana chaqiriladi. */
   lostScan: () => request<{ done: boolean }>('POST', '/lost/scan'),

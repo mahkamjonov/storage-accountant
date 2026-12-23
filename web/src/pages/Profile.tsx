@@ -464,7 +464,7 @@ function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => voi
           <>
             <input type="date" className="input input--short" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Hisob boshlangan sana" />
             <span className="setting__hint">
-              Shu sanadan oldingi hujjatlar hisobga olinmaydi. Oldinga surish yozilganlarni o'chirmaydi; orqaga surish eski hujjatlarni ham yozadi.
+              Shu sanadan oldingi hujjatlar qoldiqqa yozilmaydi, sotuvlari hisobotda baribir chiqadi. Oldinga surish yozilganlarni o'chirmaydi; orqaga surish eski hujjatlarni ham yozadi.
             </span>
           </>
         ) : (

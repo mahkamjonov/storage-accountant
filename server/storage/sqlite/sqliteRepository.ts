@@ -811,6 +811,10 @@ export class SqliteRepository implements Repository {
       where.push('variant_id = ?');
       values.push(filter.variantId);
     }
+    if (filter.dateFrom) {
+      where.push('date >= ?');
+      values.push(filter.dateFrom);
+    }
     if (filter.uzumShopId !== undefined) {
       where.push('uzum_shop_id = ?');
       values.push(filter.uzumShopId);
@@ -876,6 +880,33 @@ export class SqliteRepository implements Repository {
         input.sale?.logistics ?? null,
       );
     return (await this.getUzumEvent(input.externalRef))!;
+  }
+
+  async savePastSales(list: UzumEventInput[]): Promise<void> {
+    const now = this.now();
+    const stmt = this.db.prepare(
+      `INSERT INTO uzum_events AS x (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout, commission, logistics)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(external_ref) DO UPDATE SET
+           date = excluded.date, updated_at = excluded.updated_at,
+           quantity = CASE WHEN x.status = 'ignored' THEN excluded.quantity ELSE x.quantity END,
+           variant_id = COALESCE(x.variant_id, excluded.variant_id),
+           net_quantity = excluded.net_quantity, issued_quantity = excluded.issued_quantity, returned_quantity = excluded.returned_quantity,
+           revenue = excluded.revenue, payout = excluded.payout, commission = excluded.commission, logistics = excluded.logistics
+         WHERE x.kind = 'sold'`,
+    );
+    for (const e of list) stmt.run(randomUUID(), e.externalRef, e.kind, e.uzumShopId, e.location, e.uzumSkuId, e.skuTitle, e.sellerSkuCode, e.productTitle, e.quantity, e.date, e.label, e.status, e.reason, e.variantId, e.movementId, now, now, e.sale?.net ?? null, e.sale?.issued ?? null, e.sale?.returned ?? null, e.sale?.revenue ?? null, e.sale?.payout ?? null, e.sale?.commission ?? null, e.sale?.logistics ?? null);
+  }
+
+  async countUzumEvents(uzumShopId: number): Promise<Partial<Record<UzumEventStatus, number>>> {
+    const rows = this.db.prepare('SELECT status, COUNT(*) AS n FROM uzum_events WHERE uzum_shop_id = ? GROUP BY status').all(uzumShopId);
+    return Object.fromEntries(rows.map((r) => [String(r.status), Number(r.n)]));
+  }
+
+  async firstSaleDate(uzumShopIds: number[]): Promise<string | null> {
+    if (uzumShopIds.length === 0) return null;
+    const row = this.db.prepare(`SELECT MIN(date) AS d FROM uzum_events WHERE uzum_shop_id IN (${placeholders(uzumShopIds.length)}) AND kind = 'sold' AND COALESCE(net_quantity, CASE WHEN status = 'cancelled' THEN 0 ELSE quantity END) > 0`).get(...uzumShopIds);
+    return row?.d ? String(row.d) : null;
   }
 
   async saveUzumExpenses(list: UzumExpense[]): Promise<void> {

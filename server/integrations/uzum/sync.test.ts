@@ -327,6 +327,101 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     expect((await inventory.salesReport([shop.id], monthPeriod('2026-07'))).revenue).toBe(120_000);
   });
 
+  describe("ulanishdan oldingi sotuvlar", () => {
+    const at = (d: string) => new Date(`${d}T10:00:00`).getTime();
+    const order = (id: number, date: string, p: Partial<RawOrderItem> = {}): RawOrderItem => ({ id, orderId: id, shopId: 7, sellerSkuCode: 'HOODIE-QORA', skuTitle: 'HOODIE-QORA', amount: 1, status: 'TO_WITHDRAW', sellPrice: 1000, commission: 150, logisticDeliveryFee: 50, sellerProfit: 800, date: at(date), dateIssued: at(date), ...p });
+    /** Yangidan eskiga, Uzumdagidek. */
+    const newest = (list: RawOrderItem[]) => [...list].sort((a, b) => Number(b.date) - Number(a.date) || b.orderId! - a.orderId!);
+
+    it("yangi ulangan do'konda oldingi oy va yillar hisobotda chiqadi, qoldiq o'zgarmaydi", async () => {
+      const { fake, inventory, shop, sync, uzum, user, stock } = await setup();
+      fake.orders = newest([
+        ...Array.from({ length: 230 }, (_, i) => order(i + 1, i % 2 ? '2026-07-10' : '2025-12-20')),
+        order(500, '2026-09-20', { amount: 2 }),
+        order(501, '2026-08-05', { amount: 0, amountReturns: 1 }),
+        order(502, '2026-08-06', { skuTitle: "O'CHIRILGAN", sellerSkuCode: "O'CHIRILGAN", productTitle: 'Eski tovar' }),
+      ]);
+      const before = await stock();
+      const moves = (await inventory.listMovements({})).length;
+      // Hisobotlar sahifasi: birinchi chaqiruv oddiy yangilashni ham o'tkazadi, keyingilari bittadan sahifa.
+      expect((await inventory.salesReport([shop.id], monthPeriod('2026-07')))).toMatchObject({ units: 0, collecting: 'sales' });
+      let rounds = 0;
+      const seen: number[] = [];
+      for (let r = { done: false, percent: 0 }; !r.done && rounds < 40; rounds++) {
+        r = await uzum.scanPast(user.id, { budgetMs: 0 });
+        seen.push(r.percent);
+      }
+      expect(rounds).toBeLessThan(40);
+      expect(seen).toEqual([...seen].sort((a, b) => a - b));
+      const check = async () => {
+        expect(await inventory.salesReport([shop.id], monthPeriod('2026-07'))).toMatchObject({ units: 115, revenue: 115_000, payout: 92_000, commission: 17_250, logistics: 5_750, collecting: null, firstDate: '2025-12-20' });
+        expect((await inventory.salesReport([shop.id], monthPeriod('2025-12'))).units).toBe(115);
+        expect(await inventory.salesReport([shop.id], monthPeriod('2026-08'))).toMatchObject({ units: 1, returned: 1 });
+        const all = await inventory.salesReport([shop.id], { from: null, to: '2026-10-01' });
+        expect(all).toMatchObject({ units: 233, from: '2025-12-20' });
+        expect(all.skus.find((s) => s.units === 1)?.name).toBe('Eski tovar');
+        expect(await stock()).toEqual(before);
+        expect(await inventory.listMovements({})).toHaveLength(moves);
+      };
+      await check();
+      await sync();
+      await sync();
+      await check();
+      // Prognoz va komissiya ham shu sotuvlardan
+      const v = (await inventory.listProducts(shop.id)).flatMap((p) => p.variants).find((x) => x.code === 'HOODIE-QORA')!;
+      expect(v.forecast).toMatchObject({ sold: 2, days: 30 });
+      expect(v.pricing).toMatchObject({ commission: 15, logistics: 50 });
+    });
+
+    it("sahifa chegarasida bo'lingan buyurtma to'liq sanaladi", async () => {
+      const { fake, inventory, shop, sync } = await setup();
+      fake.orders = newest(Array.from({ length: 150 }, (_, i) => order(i + 1, '2026-07-10')));
+      // 100-qator va 101-qator — bitta buyurtma, bitta SKU
+      fake.orders[99] = { ...fake.orders[99]!, orderId: 9999, amount: 2 };
+      fake.orders[100] = { ...fake.orders[100]!, orderId: 9999, amount: 3 };
+      await sync();
+      expect((await inventory.salesReport([shop.id], monthPeriod('2026-07'))).units).toBe(153);
+    });
+
+    it("ulanishdan keyin qaytgan eski buyurtma yangilanadi; ulanishdan keyingi sotuv ikki marta sanalmaydi", async () => {
+      const { fake, inventory, shop, sync, uzum, user, stock } = await setup();
+      await inventory.recordMovement({ variantId: (await inventory.listProducts(shop.id))[0]!.variants[0]!.id, type: 'to_uzum', quantity: 20 });
+      fake.cards[0]!.skuList![0]!.quantityActive = 19; // Uzumda ham shuncha
+      fake.orders = [order(2, '2026-10-01'), order(1, '2026-09-28')];
+      await sync();
+      const units = async (m: string) => (await inventory.salesReport([shop.id], monthPeriod(m))).units;
+      expect([await units('2026-09'), await units('2026-10')]).toEqual([1, 1]);
+      const before = await stock();
+      fake.orders[1] = order(1, '2026-09-28', { amount: 0, amountReturns: 1 });
+      await repo.setSetting('uzum.pastSales.7', JSON.stringify({ until: '2026-10-01', at: '2026-09-29T00:00:00.000Z' })); // bir kundan ko'p o'tdi
+      await sync();
+      expect([await units('2026-09'), await units('2026-10')]).toEqual([0, 1]);
+      expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'))).returned).toBe(1);
+      expect(await stock()).toEqual(before);
+      expect((await uzum.scanPast(user.id)).done).toBe(true);
+    });
+
+    it("oldin yozilgan sotuv va uning harakatiga tegmaydi", async () => {
+      const { fake, inventory, shop, sync, uzum, user, stock } = await setup();
+      await inventory.recordMovement({ variantId: (await inventory.listProducts(shop.id))[0]!.variants[0]!.id, type: 'to_uzum', quantity: 20 });
+      fake.cards[0]!.skuList![0]!.quantityActive = 19;
+      fake.orders = [order(1, '2026-10-01')];
+      await sync();
+      expect((await stock())['HOODIE-QORA']!.uzum).toBe(19);
+      const before = await stock();
+      const applied = await uzum.listEvents(shop, ['applied', 'ignored']);
+      expect(applied).toMatchObject([{ status: 'applied' }]);
+      // Boshlanish sanasi keyinga surilgan: oraliq shu sotuvni ham qamraydi
+      const key = (await repo.getUzumKey(user.id))!;
+      await repo.setSetting(`uzum.k.${key.id}.syncFrom`, '2026-10-02');
+      await sync();
+      expect(await stock()).toEqual(before);
+      const after = await uzum.listEvents(shop, ['applied', 'ignored']);
+      expect(after.map((e) => [e.externalRef, e.status, e.reason, e.movementId])).toEqual(applied.map((e) => [e.externalRef, e.status, e.reason, e.movementId]));
+      expect((await inventory.salesReport([shop.id], monthPeriod('2026-10'))).units).toBe(1);
+    });
+  });
+
   it("haqiqiy foyda: komissiya va yetkazish sotuvdan, tarix oldin tugagan bo'lsa ham bir marta to'ldiriladi", async () => {
     const { fake, inventory, shop, sync, uzum, user } = await setup();
     await uzum.setSyncFrom(user.id, '2026-06-01');
@@ -364,6 +459,8 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
       x(3, { source: 'Маркетинг', paymentPrice: 700 }),
       x(4, { source: 'Логистика', code: 'logistics-volume', paymentPrice: 9000 }),
       x(5, { source: 'Логистика', code: 'return-logistics-volume', type: 'INCOME', paymentPrice: 9000 }),
+      x(10, { source: 'Логистика', code: 'logistics-medium-01', paymentPrice: 8000 }), // eski kod — o'sha yetkazish
+      x(11, { source: 'Логистика', code: 'return-logistics-small-03', type: 'INCOME', paymentPrice: 6000 }),
       x(6, { source: 'Uzum Market', shopId: 0, paymentPrice: 200 }),
       x(7, { paymentPrice: 400, status: 'CANCELED' }),
       x(8, { name: 'farqlar uchun jarima', paymentPrice: 50 }),
@@ -371,14 +468,16 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
       // 5 sahifa — birinchi yig'ish ikki yangilashga bo'linadi
       ...Array.from({ length: 850 }, (_, i) => x(100 + i, { paymentPrice: 1 })),
     ];
-    await sync();
+    // Vaqt cheklangan: har chaqiruvda bitta sahifa, tugamaguncha "yig'ilmagan".
+    await sync({ budgetMs: 0 });
     expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'))).expenses).toBeNull();
     for (let i = 0; i < 2; i++) {
       await sync();
       expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'))).expenses).toEqual({ storage: 3350, ads: 700, other: 50, shared: 200 });
     }
     expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'), { wholeAccount: true })).expenses).toEqual({ storage: 3350, ads: 700, other: 250, shared: 0 });
-    expect((await inventory.salesReport([shop.id], monthPeriod('2026-08'))).expenses).toBeNull();
+    // Ulanishdan oldingi oylar ham yig'iladi
+    expect((await inventory.salesReport([shop.id], monthPeriod('2026-08'))).expenses).toMatchObject({ storage: 999 });
     // Keyinroq bekor qilingan xarajat tuzatiladi
     fake.expenses[2] = x(3, { source: 'Маркетинг', paymentPrice: 700, status: 'REFUNDED' });
     await sync();

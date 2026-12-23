@@ -307,6 +307,7 @@ export function orderEvents(
 /**
  * Uzum xarajati. Buyurtmani yetkazish (va uning qaytarilishi) olinmaydi — o'sha pul sotuvning o'zida (`logisticDeliveryFee`)
  * hisoblangan, ikki marta ayirilmasin. Bekor qilingani 0 bilan saqlanadi (oldin yozilgan bo'lsa, tuzalishi uchun).
+ * 2026-yil iyungacha yetkazish kodi boshqacha edi (`logistics-medium-01`, `logistics-small-03`…) — u ham 0 bilan saqlanadi.
  */
 export function mapExpense(x: RawExpense): UzumExpense | null {
   const date = parseUzumDate(x.dateService) ?? parseUzumDate(x.dateCreated);
@@ -320,7 +321,8 @@ export function mapExpense(x: RawExpense): UzumExpense | null {
       ? 'storage'
       : 'other';
   const sum = Math.round(price * (x.amount ?? 1));
-  const cancelled = x.status === 'CANCELED' || x.status === 'REFUNDED';
+  const delivery = /^(return-)?logistics-/i.test(x.code ?? '');
+  const cancelled = delivery || x.status === 'CANCELED' || x.status === 'REFUNDED';
   return {
     id: x.id,
     sellerId: x.sellerId ?? 0,

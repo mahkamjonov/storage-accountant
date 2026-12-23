@@ -105,6 +105,8 @@ export type SalesReport = Omit<PeriodReport, 'skus'> & {
   skus: ReportSkuRow[];
   /** Uzum shu davrda ushlagan boshqa xarajatlar. null — hali yig'ilmagan. */
   expenses: ExpenseTotals | null;
+  /** Uzumdagi eski sotuvlar yoki xarajatlar hali yig'ilyapti: sonlar ko'payadi. */
+  collecting: 'sales' | 'expenses' | null;
 };
 
 export function shiftMonth(month: string, by: number): string {
@@ -173,8 +175,9 @@ export function previousPeriod(from: string, to: string, today: string): { from:
 /** Davr boshidan shuncha kun kech boshlangan ma'lumot ham to'liq deb olinadi. */
 const lateDays = (from: string, to: string) => Math.min(2, Math.floor(daysBetween(from, to) / 10));
 
-export function periodReport(lines: readonly SaleLine[], period: Period, today: string): PeriodReport {
-  let firstDate: string | null = null;
+/** `known` — birinchi sotuv sanasi, agar qatorlar butun tarix emas, faqat kerakli davrniki bo'lsa. */
+export function periodReport(lines: readonly SaleLine[], period: Period, today: string, known: string | null = null): PeriodReport {
+  let firstDate: string | null = known;
   for (const l of lines) if (l.units > 0 && (firstDate === null || l.date < firstDate)) firstDate = l.date;
   const to = period.to > today ? today : period.to;
   const from = period.from ?? (firstDate !== null && firstDate <= to ? firstDate : to);

@@ -1,5 +1,5 @@
 // Hisobotlar: tanlangan muddatda qancha foyda qoldi, pul nimaga ketdi, qaysi SKU yaxshi va qaysi biri yomon. Hisob — domain/report.ts.
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { addDays, chartBars, formatDateLabel, MONTHS, periodProfit, returnRate, salesProfit, todayIso, type ReportSkuRow, type SalesReport } from '../../../domain/index.ts';
 import { api } from '../api.ts';
@@ -10,6 +10,7 @@ import { useToast } from '../components/Toast.tsx';
 import { Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { compactMoney, money, num, variantName } from '../format.ts';
 import { useAsync } from '../hooks.ts';
+import { useScan } from '../scan.ts';
 import { useShop } from '../shop.tsx';
 import { useTax, type Tax } from '../tax.ts';
 import { downloadBlob, writeXlsx } from '../xlsx.ts';
@@ -36,6 +37,17 @@ export function ReportsPage() {
   const report = state.data?.report;
   const fresh = state.data?.key === key;
   const tax = useTax();
+
+  // Slotbox'dan oldingi sotuvlar hali yig'ilmagan bo'lsa — o'zi yig'adi, tugma bosish shart emas.
+  const past = useScan(api.collectPast, state.reload, { live: true });
+  const collecting = report?.collecting ?? null;
+  const started = useRef(false);
+  const { scan } = past;
+  useEffect(() => {
+    if (!collecting || started.current) return;
+    started.current = true;
+    void scan();
+  }, [collecting, scan]);
 
   function choose(c: Choice) {
     setPicked(null);
@@ -131,8 +143,20 @@ export function ReportsPage() {
       ) : (
         <>
           {state.error && <ErrorBox error={state.error} onRetry={state.reload} />}
+          {past.scanning ? (
+            <p className="lost-wait" role="status">
+              <span className="spinner" aria-hidden="true" />
+              {collecting === 'expenses' || past.percent === 100
+                ? "Eski saqlash va reklama xarajatlari Uzumdan olinyapti. Foyda biroz o'zgarishi mumkin."
+                : `Eski sotuvlar Uzumdan olinyapti${past.percent > 0 ? `: ${past.percent}%` : ''}. Sonlar o'zi ko'payadi.`}
+            </p>
+          ) : (
+            past.error && collecting && <ErrorBox error={past.error} onRetry={() => void scan()} />
+          )}
           <div className={`report-body${fresh ? '' : ' is-loading'}`} aria-busy={!fresh}>
-            {!hasSales ? (
+            {!hasSales && collecting === 'sales' && !past.error ? (
+              <SkeletonList rows={4} />
+            ) : !hasSales ? (
               <Empty
                 title={report.firstDate ? "Bu davrda sotuv yo'q" : "Hali sotuv ma'lumoti yo'q"}
                 action={
@@ -200,7 +224,7 @@ function Answer({ report: r, tax, label, today }: { report: SalesReport; tax: Ta
               : r.previousPartial
                 ? "Oldingi davr ma'lumoti to'liq emas, shuning uchun solishtirilmadi."
                 : null}
-          {r.late && ` Hisobdagi birinchi sotuv: ${formatDateLabel(r.firstDate!, today)}. Slotbox Uzumga ulanishdan oldingi sotuvlarni yig'maydi.`}
+          {r.late && r.collecting !== 'sales' && ` Birinchi sotuv: ${formatDateLabel(r.firstDate!, today)}, hisob shundan boshlanadi.`}
         </p>
       </div>
       <Calc rows={rows} />

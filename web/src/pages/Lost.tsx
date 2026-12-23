@@ -1,9 +1,9 @@
 // "Yo'qolgan tovarlar": Uzumda izsiz yo'qolgan tovarlar va ular uchun tayyor ariza. FBO va FBS alohida, davr tanlanadi.
 // Sarlavha — javobning o'zi, ostida hisob: qabul qilingan, undan sotilgan, qaytgan, hozir Uzumda va topilmagani.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDateLabel, todayIso, type LostReport, type LostScheme, type LostState } from '../../../domain/index.ts';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { Calc } from '../components/Calc.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
@@ -11,6 +11,7 @@ import { useToast } from '../components/Toast.tsx';
 import { Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
 import { compactMoney, money, num, timeAgo } from '../format.ts';
 import { useAsync } from '../hooks.ts';
+import { useScan } from '../scan.ts';
 import { useShop } from '../shop.tsx';
 import { ClaimDialog } from './lost/ClaimDialog.tsx';
 import { claimLines } from './lost/claimFile.ts';
@@ -46,55 +47,13 @@ const readFlag = () => {
 };
 /** Boshida shuncha kartochka, qolgani tugma bilan. */
 const FIRST = 5;
-/** Bitta bosishda ko'pi bilan shuncha so'rov (har biri vaqt bilan cheklangan). */
-const MAX_ROUNDS = 150;
-
 const about = (n: number) => `≈ ${compactMoney(n)} so'm`;
-
-/** Uzum hujjatlarini o'qish: server vaqti cheklangan, tugaguncha davom ettiriladi. */
-function useScan(onDone: () => void) {
-  const [scanning, setScanning] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const alive = useRef(true);
-  const busy = useRef(false);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-  const scan = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    setScanning(true);
-    setError(null);
-    try {
-      let done = false;
-      for (let i = 0; i < MAX_ROUNDS && !done && alive.current; i++) {
-        try {
-          ({ done } = await api.lostScan());
-        } catch (e) {
-          // Shu payt Uzumdan oddiy yangilash ketayotgan bo'lsa — kutib, davom etamiz.
-          if (!(e instanceof ApiError && e.code === 'SYNC_RUNNING') || i === MAX_ROUNDS - 1) throw e;
-          await new Promise((r) => window.setTimeout(r, 5000));
-        }
-      }
-      if (alive.current) onDone();
-    } catch (e) {
-      if (alive.current) setError(e instanceof Error ? e : new Error(String(e)));
-    } finally {
-      busy.current = false;
-      if (alive.current) setScanning(false);
-    }
-  }, [onDone]);
-  return { scanning, error, scan };
-}
 
 export function LostPage() {
   const { allShops, setAllShops, shops } = useShop();
   const toast = useToast();
   const state = useAsync(() => api.lost({ all: allShops }), [allShops]);
-  const { scanning, error: scanError, scan } = useScan(state.reload);
+  const { scanning, error: scanError, scan } = useScan(api.lostScan, state.reload);
   const [tab, setTab] = useState<LostState>('open');
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);

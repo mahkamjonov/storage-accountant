@@ -141,6 +141,8 @@ export interface UzumEventFilter {
   /** Shu Uzum do'konlaridan biriniki. `withoutShop` — do'koni noma'lum hodisalar ham. */
   uzumShopIds?: number[];
   withoutShop?: boolean;
+  /** YYYY-MM-DD, shu kun ham kiradi. */
+  dateFrom?: string;
   limit?: number;
 }
 
@@ -195,6 +197,15 @@ export interface Repository {
   listUzumEvents(filter?: UzumEventFilter): Promise<UzumEvent[]>;
   /** externalRef bo'yicha qo'shadi yoki yangilaydi. */
   saveUzumEvent(input: UzumEventInput): Promise<UzumEvent>;
+  /**
+   * Ulanishdan oldingi sotuvlarni birdaniga qo'shadi. Bazada bor hodisaning holati, sababi va harakatiga tegmaydi: faqat sanasi
+   * va hisobot sonlari yangilanadi (qoldiqqa yozilmaganining soni va bog'lanmagan SKU'si ham).
+   */
+  savePastSales(list: UzumEventInput[]): Promise<void>;
+  /** Holatlar bo'yicha hodisalar soni. */
+  countUzumEvents(uzumShopId: number): Promise<Partial<Record<UzumEventStatus, number>>>;
+  /** Shu do'konlarda birinchi haqiqiy sotuv kuni. */
+  firstSaleDate(uzumShopIds: number[]): Promise<string | null>;
 
   /** Uzum xarajatlari — Uzumdagi raqami (id) bo'yicha qo'shadi yoki yangilaydi. */
   saveUzumExpenses(list: UzumExpense[]): Promise<void>;

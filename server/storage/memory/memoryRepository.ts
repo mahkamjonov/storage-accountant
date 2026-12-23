@@ -6,6 +6,7 @@ import {
   type Product,
   type Shop,
   type UzumEvent,
+  type UzumEventStatus,
   type UzumExpense,
   type UzumSku,
   type Variant,
@@ -309,6 +310,7 @@ export class MemoryRepository implements Repository {
     const list = [...this.s.uzumEvents.values()]
       .filter((e) => !filter.statuses?.length || filter.statuses.includes(e.status))
       .filter((e) => !filter.variantId || e.variantId === filter.variantId)
+      .filter((e) => !filter.dateFrom || e.date >= filter.dateFrom)
       .filter((e) => filter.uzumShopId === undefined || e.uzumShopId === filter.uzumShopId)
       .filter(
         (e) =>
@@ -330,6 +332,32 @@ export class MemoryRepository implements Repository {
     };
     this.s.uzumEvents.set(input.externalRef, event);
     return clone(event);
+  }
+
+  async savePastSales(list: UzumEventInput[]): Promise<void> {
+    for (const input of list) {
+      const old = this.s.uzumEvents.get(input.externalRef);
+      if (!old) await this.saveUzumEvent(input);
+      else if (old.kind === 'sold') {
+        const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = old;
+        await this.saveUzumEvent({ ...rest, date: input.date, sale: input.sale, quantity: old.status === 'ignored' ? input.quantity : old.quantity, variantId: old.variantId ?? input.variantId });
+      }
+    }
+  }
+
+  async countUzumEvents(uzumShopId: number): Promise<Partial<Record<UzumEventStatus, number>>> {
+    const counts: Partial<Record<UzumEventStatus, number>> = {};
+    for (const e of this.s.uzumEvents.values()) if (e.uzumShopId === uzumShopId) counts[e.status] = (counts[e.status] ?? 0) + 1;
+    return counts;
+  }
+
+  async firstSaleDate(uzumShopIds: number[]): Promise<string | null> {
+    let first: string | null = null;
+    for (const e of this.s.uzumEvents.values()) {
+      if (e.kind !== 'sold' || e.uzumShopId === null || !uzumShopIds.includes(e.uzumShopId)) continue;
+      if ((e.sale?.net ?? (e.status === 'cancelled' ? 0 : e.quantity)) > 0 && (first === null || e.date < first)) first = e.date;
+    }
+    return first;
   }
 
   async saveUzumExpenses(list: UzumExpense[]): Promise<void> {

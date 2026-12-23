@@ -129,11 +129,14 @@ export const INCLUDED_IN_COUNT_REASON = "Sanab qo'yilgan qoldiqqa kirgan — qay
 /** Eski (import paytidagi) sabab — ma'nosi o'sha. */
 export const LEGACY_INCLUDED_REASON = 'Uzumdan import qilingan qoldiqqa kiritilgan';
 
+/** Slotbox ulanishidan oldingi sotuv: ulangan kundagi songa kirgan, faqat hisobot va prognoz uchun saqlanadi. */
+export const PAST_SALE_REASON = "Slotbox ulanishidan oldingi sotuv";
+
 /** Uzum bilan tenglashtirish yozuvining belgisi (tarixda ko'rinadi). */
 export const RECONCILE_LABEL = 'Uzum bilan tenglashtirish';
 
 export function isIncludedInCount(e: Pick<UzumEvent, 'status' | 'reason'>): boolean {
-  return e.status === 'ignored' && (e.reason === INCLUDED_IN_COUNT_REASON || e.reason === LEGACY_INCLUDED_REASON);
+  return e.status === 'ignored' && (e.reason === INCLUDED_IN_COUNT_REASON || e.reason === LEGACY_INCLUDED_REASON || e.reason === PAST_SALE_REASON);
 }
 
 /**

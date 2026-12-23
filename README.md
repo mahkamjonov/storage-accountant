@@ -262,7 +262,7 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 
 ### Hisobotlar
 
-`/hisobotlar` — istalgan muddatdagi foyda va sotuv: 7/30 kun, oy, 3 oy, yil, hammasi yoki ikki sana orasi. Hisob: `domain/report.ts`, API: `GET /api/reports/sales?to=YYYY-MM-DD[&from=YYYY-MM-DD][&all=1]` (`from` berilmasa — birinchi sotuvdan).
+`/hisobotlar` — istalgan muddatdagi foyda va sotuv: 7/30 kun, oy, 3 oy, yil, hammasi yoki ikki sana orasi. Hisob: `domain/report.ts`, API: `GET /api/reports/sales?to=YYYY-MM-DD[&from=YYYY-MM-DD][&all=1]` (`from` berilmasa — birinchi sotuvdan). Slotbox ulanishidan oldingi sotuv va xarajatlar ham Uzumdan yig'iladi (`integrations/uzum/past.ts`): oddiy yangilashda va sahifa ochilganda o'zi (`POST /api/reports/collect`). Ular faqat hisobot, komissiya va prognoz uchun — qoldiq va harakatlarga tegmaydi.
 
 **Foyda** (`domain/profit.ts`): sotuv − tovar tannarxi − Uzum komissiyasi − logistika − saqlash − reklama − boshqa Uzum xizmatlari − soliq. Komissiya va logistika har bir sotuvdan (`/v1/finance/orders`: `commission`, `logisticDeliveryFee`), qolgan xarajatlar `/v1/finance/expenses`dan (`uzum_expenses` jadvali, summa = `paymentPrice × amount`). U yerdagi `logistics-volume` yozuvlari olinmaydi — bu o'sha logistika haqining o'zi. Tannarxi yo'q SKU qo'shilmaydi va soni aytiladi; xarajatlar hali yig'ilmagan bo'lsa, 0 emas, "yig'ilmoqda" deyiladi. Do'konga bo'linmagan xarajat (pul yechib olish haqi) faqat "Barcha do'konlar"da ayiriladi. Tannarx — sotilgan kundagisi: tannarx o'zgarganda eskisi `costs.<do'kon>` sozlamasida sanasi bilan saqlanadi (`costAt`, `nextCostHistory`). `costForAll` bilan saqlansa, oldingi sotuvlar ham yangi tannarxda hisoblanadi. Bu imkoniyatdan oldingi o'zgarishlar saqlanmagan.
 

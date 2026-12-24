@@ -1,8 +1,8 @@
 // Ta'minot rejasi: Uzumga nimadan nechta jo'natish kerak. Bitta javob (sarlavhada), bitta ro'yxat, bitta asosiy tugma.
 // Muddat va qo'lda o'zgartirilgan sonlar brauzerda saqlanadi. Hisob — plan/model.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { todayIso } from '../../../domain/index.ts';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { MAX_SUPPLY_SKUS, todayIso } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
@@ -28,6 +28,11 @@ import {
   type PlanRow,
   type PlanSettings,
 } from './plan/model.ts';
+
+import { groupBy } from './supply/bits.tsx';
+import { CostDialog } from './supply/CostDialog.tsx';
+import { SupplyList } from './supply/SupplyList.tsx';
+import type { SupplyGroup, TimeState } from './supply/Time.tsx';
 
 const KEY = 'slotbox.plan';
 const MAX_QTY = 999_999;
@@ -57,14 +62,17 @@ function readStored(): Stored {
 const fullLabel = (r: PlanRow) => [r.product.name, skuLabel(r)].filter(Boolean).join(', ');
 
 export function PlanPage() {
-  const { allShops, shops } = useShop();
+  const { allShops, shops, supply } = useShop();
+  const navigate = useNavigate();
   const toast = useToast();
   const state = useAsync(() => api.products({ all: allShops }), [allShops]);
   const [stored, setStored] = useState<Stored>(readStored);
   const [openWhy, setOpenWhy] = useState<string | null>(null);
   const [showRest, setShowRest] = useState(false);
   const [done, setDone] = useState(false);
-  const [invoice, setInvoice] = useState(false);
+  // Uzum bilan aloqa bo'lmaganda vaqt sahifasidan "Excel faylini olish" shu yerga qaytaradi.
+  const [invoice, setInvoice] = useState((useLocation().state as { excel?: boolean } | null)?.excel === true);
+  const [asking, setAsking] = useState<PlanRow[] | null>(null);
   // Tepadagi katta blok ko'rinmay qolsa, tugma panelda (telefonda — pastda) chiqadi.
   const [ctaSeen, setCtaSeen] = useState(true);
   const observer = useRef<IntersectionObserver | null>(null);
@@ -127,6 +135,23 @@ export function PlanPage() {
       m.set(id, [...(m.get(id) ?? []), r]);
     }
     return [...m.entries()];
+  }
+
+  /** Vaqt tanlashga: har do'konga, har 100 ta SKU'ga bittadan nakladnoy. */
+  function toTime(rows: PlanRow[]) {
+    const groups: SupplyGroup[] = [];
+    for (const [shopId, list] of groupBy(rows, (r) => r.product.shopId)) {
+      for (let i = 0; i < list.length; i += MAX_SUPPLY_SKUS) {
+        groups.push({ shopId, lines: list.slice(i, i + MAX_SUPPLY_SKUS).map((r) => ({ variantId: r.variant.id, quantity: r.qty })) });
+      }
+    }
+    navigate('/taminot/vaqt', { state: { groups, total: groups.length } satisfies TimeState });
+  }
+  function next() {
+    if (!supply) return setInvoice(true);
+    const noCost = ship.filter((r) => !r.variant.pricing.cost);
+    if (noCost.length) setAsking(noCost);
+    else toTime(ship);
   }
 
   async function copy() {
@@ -193,10 +218,11 @@ export function PlanPage() {
         <>
         {ship.length > 0 && (
           <div className="plan-cta">
-            <InvoiceCta ref={watchCta} ship={ship} onClick={() => setInvoice(true)} />
+            <InvoiceCta ref={watchCta} ship={ship} direct={supply} onClick={next} />
             {doneNote}
           </div>
         )}
+        {supply && <SupplyList products={products} />}
         <div className="plan-layout">
           <aside className="plan-panel" aria-label="Reja sozlamalari">
             <h2 className="plan-panel__title" id="plan-cover">
@@ -239,10 +265,15 @@ export function PlanPage() {
                     Chop etish
                   </button>
                 </div>
+                {supply && ship.length > 0 && (
+                  <button type="button" className="text-link supply-file" onClick={() => setInvoice(true)}>
+                    Excel faylini olish
+                  </button>
+                )}
                 {!ctaSeen && ship.length > 0 && (
-                  <button type="button" className="btn btn--invoice" onClick={() => setInvoice(true)}>
-                    <Icon name="download" size={18} />
-                    Nakladnoyni olish
+                  <button type="button" className="btn btn--invoice" onClick={next}>
+                    {!supply && <Icon name="download" size={18} />}
+                    {supply ? 'Nakladnoy yaratish' : 'Nakladnoyni olish'}
                   </button>
                 )}
               </div>
@@ -312,9 +343,9 @@ export function PlanPage() {
           {ship.length > 0 && !ctaSeen && (
             <div className="plan-bar">
               <div className="plan-bar__row">
-                <button type="button" className="btn btn--invoice" onClick={() => setInvoice(true)}>
-                  <Icon name="download" size={18} />
-                  Nakladnoyni olish
+                <button type="button" className="btn btn--invoice" onClick={next}>
+                  {!supply && <Icon name="download" size={18} />}
+                  {supply ? 'Nakladnoy yaratish' : 'Nakladnoyni olish'}
                 </button>
                 <button type="button" className="btn btn--secondary plan-bar__icon" aria-label="Nusxalash" onClick={copy} disabled={!ship.length}>
                   <Icon name="copy" size={20} />
@@ -326,6 +357,14 @@ export function PlanPage() {
         </>
       )}
 
+      {asking && (
+        <CostDialog
+          rows={asking}
+          others={ship.length - asking.length}
+          onClose={() => setAsking(null)}
+          onReady={(filled) => toTime(ship.filter((r) => r.variant.pricing.cost || filled.has(r.variant.id)))}
+        />
+      )}
       <InvoiceDialog
         open={invoice}
         ship={ship}

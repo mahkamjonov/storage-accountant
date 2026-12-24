@@ -21,6 +21,7 @@ import { useUzumSync } from '../uzumSync.ts';
 import { downloadBlob } from '../xlsx.ts';
 import { exportProducts } from './products/excel.ts';
 import { ImportDialog } from './products/ImportDialog.tsx';
+import { PriceDialog } from './products/PriceDialog.tsx';
 import { ProfitSlip } from './products/ProfitSlip.tsx';
 import { editValue, QuickEdit, type Edit, type Field } from './products/QuickEdit.tsx';
 import { TaxLine } from './products/TaxLine.tsx';
@@ -337,6 +338,8 @@ function ProductCard({
   const [saving, setSaving] = useState(false);
   /** "Narxni sinash" ochilgan SKU. */
   const [why, setWhy] = useState<string | null>(null);
+  /** Uzumdagi narxi o'zgartirilayotgan SKU. */
+  const [pricing, setPricing] = useState<VariantWithStock | null>(null);
   const active = activeVariants(p);
   const single = active.length <= 1;
   const only = active[0];
@@ -459,6 +462,12 @@ function ProductCard({
       </button>
     );
   }
+  const priceButton = (v: VariantWithStock) => (
+    <button type="button" className="stock-edit" aria-haspopup="dialog" aria-label={`${single ? p.name : variantName(v)}: narxi ${num(v.pricing.price ?? 0)}. O'zgartirish`} onClick={() => setPricing(v)}>
+      {num(v.pricing.price ?? 0)}
+      <Icon name="edit" size={15} />
+    </button>
+  );
   const slip = (v: VariantWithStock | undefined) =>
     view === 'money' && v && why === v.id && profitOf(v, taxRate) !== null && <ProfitSlip id={`slip-${v.id}`} variant={v} taxRate={taxRate} />;
 
@@ -488,9 +497,9 @@ function ProductCard({
               {v ? editable(v, 'cost') : rangeText(m.cost)}
             </Num>
             <Num label="Sotuv narxi" zero={!v && !m.price}>
-              {v && v.pricing.priceSource !== 'uzum' ? editable(v, 'price') : rangeText(m.price)}
+              {!v ? rangeText(m.price) : v.pricing.priceSource === 'uzum' ? priceButton(v) : editable(v, 'price')}
             </Num>
-            <Num label={loss && m.profit!.max < 0 ? 'Zarar' : 'Foyda'} zero={!m.profit} danger={loss} good={!!m.profit && m.profit.min > 0} after={v && m.profit && whyButton(v)}>
+            <Num label={loss && m.profit!.max < 0 ? 'Zarar' : 'Foyda'} zero={!m.profit} danger={loss} good={!!m.profit && m.profit.min > 0} after={v && v.pricing.priceSource !== 'uzum' && m.profit && whyButton(v)}>
               {rangeText(m.profit)}
               {m.margin && <small className={`stock-num__share${m.margin.min === m.margin.max ? '' : ' stock-num__share--range'}`}>{marginText(m.margin)}</small>}
             </Num>
@@ -519,6 +528,7 @@ function ProductCard({
 
   return (
     <li className="stock-card">
+      {pricing && <PriceDialog product={p} variant={pricing} variants={active} taxRate={taxRate} onClose={() => setPricing(null)} />}
       {/* Kartochka bosilsa — SKU'lari ochiladi yoki yopiladi. Bitta SKU'li kartochkada ochiladigan narsa yo'q. */}
       {single ? (
         <div className="stock-row">

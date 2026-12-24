@@ -1,11 +1,12 @@
-// Telegram bildirishnomalari: har kuni belgilangan soatda — nima tugadi, nima tez orada tugaydi, nimani Uzumga jo'natish kerak.
+// Telegram bildirishnomalari: har kuni belgilangan soatda — kecha qancha sotildi va foyda, nima zararga sotilyapti, nima yo'qoldi, nima tugadi, nima tez orada tugaydi, nimani Uzumga jo'natish kerak.
 // Sozlamalar mavjud "sozlamalar" (kalit → qiymat) jadvalida saqlanadi — bazaga yangi jadval qo'shilmaydi:
 //   notify:<userId>  — foydalanuvchi sozlamasi va oxirgi yuborish holati (JSON)
 //   notify:users     — bildirishnomani yoqqanlar ro'yxati (rejali ishga tushirish shu bo'yicha yuradi)
-import { needsRestock, SOON_DAYS, variantLabel, type ProductWithStock, type VariantWithStock } from '../../domain/index.ts';
+import { addDays, needsRestock, periodProfit, SOON_DAYS, unitMoney, variantLabel, type PeriodProfit, type ProductWithStock, type VariantWithStock } from '../../domain/index.ts';
 import { TelegramError, type TelegramSender } from '../integrations/telegram/bot.ts';
 import type { Repository } from '../storage/repository.ts';
 import { AppError, type InventoryService } from './inventory.ts';
+import { lostReport } from './lost.ts';
 
 /** O'zbekiston vaqti (UTC+5, yozgi vaqt yo'q). */
 const TZ_OFFSET_MS = 5 * 3_600_000;
@@ -38,6 +39,8 @@ interface Stored extends NotifySettings {
   lastRunDate: string | null;
   lastSentAt: string | null;
   lastError: string | null;
+  /** Oxirgi hisobotda aytilgan yo'qolgan donalar: ko'paysagina yana aytiladi. */
+  lostSeen?: number;
 }
 
 const DEFAULTS: Stored = { enabled: false, hour: 9, days: SOON_DAYS, lastRunDate: null, lastSentAt: null, lastError: null };
@@ -52,6 +55,21 @@ export interface Digest {
   out: DigestLine[];
   soon: DigestLine[];
   restock: DigestLine[];
+  /** Har sotuvda pul yo'qotilayotgan, hozir sotuvdagi SKU'lar. */
+  loss: DigestLine[];
+}
+
+/** Kechagi natija. */
+export interface DayResult {
+  units: number;
+  revenue: number;
+  profit: PeriodProfit;
+}
+
+export interface DigestExtras {
+  day?: DayResult | null;
+  /** Uzumda topilmagan donalar (jami) va oxirgi hisobotdan beri qo'shilgani. */
+  lost?: { total: number; added: number } | null;
 }
 
 function tashkent(now: Date): { date: string; hour: number } {
@@ -62,6 +80,9 @@ function tashkent(now: Date): { date: string; hour: number } {
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
+
+const nf = new Intl.NumberFormat('ru-RU');
+const sum = (n: number) => `${nf.format(Math.abs(Math.round(n))).replace(/\s/g, ' ')} so'm`;
 
 function perDayText(n: number): string {
   if (n > 0 && n < 0.1) return "kuniga 0,1 tadan kam";
@@ -86,8 +107,9 @@ function label(p: ProductWithStock, v: VariantWithStock): string {
 }
 
 /** Bir do'kon mahsulotlaridan hisobot qatorlari. */
-export function digestFor(shop: string, products: ProductWithStock[], days: number): Digest {
-  const d: Digest = { out: [], soon: [], restock: [] };
+export function digestFor(shop: string, products: ProductWithStock[], days: number, taxRate: number | null = null): Digest {
+  const d: Digest = { out: [], soon: [], restock: [], loss: [] };
+  const loss: Ranked[] = [];
   type Ranked = DigestLine & { rank: number };
   const out: Ranked[] = [];
   const soon: Ranked[] = [];
@@ -97,6 +119,10 @@ export function digestFor(shop: string, products: ProductWithStock[], days: numb
       if (v.archived) continue;
       const f = v.forecast;
       const name = label(p, v);
+      const money = unitMoney(v.pricing, taxRate);
+      if (money && money.profit < 0 && v.stock.uzum - v.transit > 0) {
+        loss.push({ shop, name, detail: `${sum(money.price)}ga sotilyapti, har sotuvda ${sum(money.profit)} yo'qotasiz`, rank: money.profit });
+      }
       if (v.stock.total <= 0) {
         // Faqat sotilayotgan edi — bu yo'qotilayotgan savdo. Sotilmaydigan nol SKU'lar shovqin.
         if (f.sold > 0) out.push({ shop, name, detail: `${perDayText(f.perDay)} sotilardi`, rank: -f.perDay });
@@ -116,15 +142,16 @@ export function digestFor(shop: string, products: ProductWithStock[], days: numb
   d.out = strip(out);
   d.soon = strip(soon);
   d.restock = strip(restock);
+  d.loss = strip(loss);
   return d;
 }
 
 export function digestSize(d: Digest): number {
-  return d.out.length + d.soon.length + d.restock.length;
+  return d.out.length + d.soon.length + d.restock.length + d.loss.length;
 }
 
 /** Hisobot matni (Telegram HTML). Bo'sh bo'lsa — "hammasi joyida". */
-export function formatDigest(d: Digest, opts: { days: number; appUrl: string | null; multiShop: boolean }): string {
+export function formatDigest(d: Digest, opts: { days: number; appUrl: string | null; multiShop: boolean } & DigestExtras): string {
   const parts: string[] = ['<b>Slotbox · ombor hisoboti</b>'];
   const section = (title: string, lines: DigestLine[]) => {
     if (!lines.length) return;
@@ -135,9 +162,17 @@ export function formatDigest(d: Digest, opts: { days: number; appUrl: string | n
     const more = lines.length > MAX_LINES ? `\n…va yana ${lines.length - MAX_LINES} ta` : '';
     parts.push(`<b>${title} — ${lines.length} ta SKU</b>\n${shown.join('\n')}${more}`);
   };
+  const { day, lost } = opts;
+  if (day && day.units > 0) parts.push(formatDay(day));
+  if (lost && lost.added > 0) {
+    parts.push(
+      `<b>Uzumda ${lost.added < lost.total ? 'yana ' : ''}${lost.added} dona topilmadi</b>${opts.appUrl ? `\n<a href="${escapeHtml(opts.appUrl)}/yoqolgan">Ariza uchun hisobotni olish</a>` : ''}`,
+    );
+  }
   if (digestSize(d) === 0) {
     parts.push(`Hammasi joyida: ${opts.days} kun ichida tugaydigan mahsulot yo'q.`);
   } else {
+    section('Zararga sotilyapti', d.loss);
     section('Tugadi (sotilayotgan edi)', d.out);
     section("Uzumga jo'nating", d.restock);
     section(`${opts.days} kun ichida tugaydi`, d.soon);
@@ -146,6 +181,13 @@ export function formatDigest(d: Digest, opts: { days: number; appUrl: string | n
   let text = parts.join('\n\n');
   if (text.length > MAX_TEXT) text = `${text.slice(0, MAX_TEXT)}…`;
   return text;
+}
+
+function formatDay({ units, revenue, profit: p }: DayResult): string {
+  const lines = [`<b>Kecha ${units} dona sotildi, ${sum(revenue)}</b>`];
+  if (p.units > 0) lines.push(p.net < 0 ? `Zarar: ${sum(p.net)}` : `Foyda: ${sum(p.net)}`);
+  if (p.noCostUnits > 0) lines.push(p.units > 0 ? `${p.noCostUnits} dona hisobga kirmadi: tannarxi yozilmagan.` : 'Foydani ko\'rish uchun tannarxni yozing.');
+  return lines.join('\n');
 }
 
 export class NotificationService {
@@ -230,27 +272,39 @@ export class NotificationService {
   }
 
   /** Foydalanuvchining barcha do'konlari bo'yicha hisobot. */
-  async digest(userId: string, days: number): Promise<{ digest: Digest; multiShop: boolean }> {
-    const shops = await this.repo.listShops({ userId });
-    const all: Digest = { out: [], soon: [], restock: [] };
+  async digest(userId: string, days: number, lostSeen = 0): Promise<{ digest: Digest; multiShop: boolean; day: DayResult | null; lost: { total: number; added: number } | null }> {
+    const [shops, taxRate] = await Promise.all([this.repo.listShops({ userId }), this.inventory.getTaxRate(userId)]);
+    const all: Digest = { out: [], soon: [], restock: [], loss: [] };
     for (const shop of shops) {
-      const d = digestFor(shop.name, await this.inventory.listProducts(shop.id), days);
+      const d = digestFor(shop.name, await this.inventory.listProducts(shop.id), days, taxRate);
       all.out.push(...d.out);
       all.soon.push(...d.soon);
       all.restock.push(...d.restock);
+      all.loss.push(...d.loss);
     }
-    return { digest: all, multiShop: shops.length > 1 };
+    const linked = shops.filter((s) => s.uzumShopId !== null);
+    const yesterday = addDays(tashkent(this.now()).date, -1);
+    const report = await this.inventory.salesReport((linked.length ? linked : shops).map((s) => s.id), { from: yesterday, to: yesterday }, { wholeAccount: true });
+    const lost = await lostReport(this.repo, linked);
+    const total = lost.skus.reduce((n, s) => n + s.lost - s.claim.done, 0);
+    return {
+      digest: all,
+      multiShop: shops.length > 1,
+      day: { units: report.units, revenue: report.revenue, profit: periodProfit(report, taxRate) },
+      lost: lost.at === null ? null : { total, added: Math.max(0, total - lostSeen) },
+    };
   }
 
   private async deliver(userId: string, s: Stored, opts: { force: boolean }): Promise<boolean> {
     if (!this.sender) throw new AppError(503, 'TELEGRAM_NOT_CONFIGURED', 'Telegram bildirishnomalari serverda sozlanmagan.');
     const user = await this.repo.getUser(userId);
     if (!user) return false;
-    const { digest, multiShop } = await this.digest(userId, s.days);
+    const { digest, multiShop, day, lost } = await this.digest(userId, s.days, s.lostSeen);
     // Rejali hisobot faqat aytadigan gap bo'lsa yuboriladi; "Sinab ko'rish" — har doim.
-    if (!opts.force && digestSize(digest) === 0) return false;
+    if (!opts.force && digestSize(digest) === 0 && !day?.units && !lost?.added) return false;
     try {
-      await this.sender.sendMessage(user.telegramId, formatDigest(digest, { days: s.days, appUrl: this.opts.appUrl ?? null, multiShop }));
+      await this.sender.sendMessage(user.telegramId, formatDigest(digest, { days: s.days, appUrl: this.opts.appUrl ?? null, multiShop, day, lost }));
+      if (lost) s.lostSeen = lost.total;
       s.lastSentAt = this.now().toISOString();
       s.lastError = null;
       return true;

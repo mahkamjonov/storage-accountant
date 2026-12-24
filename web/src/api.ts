@@ -2,6 +2,7 @@
 import type {
   Attribute,
   Location,
+  LabelType,
   LostReport,
   LostScheme,
   Requisites,
@@ -14,6 +15,12 @@ import type {
   Shop,
   ShopWithStats,
   Stock,
+  Supply,
+  SupplyAccess,
+  SupplyLine,
+  SupplySlot,
+  SupplyStep,
+  SupplyStock,
   UzumEvent,
   UzumEventStatus,
   UzumStatus,
@@ -70,6 +77,9 @@ export function setCurrentShopId(id: string | null) {
   currentShopId = id;
 }
 
+/** Yozmaydigan yoki sahifa o'zi yangilaydigan so'rovlar: boshqa sahifalarni qayta yuklatmaydi. */
+const QUIET = /^\/supply\/.+\/(slots|labels|done)$/;
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -91,7 +101,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       data?.error?.message ?? `Server javob bermadi (${res.status}). Bir ozdan keyin qaytadan urinib ko'ring.`,
     );
   }
-  if (method !== 'GET' && !path.startsWith('/auth/') && path !== '/reports/collect') dataChanged.dispatchEvent(new Event('change'));
+  if (method !== 'GET' && !path.startsWith('/auth/') && path !== '/reports/collect' && !QUIET.test(path)) dataChanged.dispatchEvent(new Event('change'));
   return data as T;
 }
 
@@ -182,6 +192,7 @@ export interface NotifyStatus {
 }
 
 const id = (s: string) => encodeURIComponent(s);
+const supplyPath = (shopId: string, invoiceId?: number | string) => `/supply/${id(shopId)}${invoiceId === undefined ? '' : `/${id(String(invoiceId))}`}`;
 
 export interface PriceItem {
   variantId: string;
@@ -201,7 +212,7 @@ export const api = {
   devLogin: () => request<{ user: User }>('POST', '/auth/dev-login'),
   logout: () => request<{ ok: true }>('POST', '/auth/logout'),
 
-  shops: () => request<{ shops: ShopWithStats[]; current: string }>('GET', '/shops'),
+  shops: () => request<{ shops: ShopWithStats[]; current: string; supply: boolean }>('GET', '/shops'),
   renameShop: (shopId: string, name: string) => request<{ shop: ShopWithStats }>('PATCH', `/shops/${id(shopId)}`, { name }),
 
   overview: () => request<Overview>('GET', '/overview'),
@@ -250,6 +261,27 @@ export const api = {
   /** Bir nechta SKU tannarxi/narxini birdan (Excel'dan import). null — o'chirish. */
   updatePrices: (items: PriceItem[]) =>
     request<{ updated: number; costHistory?: Record<string, CostHistory> }>('POST', '/variants/prices', { items }),
+
+  // Uzumga ta'minlash: nakladnoy, vaqti, taymslot qidirish, nakleyka
+  supplies: () => request<{ supplies: Supply[] }>('GET', '/supply'),
+  supply: (shopId: string, invoiceId: number | string) => request<{ supply: Supply }>('GET', supplyPath(shopId, invoiceId)),
+  supplyAccess: (shopId: string, fresh = false) => request<SupplyAccess>('GET', `${supplyPath(shopId)}/access${fresh ? '?fresh=1' : ''}`),
+  supplySlots: (shopId: string, q: { variantIds: string[] } | { invoiceId: number }) =>
+    request<{ stock: SupplyStock | null; slots: SupplySlot[] }>('POST', `${supplyPath(shopId)}/slots`, q),
+  /** `requestId` bir xil bo'lsa, takror yuborish ikkinchi nakladnoy yaratmaydi. */
+  createSupply: (shopId: string, input: { requestId: string; stockId: number; lines: SupplyLine[]; timeFrom?: number; days?: string[] }) =>
+    request<{ supply: Supply }>('POST', supplyPath(shopId), input),
+  setSupplyTime: (shopId: string, invoiceId: number, timeFrom: number) => request<{ supply: Supply }>('PUT', `${supplyPath(shopId, invoiceId)}/time`, { timeFrom }),
+  searchSupplyTime: (shopId: string, invoiceId: number, days: string[]) => request<{ supply: Supply }>('PUT', `${supplyPath(shopId, invoiceId)}/search`, { days }),
+  stopSupplySearch: (shopId: string, invoiceId: number) => request<{ supply: Supply }>('DELETE', `${supplyPath(shopId, invoiceId)}/search`),
+  setSupplyDone: (shopId: string, invoiceId: number, done: SupplyStep[]) => request<{ done: SupplyStep[] }>('PUT', `${supplyPath(shopId, invoiceId)}/done`, { done }),
+  cancelSupply: (shopId: string, invoiceId: number) => request<{ ok: true }>('DELETE', supplyPath(shopId, invoiceId)),
+  supplyAct: (shopId: string, invoiceId: number) => request<{ pdf: string }>('GET', `${supplyPath(shopId, invoiceId)}/act`),
+  labelTypes: () => request<{ types: LabelType[] }>('GET', '/supply/labels/types'),
+  labels: (shopId: string, input: { typeId: number; lines: SupplyLine[]; part: number }) =>
+    request<{ pdf: string; parts: number }>('POST', `${supplyPath(shopId)}/labels`, input),
+  /** Uzumdagi sotuv narxi. `strikeFrom` — xaridorga chizilgan eski narx. */
+  setUzumPrices: (items: { variantId: string; price: number; strikeFrom?: number }[]) => request<{ updated: number }>('PUT', '/uzum/prices', { items }),
 
   uzumStatus: () => request<UzumShopStatus>('GET', '/uzum/status'),
   uzumSync: () => request<{ report: SyncReport; status: UzumShopStatus }>('POST', '/uzum/sync'),

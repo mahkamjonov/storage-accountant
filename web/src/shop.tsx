@@ -50,6 +50,8 @@ interface ShopValue {
   allShops: boolean;
   setAllShops: (all: boolean) => void;
   reload: () => void;
+  /** Nakladnoyni saytda yaratsa bo'ladi (bot serveri ulangan). Aks holda — Excel fayl. */
+  supply: boolean;
 }
 
 const ShopContext = createContext<ShopValue | null>(null);
@@ -59,6 +61,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [shops, setShops] = useState<ShopWithStats[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(() => readStored());
   const [ready, setReady] = useState(false);
+  const [supply, setSupply] = useState(false);
   const [allShops, setAllShopsState] = useState(() => readAll());
   const [tick, setTick] = useState(0);
 
@@ -76,6 +79,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         const linked = r.shops.filter((s) => s.uzumShopId != null);
         const visible = linked.length ? linked : r.shops;
         setShops(visible);
+        setSupply(r.supply);
         const valid = visible.find((s) => s.id === currentId) ? currentId : (visible.find((s) => s.id === r.current) ?? visible[0])?.id ?? null;
         if (valid !== currentId) {
           setCurrentShopId(valid);
@@ -122,8 +126,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       allShops: allShops && shops.length > 1,
       setAllShops,
       reload: () => setTick((t) => t + 1),
+      supply,
     }),
-    [shops, shop, select, allShops, setAllShops],
+    [shops, shop, select, allShops, setAllShops, supply],
   );
 
   if (user && !ready) return null;

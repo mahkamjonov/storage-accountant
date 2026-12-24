@@ -1,0 +1,49 @@
+// Ochiq nakladnoylar: vaqti tanlangan, qidirilayotgan va vaqtsizlari.
+import { Link } from 'react-router-dom';
+import type { ProductWithStock, Supply } from '../../../../domain/index.ts';
+import { api } from '../../api.ts';
+import { Icon } from '../../components/Icon.tsx';
+import { num } from '../../format.ts';
+import { useAsync } from '../../hooks.ts';
+import { useShop } from '../../shop.tsx';
+import { goodsOf, Leaf, Photos } from './bits.tsx';
+import { dateOf, daysText, hours, until, weekName } from './dates.ts';
+
+export function SupplyList({ products }: { products: ProductWithStock[] }) {
+  const { allShops, shop, shops } = useShop();
+  const state = useAsync(() => api.supplies(), []);
+  const list = (state.data?.supplies ?? []).filter((s) => allShops || s.shopId === shop?.id);
+  if (state.error && !state.data) {
+    return (
+      <p className="supply-list__error">
+        Nakladnoylaringizni hozir ko'rsatib bo'lmadi. <button type="button" className="text-link" onClick={state.reload}>Qaytadan urinish</button>
+      </p>
+    );
+  }
+  if (!list.length) return null;
+  return (
+    <section className="supply-list" aria-label="Nakladnoylaringiz">
+      <h2>Nakladnoylaringiz</h2>
+      <ul role="list">
+        {list.map((s) => <Row key={s.id} s={s} products={products} shop={allShops ? shops.find((x) => x.id === s.shopId)?.name : undefined} />)}
+      </ul>
+    </section>
+  );
+}
+
+function Row({ s, products, shop }: { s: Supply; products: ProductWithStock[]; shop?: string }) {
+  const day = s.slot ? dateOf(s.slot[0]) : null;
+  const active = s.search?.state === 'active';
+  const what = s.slot ? `${hours(s.slot)}, ${weekName(day!)}` : active ? 'Taymslot qidirilmoqda' : s.hasTime ? 'Vaqti tanlangan' : s.search?.state === 'timed_out' ? 'Joy topilmadi, davom ettiring' : 'Vaqtini tanlang';
+  const sub = [day ? until(day) : active ? daysText(s.search!.days) : `№ ${s.number}`, s.units !== null && `${num(s.units)} dona`, shop].filter(Boolean).join(', ');
+  return (
+    <li>
+      <Link to={`/taminot/${s.shopId}/${s.id}`} className="supply-row">
+        <Leaf small day={day} icon={active ? 'search' : 'clock'} tone={!s.hasTime && !active ? 'warn' : undefined} />
+        <span className="supply-row__when"><strong>{what}</strong><small>{sub}</small></span>
+        {s.lines && <Photos goods={goodsOf(products, s.lines)} max={3} />}
+        <Icon name="chevron" size={20} />
+      </Link>
+    </li>
+  );
+}

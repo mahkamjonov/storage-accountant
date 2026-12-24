@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { cleanDatabaseUrl } from './dbUrl.ts';
+import { cleanBotUrl } from './integrations/slotbox/bot.ts';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
@@ -95,6 +96,10 @@ export const config = {
   appUrl: (process.env.APP_URL || process.env.URL || '').trim().replace(/\/+$/, '') || null,
   /** Bot bilan umumiy maxfiy kalit: bot tasdig'ining imzosi shu bilan tekshiriladi. */
   slotboxLinkSecret: process.env.SLOTBOX_LINK_SECRET || null,
+  /** Botning serveri (nakladnoy yaratish va taymslot qidirish). Berilmasa — nakladnoy Excel fayl orqali. Faqat https (lokalda http ham). */
+  slotboxBotUrl: cleanBotUrl(process.env.SLOTBOX_BOT_URL),
+  /** Bitta so'rovni kutish: Netlify funksiyasi 10 soniyada to'xtaydi. */
+  slotboxTimeoutMs: serverless ? 8_500 : 30_000,
   /** Egasining Telegram ID'si: ko'p foydalanuvchiga o'tishda mavjud barcha do'konlar unga tegishli bo'ladi. */
   ownerTelegramId: positiveInt(process.env.OWNER_TELEGRAM_ID),
   /**

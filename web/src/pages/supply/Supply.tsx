@@ -1,0 +1,210 @@
+// Bitta nakladnoy: qachon va qayerga, olib borishgacha nima qilish kerak, ichida nima bor. Kompyuterda bitta ekranga sig'adi.
+import { useEffect, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import type { SupplyStep } from '../../../../domain/index.ts';
+import { api } from '../../api.ts';
+import { Icon } from '../../components/Icon.tsx';
+import { useToast } from '../../components/Toast.tsx';
+import { ConfirmDialog, ErrorBox, SkeletonList } from '../../components/ui.tsx';
+import { money, num } from '../../format.ts';
+import { useAsync, useMediaQuery } from '../../hooks.ts';
+import { useShop } from '../../shop.tsx';
+import { Box, goodsOf, Label, Leaf, Pic, Sheet } from './bits.tsx';
+import { dateOf, daysText, dayText, hours, isLate, until } from './dates.ts';
+import { LabelsDialog } from './LabelsDialog.tsx';
+import { canPrint, printPdf } from './pdf.ts';
+import type { TimeState } from './Time.tsx';
+
+export function SupplyPage() {
+  const { shopId = '', id = '' } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { shops } = useShop();
+  const from = useLocation().state as { fresh?: boolean; noSearch?: boolean } | null;
+  const state = useAsync(() => api.supply(shopId, id), [shopId, id]);
+  const products = useAsync(() => api.products({ all: true }), []);
+  const wide = useMediaQuery('(min-width: 1160px)');
+  const [done, setDone] = useState<SupplyStep[]>([]);
+  const [labels, setLabels] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState<'act' | 'stop' | null>(null);
+  const s = state.data?.supply;
+  useEffect(() => {
+    if (s) setDone(s.done);
+  }, [s]);
+  // Qidiruv ketayotganda oynaga qaytilsa — yangi holat (joy topilgan bo'lishi mumkin). Doimiy so'rov yo'q.
+  const active = s?.search?.state === 'active';
+  useEffect(() => {
+    if (!active) return;
+    const f = () => document.visibilityState === 'visible' && state.reload();
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, [active, state.reload]);
+
+  const shopName = shops.find((x) => x.id === shopId)?.name ?? '';
+  const head = (
+    <header className="supply__head">
+      <button type="button" className="icon-btn" aria-label="Ta'minot rejasiga qaytish" onClick={() => navigate('/taminot')}><Icon name="back" size={20} /></button>
+      <h1 className="plan-header__title">{from?.fresh ? 'Nakladnoy yaratildi' : 'Nakladnoy'}</h1>
+      {s && <p>№ {s.number}, {shopName}</p>}
+    </header>
+  );
+  if (!s) return <div className="page supply">{head}{state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={5} />}</div>;
+
+  const goods = goodsOf(products.data?.products ?? [], s.lines ?? []);
+  const first = goods[0]?.items[0];
+  const units = s.units ?? (s.lines ?? []).reduce((n, l) => n + l.quantity, 0);
+  const cost = goods.reduce((n, p) => n + p.items.reduce((m, i) => m + i.qty * i.cost, 0), 0);
+  const day = s.slot && dateOf(s.slot[0]);
+  const closed = s.status !== 'CREATED';
+  const time = (t: TimeState = {}) => navigate(`/taminot/${shopId}/${id}/vaqt`, { state: t });
+  const fail = (e: unknown) => toast.show({ tone: 'error', message: e instanceof Error ? e.message : String(e) });
+
+  function mark(key: SupplyStep, on: boolean) {
+    const before = done;
+    const next = on ? [...new Set([...done, key])] : done.filter((x) => x !== key);
+    setDone(next);
+    api.setSupplyDone(shopId, s!.id, next).catch((e: unknown) => {
+      setDone(before);
+      fail(e);
+    });
+  }
+  async function act() {
+    setBusy('act');
+    try {
+      printPdf((await api.supplyAct(shopId, s!.id)).pdf, `dalolatnoma-${s!.number}.pdf`);
+      mark('act', true);
+    } catch (e) {
+      fail(e);
+    }
+    setBusy(null);
+  }
+  async function stop() {
+    setBusy('stop');
+    try {
+      await api.stopSupplySearch(shopId, s!.id);
+    } catch (e) {
+      fail(e);
+    }
+    setBusy(null);
+  }
+
+  const step = (key: SupplyStep, art: ReactNode, title: string, text: ReactNode, action: ReactNode) => (
+    <li key={key} className={`prep${done.includes(key) ? ' is-done' : ''}`}>
+      <span className="prep__art">{art}</span>
+      <div className="prep__text">
+        <h3>{title}</h3>
+        <p>{text}</p>
+      </div>
+      {action}
+      <button type="button" className="prep__check" role="checkbox" aria-checked={done.includes(key)} aria-label={`${title}: tayyor`} onClick={() => mark(key, !done.includes(key))}><Icon name="check" size={18} /></button>
+    </li>
+  );
+  const left = 3 - done.length;
+  const print = canPrint();
+  const printIcon = <Icon name={print ? 'print' : 'download'} size={18} />;
+
+  return (
+    <div className="page supply">
+      {head}
+      <section className="visit" aria-live="polite">
+        <Leaf day={day} icon={active ? 'search' : 'clock'} tone={!s.hasTime && !active ? 'warn' : undefined} />
+        <div className="visit__when">
+          {s.slot ? (
+            <><strong>{hours(s.slot)}</strong><p>{dayText(day!)}, {until(day!)}</p></>
+          ) : s.hasTime ? (
+            <><strong>Vaqti tanlangan</strong><p>Aniq vaqtini Uzum kabinetida ko'rasiz.</p></>
+          ) : active ? (
+            <><strong>Taymslot qidirilmoqda</strong><p>{daysText(s.search!.days)}. Joy bo'shasa, band qilamiz va Telegram'da yozamiz.</p></>
+          ) : from?.noSearch ? (
+            <><strong>Qidiruv boshlanmadi</strong><p>Nakladnoy yaratildi, lekin taymslot qidirilmayapti. Kunlarni qayta belgilang.</p></>
+          ) : s.search?.state === 'timed_out' ? (
+            <><strong>Joy topilmadi</strong><p>{daysText(s.search.days)} uchun qidiruv tugadi. Davom ettiring yoki boshqa kun tanlang.</p></>
+          ) : (
+            <><strong>Vaqti tanlanmagan</strong><p>Uzum tovarni vaqti band qilingan nakladnoy bilan qabul qiladi.</p></>
+          )}
+          {!closed && (
+            <div className="visit__actions">
+              {s.hasTime ? (
+                s.updatesLeft === 0 ? <p>Uzum bu nakladnoy vaqtini boshqa o'zgartirtirmaydi.</p> : <button type="button" className="btn btn--secondary" onClick={() => time()}><Icon name="calendar" size={18} />Vaqtni o'zgartirish</button>
+              ) : active ? (
+                s.search!.mine && (
+                  <>
+                    <button type="button" className="btn btn--secondary" onClick={() => time({ search: true })}>Kunlarni o'zgartirish</button>
+                    <button type="button" className="btn btn--ghost" disabled={busy !== null} onClick={() => void stop()}>{busy === 'stop' ? "To'xtatilmoqda…" : "To'xtatish"}</button>
+                  </>
+                )
+              ) : (
+                <button type="button" className="btn btn--invoice" onClick={() => time({ search: s.search?.state === 'timed_out' || from?.noSearch })}>{s.search?.state === 'timed_out' ? 'Davom ettirish' : 'Vaqt tanlash'}</button>
+              )}
+            </div>
+          )}
+        </div>
+        {s.stock && (
+          <div className="visit__where">
+            <h2>{s.stock.title}</h2>
+            {s.stock.address && (
+              <>
+                <p>{s.stock.address}</p>
+                <button type="button" className="btn btn--ghost" onClick={() => void navigator.clipboard?.writeText(s.stock!.address!).then(() => toast.show({ tone: 'ok', message: 'Manzil nusxalandi' }), () => undefined)}><Icon name="copy" size={18} /><span>Manzilni nusxalash</span></button>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+
+      <div className="supply__grid">
+        <section aria-labelledby="prep-title">
+          <div className="supply__title">
+            <h2 id="prep-title">Olib borishdan oldin</h2>
+            <span>{left ? `${left} ta ish qoldi` : 'Hammasi tayyor'}</span>
+          </div>
+          <ul role="list" className="preps">
+            {step('qr', <Label code={first?.code ?? ''} barcode={first?.barcode ?? ''} length={43} width={25} />, 'QR nakleyka yopishtiring', <>Har bir donaga bittadan, jami {num(units)} ta.</>,
+              <button type="button" className="btn btn--primary" disabled={!first} onClick={() => setLabels(true)}>{printIcon}<span>{print ? 'Chop etish' : 'Yuklab olish'}</span></button>)}
+            {step('act', <Sheet number={s.number} />, 'Dalolatnomani imzolang', '2 nusxa chiqaring: biri quti ichiga, biri ustiga plastik faylda.',
+              <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={() => void act()}>{printIcon}<span>{busy === 'act' ? 'Olinmoqda…' : print ? 'Chop etish' : 'Yuklab olish'}</span></button>)}
+            {step('box', <Box />, 'Qutiga joylang', "Boshqa nakladnoy tovari bilan aralashmasin. Qutilar ko'p bo'lsa, birga bog'lang.", null)}
+          </ul>
+        </section>
+
+        <section className="supply__goods" aria-labelledby="goods-title">
+          <div className="supply__title">
+            <h2 id="goods-title">{num(units)} dona tovar</h2>
+            {cost > 0 && <span>tannarxi {money(cost)} so'm</span>}
+          </div>
+          {goods.length > 0 ? (
+            <div className="goods" tabIndex={0} role="group" aria-labelledby="goods-title">
+              {goods.map((p) => (
+                <details key={p.id} open={wide && goods.length < 3}>
+                  <summary><Pic src={p.image} /><span>{p.name}</span><b>{num(p.items.reduce((n, i) => n + i.qty, 0))}</b><Icon name="expand" size={18} /></summary>
+                  <ul role="list">{p.items.map((i) => <li key={i.id}><Pic src={i.image} /><span>{i.name}</span><b>{num(i.qty)}</b></li>)}</ul>
+                </details>
+              ))}
+            </div>
+          ) : (
+            products.data && <p className="supply__none">Tarkibi keyingi yangilanishda chiqadi.</p>
+          )}
+          {!closed && <button type="button" className="btn btn--ghost supply__cancel" onClick={() => setAsking(true)}>Nakladnoyni bekor qilish</button>}
+        </section>
+      </div>
+
+      {labels && <LabelsDialog shopId={shopId} number={s.number} goods={goods} onClose={() => setLabels(false)} onPrinted={() => { setLabels(false); mark('qr', true); }} />}
+      <ConfirmDialog
+        open={asking}
+        title="Nakladnoyni bekor qilasizmi?"
+        confirmLabel="Bekor qilish"
+        danger
+        onClose={() => setAsking(false)}
+        onConfirm={async () => {
+          await api.cancelSupply(shopId, s.id);
+          toast.show({ tone: 'ok', message: `№ ${s.number} bekor qilindi` });
+          navigate('/taminot', { replace: true });
+        }}
+      >
+        Uzumdagi {s.number} raqamli nakladnoy bekor bo'ladi{s.hasTime && ", band qilingan vaqti bo'shaydi"}. Buni qaytarib bo'lmaydi.
+        {s.slot && isLate(s.slot[0]) && <> Olib borishga 2 kundan kam qoldi: Uzum jarima olishi mumkin.</>}
+      </ConfirmDialog>
+    </div>
+  );
+}

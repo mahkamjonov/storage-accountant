@@ -34,7 +34,7 @@ export function Layout() {
   const { user } = useSession();
   const name = user?.displayName || USER_TEXT.fallbackName;
   // Kiritish ekranlarida telefondagi pastki menyu yashiriladi: diqqat bitta vazifada, "Saqlash" pastda.
-  const focus = pathname.endsWith('/yangi') || pathname.endsWith('/tahrirlash');
+  const focus = pathname.endsWith('/yangi') || pathname.endsWith('/tahrirlash') || pathname.startsWith('/taminot/');
 
   return (
     <div className={`shell${focus ? ' shell--focus' : ''}`}>

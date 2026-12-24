@@ -59,6 +59,11 @@ export class UserInventory {
     return new Set((await this.myShops()).map((s) => s.id));
   }
 
+  /** Foydalanuvchining do'konlari (ta'minlash xizmati uchun). */
+  ownShops(): Promise<Shop[]> {
+    return this.myShops();
+  }
+
   async canAccessShop(shopId: string): Promise<boolean> {
     return (await this.myShopIds()).has(shopId);
   }

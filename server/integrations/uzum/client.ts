@@ -182,6 +182,24 @@ export interface UzumApi {
   expensesPage(q: { shopIds: number[]; dateFrom: number; dateTo: number; page: number; size: number }): Promise<RawExpense[]>;
 }
 
+export interface RawLabelType {
+  id: number;
+  title?: string | null;
+  /** "ThermalPrinter" yoki varaqqa. */
+  printType?: string | null;
+  length?: number | null;
+  width?: number | null;
+}
+
+/** Sotuvchi bosganda bajariladigan amallar (sinxronlash bularni ishlatmaydi). */
+export interface UzumActions {
+  labelTypes(): Promise<RawLabelType[]>;
+  /** QR nakleykalar, PDF. Bir martada 100 tagacha SKU, har biridan 100 tagacha. */
+  printLabels(shopId: number, data: { skuId: number; amount: number; barcodeTypeId: number }[]): Promise<Uint8Array>;
+  /** Bitta kartochka SKU'larining Uzumdagi narxi. */
+  sendPrices(shopId: number, productId: number, skuList: { skuId: number; fullPrice: number; sellPrice: number }[]): Promise<void>;
+}
+
 export class UzumApiError extends Error {
   constructor(
     readonly status: number,
@@ -193,7 +211,7 @@ export class UzumApiError extends Error {
 
 const BASE_URL = 'https://api-seller.uzum.uz/api/seller-openapi';
 
-export class HttpUzumApi implements UzumApi {
+export class HttpUzumApi implements UzumApi, UzumActions {
   constructor(
     private readonly apiKey: string,
     private readonly baseUrl = BASE_URL,
@@ -254,6 +272,41 @@ export class HttpUzumApi implements UzumApi {
       }
       return (await res.json()) as T;
     }
+  }
+
+  /** O'zgartiruvchi so'rov hech qachon o'zi takrorlanmaydi: javob kelmasa ham bajarilgan bo'lishi mumkin. */
+  private async post(path: string, body: unknown, accept = 'application/json'): Promise<Response> {
+    await this.pace();
+    let res: Response;
+    try {
+      res = await fetch(this.baseUrl + path, {
+        method: 'POST',
+        headers: { Authorization: this.apiKey, Accept: accept, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch {
+      throw new UzumApiError(0, "Uzumdan javob kelmadi. Birozdan keyin tekshirib ko'ring.");
+    }
+    if (res.ok) return res;
+    if (res.status === 401) throw new UzumApiError(401, 'Uzum API kaliti qabul qilinmadi. Profilda yangisini kiriting.');
+    if (res.status === 403) throw new UzumApiError(403, "Uzum API kalitingizda bu ish uchun ruxsat yo'q. Kabinetda ruxsati bor yangi kalit yaratib, Profilda almashtiring.");
+    if (res.status === 429) throw new UzumApiError(429, "Uzum hozir juda ko'p so'rov deyapti. Bir daqiqadan keyin qayta urinib ko'ring.");
+    throw new UzumApiError(res.status, errorText(await res.text().catch(() => '')) ?? `Uzum rad etdi (${res.status}).`);
+  }
+
+  async labelTypes(): Promise<RawLabelType[]> {
+    const data = await this.get<{ barcodeLabelTypes?: RawLabelType[]; payload?: { barcodeLabelTypes?: RawLabelType[] } }>('/v1/product/barcodes/types');
+    return data.barcodeLabelTypes ?? data.payload?.barcodeLabelTypes ?? [];
+  }
+
+  async printLabels(shopId: number, data: { skuId: number; amount: number; barcodeTypeId: number }[]): Promise<Uint8Array> {
+    const res = await this.post(`/v1/product/shop/${shopId}/barcodes/print`, { data }, 'application/pdf');
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
+  async sendPrices(shopId: number, productId: number, skuList: { skuId: number; fullPrice: number; sellPrice: number }[]): Promise<void> {
+    await this.post(`/v1/product/${shopId}/sendPriceData`, { productId, skuList });
   }
 
   async shops(): Promise<RawShop[]> {
@@ -321,6 +374,18 @@ export async function fetchFbsOrdersPage(
     size: q.size,
   });
   return data.payload?.orders ?? [];
+}
+
+/** Uzum xato matni: { errors: [{ message }] } yoki { message }. */
+function errorText(text: string): string | null {
+  try {
+    const body = JSON.parse(text) as { message?: unknown; errors?: { message?: unknown; detailMessage?: unknown }[] };
+    const first = body.errors?.[0];
+    const message = first?.detailMessage ?? first?.message ?? body.message;
+    return typeof message === 'string' && message.trim() ? message.trim().slice(0, 300) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Ba'zi javoblar ro'yxat, ba'zilari { payload: [...] } ko'rinishida keladi. */

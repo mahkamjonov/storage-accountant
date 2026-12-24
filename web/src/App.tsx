@@ -8,6 +8,8 @@ import { NewProductPage } from './pages/ProductForm.tsx';
 import { ProductsPage } from './pages/Products.tsx';
 import { ProfilePage } from './pages/Profile.tsx';
 import { ReportsPage } from './pages/Reports.tsx';
+import { SupplyPage } from './pages/supply/Supply.tsx';
+import { TimePage } from './pages/supply/Time.tsx';
 import { useSession } from './session.tsx';
 
 function RequireLogin() {
@@ -36,6 +38,9 @@ export function App() {
         <Route path="mahsulotlar/yangi" element={<NewProductPage />} />
         <Route path="mahsulotlar/kirim" element={<Navigate to="/mahsulotlar" replace state={{ receive: true }} />} />
         <Route path="taminot" element={<PlanPage />} />
+        <Route path="taminot/vaqt" element={<TimePage />} />
+        <Route path="taminot/:shopId/:id" element={<SupplyPage />} />
+        <Route path="taminot/:shopId/:id/vaqt" element={<TimePage />} />
         <Route path="yoqolgan" element={<LostPage />} />
         <Route path="hisobotlar" element={<ReportsPage />} />
         <Route path="profil" element={<ProfilePage />} />

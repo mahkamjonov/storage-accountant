@@ -12,7 +12,7 @@ Manba: brend fayllari «10 · Slotbox chipta, binafsha va sariq» (logotip, rang
 
 ## Ohang
 Sotuvchi o'zini katta kompaniya boshqaruv panelida his qilishi kerak: sokin neytral fon, to'q siyoh, rang — faqat ma'no uchun.
-Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda va fayl olish tugmalarida ("Nakladnoyni olish", "Hisobotni yuklab olish"), binafsha — faol holat va fokusda.
+Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda va fayl olish tugmalarida ("Nakladnoy yaratish", "Nakladnoyni olish", "Hisobotni yuklab olish"), binafsha — faol holat va fokusda.
 
 ## Ranglar
 | Token | Qayerda |
@@ -80,6 +80,16 @@ Bitta savol: **qancha topdim va nega?**
 5. Grafik: 31 kungacha kunlar, 124 kungacha haftalar, undan ko'pi oylar. Tegish, sichqoncha va ← → ishlaydi.
 6. **SKU'lar** — bitta ro'yxat: Ko'p foyda · Zarar · Ko'p sotilgan · Sotilmagan. Rasmi bilan, 5 tadan, tugma bilan 20 tagacha.
 7. Qaytarishlar: katta foiz va eng ko'p qaytgan SKU'lar. Ma'lumot yo'q bo'lsa 0% emas, "hali yig'ilmagan".
+
+## Uzumdagi narx oynasi
+"Narx va foyda"da Uzum narxi yonidagi qalamcha oyna ochadi: bitta katta son, − va +, sirpang'ich, ostida bitta sotuvdan qoladigan pul. Saqlansa narx Uzumda o'zgaradi. Uzum rad etsa, uning o'z sababi ko'rsatiladi.
+
+## Nakladnoy yaratish (`/taminot/vaqt`, `/taminot/:do'kon/:raqam`)
+- Faqat bot serveri ulangan bo'lsa ishlaydi; bo'lmasa Excel fayl yo'li o'zgarmaydi.
+- **"Qachon olib borasiz?" surilmaydi**: hammasi bitta ekranda. Kun balandligi ekran balandligidan hisoblanadi (`--cell`, `--rest`), soatlar bitta qatorda. Telefonda hisob pastki panelga yig'iladi.
+- Bo'sh kun soatlarini ochadi. Binafsha kun band: bosilsa taymslot qidirishga qo'shiladi. Alohida bo'lim yo'q.
+- Nakladnoy sahifasi: vaqt va manzil, uchta ish (nakleyka, dalolatnoma, quti), ichidagi tovarlar. Kompyuterda bitta ekranga sig'adi.
+- Ruxsat oynasi faqat do'konda Slotbox xodimi yo'q bo'lsa chiqadi. Narx, bepul taymslot va balans botdan olinadi.
 
 ## Ta'minot rejasi (`/taminot`)
 - Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Javob — sarlavhaning o'zi: "Uzumga 144 dona jo'nating". Jadval, ko'rsatkichlar, tab va formula yo'q. Do'kon tanlash — sarlavha ostida, Ombordagidek.

@@ -42,7 +42,7 @@ import { collectPast, type PastProgress } from './past.ts';
 import { PAST_START } from '../../services/past.ts';
 import { OPEN_INVOICES_KEY, readOpenInvoices, transitBySku } from './transit.ts';
 import { collectLost, lostScanDue } from './lost.ts';
-import { FBS_STATUSES, UzumApiError, type RawFbsOrder, type RawInvoice, type RawShop, type UzumApi } from './client.ts';
+import { FBS_STATUSES, UzumApiError, type RawFbsOrder, type RawInvoice, type RawInvoiceProduct, type RawShop, type UzumApi } from './client.ts';
 import {
   candidateCodes,
   fbsOrderEvents,
@@ -289,6 +289,13 @@ export class UzumSyncService {
 
   private now(): Date {
     return this.opts.now?.() ?? new Date();
+  }
+
+  /** Foydalanuvchining ishlayotgan kaliti ochadigan Uzum do'konlari (kalit yo'q yoki rad etilgan bo'lsa — bo'sh). */
+  async ownedShopIds(userId: string): Promise<number[]> {
+    const key = await this.repo.getUzumKey(userId);
+    if (!key || key.invalidAt) return [];
+    return JSON.parse((await this.repo.getSetting(keySettings(key.id).shopIds)) ?? '[]') as number[];
   }
 
   private requireConfigured(): { apiFor: (apiKey: string) => UzumApi; box: SecretBox } {
@@ -1085,6 +1092,24 @@ export class UzumSyncService {
       const { id: _id, createdAt: _created, updatedAt: _updated, ...rest } = e;
       await tx.saveUzumEvent({ ...rest, date: d.date, sale: d.sale! });
     });
+  }
+
+  /**
+   * Saytning o'zida yaratilgan (yoki bekor qilingan) nakladnoy: keyingi yangilashni kutmasdan yoziladi, reja o'sha tovarni ikkinchi
+   * marta jo'nattirmasin. Kalitlari yangilashdagi bilan bir xil, takrorlanmaydi.
+   */
+  async recordInvoice(inv: { id: number; uzumShopId: number; number: string; cancelled: boolean }, lines: { skuId: number; quantity: number }[]): Promise<void> {
+    const catalog = await this.loadCatalog([inv.uzumShopId]);
+    const raw: RawInvoice = { id: inv.id, shopId: inv.uzumShopId, invoiceNumber: Number(inv.number) || inv.id, dateCreated: this.now().getTime(), status: inv.cancelled ? 'CANCELED' : 'CREATED' };
+    const products: RawInvoiceProduct[] = [];
+    for (const l of lines) {
+      const existing = await this.repo.getUzumEvent(`invoice:${inv.id}:sku:${l.skuId}`);
+      if (inv.cancelled && !existing) continue;
+      const sku = catalog.byId.get(l.skuId);
+      products.push({ id: sku?.productId ?? 0, productTitle: sku?.productTitle, skuForInvoiceDtoList: [{ id: l.skuId, skuTitle: sku?.skuTitle, quantityToStock: l.quantity }] });
+    }
+    for (const d of invoiceEvents(raw, products)) await this.processDraft(d, catalog);
+    await this.setOpenInvoice(inv.id, inv.cancelled ? null : invoiceSkuQuantities(products));
   }
 
   private async processDraft(draft: UzumEventDraft, catalog: Catalog): Promise<UzumEventStatus | null> {

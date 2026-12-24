@@ -4,6 +4,7 @@ import { SecretBox } from './auth/secretBox.ts';
 import { SessionSigner } from './auth/session.ts';
 import { TelegramLogin } from './auth/telegramLogin.ts';
 import { config } from './config.ts';
+import { HttpSlotboxBot } from './integrations/slotbox/bot.ts';
 import { HttpTelegramBot } from './integrations/telegram/bot.ts';
 import { HttpUzumApi } from './integrations/uzum/client.ts';
 import { UzumSyncService } from './integrations/uzum/sync.ts';
@@ -11,6 +12,7 @@ import { InventoryService } from './services/inventory.ts';
 import { migrateToMultiUser } from './services/multiUserMigration.ts';
 import { NotificationService } from './services/notifications.ts';
 import { RequisitesService } from './services/requisites.ts';
+import { SupplyService } from './services/supply.ts';
 import type { Repository } from './storage/repository.ts';
 
 /** Adapterlar faqat kerak bo'lganda yuklanadi (Netlify'da SQLite moduli umuman kerak emas). */
@@ -58,10 +60,14 @@ export async function createContainer() {
         throw err;
       }));
 
+  const uzum = new UzumSyncService(repo, inventory, { apiFor: (apiKey) => new HttpUzumApi(apiKey, config.uzumApiUrl), box });
+  const bot = config.slotboxBotUrl && config.slotboxLinkSecret ? new HttpSlotboxBot(config.slotboxBotUrl, config.slotboxLinkSecret, config.slotboxTimeoutMs) : null;
+
   return {
     repo,
     inventory,
-    uzum: new UzumSyncService(repo, inventory, { apiFor: (apiKey) => new HttpUzumApi(apiKey, config.uzumApiUrl), box }),
+    uzum,
+    supply: new SupplyService(repo, uzum, bot, (apiKey) => new HttpUzumApi(apiKey, config.uzumApiUrl, config.slotboxTimeoutMs, 0), box, config.telegramBotUsername),
     auth: new RepositoryAuthProvider(repo),
     sessions: new SessionSigner(config.sessionSecret),
     telegram: new TelegramLogin(repo, { botUsername: config.telegramBotUsername, linkSecret: config.slotboxLinkSecret }),

@@ -231,7 +231,7 @@ function Notifications() {
                   </option>
                 ))}
               </select>
-              <span className="setting__hint">Toshkent vaqti. Aytadigan gap bo'lmasa, xabar yuborilmaydi.</span>
+              <span className="setting__hint">Toshkent vaqti. Kechagi sotuv va foyda, zararga sotilayotgan, tugayotgan va yo'qolgan tovarlar keladi.</span>
             </dd>
           </div>
           <div className="setting">

@@ -9,6 +9,7 @@ import type { SessionSigner } from '../auth/session.ts';
 import { LOGIN_TTL_MS, PICKUP_GRACE_MS, type TelegramLogin } from '../auth/telegramLogin.ts';
 import { AppError, type InventoryService } from '../services/inventory.ts';
 import type { NotificationService } from '../services/notifications.ts';
+import type { Actor, SupplyService } from '../services/supply.ts';
 import type { RequisitesService } from '../services/requisites.ts';
 import { UserInventory } from '../services/userInventory.ts';
 import type { Repository } from '../storage/repository.ts';
@@ -29,6 +30,8 @@ export interface AppDeps {
   notifications?: NotificationService;
   /** Ariza rekvizitlari (berilmasa — saqlanmaydi). */
   requisites?: RequisitesService;
+  /** Saytdan nakladnoy, nakleyka va narx (berilmasa — faqat Excel). */
+  supply?: SupplyService;
   /** Faqat lokal ishlab chiqish: botsiz kirish. Netlify'da har doim null. */
   devLogin?: { telegramId: number } | null;
   /** Bazadagi bir martalik tayyorgarlik (ko'p foydalanuvchiga o'tish) — har so'rovdan oldin kutiladi. */
@@ -203,7 +206,7 @@ export function createApp(deps: AppDeps) {
 
   // ---------- Do'konlar ----------
 
-  app.get('/shops', async (c) => c.json({ shops: await c.get('inv').listShops(), current: c.get('shop').id }));
+  app.get('/shops', async (c) => c.json({ shops: await c.get('inv').listShops(), current: c.get('shop').id, supply: deps.supply?.available ?? false }));
 
   app.patch('/shops/:id', async (c) => {
     const { name } = await readJson(c);
@@ -362,6 +365,42 @@ export function createApp(deps: AppDeps) {
     const limit = intParam(c.req.query('limit'), 100, 500);
     return c.json({ events: await uzum.listEvents(c.get('shop'), statuses.length ? statuses : undefined, limit) });
   });
+
+  // ---------- Uzumga ta'minlash (nakladnoy, taymslot, nakleyka) va Uzumdagi narx ----------
+
+  const supply = () => {
+    if (!deps.supply) throw new AppError(503, 'SUPPLY_DOWN', 'Nakladnoy yaratish serverda sozlanmagan.');
+    return deps.supply;
+  };
+  const actor = async (c: Context<Env>): Promise<Actor> => {
+    const user = c.get('user');
+    return { id: user.id, telegramId: user.telegramId, shops: await c.get('inv').ownShops() };
+  };
+  const invoiceId = (c: Context<Env>): number => {
+    const n = Number(c.req.param('id'));
+    if (!Number.isSafeInteger(n) || n <= 0) throw new AppError(404, 'NOT_FOUND', 'Nakladnoy topilmadi.');
+    return n;
+  };
+  const shopOf = (c: Context<Env>): string => c.req.param('shopId')!;
+
+  app.get('/supply', async (c) => c.json({ supplies: await supply().list(await actor(c)) }));
+  app.get('/supply/labels/types', async (c) => c.json({ types: await supply().labelTypes(await actor(c)) }));
+  app.get('/supply/:shopId/access', async (c) => c.json(await supply().access(await actor(c), shopOf(c), c.req.query('fresh') === '1')));
+  app.post('/supply/:shopId/slots', async (c) => c.json(await supply().slots(await actor(c), shopOf(c), await readJson(c))));
+  app.post('/supply/:shopId/labels', async (c) => c.json(await supply().labels(await actor(c), shopOf(c), await readJson(c))));
+  app.post('/supply/:shopId', async (c) => c.json({ supply: await supply().create(await actor(c), shopOf(c), await readJson(c)) }, 201));
+  app.get('/supply/:shopId/:id', async (c) => c.json({ supply: await supply().one(await actor(c), shopOf(c), invoiceId(c)) }));
+  app.put('/supply/:shopId/:id/time', async (c) => c.json({ supply: await supply().setTime(await actor(c), shopOf(c), invoiceId(c), (await readJson(c)).timeFrom) }));
+  app.put('/supply/:shopId/:id/search', async (c) => c.json({ supply: await supply().search(await actor(c), shopOf(c), invoiceId(c), (await readJson(c)).days) }));
+  app.delete('/supply/:shopId/:id/search', async (c) => c.json({ supply: await supply().stopSearch(await actor(c), shopOf(c), invoiceId(c)) }));
+  app.put('/supply/:shopId/:id/done', async (c) => c.json(await supply().setDone(await actor(c), invoiceId(c), (await readJson(c)).done)));
+  app.get('/supply/:shopId/:id/act', async (c) => c.json(await supply().act(await actor(c), shopOf(c), invoiceId(c))));
+  app.delete('/supply/:shopId/:id', async (c) => {
+    await supply().cancel(await actor(c), shopOf(c), invoiceId(c));
+    return c.json({ ok: true });
+  });
+
+  app.put('/uzum/prices', async (c) => c.json(await supply().setPrices(await actor(c), (await readJson(c)).items)));
 
   // ---------- Telegram bildirishnomalari ----------
 

@@ -71,6 +71,33 @@ describe('NotificationService', () => {
     expect(html).not.toMatch(/<1>/);
   });
 
+  it('kechagi sotuv va foyda, zararga sotilayotgan SKU, yangi yo\'qolganlar bir marta', async () => {
+    clock = new Date('2026-12-19T05:00:00Z');
+    const { repo, bot, service, user } = await setup();
+    const [shop] = await repo.listShops({ userId: user.id });
+    await repo.updateShop(shop!.id, { uzumShopId: 7 });
+    const [v] = (await repo.listVariants({ shopId: shop!.id })).filter((x) => x.code === 'P-1');
+    await repo.updateVariant(v!.id, { uzumSkuId: 101, costPrice: 70_000 });
+    const sku = { skuId: 101, shopId: 7, productId: 70, productTitle: 'Parda', skuTitle: 'P-1', article: null, sellerSkuCode: null, barcode: '1', characteristics: null, image: null, quantityActive: 6, price: 75_000, purchasePrice: null, commission: 10, archived: false, updatedAt: clock.toISOString() };
+    await repo.replaceUzumSkus([7], [sku]);
+    await repo.saveUzumEvent({ externalRef: 'order:1', uzumShopId: 7, kind: 'sold', uzumSkuId: 101, skuTitle: 'P-1', sellerSkuCode: null, productTitle: 'Parda', quantity: 2, date: '2026-12-18', label: '1', status: 'applied', reason: null, variantId: v!.id, movementId: null, location: 'uzum', sale: { net: 2, issued: 2, returned: 0, revenue: 200_000, payout: 170_000, commission: 20_000, logistics: 10_000 } } as never);
+    await service.sendNow(user.id);
+    const html = bot.sent[0]!.html;
+    expect(html).toContain("Kecha 2 dona sotildi, 200 000 so'm");
+    expect(html).toContain("Foyda: 30 000 so'm");
+    expect(html).toContain('Zararga sotilyapti — 1 ta SKU');
+    expect(html).toContain("75 000 so'mga sotilyapti, har sotuvda 7 500 so'm yo'qotasiz");
+    expect(html).not.toContain('topilmadi');
+
+    // Yangi yo'qolgan dona bir marta aytiladi.
+    const row = { skuId: 101, scheme: 'fbo', accepted: 10, sold: 2, way: 0, returned: 0, defected: 0, active: 3, mixed: 0, price: null, commission: null, since: [], purchasePrice: null };
+    await repo.setSetting('uzum.lost.7', JSON.stringify({ v: 2, at: clock.toISOString(), skus: [row], short: [] }));
+    await service.sendNow(user.id);
+    await service.sendNow(user.id);
+    expect(bot.sent[1]!.html).toContain('Uzumda 5 dona topilmadi');
+    expect(bot.sent[2]!.html).not.toContain('topilmadi');
+  });
+
   it('rejali: belgilangan soatdan keyin kuniga bir marta', async () => {
     clock = new Date('2026-12-19T02:00:00Z'); // Toshkent 07:00
     const { bot, service, user } = await setup();

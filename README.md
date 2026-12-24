@@ -57,6 +57,7 @@ cp .env.example .env
 | `OWNER_TELEGRAM_ID` | Egasining Telegram ID'si: eski do'konlar unga biriktiriladi | lokal SQLite'da — `DEV_LOGIN_TELEGRAM_ID` |
 | `TELEGRAM_BOT_USERNAME` | Kirishni tasdiqlaydigan bot | `slotboxuz_bot` |
 | `SLOTBOX_LINK_SECRET` | Bot bilan umumiy maxfiy kalit (bot tasdig'ining imzosi) | — |
+| `SLOTBOX_BOT_URL` | Bot serverining https manzili: saytda nakladnoy yaratish va taymslot qidirish. Bo'sh — nakladnoy Excel fayl orqali | — |
 | `TELEGRAM_BOT_TOKEN` | Kunlik Telegram hisoboti uchun o'sha Slotbox botining tokeni. Ilova faqat xabar yuboradi (`sendMessage`), botning o'z dasturiga xalaqit bermaydi | — (bildirishnomalar o'chiq) |
 | `APP_URL` | Xabardagi "Slotbox'da ochish" havolasi uchun sayt manzili | Netlify'da — `URL` |
 | `SESSION_SECRET`, `ENCRYPTION_KEY` | Sessiya imzosi va Uzum kalitlarini shifrlash kaliti | lokal: `DATA_DIR` ichida o'zi yaratiladi |
@@ -109,6 +110,7 @@ Netlify'da ilova shunday ishlaydi:
 | `SESSION_SECRET` | Kamida 32 belgili tasodifiy qator (masalan, [1password.com/password-generator](https://1password.com/password-generator) dan) |
 | `ENCRYPTION_KEY` | Foydalanuvchilarning Uzum kalitlarini bazada shifrlash kaliti: kamida 32 belgili **boshqa** tasodifiy qator. **Keyin o'zgartirmang** — o'zgarsa, saqlangan kalitlar ochilmaydi va har kim kalitini qayta kiritadi |
 | `SLOTBOX_LINK_SECRET` | Slotbox boti bilan umumiy maxfiy kalit — botdagi bilan aynan bir xil |
+| `SLOTBOX_BOT_URL` | Ixtiyoriy: bot serverining https manzili (nakladnoyni saytda yaratish) |
 | `OWNER_TELEGRAM_ID` | Egasining Telegram ID'si (faqat raqam). Bazadagi eski do'konlar birinchi ishga tushishda shu odamga biriktiriladi |
 | `TELEGRAM_BOT_USERNAME` | `slotboxuz_bot` (berilmasa ham shu) |
 | `UZUM_API_KEY` | Ixtiyoriy, eski: berilgan bo'lsa, bir marta egasining kaliti sifatida shifrlab saqlanadi. Keyin o'chirib qo'ysa bo'ladi |
@@ -286,6 +288,10 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 - **Yig'ish** (`server/integrations/uzum/lost.ts`) — yangilashning oxirgi `lost` bosqichi, kuniga bir marta; vaqt tugasa, keyingi safar davom etadi. Natija va belgilar `settings`da (`uzum.lost.*`, `uzum.lostClaims.*`), yangi jadval yo'q, qoldiqqa tegmaydi.
 - **Ariza** (`web/src/pages/lost/claimFile.ts`) — Uzum shabloni `web/public/davo-shabloni.docx` brauzerda to'ldiriladi. Rekvizitlar (`server/services/requisites.ts`) `user.requisites.*` da shifrlangan holda (AES-256-GCM, egasiga bog'langan).
 - API: `GET /api/lost[?all=1]`, `POST /api/lost/scan`, `PUT /api/lost/claims`, `GET|PUT /api/settings/requisites`.
+
+### Nakladnoyni saytda yaratish
+
+Uzumning rasmiy API'sida nakladnoy yaratish va vaqt tanlash yo'q, shuning uchun buni Slotbox boti bajaradi: sotuvchi bot raqamini kabinetida xodim qilib qo'shadi, parol so'ralmaydi. Sayt botga imzolangan so'rov yuboradi (`server/integrations/slotbox/bot.ts`), qoidalar `server/services/supply.ts` da. Sayt faqat foydalanuvchining o'z API kaliti ochadigan do'konlarga ruxsat beradi. Javob kechiksa, o'sha `requestId` qayta yuboriladi, ikkinchi nakladnoy yaratilmaydi. Yaratilgan nakladnoy darrov hisobga yoziladi. Nakleyka va narx rasmiy API orqali.
 
 ### Ta'minot rejasi
 

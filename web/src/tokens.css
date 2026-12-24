@@ -69,6 +69,14 @@
   --color-doc-rule: oklch(84% 0.006 286);
   --color-doc-head: oklch(94% 0.012 286); /* jadval sarlavhasi */
 
+  /* Ta'minlash: band kun, rasm ustidagi "+N", quti chizmasi */
+  --color-accent-day: oklch(92.5% 0.05 295);
+  --color-photo-more: oklch(20% 0.02 286 / 0.6);
+  --color-carton: oklch(72% 0.075 70);
+  --color-carton-2: oklch(66% 0.075 68);
+  --color-carton-3: oklch(52% 0.06 66);
+  --color-carton-4: oklch(80% 0.07 74);
+
   /* Shriftlar */
   --font-body: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-brand: 'Outfit Variable', 'Outfit', var(--font-body);
@@ -147,6 +155,7 @@
     --color-accent: oklch(68% 0.19 290);
     --color-accent-soft: oklch(27% 0.06 290);
     --color-accent-ink: oklch(78% 0.14 290);
+    --color-accent-day: oklch(36% 0.11 290);
     --color-ok: oklch(76% 0.13 155);
     --color-ok-soft: oklch(26% 0.04 155);
     --color-warn: oklch(80% 0.13 75);
@@ -188,6 +197,7 @@
   --color-accent: oklch(68% 0.19 290);
   --color-accent-soft: oklch(27% 0.06 290);
   --color-accent-ink: oklch(78% 0.14 290);
+  --color-accent-day: oklch(36% 0.11 290);
   --color-ok: oklch(76% 0.13 155);
   --color-ok-soft: oklch(26% 0.04 155);
   --color-warn: oklch(80% 0.13 75);

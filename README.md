@@ -293,7 +293,9 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 
 Uzumning rasmiy API'sida nakladnoy yaratish va vaqt tanlash yo'q, shuning uchun buni Slotbox boti bajaradi: sotuvchi bot raqamini kabinetida xodim qilib qo'shadi, parol so'ralmaydi. Sayt botga imzolangan so'rov yuboradi (`server/integrations/slotbox/bot.ts`), qoidalar `server/services/supply.ts` da. Sayt faqat foydalanuvchining o'z API kaliti ochadigan do'konlarga ruxsat beradi. Javob kechiksa, o'sha `requestId` qayta yuboriladi, ikkinchi nakladnoy yaratilmaydi. Yaratilgan nakladnoy darrov hisobga yoziladi. Nakleyka va narx rasmiy API orqali.
 
-### Ta'minot rejasi
+### Ta'minlashlar va Taymslotlar
+
+`/taymslotlar` — vaqti yo'q nakladnoylar: taymsloti qidirilayotgani va vaqti tanlanmagani.
 
 `/taminot` — oxirgi 30 kunlik sotuv bo'yicha Uzumga nima va nechta jo'natishni aytadi. Uzumdagi sonlar Uzumning o'zidan olinadi (sotuvda + qabul qilinmagan nakladnoylar). Omborimda qoldiq kiritilgan bo'lsa, tavsiya undan oshmaydi; kiritilmagan (0) bo'lsa, kerakli son baribir ko'rsatiladi. Qo'lda o'zgartirilgan son shu kunga va nakladnoy yaratilgunga qadar amal qiladi. Har bir son yonidagi "Nega?" hisobni tushuntiradi. Excel ro'yxat: Artikul, Shtrix-kod, Mahsulot, SKU, Soni. Uzum seller kabinetidagi nakladnoy shablonining aniq ustunlarini tekshirib bo'lmadi — shuning uchun artikul va shtrix-kod ikkalasi ham beriladi; shablon boshqacha bo'lsa, ustunlarni ko'chirib qo'yish kifoya.
 
@@ -318,7 +320,7 @@ Sanab qo'yilgan son (boshlang'ich qoldiq, Uzumdan import, sanab tuzatish, Uzum b
 - Uzum omboridan sotuv (FBO) bo'lib, Uzumdagi oxirgi sanash/tasdiqdan oldin bo'lsa;
 - boshqa hodisa (FBS sotuv, Uzumga jo'natish, qaytarish) bo'lib, omborimdagi oxirgi sanashdan oldin bo'lsa.
 
-Shu kunning o'zidagi hodisa yoziladi (son kun davomida o'zgaradi). Yozilmagan sotuvlar qoldiqqa ta'sir qilmaydi, lekin sotuv tarixida (prognoz, Ta'minot rejasi) hisobga olinadi. Qoida: `domain/uzum.ts` → `includedInCount`.
+Shu kunning o'zidagi hodisa yoziladi (son kun davomida o'zgaradi). Yozilmagan sotuvlar qoldiqqa ta'sir qilmaydi, lekin sotuv tarixida (prognoz, Ta'minlashlar) hisobga olinadi. Qoida: `domain/uzum.ts` → `includedInCount`.
 
 ### Uzum bilan tenglashtirish
 

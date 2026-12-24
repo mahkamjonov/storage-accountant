@@ -13,6 +13,9 @@
 .supply-row strong { font-weight: 600; }
 .supply-row small { color: var(--color-ink-2); font-size: var(--text-md); overflow-wrap: anywhere; }
 
+/* Taymslotlar sahifasi */
+.slots-page { gap: var(--space-lg); }
+
 /* Sana varag'i */
 .leaf { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 124px; height: 132px; border-radius: var(--radius-xl); background: var(--color-accent); color: var(--color-on-primary); line-height: 1.1; }
 .leaf i, .leaf small { font-size: var(--text-base); font-style: normal; font-weight: 500; }

@@ -45,7 +45,7 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
    - SKU'larni ochish — chapdagi yozuvsiz strelka va butun qator. O'ngda alohida tugma yo'q (e'tibordan chetda qolardi). Hamma joyda "SKU" deyiladi, "tur" emas.
    - Filtr yoki qidiruvda mos SKU'lar o'zi ochiq turadi.
    - Qalamchali son bosilsa — o'sha SKU ostida yozish qatori ochiladi (`.quick`): son, yonida "Saqlash" va "Bekor qilish" (Enter / Esc ham). Boshqa qalamcha bosilsa, yozilgani saqlanib, o'shanisi ochiladi. Tannarxda foyda darrov ko'rinadi, "Bugundan / Hammasiga" va "Hamma N ta SKU'ga" ham shu yerda; saqlangach tannarxi yo'q keyingi SKU ochiladi. Saqlangach — "Qaytarish".
-6. "Uzumda" — Uzumning o'z soni (`uzumReported`), Hisobotlar va Ta'minot rejasidagi bilan bir xil. "Tez tugaydi" — Uzumdagi son 14 kun ichida tugasa (7 kungacha qizil).
+6. "Uzumda" — Uzumning o'z soni (`uzumReported`), Hisobotlar va Ta'minlashlardagi bilan bir xil. "Tez tugaydi" — Uzumdagi son 14 kun ichida tugasa (7 kungacha qizil).
 7. **Excel'dan yuklash** — oyna: 3 qadamli izoh va fayl tashlash joyi (.xlsx, .csv). Fayl o'qilgach — oldindan ko'rish: nima o'zgaradi (eski qiymat chizilgan, yangisi qalin), tannarx/narx/son soni chiplarda; omborimdagi son faqat belgilansa yoziladi ("sanab tuzatish" sifatida). Mos kelmagan va noto'g'ri qatorlar yig'iladigan ro'yxatda. Qo'llangach — "Bekor qilish" bilan xabar.
 
 ## Omborga qo'shish (oyna)
@@ -91,13 +91,18 @@ Bitta savol: **qancha topdim va nega?**
 - Nakladnoy sahifasi: vaqt va manzil, uchta ish (nakleyka, dalolatnoma, quti), ichidagi tovarlar. Kompyuterda bitta ekranga sig'adi.
 - Ruxsat oynasi faqat do'konda Slotbox xodimi yo'q bo'lsa chiqadi. Narx, bepul taymslot va balans botdan olinadi.
 
-## Ta'minot rejasi (`/taminot`)
+## Taymslotlar (`/taymslotlar`)
+- Faqat vaqti yo'q nakladnoylar: "Taymslot qidirilmoqda" va "Vaqti tanlanmagan" (qidiruvi topmay tugagani tepada). Qator bosilsa nakladnoy sahifasi ochiladi, orqaga tugmasi shu yerga qaytaradi.
+- Qidiruv ketayotganda oynaga qaytilsa, ro'yxat yangilanadi. Doimiy so'rov yo'q.
+
+## Ta'minlashlar (`/taminot`)
 - Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Javob — sarlavhaning o'zi: "Uzumga 144 dona jo'nating". Jadval, ko'rsatkichlar, tab va formula yo'q. Do'kon tanlash — sarlavha ostida, Ombordagidek.
 - Ro'yxat: kartochka bo'yicha blok (rasm, nom, jami), ichida SKU qatorlari: nom · "3 ta qoldi, 3 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq) · "Nega?" · − [son] +. Eng tez tugaydigani tepada.
 - "Nega?" — hisob oddiy gap bilan. Son o'zgartirilsa — ostida "necha kunga yetadi" va "N taga qaytarish".
 - Omborimda 0: kerakli son baribir ko'rsatiladi, "Omboringizda yo'q" izohi bilan; ro'yxatning yarmidan ko'pida 0 bo'lsa — panelda bitta umumiy izoh.
 - Panel (≥1100 px — o'ngda, yopishqoq; undan torda — ro'yxat tepasida): "Tovar qancha vaqtga yetsin?" (2 hafta / 1 oy / 1,5 oy / 2 oy), yetib borish kuni, Nusxalash, Chop etish.
-- **"Nakladnoyingiz tayyor"** (`.report-cta--invoice`) — ro'yxat ustida to'q blok, sariq "Nakladnoyni olish" tugmasi, o'ngda fayldagi haqiqiy qatorlar (shtrixkod va son). Blok ko'rinmay qolsa, sariq tugma panelda (tor ekranda — pastda) chiqadi.
+- **Yuk mashinasi** (`.truck-cta`, `plan/TruckCta.tsx`): bosh harakat. Mashinadagi son haqiqiy, ranglar `--truck-*`. Har bir harakatlanuvchi bo'lak alohida qatlam, faqat `transform`/`opacity`; ekrandan chiqsa to'xtaydi. SVG `mask` va SVG ichidagi animatsiya ishlatilmaydi: ular har kadrda qayta chizdiradi.
+- **"Nakladnoyingiz tayyor"** (`.report-cta--invoice`), faqat bot serveri ulanmagan bo'lsa — ro'yxat ustida to'q blok, sariq "Nakladnoyni olish" tugmasi, o'ngda fayldagi haqiqiy qatorlar (shtrixkod va son). Blok ko'rinmay qolsa, sariq tugma panelda (tor ekranda — pastda) chiqadi.
 - **Nakladnoy fayli** — oyna, 4 qadam: faylni yuklab olish (har do'konga alohida) → Uzum kabinetida «Ta'minlashlar» → «fayldan» → tekshirib tasdiqlash. Tannarxi yo'q kartochkalarniki shu yerda so'raladi va saqlanadi; faylga kirmaydigan SKU'lar ochiq aytiladi.
 - Pastda: "N ta tovarni hozir jo'natish shart emas" — ochilsa, qo'lda qo'shish mumkin.
 
@@ -114,7 +119,7 @@ Bitta savol: **qancha topdim va nega?**
 - Ombor, telefon (< 600): uchta son rasm ostida, nomlari bilan; faqat qidiruv tepada yopishib turadi.
 - Sonlar nom yonida: 760–959 px va 1060 px dan keng ekranlarda — nomga yetarli joy bo'lganda.
 - 960+: chap menyu (oq, ingichka chegara bilan), pastida hisob → Profil.
-- 960 gacha: pastda beshta tab, Profil — yuqori o'ng burchakdagi dumaloq tugma; sarlavha unga joy qoldiradi.
+- 960 gacha: pastda oltita tab, Profil — yuqori o'ng burchakdagi dumaloq tugma; sarlavha unga joy qoldiradi.
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
 
 ## Profil sahifasi

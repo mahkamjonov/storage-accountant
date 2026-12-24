@@ -17,7 +17,8 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: '/mahsulotlar', label: 'Ombor', icon: 'box' },
   { to: '/narx', label: 'Narx va foyda', short: 'Narx', icon: 'tag' },
-  { to: '/taminot', label: "Ta'minot rejasi", short: "Ta'minot", icon: 'truck' },
+  { to: '/taminot', label: "Ta'minlashlar", short: "Ta'minlash", icon: 'truck' },
+  { to: '/taymslotlar', label: 'Taymslotlar', short: 'Taymslot', icon: 'clock' },
   { to: '/yoqolgan', label: "Yo'qolgan tovarlar", short: "Yo'qolgan", icon: 'lost' },
   { to: '/hisobotlar', label: 'Hisobotlar', icon: 'chart' },
 ];

@@ -1,4 +1,4 @@
-// Ta'minot rejasi: Uzumga nimadan nechta jo'natish kerak. Bitta javob (sarlavhada), bitta ro'yxat, bitta asosiy tugma.
+// Ta'minlashlar: Uzumga nimadan nechta jo'natish kerak. Bitta javob (sarlavhada), bitta ro'yxat, bitta asosiy tugma.
 // Muddat va qo'lda o'zgartirilgan sonlar brauzerda saqlanadi. Hisob — plan/model.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
 import { InvoiceCta } from './plan/InvoiceCta.tsx';
+import { TruckCta } from './plan/TruckCta.tsx';
 import { InvoiceDialog } from './plan/InvoiceDialog.tsx';
 import {
   buildPlan,
@@ -172,7 +173,7 @@ export function PlanPage() {
   }
 
   const showPlan = loaded && plan.hasSales;
-  const title = !showPlan ? "Ta'minot rejasi" : listed.length ? `Uzumga ${num(plan.units)} dona jo'nating` : "Hozir jo'natish shart emas";
+  const title = !showPlan ? "Ta'minlashlar" : listed.length ? `Uzumga ${num(plan.units)} dona jo'nating` : "Hozir jo'natish shart emas";
   const doneNote = done && (
     <p className="plan-done" role="status">
       <Icon name="check" size={20} />
@@ -218,7 +219,7 @@ export function PlanPage() {
         <>
         {ship.length > 0 && (
           <div className="plan-cta">
-            <InvoiceCta ref={watchCta} ship={ship} direct={supply} onClick={next} />
+            {supply ? <TruckCta ref={watchCta} units={plan.units} paused={!ctaSeen} onClick={next} /> : <InvoiceCta ref={watchCta} ship={ship} onClick={next} />}
             {doneNote}
           </div>
         )}

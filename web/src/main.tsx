@@ -9,6 +9,7 @@ import { SessionProvider } from './session.tsx';
 import { ShopProvider } from './shop.tsx';
 import './styles.css';
 import './supply.css';
+import './truck.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

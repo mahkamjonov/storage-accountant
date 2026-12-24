@@ -1,4 +1,4 @@
-// Ta'minot rejasi — hisob-kitob (sof funksiyalar).
+// Ta'minlashlar — hisob-kitob (sof funksiyalar).
 //
 // Har bir SKU uchun:
 //   maqsad      = ⌈kunlik sotuv × (yetib borish + qancha kunga yetsin)⌉

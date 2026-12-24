@@ -29,7 +29,7 @@ const S = { cover: 30, lead: 5 };
 const DAY = '2026-12-22';
 const row = (o: Opts, edit?: Override, today?: string) => planRow(product('A', []), variant('a', o), S, edit, today);
 
-describe("Ta'minot rejasi", () => {
+describe("Ta'minlashlar", () => {
   it('kerak = kunlik sotuv × (yetib borish + kun) − Uzumdagi qoldiq; omborimdagidan oshmaydi', () => {
     // 2/kun × 35 = 70; Uzumda 10 sotuvda + 5 yo'lda → 55 kerak; omborda 40
     const r = row({ own: 40, uzum: 15, transit: 5, perDay: 2 });

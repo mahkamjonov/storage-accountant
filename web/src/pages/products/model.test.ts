@@ -51,7 +51,7 @@ describe('Ombor sahifasi: sonlar va tartib', () => {
     expect(metricsOf([sku({ own: 1, sale: 2, transit: 3 }), sku({ sale: 4 })])).toMatchObject({ own: 1, sale: 6, transit: 3 });
   });
 
-  it("Uzumning o'z soni bo'lsa, o'sha ko'rsatiladi (Hisobotlar va Ta'minot rejasidagidek)", () => {
+  it("Uzumning o'z soni bo'lsa, o'sha ko'rsatiladi (Hisobotlar va Ta'minlashlardagidek)", () => {
     const v = sku({ sale: 0, sold: 30, reported: 10, cost: 100 });
     expect(metricsOf([v]).sale).toBe(10);
     expect(statusOf([v], true)?.label).toBe('10 kunda tugaydi');

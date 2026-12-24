@@ -1,0 +1,69 @@
+/* Hallmark · component: truck action card · genre: modern-minimal · theme: Slotbox (design.md), chizma egasining dizayni
+ * states: default · hover · focus · active · to'xtatilgan (ekrandan tashqarida) · disabled, loading, error — blok chiqmaydi
+ * Harakat faqat transform va opacity: videokartada yuradi, sahifa qayta chizilmaydi. */
+.truck-cta { position: relative; display: block; width: 100%; height: 225px; padding: 0; overflow: hidden; border: 0; border-radius: 24px; background: var(--truck-bg); color: var(--truck-white); font: inherit; text-align: left; cursor: pointer; contain: layout paint style; isolation: isolate; }
+.truck-cta:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; }
+
+.truck-cta__text { position: absolute; inset: 0 auto 0 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-left: clamp(24px, 4.2cqw, 44px); line-height: 1.15; }
+.truck-cta__text > strong { font-family: var(--font-title); font-size: clamp(1.375rem, 3.2cqw, 2rem); font-weight: 700; letter-spacing: -0.024em; white-space: nowrap; }
+.truck-cta__text > span:not(.truck-cta__go) { margin-top: 8px; color: var(--truck-text-2); font-size: clamp(0.8125rem, 1.6cqw, 1rem); font-weight: 500; }
+.truck-cta__go { display: inline-flex; align-items: center; justify-content: center; gap: 12px; height: 50px; margin-top: 24px; padding: 0 24px; border-radius: 14px; background: var(--truck-yellow); color: var(--truck-ink); font-size: 1rem; font-weight: 600; white-space: nowrap; transition: transform var(--dur-fast) var(--ease-out); }
+.truck-cta:active .truck-cta__go { transform: translateY(1px); }
+
+/* Sahna: o'lchami bitta joyda, ichidagi hamma narsa foizda */
+.truck { position: absolute; right: 0; bottom: 0; width: min(560px, 56cqw); aspect-ratio: 560 / 225; overflow-x: clip; overflow-y: visible; }
+.truck > svg:first-child { overflow: visible; } /* quyosh doirasi tepada kesilib qolmasin */
+/* Shahar va yo'lning chap cheti fonga singadi (mashina ustida turadi). Niqob (mask) emas: u har kadrda butun sahnani qayta chizdirardi. */
+.truck::after { position: absolute; inset: 0 auto 0 0; width: 21.5%; background: linear-gradient(90deg, var(--truck-bg), var(--truck-bg-0)); content: ''; }
+.truck > *, .truck__drive > * { position: absolute; display: block; }
+.truck__drive { inset: 0; z-index: 1; transition: transform 600ms var(--ease-out); }
+.truck__cloud { animation: truck-drift 7s ease-in-out infinite alternate; --drift: 34%; }
+.truck__cloud--2 { animation-duration: 5s; animation-direction: alternate-reverse; --drift: 50%; }
+.truck__road { animation: truck-road 0.7s linear infinite; }
+/* 75 aylanish bitta harakatda: har aylanish tugaganda brauzer uyg'onmaydi */
+.truck__wheel { animation: truck-spin 60s linear infinite; }
+.truck__body { animation: truck-bob 0.55s ease-in-out infinite alternate; }
+.truck__wind { animation: truck-blink 0.9s ease-in-out infinite alternate; }
+.truck__doc { animation: truck-float 2.4s ease-in-out infinite alternate; }
+.is-paused .truck * { animation-play-state: paused; }
+@media (hover: hover) { .truck-cta:hover .truck__drive { transform: translateX(8.2%); } }
+
+@keyframes truck-road { to { transform: translateX(calc(-100% * 60 / 660)); } }
+@keyframes truck-spin { to { transform: rotate(27000deg); } }
+@keyframes truck-bob { to { transform: translateY(-1.9%); } }
+@keyframes truck-blink { from { opacity: 0.35; } }
+@keyframes truck-float { to { transform: translateY(-11.6%); } }
+@keyframes truck-drift { to { transform: translateX(var(--drift)); } }
+
+.t-glow { fill: var(--truck-glow); } .t-glow-2 { fill: var(--truck-glow-2); } .t-city { fill: var(--truck-city); } .t-cloud { fill: var(--truck-cloud); }
+.t-violet { fill: var(--truck-bg); } .t-deep { fill: var(--truck-deep); } .t-black { fill: var(--truck-black); } .t-white { fill: var(--truck-white); }
+.t-yellow { fill: var(--truck-yellow); } .t-yellow-2 { fill: var(--truck-yellow-2); } .t-lamp { fill: var(--truck-box); } .t-ok { fill: var(--truck-ok); }
+.t-box { fill: var(--truck-box); stroke: var(--truck-deep); stroke-width: 2.5; }
+.t-shutter { stroke: var(--truck-shutter); stroke-width: 3; }
+.t-road { stroke: var(--truck-road); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 26 34; }
+.t-wind { stroke: var(--truck-yellow); stroke-width: 5; stroke-linecap: round; }
+.t-glint { stroke: var(--truck-cloud); stroke-width: 4; stroke-linecap: round; }
+.t-spoke { stroke: var(--truck-bg); stroke-width: 3; }
+.t-lines { stroke: var(--truck-lines); stroke-width: 4; stroke-linecap: round; }
+.t-tick { fill: none; stroke: var(--truck-white); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.truck__sign { fill: var(--truck-white); font-family: var(--font-body); font-size: 12px; font-weight: 600; }
+.truck__count { fill: var(--truck-ink); font-family: var(--font-title); font-weight: 800; }
+.truck__unit { fill: var(--truck-ink); font-family: var(--font-body); font-size: 14px; font-weight: 600; }
+
+/* Tor joy: matn tepada, sahna ostida butun enida */
+@container (max-width: 679.98px) {
+  .truck-cta { height: auto; border-radius: 20px; }
+  .truck-cta__text { position: relative; padding: 20px 20px 0; }
+  .truck-cta__text > strong { font-size: clamp(1.25rem, 6.8cqw, 1.75rem); }
+  .truck-cta__text > span:not(.truck-cta__go) { font-size: var(--text-md); }
+  .truck-cta__go { align-self: stretch; margin-top: 16px; }
+  .truck { position: relative; display: block; width: 100%; max-width: 560px; margin-left: auto; }
+  .truck__sign { font-size: 15px; }
+  .truck__unit { font-size: 19px; }
+}
+@container (max-width: 560px) { .truck::after { content: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .truck * { animation: none; transition: none; }
+  .truck-cta:hover .truck__drive { transform: none; }
+}

@@ -10,6 +10,7 @@ import { ProfilePage } from './pages/Profile.tsx';
 import { ReportsPage } from './pages/Reports.tsx';
 import { SupplyPage } from './pages/supply/Supply.tsx';
 import { TimePage } from './pages/supply/Time.tsx';
+import { SlotsPage } from './pages/Slots.tsx';
 import { useSession } from './session.tsx';
 
 function RequireLogin() {
@@ -41,6 +42,7 @@ export function App() {
         <Route path="taminot/vaqt" element={<TimePage />} />
         <Route path="taminot/:shopId/:id" element={<SupplyPage />} />
         <Route path="taminot/:shopId/:id/vaqt" element={<TimePage />} />
+        <Route path="taymslotlar" element={<SlotsPage />} />
         <Route path="yoqolgan" element={<LostPage />} />
         <Route path="hisobotlar" element={<ReportsPage />} />
         <Route path="profil" element={<ProfilePage />} />

@@ -20,7 +20,8 @@ export function SupplyPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { shops } = useShop();
-  const from = useLocation().state as { fresh?: boolean; noSearch?: boolean } | null;
+  const from = useLocation().state as { fresh?: boolean; noSearch?: boolean; from?: 'taymslot' } | null;
+  const home = from?.from ? '/taymslotlar' : '/taminot';
   const state = useAsync(() => api.supply(shopId, id), [shopId, id]);
   const products = useAsync(() => api.products({ all: true }), []);
   const wide = useMediaQuery('(min-width: 1160px)');
@@ -44,7 +45,7 @@ export function SupplyPage() {
   const shopName = shops.find((x) => x.id === shopId)?.name ?? '';
   const head = (
     <header className="supply__head">
-      <button type="button" className="icon-btn" aria-label="Ta'minot rejasiga qaytish" onClick={() => navigate('/taminot')}><Icon name="back" size={20} /></button>
+      <button type="button" className="icon-btn" aria-label={from?.from ? 'Taymslotlarga qaytish' : "Ta'minlashlarga qaytish"} onClick={() => navigate(home)}><Icon name="back" size={20} /></button>
       <h1 className="plan-header__title">{from?.fresh ? 'Nakladnoy yaratildi' : 'Nakladnoy'}</h1>
       {s && <p>№ {s.number}, {shopName}</p>}
     </header>
@@ -57,7 +58,7 @@ export function SupplyPage() {
   const cost = goods.reduce((n, p) => n + p.items.reduce((m, i) => m + i.qty * i.cost, 0), 0);
   const day = s.slot && dateOf(s.slot[0]);
   const closed = s.status !== 'CREATED';
-  const time = (t: TimeState = {}) => navigate(`/taminot/${shopId}/${id}/vaqt`, { state: t });
+  const time = (t: TimeState = {}) => navigate(`/taminot/${shopId}/${id}/vaqt`, { state: { ...t, from: from?.from } satisfies TimeState });
   const fail = (e: unknown) => toast.show({ tone: 'error', message: e instanceof Error ? e.message : String(e) });
 
   function mark(key: SupplyStep, on: boolean) {
@@ -199,7 +200,7 @@ export function SupplyPage() {
         onConfirm={async () => {
           await api.cancelSupply(shopId, s.id);
           toast.show({ tone: 'ok', message: `№ ${s.number} bekor qilindi` });
-          navigate('/taminot', { replace: true });
+          navigate(home, { replace: true });
         }}
       >
         Uzumdagi {s.number} raqamli nakladnoy bekor bo'ladi{s.hasTime && ", band qilingan vaqti bo'shaydi"}. Buni qaytarib bo'lmaydi.

@@ -1,4 +1,4 @@
-// Qachon olib boriladi: yangi nakladnoy uchun (Ta'minot rejasidan) yoki borining vaqtini o'zgartirish. Hammasi bitta ekranda, surilmasdan.
+// Qachon olib boriladi: yangi nakladnoy uchun (Ta'minlashlardan) yoki borining vaqtini o'zgartirish. Hammasi bitta ekranda, surilmasdan.
 // Bo'sh kun bosilsa soatlari chiqadi, band kun bosilsa taymslot qidirishga qo'shiladi.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -24,6 +24,8 @@ export interface TimeState {
   total?: number;
   /** Mavjud nakladnoyda: qidiruv kunlarini o'zgartirish. */
   search?: boolean;
+  /** Nakladnoy Taymslotlar sahifasidan ochilgan: keyin ham o'sha yerga qaytiladi. */
+  from?: 'taymslot';
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -47,14 +49,14 @@ function Loader({ shopId, id, state }: { shopId: string; id?: string; state: Tim
     const supply = id ? (await api.supply(shopId, id)).supply : null;
     return { access, supply, slots: await api.supplySlots(shopId, supply ? { invoiceId: supply.id } : { lines: lines! }) };
   }, []);
-  const back = () => (id ? navigate(`/taminot/${shopId}/${id}`, { replace: true }) : navigate('/taminot'));
+  const back = () => (id ? navigate(`/taminot/${shopId}/${id}`, { replace: true, state: { from: state.from } }) : navigate('/taminot'));
   const d = data.data;
   const shopName = shops.find((s) => s.id === shopId)?.name ?? "Do'kon";
 
   return (
     <div className="page when">
       <header className="when__head">
-        <button type="button" className="icon-btn" aria-label={id ? 'Nakladnoyga qaytish' : "Ta'minot rejasiga qaytish"} onClick={back}><Icon name="back" size={20} /></button>
+        <button type="button" className="icon-btn" aria-label={id ? 'Nakladnoyga qaytish' : "Ta'minlashlarga qaytish"} onClick={back}><Icon name="back" size={20} /></button>
         <h1 className="plan-header__title">Qachon olib borasiz?</h1>
         {state.groups && (state.total ?? 1) > 1 && <span>{state.total! - state.groups.length + 1}-nakladnoy, jami {state.total} ta: {shopName}</span>}
       </header>
@@ -173,7 +175,7 @@ function Picker({
     try {
       if (supply) {
         await (find ? api.searchSupplyTime(shopId, supply.id, find) : api.setSupplyTime(shopId, supply.id, time!));
-        navigate(`/taminot/${shopId}/${supply.id}`, { replace: true });
+        navigate(`/taminot/${shopId}/${supply.id}`, { replace: true, state: { from: state.from } });
         return;
       }
       const made = await create({ timeFrom: time, days: find });

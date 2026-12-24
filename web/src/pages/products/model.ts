@@ -7,7 +7,7 @@ export type View = 'stock' | 'money';
 export type Group = 'all' | 'out' | 'low' | 'transit' | 'loss' | 'nocost';
 
 /**
- * Uzumda sotuvda turgani (yo'ldagisisiz). Uzumning o'z soni bo'lsa — o'sha: Hisobotlar, Ta'minot rejasi va Uzum
+ * Uzumda sotuvda turgani (yo'ldagisisiz). Uzumning o'z soni bo'lsa — o'sha: Hisobotlar, Ta'minlashlar va Uzum
  * kabinetidagi bilan bir xil. Ilovadagi hisob undan bir-ikki yangilashga kechikishi mumkin (keyin tenglashtiriladi).
  */
 export const onSale = (v: VariantWithStock) => Math.max(0, v.uzumReported ?? v.stock.uzum - v.transit);

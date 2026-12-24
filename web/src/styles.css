@@ -227,7 +227,7 @@ fieldset {
   background: var(--color-ink);
 }
 
-/* Telefon: Profil — yuqori o'ng burchakda (pastki tablarda beshta bo'lim) */
+/* Telefon: Profil — yuqori o'ng burchakda (pastki tablarda oltita bo'lim) */
 .main {
   position: relative;
 }
@@ -270,9 +270,16 @@ fieldset {
   }
 }
 
+/* Oltita tab yonma-yon sig'sin */
+@media (max-width: 479.98px) {
+  .tabbar__link {
+    font-size: var(--text-2xs);
+  }
+}
+
 @media (max-width: 359.98px) {
   .tabbar__link {
-    font-size: var(--text-xs);
+    letter-spacing: -0.03em;
   }
 }
 
@@ -3844,7 +3851,7 @@ button.tax-option:hover {
   }
 }
 
-/* ========== Ta'minot rejasi ========== */
+/* ========== Ta'minlashlar ========== */
 .plan-page {
   gap: var(--space-lg);
   padding-bottom: 88px; /* pastki "Yuklab olish" paneli ro'yxat oxirini yopmasin */

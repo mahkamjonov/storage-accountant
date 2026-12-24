@@ -77,6 +77,26 @@
   --color-carton-3: oklch(52% 0.06 66);
   --color-carton-4: oklch(80% 0.07 74);
 
+  /* Yuk mashinasi bloki (Ta'minlashlar): dizayndagi aniq ranglar, ikki ko'rinishda ham bir xil */
+  --truck-bg: #5f14e6;
+  --truck-bg-0: #5f14e600;
+  --truck-glow: #6d27ee;
+  --truck-glow-2: #7b39f2;
+  --truck-city: #5110cb;
+  --truck-cloud: #8c55f5;
+  --truck-road: #8f63e8;
+  --truck-shutter: #5b3ba0;
+  --truck-deep: #2a0870;
+  --truck-black: #14062f;
+  --truck-ink: #1c0b45;
+  --truck-white: #ffffff;
+  --truck-text-2: #e9dfff;
+  --truck-lines: #b7a6e3;
+  --truck-yellow: #ffe500;
+  --truck-yellow-2: #f2c500;
+  --truck-box: #ffc940;
+  --truck-ok: #17a35b;
+
   /* Shriftlar */
   --font-body: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-brand: 'Outfit Variable', 'Outfit', var(--font-body);

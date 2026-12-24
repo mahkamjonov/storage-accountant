@@ -148,8 +148,8 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
 
   it('vaqt, qidiruv va dalolatnoma botga boradi', async () => {
     const t = await setup();
-    expect((await t.service.slots(t.actor, t.shop.id, { variantIds: [t.a.id, t.b.id] })).slots).toEqual([SLOT]);
-    expect(t.bot.calls.at(-1)!.body).toEqual({ shop_id: 7, skus: [101, 102] });
+    expect((await t.service.slots(t.actor, t.shop.id, { lines: t.input.lines })).slots).toEqual([SLOT]);
+    expect(t.bot.calls.at(-1)!.body).toEqual({ shop_id: 7, items: [{ sku: 101, price: 30_000, quantity: 5 }] });
     await t.service.slots(t.actor, t.shop.id, { invoiceId: 900 });
     expect((await t.service.setTime(t.actor, t.shop.id, 900, SLOT[0])).hasTime).toBe(true);
     await t.service.search(t.actor, t.shop.id, 900, ['2027-01-10']);

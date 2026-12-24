@@ -266,7 +266,7 @@ export const api = {
   supplies: () => request<{ supplies: Supply[] }>('GET', '/supply'),
   supply: (shopId: string, invoiceId: number | string) => request<{ supply: Supply }>('GET', supplyPath(shopId, invoiceId)),
   supplyAccess: (shopId: string, fresh = false) => request<SupplyAccess>('GET', `${supplyPath(shopId)}/access${fresh ? '?fresh=1' : ''}`),
-  supplySlots: (shopId: string, q: { variantIds: string[] } | { invoiceId: number }) =>
+  supplySlots: (shopId: string, q: { lines: SupplyLine[] } | { invoiceId: number }) =>
     request<{ stock: SupplyStock | null; slots: SupplySlot[] }>('POST', `${supplyPath(shopId)}/slots`, q),
   /** `requestId` bir xil bo'lsa, takror yuborish ikkinchi nakladnoy yaratmaydi. */
   createSupply: (shopId: string, input: { requestId: string; stockId: number; lines: SupplyLine[]; timeFrom?: number; days?: string[] }) =>

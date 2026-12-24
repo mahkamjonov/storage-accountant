@@ -45,7 +45,7 @@ function Loader({ shopId, id, state }: { shopId: string; id?: string; state: Tim
     const access = await api.supplyAccess(shopId);
     if (!access.connected) return { access, supply: null, slots: null };
     const supply = id ? (await api.supply(shopId, id)).supply : null;
-    return { access, supply, slots: await api.supplySlots(shopId, supply ? { invoiceId: supply.id } : { variantIds: lines!.map((l) => l.variantId) }) };
+    return { access, supply, slots: await api.supplySlots(shopId, supply ? { invoiceId: supply.id } : { lines: lines! }) };
   }, []);
   const back = () => (id ? navigate(`/taminot/${shopId}/${id}`, { replace: true }) : navigate('/taminot'));
   const d = data.data;

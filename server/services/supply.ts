@@ -150,13 +150,12 @@ export class SupplyService {
     return { ...supply!, lines: skus && (await this.toLines(actor, shopId, skus)) };
   }
 
-  /** Bo'sh vaqtlar: yangi nakladnoy uchun (`variantIds`) yoki borining vaqtini o'zgartirish uchun (`invoiceId`). */
-  async slots(actor: Actor, shopId: string, q: { variantIds?: unknown; invoiceId?: unknown }): Promise<{ stock: SupplyStock | null; slots: SupplySlot[] }> {
+  /** Bo'sh vaqtlar: yangi nakladnoy uchun (`lines`) yoki borining vaqtini o'zgartirish uchun (`invoiceId`). */
+  async slots(actor: Actor, shopId: string, q: { lines?: unknown; invoiceId?: unknown }): Promise<{ stock: SupplyStock | null; slots: SupplySlot[] }> {
     const { uzumShopId } = await this.shop(actor, shopId);
     if (q.invoiceId !== undefined) return this.ask(actor, 'slots', { shop_id: uzumShopId, invoice_id: idOf(q.invoiceId) });
-    const ids = Array.isArray(q.variantIds) ? q.variantIds : [];
-    const goods = await this.goods(shopId, ids.map((variantId) => ({ variantId, quantity: 1 })));
-    return this.ask(actor, 'slots', { shop_id: uzumShopId, skus: goods.map((g) => g.skuId) });
+    // Uzum bo'sh vaqtni ham nakladnoyning to'liq qatorlari bo'yicha beradi: narx va sonsiz so'rovni rad etadi.
+    return this.ask(actor, 'slots', { shop_id: uzumShopId, items: await this.items(shopId, q.lines) });
   }
 
   /**
@@ -166,22 +165,28 @@ export class SupplyService {
   async create(actor: Actor, shopId: string, input: Record<string, unknown>): Promise<Supply> {
     const { uzumShopId } = await this.shop(actor, shopId);
     if (typeof input.requestId !== 'string' || !/^[\w-]{8,64}$/.test(input.requestId)) throw bad('INVALID', "So'rov noto'g'ri yuborildi. Sahifani yangilang.");
-    const goods = await this.goods(shopId, input.lines);
-    const noCost = goods.filter((g) => !g.cost);
-    if (noCost.length) throw bad('COST_REQUIRED', `Uzum tannarxsiz tovarni qabul qilmaydi: ${noCost.slice(0, 3).map((g) => g.name).join(', ')}.`);
+    const items = await this.items(shopId, input.lines);
     const { invoice } = await this.ask<{ invoice: BotInvoice }>(actor, 'create', {
       shop_id: uzumShopId,
       request_id: input.requestId,
       stock_id: idOf(input.stockId),
-      items: goods.map((g) => ({ sku: g.skuId, price: g.cost, quantity: g.quantity })),
+      items,
       ...(input.timeFrom != null ? { time_from: input.timeFrom } : {}),
       ...(input.days != null ? { days: input.days } : {}),
     });
-    const skus = Object.fromEntries(goods.map((g) => [String(g.skuId), g.quantity]));
+    const skus = Object.fromEntries(items.map((i) => [String(i.sku), i.quantity]));
     await this.note(actor.id, invoice.id, (n) => ({ ...n, skus }));
     // Nakladnoy Uzumda bor: hisobga yozish xato bersa ham (keyingi yangilashda yoziladi) sotuvchiga "yaratilmadi" deyilmaydi.
     await this.record(invoice, uzumShopId, skus, false);
     return (await this.toSupplies(actor, [invoice]))[0]!;
+  }
+
+  /** Nakladnoy qatorlari Uzum kutgan ko'rinishda; tannarxi yo'q SKU bo'lsa — rad etiladi. */
+  private async items(shopId: string, lines: unknown): Promise<{ sku: number; price: number; quantity: number }[]> {
+    const goods = await this.goods(shopId, lines);
+    const noCost = goods.filter((g) => !g.cost);
+    if (noCost.length) throw bad('COST_REQUIRED', `Uzum tannarxsiz tovarni qabul qilmaydi: ${noCost.slice(0, 3).map((g) => g.name).join(', ')}.`);
+    return goods.map((g) => ({ sku: g.skuId, price: g.cost!, quantity: g.quantity }));
   }
 
   setTime(actor: Actor, shopId: string, invoiceId: number, timeFrom: unknown): Promise<Supply> {

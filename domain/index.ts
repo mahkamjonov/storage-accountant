@@ -14,3 +14,6 @@ export * from './requisites.ts';
 export * from './supply.ts';
 export * from './staff.ts';
 export * from './reviews.ts';
+export * from './promos.ts';
+export * from './contacts.ts';
+export * from './voice.ts';

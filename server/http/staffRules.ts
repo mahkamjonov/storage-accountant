@@ -9,6 +9,9 @@ const RULES: Rule[] = [
   ['GET', /^\/settings\/tax$/, 'any'],
   ['GET', /^\/uzum\/status$/, 'any'],
   ['POST', /^\/uzum\/sync$/, 'any'],
+  // Taklif va kontaktlar xodimning o'z nomidan; kontaktni kim o'zgartirishini bot hal qiladi.
+  ['GET PUT', /^\/contacts$/, 'any'],
+  ['POST', /^\/suggestions$/, 'any'],
   ['GET', /^\/products\/[^/]+$/, ['ombor', 'narx']],
   ['GET', /^\/overview$/, ['ombor']],
   ['GET POST', /^\/movements(\/.*)?$/, ['ombor']],
@@ -20,7 +23,7 @@ const RULES: Rule[] = [
   ['GET PUT', /^\/settings\/requisites$/, ['yoqolgan']],
   ['GET POST', /^\/reports\/.+$/, ['hisobotlar']],
   // Yoqish va o'chirish (/reviews/switch) faqat egasida: pul yechiladi.
-  ['GET', /^\/reviews(\/[^/]+\/waiting)?$/, ['sharhlar']],
+  ['GET', /^\/reviews(\/[^/]+\/(waiting|recent))?$/, ['sharhlar']],
   ['PUT', /^\/reviews$/, ['sharhlar']],
   ['POST', /^\/reviews\/[^/]+\/reply$/, ['sharhlar']],
 ];

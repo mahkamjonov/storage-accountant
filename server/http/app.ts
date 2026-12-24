@@ -10,6 +10,8 @@ import { LOGIN_TTL_MS, PICKUP_GRACE_MS, type TelegramLogin } from '../auth/teleg
 import { AppError, type InventoryService } from '../services/inventory.ts';
 import type { NotificationService } from '../services/notifications.ts';
 import type { Actor, SupplyService } from '../services/supply.ts';
+import type { DeskService } from '../services/desk.ts';
+import type { PromosService } from '../services/promos.ts';
 import type { ReviewsService } from '../services/reviews.ts';
 import type { RequisitesService } from '../services/requisites.ts';
 import { StaffService, type Account } from '../services/staff.ts';
@@ -37,6 +39,10 @@ export interface AppDeps {
   supply?: SupplyService;
   /** Sharhlarga avtojavob (berilmasa — o'chiq). */
   reviews?: ReviewsService;
+  /** Aksiyalarni avtomatik o'tkazish (berilmasa — o'chiq). */
+  promos?: PromosService;
+  /** Takliflar va kontaktlar (berilmasa — o'chiq). */
+  desk?: DeskService;
   /** Faqat lokal ishlab chiqish: botsiz kirish. Netlify'da har doim null. */
   devLogin?: { telegramId: number } | null;
   /** Bazadagi bir martalik tayyorgarlik (ko'p foydalanuvchiga o'tish) — har so'rovdan oldin kutiladi. */
@@ -373,6 +379,7 @@ export function createApp(deps: AppDeps) {
   app.post('/uzum/sync', async (c) => {
     const userId = ownerId(c);
     const report = await uzum.sync(userId, { budgetMs: deps.syncBudgetMs });
+    await deps.promos?.refreshCosts(userId, () => actor(c));
     return c.json({ report, status: await uzum.status(userId, c.get('shop')) });
   });
 
@@ -461,6 +468,39 @@ export function createApp(deps: AppDeps) {
   app.post('/reviews/:shopId/reply', async (c) => {
     await reviews().reply(await actor(c), shopOf(c), await readJson(c));
     return c.json({ ok: true });
+  });
+
+  app.get('/reviews/:shopId/recent', async (c) => c.json(await reviews().recent(await actor(c), shopOf(c))));
+
+  // ---------- Aksiyalar (faqat egasi: narx o'zgaradi) ----------
+
+  const promos = () => {
+    if (!deps.promos) throw new AppError(503, 'PROMOS_OFF', 'Aksiyalar serverda sozlanmagan.');
+    return deps.promos;
+  };
+  app.get('/promos', async (c) => c.json(await promos().overview(await actor(c), c.req.query('fresh') === '1')));
+  app.put('/promos/:shopId', async (c) => {
+    await promos().save(await actor(c), shopOf(c), await readJson(c));
+    return c.json({ ok: true });
+  });
+  app.put('/promos/:shopId/products/:id', async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isSafeInteger(id) || id <= 0) throw new AppError(404, 'NOT_FOUND', 'Tovar topilmadi.');
+    await promos().setProduct(await actor(c), shopOf(c), id, (await readJson(c)).on);
+    return c.json({ ok: true });
+  });
+
+  // ---------- Taklif va bog'lanish (har kim o'z nomidan, xodim ham) ----------
+
+  const desk = () => {
+    if (!deps.desk) throw new AppError(503, 'DESK_OFF', 'Bu xizmat serverda sozlanmagan.');
+    return deps.desk;
+  };
+  app.get('/contacts', async (c) => c.json(await desk().contacts(c.get('user').telegramId)));
+  app.put('/contacts', async (c) => c.json(await desk().saveContacts(c.get('user').telegramId, await readJson(c))));
+  app.post('/suggestions', async (c) => {
+    await desk().suggest(c.get('user').telegramId, await readJson(c));
+    return c.json({ ok: true }, 201);
   });
 
   // ---------- Xodimlar (faqat egasi: xodimga ./staffRules.ts yopadi) ----------

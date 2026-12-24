@@ -13,6 +13,9 @@ import { ReportsPage } from './pages/Reports.tsx';
 import { SupplyPage } from './pages/supply/Supply.tsx';
 import { TimePage } from './pages/supply/Time.tsx';
 import { InvitePage } from './pages/Invite.tsx';
+import { ContactsPage } from './pages/Contacts.tsx';
+import { PromosPage } from './pages/Promos.tsx';
+import { SuggestPage } from './pages/Suggest.tsx';
 import { ReviewsPage } from './pages/Reviews.tsx';
 import { SlotsPage } from './pages/Slots.tsx';
 import { StaffPage } from './pages/Staff.tsx';
@@ -62,6 +65,9 @@ export function App() {
         <Route path="taminot/:shopId/:id/vaqt" element={<Need section="taminot"><TimePage /></Need>} />
         <Route path="taymslotlar" element={<Need section="taminot"><SlotsPage /></Need>} />
         <Route path="sharhlar" element={<Need section="sharhlar"><ReviewsPage /></Need>} />
+        <Route path="aksiyalar" element={<Need section="owner"><PromosPage /></Need>} />
+        <Route path="taklif-qoldirish" element={<SuggestPage />} />
+        <Route path="boglanish" element={<ContactsPage />} />
         <Route path="xodimlar" element={<Need section="owner"><StaffPage /></Need>} />
         <Route path="yoqolgan" element={<Need section="yoqolgan"><LostPage /></Need>} />
         <Route path="hisobotlar" element={<Need section="hisobotlar"><ReportsPage /></Need>} />

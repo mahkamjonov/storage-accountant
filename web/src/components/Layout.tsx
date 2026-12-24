@@ -23,10 +23,16 @@ const NAV: NavItem[] = [
   { to: '/narx', label: 'Narx va foyda', short: 'Narx', icon: 'tag', need: 'narx' },
   { to: '/taminot', label: "Ta'minlashlar", short: "Ta'minlash", icon: 'truck', need: 'taminot' },
   { to: '/taymslotlar', label: 'Taymslotlar', short: 'Taymslot', icon: 'clock', need: 'taminot' },
+  { to: '/aksiyalar', label: 'Aksiyalar', icon: 'percent', need: 'owner' },
   { to: '/sharhlar', label: 'Sharhlar', icon: 'chat', need: 'sharhlar' },
   { to: '/yoqolgan', label: "Yo'qolgan tovarlar", short: "Yo'qolgan", icon: 'lost', need: 'yoqolgan' },
   { to: '/hisobotlar', label: 'Hisobotlar', icon: 'chart', need: 'hisobotlar' },
   { to: '/xodimlar', label: 'Xodimlar', icon: 'team', need: 'owner' },
+];
+/** Biz bilan aloqa: har kimga ochiq, asosiy bo'limlardan past turadi. Slotbox boti orqali ishlaydi. */
+const SUPPORT: NavItem[] = [
+  { to: '/taklif-qoldirish', label: 'Taklif qoldirish', icon: 'bulb' },
+  { to: '/boglanish', label: "Bog'lanish", icon: 'phone' },
 ];
 const PROFILE: NavItem = { to: '/profil', label: 'Profil', icon: 'user' };
 
@@ -53,7 +59,8 @@ export function Layout() {
   const hasWallet = owner && supply;
   const wallet = useBalance(hasWallet);
   const nav = useNav();
-  const tabs = nav.length > MAX_TABS ? nav.slice(0, MAX_TABS - 1) : nav;
+  const support = supply ? SUPPORT : [];
+  const tabs = nav.length + (support.length ? 1 : 0) > MAX_TABS ? nav.slice(0, MAX_TABS - 1) : nav;
   const rest = nav.slice(tabs.length);
   const employer = owner ? null : accounts.find((a) => a.id === account)?.name;
   const name = user?.displayName || USER_TEXT.fallbackName;
@@ -74,6 +81,16 @@ export function Layout() {
               {n.label}
             </NavLink>
           ))}
+          {support.length > 0 && (
+            <div className="sidebar__support">
+              {support.map((n) => (
+                <NavLink key={n.to} to={n.to} className="sidebar__link">
+                  <Icon name={n.icon} />
+                  {n.label}
+                </NavLink>
+              ))}
+            </div>
+          )}
         </nav>
         {hasWallet && <Wallet state={wallet} />}
         <NavLink to={PROFILE.to} className="sidebar__account">
@@ -106,14 +123,14 @@ export function Layout() {
             <span>{n.short ?? n.label}</span>
           </NavLink>
         ))}
-        {rest.length > 0 && <MoreTab items={rest} active={rest.some((n) => pathname.startsWith(n.to))} />}
+        {rest.length + support.length > 0 && <MoreTab items={rest} support={support} active={[...rest, ...support].some((n) => pathname.startsWith(n.to))} />}
       </nav>
     </div>
   );
 }
 
 /** Telefon: tabga sig'magan bo'limlar pastdan chiqadigan oynada. */
-function MoreTab({ items, active }: { items: NavItem[]; active: boolean }) {
+function MoreTab({ items, support, active }: { items: NavItem[]; support: NavItem[]; active: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const { pathname } = useLocation();
@@ -142,8 +159,8 @@ function MoreTab({ items, active }: { items: NavItem[]; active: boolean }) {
           </button>
         </div>
         <ul role="list">
-          {items.map((n) => (
-            <li key={n.to}>
+          {[...items, ...support].map((n) => (
+            <li key={n.to} className={items.length > 0 && n === support[0] ? 'more-sheet__support' : undefined}>
               <NavLink to={n.to} className="more-sheet__link" onClick={() => setOpen(false)}>
                 <Icon name={n.icon} />
                 {n.label}

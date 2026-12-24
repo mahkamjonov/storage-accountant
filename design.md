@@ -101,8 +101,22 @@ Bitta savol: **qancha topdim va nega?**
 - Butun blok bitta havola: botda to'ldirish oynasi ochiladi. Xodimga ko'rinmaydi.
 
 ## Sharhlar (`/sharhlar`)
-- Botdagi avtojavob xizmatining o'zi: sozlama, narx va balans bitta. Tepada har do'kon alohida qator, `.switch` bilan yoqiladi. Pul yechiladigan bo'lsa, summasi tasdiqlash oynasida va tugmaning o'zida.
-- Ikki bo'lim: "Javobsiz sharhlar" (javob qatorning o'zida yoziladi, tayyor matn oldindan qo'yiladi) va "Tayyor javoblar" (5 dan 1 gacha baho, o'zbekcha va ruscha). Yulduz rangi `--color-star`, faqat shu yerda.
+- Uch bo'lim: **Xulosa** · Javobsiz · Avtojavob.
+- **Xulosa** (`pages/reviews/Voice.tsx`, hisob `domain/voice.ts`): javob sarlavhaning o'zi, "Xaridorlar ko'proq o'lchamidan norozi". Sabab bosilsa — xaridorlarning o'z gapi, sababchi so'z belgilangan (`.voice__mark`), va bitta maslahat. Faqat sharhlarda bor so'z sanaladi: 1–3 baho matni va «Kamchiliklari». Sun'iy intellekt va taxmin yo'q, hisob brauzerda.
+- Tovar faqat 3 ta va undan ko'p sharhi bo'lsa "bahoni tushiryapti" deyiladi; o'zgarish faqat ikkala davrda 10 tadan sharh bo'lsa.
+- **Javobsiz**: javob qatorning o'zida yoziladi, tayyor matn oldindan qo'yiladi.
+- **Avtojavob**: botdagi xizmatning o'zi, sozlama, narx va balans bitta. Har do'kon alohida qator, `.switch` bilan yoqiladi; yechiladigan summa tasdiqlash oynasida va tugmada. Ostida tayyor javoblar. Yulduz rangi `--color-star`, faqat Sharhlarda.
+
+## Aksiyalar (`/aksiyalar`)
+- Faqat egasiga. Aksiya tugagach tovar keyingisiga o'zi o'tadi, ishni bot har soatda qiladi. Yoqishdan oldin tasdiqlash oynasi nima bo'lishini aytadi.
+- Bitta sozlama: ko'pi bilan necha foiz arzonlashsin. Narx — Uzum ruxsat bergan eng yuqorisi, chegara va tannarxdan past bo'lsa o'tkazilmaydi.
+- Aksiyalar vaqt chizig'ida: to'la binafsha — hozirgi, och binafsha — keyingi, qora chiziq — bugun.
+- O'tmagan tovarlar tepada, sababi bir gap bilan. Bir nechta do'kon bo'lsa, tafsiloti yig'iq turadi.
+
+## Taklif qoldirish va Bog'lanish
+- Hammaga (xodimga ham) ochiq; menyuda pastda, telefonda "Yana"da, kichikroq. Asosiy bo'lim emas.
+- Taklif: turi va bitta matn; Telegramda adminlarga boradi, javobi botdan keladi. Xato bo'lsa matn o'chmaydi.
+- Bog'lanish: har qator bitta havola. "Kontaktlarni o'zgartirish" faqat bot adminiga ko'rinadi.
 
 ## Xodimlar (`/xodimlar`)
 - Faqat egasiga. Oyna: ismi, do'konlar, bo'limlar (har birining ostida nima ochilishi). Keyin bir martalik havola: "Nusxalash" va "Telegramda yuborish".

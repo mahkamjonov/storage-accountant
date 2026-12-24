@@ -1,6 +1,10 @@
 // Server bilan aloqa. Interfeys faqat shu funksiyalardan foydalanadi.
 import type {
   Attribute,
+  Contacts,
+  PromosOverview,
+  RecentReview,
+  SuggestionKind,
   Location,
   LabelType,
   LostReport,
@@ -34,6 +38,13 @@ import type {
   UzumStatus,
   VariantWithStock,
 } from '../../domain/index.ts';
+
+export interface ContactsView {
+  contacts: Contacts;
+  /** Shu odam kontaktlarni o'zgartira oladi. */
+  admin: boolean;
+  botUrl: string | null;
+}
 
 export interface User {
   id: string;
@@ -96,7 +107,7 @@ export function setAccountLostHandler(fn: () => void) {
 }
 
 /** Yozmaydigan yoki sahifa o'zi yangilaydigan so'rovlar: boshqa sahifalarni qayta yuklatmaydi. */
-const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews(?!\/switch$).*|staff.*|invites\/.+)$/;
+const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews(?!\/switch$).*|promos.*|contacts|suggestions|staff.*|invites\/.+)$/;
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -260,6 +271,13 @@ export const api = {
   switchReviews: (shopIds: string[], on: boolean, price: number) => request<{ ok: true }>('PUT', '/reviews/switch', { shopIds, on, price }),
   saveReply: (shopIds: string[], rating: Rating, patch: Partial<Record<ReplyLang, string | null>> & { enabled?: boolean }) => request<{ ok: true }>('PUT', '/reviews', { shopIds, rating, ...patch }),
   waitingReviews: (shopId: string) => request<{ reviews: WaitingReview[]; more: boolean }>('GET', `/reviews/${id(shopId)}/waiting`),
+  recentReviews: (shopId: string) => request<{ reviews: RecentReview[]; more: boolean }>('GET', `/reviews/${id(shopId)}/recent`),
+  promos: (fresh = false) => request<PromosOverview>('GET', `/promos${fresh ? '?fresh=1' : ''}`),
+  savePromos: (shopId: string, patch: { on?: boolean; maxDiscount?: number }) => request<{ ok: true }>('PUT', `/promos/${id(shopId)}`, patch),
+  setPromoProduct: (shopId: string, productId: number, on: boolean) => request<{ ok: true }>('PUT', `/promos/${id(shopId)}/products/${productId}`, { on }),
+  contacts: () => request<ContactsView>('GET', '/contacts'),
+  saveContacts: (contacts: Contacts) => request<ContactsView>('PUT', '/contacts', contacts),
+  suggest: (kind: SuggestionKind, text: string) => request<{ ok: true }>('POST', '/suggestions', { kind, text }),
   replyReview: (shopId: string, reviewId: number, text: string) => request<{ ok: true }>('POST', `/reviews/${id(shopId)}/reply`, { reviewId, text }),
 
   overview: () => request<Overview>('GET', '/overview'),

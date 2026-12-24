@@ -1,6 +1,7 @@
 // Sharhlar: avtojavobni yoqish, javobsiz sharhlarga qo'lda javob va tayyor javoblar. Hammasi Slotbox botidagi xizmatning o'zi:
 // sozlama, balans va narx botdagi bilan bitta.
 import { useRef, useState } from 'react';
+import { Stars } from '../components/Stars.tsx';
 import { formatDateLabel, MAX_REPLY, RATINGS, todayIso, type Rating, type ReplyLang, type ReviewsOverview, type ShopReviews, type WaitingReview } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
@@ -10,6 +11,7 @@ import { ConfirmDialog, Empty, ErrorBox, SkeletonList, Thumb } from '../componen
 import { money, num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
+import { VoiceView } from './reviews/Voice.tsx';
 import { AccessDialog } from './supply/AccessDialog.tsx';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -18,10 +20,11 @@ const day = (ms: number) => formatDateLabel(todayIso(new Date(ms)));
 export function ReviewsPage() {
   const { allShops, shop, shops } = useShop();
   const state = useAsync(() => api.reviews(), []);
-  const [tab, setTab] = useState<'waiting' | 'texts'>('waiting');
+  const [tab, setTab] = useState<'voice' | 'waiting' | 'auto'>('voice');
   const nameOf = (id: string) => shops.find((s) => s.id === id)?.name ?? '';
   const list = (state.data?.shops ?? []).filter((s) => (allShops ? shops.some((x) => x.id === s.shopId) : s.shopId === shop?.id));
   const connected = list.filter((s) => s.connected);
+  const key = connected.map((s) => s.shopId).join();
 
   return (
     <div className="page reviews-page">
@@ -29,7 +32,7 @@ export function ReviewsPage() {
         <div className="plan-header__text">
           <h1 className="plan-header__title">Sharhlar</h1>
           <ScopePicker />
-          <p className="plan-header__sub">Xaridorlarning yangi sharhlariga Slotbox sizning nomingizdan o'zi javob yozadi.</p>
+          <p className="plan-header__sub">Xaridorlar nimadan norozi ekani va sharhlarga avtojavob.</p>
         </div>
       </header>
       {!state.data ? (
@@ -38,25 +41,25 @@ export function ReviewsPage() {
         <Empty title="Uzumga ulangan do'kon yo'q">Sharhlar Uzumdan olinadi. Avval Uzum API kalitini ulang.</Empty>
       ) : (
         <>
-          <div className="panel reviews-shops">
-            {list.map((s) => (
-              <ShopSwitch key={s.shopId} s={s} all={state.data!} name={nameOf(s.shopId)} onChange={state.reload} />
-            ))}
-          </div>
           {connected.length > 0 && (
+            <div className="segmented reviews-tabs" role="tablist" aria-label="Sharhlar">
+              {([['voice', 'Xulosa'], ['waiting', 'Javobsiz'], ['auto', 'Avtojavob']] as const).map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} className={`segmented__option${tab === id ? ' is-active' : ''}`} onClick={() => setTab(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {connected.length > 0 && tab === 'voice' && <VoiceView key={key} shops={connected} />}
+          {connected.length > 0 && tab === 'waiting' && <Waiting key={key} shops={connected} nameOf={list.length > 1 ? nameOf : undefined} />}
+          {(connected.length === 0 || tab === 'auto') && (
             <>
-              <div className="segmented reviews-tabs" role="tablist" aria-label="Sharhlar">
-                {([['waiting', 'Javobsiz sharhlar'], ['texts', 'Tayyor javoblar']] as const).map(([id, label]) => (
-                  <button key={id} type="button" role="tab" aria-selected={tab === id} className={`segmented__option${tab === id ? ' is-active' : ''}`} onClick={() => setTab(id)}>
-                    {label}
-                  </button>
+              <div className="panel reviews-shops">
+                {list.map((s) => (
+                  <ShopSwitch key={s.shopId} s={s} all={state.data!} name={nameOf(s.shopId)} onChange={state.reload} />
                 ))}
               </div>
-              {tab === 'waiting' ? (
-                <Waiting key={connected.map((s) => s.shopId).join()} shops={connected} nameOf={list.length > 1 ? nameOf : undefined} />
-              ) : (
-                <Texts key={connected.map((s) => s.shopId).join()} shops={connected} onSaved={state.reload} />
-              )}
+              {connected.length > 0 && <Texts key={key} shops={connected} onSaved={state.reload} />}
             </>
           )}
         </>
@@ -127,7 +130,7 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
       )}
       {access && (
         <AccessDialog
-          reviews
+          purpose="reviews"
           shopId={s.shopId}
           shopName={name}
           phone={all.phone}
@@ -276,14 +279,6 @@ function ReviewCard({ r, shop, draft, open, onOpen, onSent }: { r: Row; shop?: s
   );
 }
 
-function Stars({ rating }: { rating: Rating }) {
-  return (
-    <span className="stars" role="img" aria-label={`${rating} baho`}>
-      {[1, 2, 3, 4, 5].map((n) => <Icon key={n} name="star" size={18} className={n <= rating ? 'is-on' : undefined} />)}
-    </span>
-  );
-}
-
 // ---------- Tayyor javoblar ----------
 
 function Texts({ shops, onSaved }: { shops: ShopReviews[]; onSaved: () => void }) {
@@ -293,6 +288,7 @@ function Texts({ shops, onSaved }: { shops: ShopReviews[]; onSaved: () => void }
   const differ = known.some((s) => JSON.stringify(s.ratings) !== JSON.stringify(known[0]!.ratings));
   return (
     <>
+      <h2 className="voice__subtitle">Tayyor javoblar</h2>
       <p className="reviews-hint">
         Slotbox xaridor tiliga qarab o'zbekcha yoki ruscha javobni tanlaydi. {differ ? "Do'konlaringizda javoblar har xil: bu yerda saqlasangiz, hammasiga bir xil yoziladi." : known.length > 1 ? "O'zgarish hamma do'konga yoziladi." : ''}
       </p>

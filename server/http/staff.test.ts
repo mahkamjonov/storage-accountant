@@ -6,6 +6,8 @@ import { TelegramLogin } from '../auth/telegramLogin.ts';
 import { SlotboxBotError, type SlotboxBot } from '../integrations/slotbox/bot.ts';
 import { UzumSyncService } from '../integrations/uzum/sync.ts';
 import { InventoryService } from '../services/inventory.ts';
+import { DeskService } from '../services/desk.ts';
+import { PromosService } from '../services/promos.ts';
 import { ReviewsService } from '../services/reviews.ts';
 import { StaffService } from '../services/staff.ts';
 import { MemoryRepository } from '../storage/memory/memoryRepository.ts';
@@ -25,6 +27,9 @@ class FakeBot implements SlotboxBot {
     if (this.fail) throw this.fail;
     if (action === 'reviews') return { shops: { 7: { connected: true, enabled: true, forbidden: false, paid_until: 1, replied: 3, ratings: {} } }, phone: '+998', price: 25_000, balance: 5_000, every: 60 } as T;
     if (action === 'reviews_waiting') return { reviews: [{ id: 1, rating: 2, text: 'yomon', created: null, product_id: 70, product: 'Parda' }], more: false } as T;
+    if (action === 'reviews_recent') return { reviews: [{ id: 1, rating: 2, text: 'kichik', cons: '', created: 5, product_id: 70, product: 'Parda', answered: true }], more: false } as T;
+    if (action === 'promos') return { phone: '+998', shops: { 7: { connected: true, problem: null, enabled: true, max_discount: 15, forbidden: false, checked: 9, sales: [{ id: 2, title: 'B', start: 20, finish: 30, involved: 0, suitable: 4 }, { id: 1, title: 'A', start: 1, finish: 10, involved: 1, suitable: 0 }], products: [{ id: 70, title: 'Parda', auto: true, state: 'in', reason: null, detail: null, sale: 'A', finish: 10 }], moves: [{ id: 3, product_id: 70, title: 'Parda', sale: 'A', price: 90, at: 4 }] }, 8: { connected: false } } } as T;
+    if (action.startsWith('contacts')) return { contacts: { telegram: 'slotbox', phone: 'javascript:x' }, admin: telegramId === OWNER } as T;
     return {} as T;
   }
 }
@@ -43,6 +48,8 @@ async function setup() {
       sessions: new SessionSigner('test-session-secret'),
       telegram: new TelegramLogin(repo, { botUsername: 'bot', linkSecret: 'test-secret-not-real' }),
       reviews: new ReviewsService(repo, uzum, bot, 'bot'),
+      promos: new PromosService(repo, uzum, bot),
+      desk: new DeskService(bot, 'bot'),
       devLogin: { telegramId },
     });
   const enter = async (telegramId: number) => {
@@ -144,7 +151,7 @@ describe('Xodim ruxsati', () => {
     expect((await count(t.a.variants[0]!.id, { cost: 1 })).status).toBe(403);
     expect((await count(t.a.variants[0]!.id)).status).toBe(201);
 
-    for (const [m, p] of [['GET', '/staff'], ['POST', '/staff'], ['PUT', '/uzum/key'], ['DELETE', '/uzum/key'], ['PUT', '/uzum/sync-from'], ['PATCH', `/shops/${t.mira.id}`], ['POST', '/variants/prices'], ['PUT', '/uzum/prices'], ['GET', '/reports/sales'], ['GET', '/lost'], ['GET', '/supply'], ['GET', '/reviews'], ['PUT', '/settings/tax'], ['PATCH', `/products/${t.a.id}`], ['POST', '/products']] as const) {
+    for (const [m, p] of [['GET', '/staff'], ['POST', '/staff'], ['PUT', '/uzum/key'], ['DELETE', '/uzum/key'], ['PUT', '/uzum/sync-from'], ['PATCH', `/shops/${t.mira.id}`], ['POST', '/variants/prices'], ['PUT', '/uzum/prices'], ['GET', '/reports/sales'], ['GET', '/lost'], ['GET', '/supply'], ['GET', '/reviews'], ['GET', '/promos'], ['PUT', `/promos/${t.mira.id}`], ['PUT', '/settings/tax'], ['PATCH', `/products/${t.a.id}`], ['POST', '/products']] as const) {
       expect([p, (await t.worker(m, p, m === 'GET' ? undefined : {})).status]).toEqual([p, 403]);
     }
   });
@@ -209,5 +216,69 @@ describe('Sharhlar', () => {
       t.bot.fail = new SlotboxBotError(code);
       expect([code, (await save({ enabled: true })).status]).toEqual([code, status]);
     }
+  });
+});
+
+describe('Aksiyalar', () => {
+  it("do'konlar bo'yicha, boshlanishi tartibida; ulanmagan do'kon ham ko'rinadi", async () => {
+    const { json } = await t.owner('GET', '/promos');
+    expect(json.shops[0]).toMatchObject({ shopId: t.mira.id, enabled: true, maxDiscount: 15, sales: [{ id: 1 }, { id: 2 }], products: [{ id: 70, image: null }], moves: [{ productId: 70, price: 90 }] });
+    expect(json.shops[1]).toMatchObject({ shopId: t.lola.id, connected: false, enabled: false, products: [] });
+  });
+
+  it("yoqishdan oldin tannarx yuboriladi; keyin Uzum yangilanganda ham, o'chirilgach esa yo'q", async () => {
+    expect((await t.owner('PUT', `/promos/${t.mira.id}`, { on: true, maxDiscount: 20 })).status).toBe(200);
+    expect(t.bot.calls.slice(-2)).toMatchObject([{ action: 'promo_costs', body: { shop_id: 7 } }, { action: 'promo_save', body: { shop_id: 7, on: true, max_discount: 20 } }]);
+    const service = new PromosService(t.repo, { ownedShopIds: async () => [7, 8] }, t.bot);
+    const actor = { id: t.ownerId, telegramId: OWNER, shops: [t.mira, t.lola] } as never;
+    const sent = () => t.bot.calls.filter((c) => c.action === 'promo_costs').length;
+    await service.refreshCosts(t.ownerId, async () => actor);
+    expect(sent()).toBe(2);
+    t.bot.fail = new SlotboxBotError('timeout');
+    await service.refreshCosts(t.ownerId, async () => actor); // xatosi yangilashni to'xtatmaydi
+    t.bot.fail = null;
+    await t.owner('PUT', `/promos/${t.mira.id}`, { on: false });
+    const before = sent();
+    await service.refreshCosts(t.ownerId, async () => actor);
+    expect(sent()).toBe(before);
+  });
+
+  it("noto'g'ri so'rov va begona do'kon botga yetmaydi", async () => {
+    const before = t.bot.calls.length;
+    for (const bad of [{}, { on: 1 }, { maxDiscount: 0 }, { maxDiscount: 91 }, { maxDiscount: 5.5 }]) expect((await t.owner('PUT', `/promos/${t.mira.id}`, bad)).status).toBe(400);
+    expect((await t.stranger('PUT', `/promos/${t.mira.id}`, { on: true })).status).not.toBe(200);
+    expect((await t.owner('PUT', `/promos/${t.mira.id}/products/x`, { on: true })).status).toBe(404);
+    expect((await t.owner('PUT', `/promos/${t.mira.id}/products/70`, {})).status).toBe(400);
+    expect(t.bot.calls).toHaveLength(before);
+    expect((await t.owner('PUT', `/promos/${t.mira.id}/products/70`, { on: false })).status).toBe(200);
+    expect(t.bot.calls.at(-1)).toMatchObject({ action: 'promo_product', body: { shop_id: 7, product_id: 70, on: false } });
+  });
+});
+
+describe("Taklif va bog'lanish", () => {
+  it("xodim ham o'z nomidan yozadi", async () => {
+    await t.hire(['ombor']);
+    expect((await t.worker('POST', '/suggestions', { kind: 'idea', text: ' Yaxshi ' })).status).toBe(201);
+    expect(t.bot.calls.at(-1)).toEqual({ action: 'suggest', telegramId: WORKER, body: { kind: 'idea', text: 'Yaxshi' } });
+    for (const bad of [{ kind: 'idea', text: ' ' }, { kind: 'toString', text: 'a' }, { kind: 'bug', text: 'a'.repeat(2001) }]) expect((await t.worker('POST', '/suggestions', bad)).status).toBe(400);
+    t.bot.fail = new SlotboxBotError('too_many');
+    expect((await t.worker('POST', '/suggestions', { kind: 'bug', text: 'a' })).json.error.message).toContain('5 ta');
+  });
+
+  it('kontaktlar tozalanadi, begona havola chiqmaydi', async () => {
+    const { json } = await t.worker('GET', '/contacts');
+    expect(json).toEqual({ contacts: { telegram: 'slotbox', phone: null, email: null, instagram: null, hours: null, address: null }, admin: false, botUrl: 'https://t.me/bot' });
+    await t.owner('PUT', '/contacts', { telegram: 'https://t.me/slot_box', phone: '90 123-45-67', instagram: '@slotbox.uz', hours: ' 9:00  –  18:00 ' });
+    expect(t.bot.calls.at(-1)!.body.contacts).toEqual({ telegram: 'slot_box', phone: '+998901234567', email: null, instagram: 'slotbox.uz', hours: '9:00 – 18:00', address: null });
+    const before = t.bot.calls.length;
+    for (const bad of [{ telegram: 'a b' }, { phone: '12' }, { email: 'x' }, { hours: '<b>' }]) expect((await t.owner('PUT', '/contacts', bad)).status).toBe(400);
+    expect(t.bot.calls).toHaveLength(before);
+    t.bot.fail = new SlotboxBotError('not_admin');
+    expect((await t.worker('PUT', '/contacts', {})).status).toBe(403);
+  });
+
+  it("oxirgi sharhlar xulosa uchun", async () => {
+    await t.hire(['sharhlar']);
+    expect((await t.worker('GET', `/reviews/${t.mira.id}/recent`)).json).toEqual({ reviews: [{ id: 1, rating: 2, text: 'kichik', cons: '', created: 5, productId: 70, image: null, product: 'Parda', answered: true }], more: false });
   });
 });

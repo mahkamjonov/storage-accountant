@@ -304,6 +304,16 @@ Slotbox balansi botda turadi, sayt uni faqat ko'rsatadi (`GET /api/balance`, faq
 
 `/sharhlar` — botdagi avtojavob xizmatining o'zi (`server/services/reviews.ts` → bot): sozlama, oylik narx va balans bitta. Pul faqat foydalanuvchi ekranda ko'rgan summa bo'lsa yechiladi. Uzum javob yozishni faqat «Menejer» rolidagi xodimga ochadi. Yoqish va o'chirish faqat egasida.
 
+"Xulosa" bo'limi oxirgi 200 tagacha sharhdan (`reviews_recent`, botda 30 daqiqa keshlanadi) brauzerda hisoblanadi: `domain/voice.ts`. Mavzular kalit so'zlar bilan topiladi (o'zbekcha lotin va kirill, ruscha), yangi so'z qo'shilsa `voice.test.ts` ga ham misol qo'shing.
+
+### Aksiyalar
+
+`/aksiyalar` — aksiya tugagach tovarlarni keyingisiga bot o'tkazadi (`timeslot_bot/monitor/promos.py`, har soatda). Faqat yoqilgan do'konda, faqat aksiyada bo'lgan tovarlar, egasi qo'ygan chegirma chegarasidan va tannarxdan pastga tushmasdan. Tannarxni sayt yuboradi: yoqilganda va har Uzum yangilanishida (`server/services/promos.ts`). Saytning o'z bazasida yangi jadval yo'q.
+
+### Taklif qoldirish va Bog'lanish
+
+`/taklif-qoldirish` xabarini bot adminlariga yuboradi, javobi botdan keladi. `/boglanish` kontaktlari ham botda turadi: bot admini saytga o'z Telegrami bilan kirib, sahifaning o'zida kiritadi (`server/services/desk.ts`).
+
 ### Ta'minlashlar va Taymslotlar
 
 `/taymslotlar` — vaqti yo'q nakladnoylar: taymsloti qidirilayotgani va vaqti tanlanmagani.

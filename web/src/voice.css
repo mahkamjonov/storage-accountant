@@ -1,0 +1,56 @@
+/* Hallmark · component: review summary · genre: modern-minimal · theme: Slotbox (design.md)
+ * states: default · hover · focus · active · selected · loading · error · empty · contrast: pass
+ * pre-emit critique: P4 H5 E4 S5 R4 V4 */
+.voice, .voice__section { display: flex; flex-direction: column; min-width: 0; }
+.voice { gap: var(--space-xl); }
+.voice__section { gap: var(--space-sm); }
+.voice__card { display: grid; }
+.voice__score, .voice__main { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; padding: var(--space-lg) var(--space-md); }
+.voice__average { display: flex; align-items: center; gap: var(--space-xs); }
+.voice__average strong { font-size: var(--text-display); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
+.voice__average svg, .voice__drag-score svg { flex: none; color: var(--color-star); fill: currentColor; }
+.voice__note { color: var(--color-ink-3); font-size: var(--text-sm); }
+.voice__stars { display: grid; gap: var(--space-2xs); margin: 0; }
+.voice__stars li { display: grid; grid-template-columns: 1ch minmax(0, 1fr) 4ch; align-items: center; gap: var(--space-xs); color: var(--color-ink-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.voice__stars li > :last-child { text-align: right; }
+.voice__bar { height: 8px; border-radius: var(--radius-pill); background: var(--color-sunken); overflow: hidden; }
+.voice__bar > span { display: block; height: 100%; background: var(--color-star); transform-origin: left; }
+.voice__trend { font-size: var(--text-sm); font-weight: 500; }
+.voice__trend.is-up { color: var(--color-ok); }
+.voice__trend.is-down { color: var(--color-danger); }
+.voice__title { max-width: 24ch; font-size: var(--text-2xl); font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+.voice__topics { display: grid; gap: var(--space-2xs); }
+.voice__topic { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: var(--tap); padding: 0 var(--space-sm); border: 1px solid transparent; border-radius: var(--radius-md); background: none; overflow: hidden; text-align: left; }
+.voice__topic:hover { border-color: var(--color-rule-strong); }
+.voice__topic:active { background: var(--color-hover); }
+.voice__topic:focus-visible { outline-offset: -2px; }
+.voice__fill { position: absolute; inset: 0; border-radius: var(--radius-sm); background: var(--color-sunken); transform-origin: left; }
+.voice__topic[aria-pressed='true'] { border-color: var(--color-accent); }
+.voice__topic[aria-pressed='true'] .voice__fill { background: var(--color-accent-soft); }
+.voice__topic-name, .voice__topic-count { position: relative; }
+.voice__topic-name { font-weight: 500; }
+.voice__topic-count { flex: none; color: var(--color-ink-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.voice__praise { padding-top: var(--space-sm); border-top: 1px solid var(--color-rule); color: var(--color-ink-2); }
+.voice__subtitle { font-size: var(--text-lg); font-weight: 650; }
+.voice__advice { max-width: 68ch; color: var(--color-ink-2); overflow-wrap: anywhere; text-wrap: pretty; }
+.voice__mark { padding: 0 2px; border-radius: var(--radius-xs); background: var(--color-warn-soft); color: var(--color-warn); font-weight: 600; }
+.voice__more { align-self: flex-start; }
+.voice__drags { margin: 0; }
+.voice__drag { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-md); }
+.voice__drag-text { display: flex; flex: 1; flex-direction: column; gap: var(--space-3xs); min-width: 0; overflow-wrap: anywhere; }
+.voice__drag-score { display: inline-flex; align-items: center; gap: var(--space-2xs); font-variant-numeric: tabular-nums; }
+/* Telefon: avval javobning o'zi, keyin baho */
+@media (max-width: 759.98px) {
+  .voice__main { order: -1; }
+  .voice__card > .voice__main { border-top: 0; }
+  .voice__card > .voice__score { border-top: 1px solid var(--color-rule); }
+}
+@media (min-width: 760px) {
+  .voice__card { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); }
+  .voice__card > .voice__main { border-top: 0; border-left: 1px solid var(--color-rule); }
+  .voice__score, .voice__main { padding: var(--space-lg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voice__fill, .voice__bar > span { animation: voice-grow 420ms var(--ease-out); }
+}
+@keyframes voice-grow { from { transform: scaleX(0); } }

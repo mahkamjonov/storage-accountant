@@ -12,3 +12,5 @@ export * from './profit.ts';
 export * from './lost.ts';
 export * from './requisites.ts';
 export * from './supply.ts';
+export * from './staff.ts';
+export * from './reviews.ts';

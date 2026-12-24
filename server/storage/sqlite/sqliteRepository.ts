@@ -29,6 +29,7 @@ import type {
   ProductPatch,
   Repository,
   ShopMembership,
+  StoredStaff,
   StoredUzumKey,
   TelegramProfile,
   UserLanguage,
@@ -307,10 +308,41 @@ const MIGRATIONS: Migration[] = [
     const have = new Set((db.prepare('PRAGMA table_info(uzum_events)').all() as Row[]).map((r) => String(r.name)));
     if (!have.has('return_causes')) db.exec('ALTER TABLE uzum_events ADD COLUMN return_causes TEXT');
   },
+  // 9 — xodimlar. Faqat yangi jadval.
+  `
+  CREATE TABLE IF NOT EXISTS staff (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id),
+    user_id TEXT REFERENCES users(id),
+    name TEXT NOT NULL,
+    sections TEXT NOT NULL,
+    shop_ids TEXT NOT NULL,
+    invite_hash TEXT UNIQUE,
+    invite_until TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (owner_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS staff_user ON staff(user_id);
+  `,
 ];
 
 const nullableString = (v: SQLInputValue | undefined) => (v === null || v === undefined ? null : String(v));
 const nullableNumber = (v: SQLInputValue | undefined) => (v === null || v === undefined ? null : Number(v));
+
+/** Xodim qatori: ro'yxatlar JSON matn sifatida. */
+const toStaff = (r: Row): StoredStaff => ({
+  id: String(r.id),
+  ownerId: String(r.owner_id),
+  userId: nullableString(r.user_id),
+  name: String(r.name),
+  sections: JSON.parse(String(r.sections)) as StoredStaff['sections'],
+  shopIds: JSON.parse(String(r.shop_ids)) as string[],
+  inviteHash: nullableString(r.invite_hash),
+  inviteUntil: nullableString(r.invite_until),
+  createdAt: String(r.created_at),
+  updatedAt: String(r.updated_at),
+});
 
 function toShop(r: Row): Shop {
   return {
@@ -998,6 +1030,41 @@ export class SqliteRepository implements Repository {
 
   async removeShopMember(shopId: string, userId: string): Promise<void> {
     this.db.prepare('DELETE FROM shop_members WHERE shop_id = ? AND user_id = ?').run(shopId, userId);
+  }
+
+  // ---------- Xodimlar ----------
+
+  async listStaff(ownerId: string): Promise<StoredStaff[]> {
+    return (this.db.prepare('SELECT * FROM staff WHERE owner_id = ? ORDER BY created_at, id').all(ownerId) as Row[]).map(toStaff);
+  }
+
+  async listStaffOf(userId: string): Promise<StoredStaff[]> {
+    return (this.db.prepare('SELECT * FROM staff WHERE user_id = ? ORDER BY created_at, id').all(userId) as Row[]).map(toStaff);
+  }
+
+  async findStaffByInvite(inviteHash: string): Promise<StoredStaff | null> {
+    const r = this.db.prepare('SELECT * FROM staff WHERE invite_hash = ?').get(inviteHash) as Row | undefined;
+    return r ? toStaff(r) : null;
+  }
+
+  async saveStaff(row: StoredStaff): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO staff (id, owner_id, user_id, name, sections, shop_ids, invite_hash, invite_until, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, sections = excluded.sections, shop_ids = excluded.shop_ids, invite_hash = excluded.invite_hash, invite_until = excluded.invite_until, updated_at = excluded.updated_at`,
+      )
+      .run(row.id, row.ownerId, row.userId, row.name, JSON.stringify(row.sections), JSON.stringify(row.shopIds), row.inviteHash, row.inviteUntil, row.createdAt, row.updatedAt);
+  }
+
+  async acceptStaff(id: string, inviteHash: string, userId: string): Promise<boolean> {
+    const r = this.db
+      .prepare('UPDATE staff SET user_id = ?, invite_hash = NULL, invite_until = NULL, updated_at = ? WHERE id = ? AND invite_hash = ? AND user_id IS NULL')
+      .run(userId, this.now(), id, inviteHash);
+    return Number(r.changes) === 1;
+  }
+
+  async deleteStaff(id: string): Promise<void> {
+    this.db.prepare('DELETE FROM staff WHERE id = ?').run(id);
   }
 
   // ---------- Kirish so'rovlari ----------

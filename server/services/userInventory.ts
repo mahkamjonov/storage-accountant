@@ -31,7 +31,12 @@ export class UserInventory {
     private readonly repo: Repository,
     private readonly inventory: InventoryService,
     readonly userId: string,
+    /** Xodimga egasining faqat shu do'konlari ochiq; null — hammasi. */
+    private readonly only: readonly string[] | null = null,
   ) {}
+
+  /** Xodimga Uzumga ulangan do'konlarning hammasi ochilmagan: umumiy xarajatlar uning hisobotiga qo'shilmaydi. */
+  private partial = false;
 
   // ---------- Huquq ----------
 
@@ -46,6 +51,12 @@ export class UserInventory {
 
   private async loadShops(): Promise<Shop[]> {
     const shops = await this.repo.listShops({ userId: this.userId });
+    if (this.only) {
+      const open = shops.filter((s) => this.only!.includes(s.id));
+      if (!open.length) throw new AppError(403, 'NO_SHOPS', "Sizga ochilgan do'kon yo'q. Do'kon egasiga ayting.");
+      this.partial = shops.some((s) => s.uzumShopId !== null && !open.includes(s));
+      return open;
+    }
     if (shops.length > 0) return shops;
     await this.repo.transaction(async (tx) => {
       if ((await tx.listShops({ userId: this.userId })).length > 0) return;
@@ -124,7 +135,7 @@ export class UserInventory {
     const all = await this.myShops();
     const linked = all.filter((s) => s.uzumShopId != null);
     const ids = shopId !== null ? [shopId] : (linked.length ? linked : all).map((s) => s.id);
-    return this.inventory.salesReport(ids, period, { wholeAccount: shopId === null || linked.length <= 1 });
+    return this.inventory.salesReport(ids, period, { wholeAccount: !this.partial && (shopId === null || linked.length <= 1) });
   }
 
   /** Uzumda yo'qolgan tovarlar: bitta do'kon yoki (`shopId` null) barcha do'konlar. */

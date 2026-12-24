@@ -1,0 +1,70 @@
+// Taklif havolasi (/taklif/...): xodim kim qo'shayotganini va nima ochilishini ko'rib, qabul qiladi.
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { STAFF_SECTION_TEXT } from '../../../domain/index.ts';
+import { api } from '../api.ts';
+import { Icon } from '../components/Icon.tsx';
+import { Logo } from '../components/Logo.tsx';
+import { Loading } from '../components/ui.tsx';
+import { useAsync } from '../hooks.ts';
+import { useSession } from '../session.tsx';
+import { openAccount } from '../shop.tsx';
+
+export function InvitePage() {
+  const { token = '' } = useParams();
+  const { user, logout } = useSession();
+  const state = useAsync(() => api.invite(token), [token]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const invite = state.data?.invite;
+
+  async function join() {
+    setBusy(true);
+    setError(null);
+    try {
+      openAccount((await api.acceptInvite(token)).account);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="invite">
+      <div className="invite__card">
+        <Logo size={44} />
+        {!invite ? (
+          state.error ? (
+            <>
+              <h1 className="invite__title">Havola ishlamayapti</h1>
+              <p className="invite__lead" role="alert">{state.error.message}</p>
+              <Link to="/" className="btn btn--secondary btn--block">Slotbox'ni ochish</Link>
+            </>
+          ) : (
+            <Loading />
+          )
+        ) : invite.own ? (
+          <>
+            <h1 className="invite__title">Bu havola xodimingiz uchun</h1>
+            <p className="invite__lead">Uni xodimga yuboring: u o'z Telegrami bilan kirib qabul qiladi.</p>
+            <Link to="/xodimlar" className="btn btn--secondary btn--block">Xodimlarga qaytish</Link>
+          </>
+        ) : (
+          <>
+            <h1 className="invite__title">{invite.owner} sizni xodim qilib qo'shmoqchi</h1>
+            <p className="invite__lead">{invite.shops.length > 1 ? "Do'konlar" : "Do'kon"}: {invite.shops.join(', ')}</p>
+            <ul className="invite__sections" role="list">
+              {invite.sections.map((s) => <li key={s}><Icon name="check" size={18} />{STAFF_SECTION_TEXT[s].name}</li>)}
+            </ul>
+            {error && <p className="notice notice--error" role="alert">{error}</p>}
+            <button type="button" className="btn btn--primary btn--block btn--lg" disabled={busy} onClick={() => void join()}>{busy ? "Qo'shilmoqda…" : "Qo'shilish"}</button>
+            <p className="invite__who">
+              {user?.displayName} sifatida kirgansiz.{' '}
+              <button type="button" className="text-link" onClick={() => void logout()}>Boshqa Telegram bilan kirish</button>
+            </p>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

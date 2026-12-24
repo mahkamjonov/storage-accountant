@@ -2,7 +2,7 @@
 // Kirgandan keyingi har bir yo'l faqat UserInventory orqali ishlaydi: foydalanuvchi faqat o'z do'konlarini ko'radi va o'zgartiradi.
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { AUTH_TEXT, isIsoDate, MOVEMENT_TYPES, todayIso, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
+import { AUTH_TEXT, isIsoDate, MOVEMENT_TYPES, seesCost, todayIso, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
 import { toPublicUser, type AuthProvider, type User } from '../auth/authProvider.ts';
 import type { SessionSigner } from '../auth/session.ts';
@@ -10,9 +10,12 @@ import { LOGIN_TTL_MS, PICKUP_GRACE_MS, type TelegramLogin } from '../auth/teleg
 import { AppError, type InventoryService } from '../services/inventory.ts';
 import type { NotificationService } from '../services/notifications.ts';
 import type { Actor, SupplyService } from '../services/supply.ts';
+import type { ReviewsService } from '../services/reviews.ts';
 import type { RequisitesService } from '../services/requisites.ts';
+import { StaffService, type Account } from '../services/staff.ts';
 import { UserInventory } from '../services/userInventory.ts';
 import type { Repository } from '../storage/repository.ts';
+import { hideCost, staffMay } from './staffRules.ts';
 
 const COOKIE = 'ombor_session';
 /** Telegram orqali kirishni faqat shu brauzer yakunlay oladi: maxfiy qator shu cookie'da. */
@@ -32,6 +35,8 @@ export interface AppDeps {
   requisites?: RequisitesService;
   /** Saytdan nakladnoy, nakleyka va narx (berilmasa — faqat Excel). */
   supply?: SupplyService;
+  /** Sharhlarga avtojavob (berilmasa — o'chiq). */
+  reviews?: ReviewsService;
   /** Faqat lokal ishlab chiqish: botsiz kirish. Netlify'da har doim null. */
   devLogin?: { telegramId: number } | null;
   /** Bazadagi bir martalik tayyorgarlik (ko'p foydalanuvchiga o'tish) — har so'rovdan oldin kutiladi. */
@@ -41,7 +46,7 @@ export interface AppDeps {
   syncBudgetMs?: number;
 }
 
-type Env = { Variables: { user: User; shop: Shop; inv: UserInventory } };
+type Env = { Variables: { user: User; account: Account; shop: Shop; inv: UserInventory } };
 
 async function readJson(c: Context): Promise<Record<string, unknown>> {
   try {
@@ -73,6 +78,7 @@ function intParam(value: string | undefined, fallback: number, max: number): num
 
 export function createApp(deps: AppDeps) {
   const { repo, inventory, uzum, auth, sessions, telegram } = deps;
+  const staff = new StaffService(repo);
   const app = new Hono<Env>().basePath('/api');
 
   const sessionCookie = (c: Context, userId: string) =>
@@ -191,11 +197,28 @@ export function createApp(deps: AppDeps) {
     const user = session ? await auth.getUser(session.uid) : null;
     if (!user) throw new AppError(401, 'UNAUTHORIZED', AUTH_TEXT.unauthorized);
     c.set('user', user);
-    c.set('inv', new UserInventory(repo, inventory, user.id));
     await next();
   });
 
   app.get('/auth/me', (c) => c.json({ user: c.get('user') }));
+
+  // Taklifni ko'rish va qabul qilish: hisob tanlanishidan oldin, chunki odam hali hech qaysi do'konda bo'lmasligi mumkin.
+  app.get('/invites/:token', async (c) => c.json({ invite: await staff.preview(c.get('user').id, c.req.param('token')) }));
+  app.post('/invites/:token', async (c) => c.json(await staff.accept(c.get('user').id, c.req.param('token'))));
+  app.get('/accounts', async (c) => c.json({ accounts: await staff.accounts(c.get('user').id) }));
+
+  // Kimning hisobi: o'ziniki yoki u xodim bo'lgan egasiniki. Xodimga faqat ochilgan bo'limlar (./staffRules.ts).
+  app.use('*', async (c, next) => {
+    const account = await staff.account(c.get('user').id, c.req.header('x-account') || undefined);
+    if (account.sections && !staffMay(account.sections, c.req.method, c.req.path.replace(/^\/api/, ''))) {
+      throw new AppError(403, 'NO_ACCESS', "Bu bo'lim sizga ochilmagan. Do'kon egasidan so'rang.");
+    }
+    c.set('account', account);
+    c.set('inv', new UserInventory(repo, inventory, account.ownerId, account.shopIds));
+    await next();
+  });
+  const ownerId = (c: Context<Env>) => c.get('account').ownerId;
+  const shown = <T extends Parameters<typeof hideCost>[0]>(c: Context<Env>, list: T[]) => (seesCost(c.get('account').sections) ? list : list.map(hideCost));
 
   // Joriy do'kon: interfeys har so'rovda "X-Shop-Id" sarlavhasini yuboradi. Bo'lmasa yoki foydalanuvchiniki bo'lmasa —
   // uning birinchi do'koni.
@@ -206,7 +229,7 @@ export function createApp(deps: AppDeps) {
 
   // ---------- Do'konlar ----------
 
-  app.get('/shops', async (c) => c.json({ shops: await c.get('inv').listShops(), current: c.get('shop').id, supply: deps.supply?.available ?? false }));
+  app.get('/shops', async (c) => c.json({ shops: await c.get('inv').listShops(), current: c.get('shop').id, supply: deps.supply?.available ?? false, account: { id: ownerId(c), sections: c.get('account').sections } }));
 
   app.patch('/shops/:id', async (c) => {
     const { name } = await readJson(c);
@@ -219,16 +242,17 @@ export function createApp(deps: AppDeps) {
     const shop = c.get('shop');
     const inv = c.get('inv');
     const [overview, uzumToday] = await Promise.all([inv.overview(shop.id), inv.uzumToday(shop.id)]);
-    return c.json({ ...overview, uzumToday });
+    const low = seesCost(c.get('account').sections) ? overview.low : overview.low.map((x) => ({ ...x, variant: { ...x.variant, costPrice: null, pricing: { ...x.variant.pricing, cost: null } } }));
+    return c.json({ ...overview, low, uzumToday });
   });
 
   // ---------- Mahsulotlar ----------
 
   app.get('/products', async (c) => {
     // ?all=1 — barcha do'konlar mahsulotlari bitta ro'yxatda.
-    if (c.req.query('all') === '1') return c.json({ products: await c.get('inv').listAllProducts() });
+    if (c.req.query('all') === '1') return c.json({ products: shown(c, await c.get('inv').listAllProducts()) });
     const products = await c.get('inv').listProducts(c.get('shop').id, { includeArchived: c.req.query('archived') === '1' });
-    return c.json({ products });
+    return c.json({ products: shown(c, products) });
   });
 
   // Sotuv hisoboti: ?from=YYYY-MM-DD&to=YYYY-MM-DD (`from` berilmasa — birinchi sotuvdan), ?all=1 — barcha do'konlar
@@ -242,14 +266,14 @@ export function createApp(deps: AppDeps) {
   });
 
   /** Ulanishdan oldingi sotuvlarni yig'ish. `done: false` — davom ettirish uchun yana chaqiriladi. */
-  app.post('/reports/collect', async (c) => c.json(await uzum.scanPast(c.get('user').id, { budgetMs: deps.syncBudgetMs })));
+  app.post('/reports/collect', async (c) => c.json(await uzum.scanPast(ownerId(c), { budgetMs: deps.syncBudgetMs })));
 
   // Uzumda yo'qolgan tovarlar: ?all=1 — barcha do'konlar
   const lost = (c: Context<Env>) => c.get('inv').lost(c.req.query('all') === '1' ? null : c.get('shop').id);
   app.get('/lost', async (c) => c.json({ report: await lost(c) }));
 
   /** Uzum hujjatlarini o'qib, hisobni yangilaydi. `done: false` — vaqt tugadi, davom ettirish uchun yana chaqiriladi. */
-  app.post('/lost/scan', async (c) => c.json(await uzum.scanLost(c.get('user').id, { budgetMs: deps.syncBudgetMs })));
+  app.post('/lost/scan', async (c) => c.json(await uzum.scanLost(ownerId(c), { budgetMs: deps.syncBudgetMs })));
 
   app.put('/lost/claims', async (c) => {
     const { items } = await readJson(c);
@@ -278,7 +302,7 @@ export function createApp(deps: AppDeps) {
     return c.json({ product }, 201);
   });
 
-  app.get('/products/:id', async (c) => c.json({ product: await c.get('inv').getProduct(c.req.param('id')) }));
+  app.get('/products/:id', async (c) => c.json({ product: shown(c, [await c.get('inv').getProduct(c.req.param('id'))])[0] }));
 
   app.patch('/products/:id', async (c) => {
     const product = await c.get('inv').updateProduct(c.req.param('id'), await readJson(c));
@@ -322,7 +346,13 @@ export function createApp(deps: AppDeps) {
 
   app.post('/movements', async (c) => c.json(await c.get('inv').recordMovement(await readJson(c)), 201));
 
-  app.post('/movements/batch', async (c) => c.json(await c.get('inv').recordBatch(await readJson(c)), 201));
+  app.post('/movements/batch', async (c) => {
+    const body = await readJson(c);
+    if (!seesCost(c.get('account').sections) && Array.isArray(body.items) && body.items.some((i) => (i as { cost?: unknown } | null)?.cost !== undefined)) {
+      throw new AppError(403, 'NO_ACCESS', "Tannarxni o'zgartirish sizga ochilmagan.");
+    }
+    return c.json(await c.get('inv').recordBatch(body), 201);
+  });
 
   app.post('/movements/void', async (c) => {
     const { ids } = await readJson(c);
@@ -333,10 +363,15 @@ export function createApp(deps: AppDeps) {
 
   // ---------- Uzum ----------
 
-  app.get('/uzum/status', async (c) => c.json(await uzum.status(c.get('user').id, c.get('shop'))));
+  app.get('/uzum/status', async (c) => {
+    const status = await uzum.status(ownerId(c), c.get('shop'));
+    if (!c.get('account').sections) return c.json(status);
+    const open = new Set((await c.get('inv').ownShops()).map((s) => s.uzumShopId));
+    return c.json({ ...status, shopIds: status.shopIds.filter((id) => open.has(id)) });
+  });
 
   app.post('/uzum/sync', async (c) => {
-    const userId = c.get('user').id;
+    const userId = ownerId(c);
     const report = await uzum.sync(userId, { budgetMs: deps.syncBudgetMs });
     return c.json({ report, status: await uzum.status(userId, c.get('shop')) });
   });
@@ -344,19 +379,19 @@ export function createApp(deps: AppDeps) {
   app.put('/uzum/sync-from', async (c) => {
     const { date } = await readJson(c);
     if (!isIsoDate(date)) throw new AppError(400, 'INVALID_DATE', "Sanani to'g'ri tanlang.");
-    await uzum.setSyncFrom(c.get('user').id, date);
-    return c.json(await uzum.status(c.get('user').id, c.get('shop')));
+    await uzum.setSyncFrom(ownerId(c), date);
+    return c.json(await uzum.status(ownerId(c), c.get('shop')));
   });
 
   // O'z Uzum API kalitini ulash (yoki almashtirish). Kalit faqat shifrlangan holda saqlanadi va qaytarilmaydi.
   app.put('/uzum/key', async (c) => {
     const { apiKey } = await readJson(c);
-    const { shops } = await uzum.connect(c.get('user').id, apiKey);
-    return c.json({ shops, status: await uzum.status(c.get('user').id, c.get('shop')) });
+    const { shops } = await uzum.connect(ownerId(c), apiKey);
+    return c.json({ shops, status: await uzum.status(ownerId(c), c.get('shop')) });
   });
 
   app.delete('/uzum/key', async (c) => {
-    await uzum.disconnect(c.get('user').id);
+    await uzum.disconnect(ownerId(c));
     return c.json({ ok: true });
   });
 
@@ -373,8 +408,11 @@ export function createApp(deps: AppDeps) {
     return deps.supply;
   };
   const actor = async (c: Context<Env>): Promise<Actor> => {
+    // Xodim egasining nomidan ishlaydi: bot ruxsati va balansi egasiniki.
     const user = c.get('user');
-    return { id: user.id, telegramId: user.telegramId, shops: await c.get('inv').ownShops() };
+    const id = ownerId(c);
+    const [owner, shops] = await Promise.all([id === user.id ? user : auth.getUser(id), c.get('inv').ownShops()]);
+    return { id, telegramId: owner!.telegramId, shops };
   };
   const invoiceId = (c: Context<Env>): number => {
     const n = Number(c.req.param('id'));
@@ -401,6 +439,38 @@ export function createApp(deps: AppDeps) {
   });
 
   app.put('/uzum/prices', async (c) => c.json(await supply().setPrices(await actor(c), (await readJson(c)).items)));
+
+  // ---------- Sharhlar ----------
+
+  const reviews = () => {
+    if (!deps.reviews) throw new AppError(503, 'REVIEWS_OFF', 'Sharhlarga javob yozish serverda sozlanmagan.');
+    return deps.reviews;
+  };
+  app.get('/reviews', async (c) => c.json(await reviews().overview(await actor(c), c.req.query('fresh') === '1')));
+  app.put('/reviews', async (c) => {
+    await reviews().save(await actor(c), await readJson(c));
+    return c.json({ ok: true });
+  });
+  app.put('/reviews/switch', async (c) => {
+    await reviews().toggle(await actor(c), await readJson(c));
+    return c.json({ ok: true });
+  });
+  app.get('/reviews/:shopId/waiting', async (c) => c.json(await reviews().waiting(await actor(c), shopOf(c))));
+  app.post('/reviews/:shopId/reply', async (c) => {
+    await reviews().reply(await actor(c), shopOf(c), await readJson(c));
+    return c.json({ ok: true });
+  });
+
+  // ---------- Xodimlar (faqat egasi: xodimga ./staffRules.ts yopadi) ----------
+
+  app.get('/staff', async (c) => c.json({ staff: await staff.list(ownerId(c)) }));
+  app.post('/staff', async (c) => c.json(await staff.create(ownerId(c), await c.get('inv').ownShops(), await readJson(c)), 201));
+  app.put('/staff/:id', async (c) => c.json({ member: await staff.update(ownerId(c), await c.get('inv').ownShops(), c.req.param('id'), await readJson(c)) }));
+  app.post('/staff/:id/invite', async (c) => c.json(await staff.renew(ownerId(c), c.req.param('id'))));
+  app.delete('/staff/:id', async (c) => {
+    await staff.remove(ownerId(c), c.req.param('id'));
+    return c.json({ ok: true });
+  });
 
   // ---------- Telegram bildirishnomalari ----------
 

@@ -11,7 +11,7 @@ import { ConfirmDialog, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { num, timeAgo } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useSession } from '../session.tsx';
-import { useShop } from '../shop.tsx';
+import { openAccount, useShop } from '../shop.tsx';
 import { applyTheme, readTheme, type Theme } from '../theme.ts';
 import { useUzumSync } from '../uzumSync.ts';
 
@@ -19,6 +19,7 @@ const UZUM_LOGO = '/marketplaces/uzum.png';
 
 export function ProfilePage() {
   const { hash } = useLocation();
+  const { owner, accounts } = useShop();
   // /profil#omborlar kabi havola — o'sha bo'limga tushiriladi.
   useEffect(() => {
     if (!hash) return;
@@ -27,10 +28,17 @@ export function ProfilePage() {
   }, [hash]);
   return (
     <div className="page settings">
-      <PageHeader title="Profil" subtitle="Hisob, Uzum Market ulanishi, bildirishnomalar va ko'rinish" />
+      <PageHeader title="Profil" subtitle={owner ? "Hisob, Uzum Market ulanishi, bildirishnomalar va ko'rinish" : "Hisob va ko'rinish"} />
       <Section id="account" title="Hisob" description="Telegram orqali kirasiz — parol kerak emas.">
         <AccountCard />
       </Section>
+      {accounts.length > 0 && (
+        <Section id="work" title="Qaysi hisobda ishlayapsiz" description="Do'kon egasi sizni xodim qilib qo'shgan. O'z hisobingizga ham o'tishingiz mumkin.">
+          <AccountPicker />
+        </Section>
+      )}
+      {owner && (
+      <>
       <Section
         id="uzum"
         title={UZUM_KEY_TEXT.sectionTitle}
@@ -45,6 +53,8 @@ export function ProfilePage() {
       >
         <Notifications />
       </Section>
+      </>
+      )}
       <Section id="theme" title="Ko'rinish" description="«Avto» — telefon yoki kompyuter sozlamasiga qarab.">
         <ThemePicker />
       </Section>
@@ -98,6 +108,24 @@ function AccountCard() {
           {USER_TEXT.logout}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Xodim: o'z hisobi va u ishlaydigan do'konlar egalari. */
+function AccountPicker() {
+  const { accounts, account } = useShop();
+  return (
+    <div className="panel">
+      {accounts.map((a) => (
+        <button key={a.id} type="button" className="row row--button" aria-current={a.id === account} onClick={() => a.id !== account && openAccount(a.id)}>
+          <span className="row__main">
+            <span className="row__title">{a.name}</span>
+            <span className="row__meta">{a.mine ? "O'z do'konlaringiz" : 'Xodim sifatida'}</span>
+          </span>
+          {a.id === account && <Icon name="check" size={20} />}
+        </button>
+      ))}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { ReportSkuRow, SalesReport } from '../../../../domain/index.ts';
 import { Thumb } from '../../components/ui.tsx';
 import { compactMoney, money, num, variantName } from '../../format.ts';
+import { useShop } from '../../shop.tsx';
 import type { Tax } from '../../tax.ts';
 import { boardRows, type Board } from './model.ts';
 
@@ -17,6 +18,7 @@ const TABS: { id: Board; label: string; sub: string; empty: string }[] = [
 export function SkuBoard({ report, tax }: { report: SalesReport; tax: Tax }) {
   const [picked, setPicked] = useState<Board | null>(null);
   const [more, setMore] = useState(false);
+  const { can } = useShop();
   const all = { profit: boardRows(report.skus, 'profit', tax.rate), loss: boardRows(report.skus, 'loss', tax.rate), sold: boardRows(report.skus, 'sold', tax.rate), idle: boardRows(report.skus, 'idle', tax.rate) };
   const tab = picked ?? (all.profit.length ? 'profit' : 'sold');
   const info = TABS.find((t) => t.id === tab)!;
@@ -68,12 +70,12 @@ export function SkuBoard({ report, tax }: { report: SalesReport; tax: Tax }) {
             {more ? "Kamroq ko'rsatish" : "Yana ko'rsatish"}
           </button>
         )}
-        {tab === 'loss' && rows.length > 0 && (
+        {tab === 'loss' && rows.length > 0 && can('narx') && (
           <Link to="/narx" state={{ group: 'loss' }} className="text-link">
             Narxini tekshirish
           </Link>
         )}
-        {tab === 'profit' && rows.length === 0 && (
+        {tab === 'profit' && rows.length === 0 && can('narx') && (
           <Link to="/narx" state={{ group: 'nocost' }} className="text-link">
             Tannarxni kiritish
           </Link>

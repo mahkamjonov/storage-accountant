@@ -63,7 +63,7 @@ import { transitBySku } from '../integrations/uzum/transit.ts';
 
 export class AppError extends Error {
   constructor(
-    readonly status: 400 | 401 | 404 | 409 | 502 | 503,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 502 | 503,
     readonly code: string,
     message: string,
   ) {

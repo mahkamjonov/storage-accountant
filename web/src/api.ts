@@ -5,7 +5,15 @@ import type {
   LabelType,
   LostReport,
   LostScheme,
+  Rating,
+  ReplyLang,
   Requisites,
+  ReviewsOverview,
+  StaffInvite,
+  StaffMember,
+  StaffSection,
+  WaitingReview,
+  WorkAccount,
   Movement,
   MovementType,
   ProductWithStock,
@@ -77,16 +85,27 @@ export function setCurrentShopId(id: string | null) {
   currentShopId = id;
 }
 
+/** Qaysi hisobda ishlanyapti: o'ziniki yoki u xodim bo'lgan egasiniki. */
+let currentAccount: string | null = null;
+export function setCurrentAccount(id: string | null) {
+  currentAccount = id;
+}
+let onAccountLost: () => void = () => {};
+export function setAccountLostHandler(fn: () => void) {
+  onAccountLost = fn;
+}
+
 /** Yozmaydigan yoki sahifa o'zi yangilaydigan so'rovlar: boshqa sahifalarni qayta yuklatmaydi. */
-const QUIET = /^\/supply\/.+\/(slots|labels|done)$/;
+const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews.*|staff.*|invites\/.+)$/;
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
+  const account = currentAccount;
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
-      headers: { 'content-type': 'application/json', ...(currentShopId ? { 'x-shop-id': currentShopId } : {}) },
+      headers: { 'content-type': 'application/json', ...(currentShopId ? { 'x-shop-id': currentShopId } : {}), ...(account ? { 'x-account': account } : {}) },
       body: body === undefined ? (method === 'GET' ? undefined : '{}') : JSON.stringify(body),
     });
   } catch {
@@ -95,6 +114,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized();
+    if (data?.error?.code === 'ACCOUNT_LOST' && account && account === currentAccount) onAccountLost();
     throw new ApiError(
       res.status,
       data?.error?.code ?? 'UNKNOWN',
@@ -194,6 +214,12 @@ export interface NotifyStatus {
 const id = (s: string) => encodeURIComponent(s);
 const supplyPath = (shopId: string, invoiceId?: number | string) => `/supply/${id(shopId)}${invoiceId === undefined ? '' : `/${id(String(invoiceId))}`}`;
 
+export interface StaffInput {
+  name: string;
+  sections: StaffSection[];
+  shopIds: string[];
+}
+
 export interface PriceItem {
   variantId: string;
   costPrice?: number | null;
@@ -214,8 +240,26 @@ export const api = {
   devLogin: () => request<{ user: User }>('POST', '/auth/dev-login'),
   logout: () => request<{ ok: true }>('POST', '/auth/logout'),
 
-  shops: () => request<{ shops: ShopWithStats[]; current: string; supply: boolean }>('GET', '/shops'),
+  shops: () => request<{ shops: ShopWithStats[]; current: string; supply: boolean; account: { id: string; sections: StaffSection[] | null } }>('GET', '/shops'),
   renameShop: (shopId: string, name: string) => request<{ shop: ShopWithStats }>('PATCH', `/shops/${id(shopId)}`, { name }),
+
+  // Xodimlar va taklif
+  accounts: () => request<{ accounts: WorkAccount[] }>('GET', '/accounts'),
+  staff: () => request<{ staff: StaffMember[] }>('GET', '/staff'),
+  addStaff: (input: StaffInput) => request<{ member: StaffMember; token: string }>('POST', '/staff', input),
+  updateStaff: (staffId: string, input: StaffInput) => request<{ member: StaffMember }>('PUT', `/staff/${id(staffId)}`, input),
+  renewInvite: (staffId: string) => request<{ member: StaffMember; token: string }>('POST', `/staff/${id(staffId)}/invite`),
+  removeStaff: (staffId: string) => request<{ ok: true }>('DELETE', `/staff/${id(staffId)}`),
+  invite: (token: string) => request<{ invite: StaffInvite }>('GET', `/invites/${id(token)}`),
+  acceptInvite: (token: string) => request<{ account: string }>('POST', `/invites/${id(token)}`),
+
+  // Sharhlarga avtojavob
+  reviews: (fresh = false) => request<ReviewsOverview>('GET', `/reviews${fresh ? '?fresh=1' : ''}`),
+  /** `price` — foydalanuvchi rozi bo'lgan summa. */
+  switchReviews: (shopIds: string[], on: boolean, price: number) => request<{ ok: true }>('PUT', '/reviews/switch', { shopIds, on, price }),
+  saveReply: (shopIds: string[], rating: Rating, patch: Partial<Record<ReplyLang, string | null>> & { enabled?: boolean }) => request<{ ok: true }>('PUT', '/reviews', { shopIds, rating, ...patch }),
+  waitingReviews: (shopId: string) => request<{ reviews: WaitingReview[]; more: boolean }>('GET', `/reviews/${id(shopId)}/waiting`),
+  replyReview: (shopId: string, reviewId: number, text: string) => request<{ ok: true }>('POST', `/reviews/${id(shopId)}/reply`, { reviewId, text }),
 
   overview: () => request<Overview>('GET', '/overview'),
 

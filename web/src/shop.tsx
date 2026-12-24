@@ -1,12 +1,42 @@
 // Joriy do'kon. Har bir do'konning hisobi alohida — tanlangan do'kon barcha so'rovlarga qo'shiladi.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { ShopWithStats } from '../../domain/index.ts';
-import { api, dataChanged, setCurrentShopId } from './api.ts';
+import { seesCost, type ShopWithStats, type StaffSection, type WorkAccount } from '../../domain/index.ts';
+import { api, ApiError, dataChanged, setAccountLostHandler, setCurrentAccount, setCurrentShopId } from './api.ts';
 import { useSession } from './session.tsx';
 
 const STORAGE_KEY = 'ombor.shop';
 /** Mahsulotlar ro'yxati: bitta do'kon yoki barcha do'konlar birga. */
 const SCOPE_KEY = 'ombor.allShops';
+
+/** Xodim bir nechta hisobda ishlasa — oxirgi tanlagani. */
+const ACCOUNT_KEY = 'ombor.account';
+
+function readAccount(): string | null {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Boshqa hisobga o'tish: hamma narsa yangidan yuklanadi, eski hisobning ma'lumoti ekranda qolmaydi. */
+export function openAccount(id: string) {
+  try {
+    localStorage.setItem(ACCOUNT_KEY, id);
+  } catch {
+    // xotira yopiq bo'lsa, server o'zi tanlaydi
+  }
+  window.location.assign('/');
+}
+
+function forgetAccount() {
+  setCurrentAccount(null);
+  try {
+    localStorage.removeItem(ACCOUNT_KEY);
+  } catch {
+    // xotira yopiq bo'lsa ham ishlayveradi
+  }
+}
 
 function readAll(): boolean {
   try {
@@ -50,6 +80,14 @@ interface ShopValue {
   allShops: boolean;
   setAllShops: (all: boolean) => void;
   reload: () => void;
+  /** Egasining o'zi ishlayapti (xodim emas). */
+  owner: boolean;
+  can: (section: StaffSection) => boolean;
+  /** Tannarx ko'rinadi va o'zgartiriladi. */
+  cost: boolean;
+  /** Xodim bo'lsa — o'tish mumkin bo'lgan hisoblar; aks holda bo'sh. */
+  accounts: WorkAccount[];
+  account: string | null;
   /** Nakladnoyni saytda yaratsa bo'ladi (bot serveri ulangan). Aks holda — Excel fayl. */
   supply: boolean;
 }
@@ -64,6 +102,27 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [supply, setSupply] = useState(false);
   const [allShops, setAllShopsState] = useState(() => readAll());
   const [tick, setTick] = useState(0);
+  const [account, setAccount] = useState<{ id: string; sections: StaffSection[] | null } | null>(null);
+  const [accounts, setAccounts] = useState<WorkAccount[]>([]);
+
+  // Egasi ruxsatni olib tashlagan: saqlangan hisob unutiladi, sahifa yangidan ochiladi.
+  useEffect(() => {
+    setCurrentAccount(readAccount());
+    setAccountLostHandler(() => {
+      forgetAccount();
+      window.location.reload();
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setCurrentAccount(readAccount());
+      setAccount(null);
+      setReady(false);
+      return;
+    }
+    api.accounts().then((r) => setAccounts(r.accounts), () => undefined);
+  }, [user]);
 
   // Avval saqlangan do'kon bilan so'rovlar boshlanadi — sahifalar noto'g'ri do'konni yuklamasligi uchun.
   setCurrentShopId(currentId);
@@ -80,6 +139,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         const visible = linked.length ? linked : r.shops;
         setShops(visible);
         setSupply(r.supply);
+        setCurrentAccount(r.account.id);
+        setAccount(r.account);
         const valid = visible.find((s) => s.id === currentId) ? currentId : (visible.find((s) => s.id === r.current) ?? visible[0])?.id ?? null;
         if (valid !== currentId) {
           setCurrentShopId(valid);
@@ -88,7 +149,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         }
         setReady(true);
       },
-      () => setReady(true),
+      (err: unknown) => {
+        // Hisob yo'qolgan — sahifa hozir qayta yuklanadi.
+        if (alive && !(err instanceof ApiError && err.code === 'ACCOUNT_LOST')) setReady(true);
+      },
     );
     return () => {
       alive = false;
@@ -127,8 +191,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setAllShops,
       reload: () => setTick((t) => t + 1),
       supply,
+      owner: !account?.sections,
+      can: (section: StaffSection) => !account?.sections || account.sections.includes(section),
+      cost: seesCost(account?.sections ?? null),
+      accounts,
+      account: account?.id ?? null,
     }),
-    [shops, shop, select, allShops, setAllShops, supply],
+    [shops, shop, select, allShops, setAllShops, supply, account, accounts],
   );
 
   if (user && !ready) return null;

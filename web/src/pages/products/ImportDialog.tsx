@@ -6,6 +6,7 @@ import type { ProductWithStock } from '../../../../domain/index.ts';
 import { api, type PriceItem } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { useToast } from '../../components/Toast.tsx';
+import { useShop } from '../../shop.tsx';
 import { money, num, variantName } from '../../format.ts';
 import { readSheet } from '../../xlsx.ts';
 import { uzumPriced, diffImport, ImportError, parseImport, type Change, type ParsedImport } from './excel.ts';
@@ -58,6 +59,7 @@ const fmt = (n: number | null) => (n === null ? '—' : money(n));
 export function ImportDialog({ open, products, onClose }: { open: boolean; products: ProductWithStock[]; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const toast = useToast();
+  const { cost } = useShop();
   const [file, setFile] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedImport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +87,7 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
     setError(null);
     try {
       const rows = await readSheet(f);
-      setParsed(parseImport(rows, products, ['own', 'cost', 'price']));
+      setParsed(parseImport(rows, products, cost ? ['own', 'cost', 'price'] : ['own']));
       setFile(f.name);
       setWithCounts(true);
       setForAll(false);
@@ -186,7 +188,7 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
           <ol className="steps">
             <li>«Excel'ga yuklab olish» bilan jadvalni oling.</li>
             <li>
-              <b>Tannarx</b>, <b>Narx</b> yoki <b>Omborimda</b> ustunlarini o'zgartiring.
+              {cost ? <><b>Tannarx</b>, <b>Narx</b> yoki <b>Omborimda</b> ustunlarini</> : <><b>Omborimda</b> ustunini</>} o'zgartiring.
             </li>
             <li>Faylni shu yerga yuklang — nima o'zgarishini ko'rib, keyin tasdiqlaysiz.</li>
           </ol>

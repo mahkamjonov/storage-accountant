@@ -96,6 +96,15 @@ Bitta savol: **qancha topdim va nega?**
 - Faqat vaqti yo'q nakladnoylar: "Taymslot qidirilmoqda" va "Vaqti tanlanmagan" (qidiruvi topmay tugagani tepada). Qator bosilsa nakladnoy sahifasi ochiladi, orqaga tugmasi shu yerga qaytaradi.
 - Qidiruv ketayotganda oynaga qaytilsa, ro'yxat yangilanadi. Doimiy so'rov yo'q.
 
+## Sharhlar (`/sharhlar`)
+- Botdagi avtojavob xizmatining o'zi: sozlama, narx va balans bitta. Tepada har do'kon alohida qator, `.switch` bilan yoqiladi. Pul yechiladigan bo'lsa, summasi tasdiqlash oynasida va tugmaning o'zida.
+- Ikki bo'lim: "Javobsiz sharhlar" (javob qatorning o'zida yoziladi, tayyor matn oldindan qo'yiladi) va "Tayyor javoblar" (5 dan 1 gacha baho, o'zbekcha va ruscha). Yulduz rangi `--color-star`, faqat shu yerda.
+
+## Xodimlar (`/xodimlar`)
+- Faqat egasiga. Oyna: ismi, do'konlar, bo'limlar (har birining ostida nima ochilishi). Keyin bir martalik havola: "Nusxalash" va "Telegramda yuborish".
+- Xodimga ochilmagan bo'lim menyuda ko'rinmaydi. Tannarx yopiq bo'lsa, ustuni ham yo'q. Server ham yopadi (`server/http/staffRules.ts`).
+- `/taklif/...` — menyusiz bitta karta: kim qo'shyapti, qaysi do'kon, nimalar ochiladi, "Qo'shilish".
+
 ## Ta'minlashlar (`/taminot`)
 - Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Javob — sarlavhaning o'zi: "Uzumga 144 dona jo'nating". Jadval, ko'rsatkichlar, tab va formula yo'q. Do'kon tanlash — sarlavha ostida, Ombordagidek.
 - Ro'yxat: kartochka bo'yicha blok (rasm, nom, jami), ichida SKU qatorlari: nom · "3 ta qoldi, 3 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq) · "Nega?" · − [son] +. Eng tez tugaydigani tepada.
@@ -120,7 +129,7 @@ Bitta savol: **qancha topdim va nega?**
 - Ombor, telefon (< 600): uchta son rasm ostida, nomlari bilan; faqat qidiruv tepada yopishib turadi.
 - Sonlar nom yonida: 760–959 px va 1060 px dan keng ekranlarda — nomga yetarli joy bo'lganda.
 - 960+: chap menyu (oq, ingichka chegara bilan), pastida hisob → Profil.
-- 960 gacha: pastda oltita tab, Profil — yuqori o'ng burchakdagi dumaloq tugma; sarlavha unga joy qoldiradi.
+- 960 gacha: pastda to'rtta tab va "Yana" (qolgan bo'limlar pastdan chiqadigan oynada). Odamga ochiq bo'lim beshtadan oshmasa, hammasi tabda. Profil — yuqori o'ng burchakdagi dumaloq tugma; sarlavha unga joy qoldiradi.
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
 
 ## Profil sahifasi

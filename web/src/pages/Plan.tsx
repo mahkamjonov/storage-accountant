@@ -63,7 +63,7 @@ function readStored(): Stored {
 const fullLabel = (r: PlanRow) => [r.product.name, skuLabel(r)].filter(Boolean).join(', ');
 
 export function PlanPage() {
-  const { allShops, shops, supply } = useShop();
+  const { allShops, shops, supply, can } = useShop();
   const navigate = useNavigate();
   const toast = useToast();
   const state = useAsync(() => api.products({ all: allShops }), [allShops]);
@@ -251,7 +251,7 @@ export function PlanPage() {
             {quietZero && (
               <p className="plan-note">
                 Ro'yxatdagi {num(plan.noOwn)} ta tovar omboringizda 0 ta deb turibdi. Sonini kiritsangiz, yetish-yetmasligini ham aytamiz.{' '}
-                <Link to="/mahsulotlar" state={{ receive: true }}>Qoldiqni kiritish</Link>
+                {can('ombor') && <Link to="/mahsulotlar" state={{ receive: true }}>Qoldiqni kiritish</Link>}
               </p>
             )}
             {listed.length > 0 && (

@@ -9,6 +9,7 @@ import type {
   MovementType,
   Product,
   Shop,
+  StaffSection,
   UzumEvent,
   UzumEventStatus,
   UzumExpense,
@@ -128,6 +129,22 @@ export interface StoredUzumKey {
   updatedAt: string;
 }
 
+/** Egasining xodimi (yoki hali qabul qilinmagan taklif: `userId` null). */
+export interface StoredStaff {
+  id: string;
+  ownerId: string;
+  userId: string | null;
+  /** Egasi yozgan ism. */
+  name: string;
+  sections: StaffSection[];
+  shopIds: string[];
+  /** Taklif havolasidagi maxfiy qatorning SHA-256 xeshi; qabul qilingach — null. */
+  inviteHash: string | null;
+  inviteUntil: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** Qaysi yozuvning do'konini aniqlash (huquqni tekshirish uchun). */
 export type OwnedKind = 'product' | 'variant' | 'movement';
 
@@ -229,6 +246,17 @@ export interface Repository {
   /** A'zo qiladi. Allaqachon a'zo bo'lsa: 'owner' berilsa — 'owner' bo'ladi; 'owner' hech qachon 'uzum'ga tushmaydi. */
   addShopMember(input: { shopId: string; userId: string; source: MembershipSource }): Promise<void>;
   removeShopMember(shopId: string, userId: string): Promise<void>;
+
+  // Xodimlar
+  listStaff(ownerId: string): Promise<StoredStaff[]>;
+  /** Shu odam xodim bo'lgan hisoblar. */
+  listStaffOf(userId: string): Promise<StoredStaff[]>;
+  findStaffByInvite(inviteHash: string): Promise<StoredStaff | null>;
+  /** Qo'shadi yoki (id bo'yicha) yangilaydi. */
+  saveStaff(row: StoredStaff): Promise<void>;
+  /** Taklifni bir marta qabul qiladi; havola almashgan yoki ishlatilgan bo'lsa — false. */
+  acceptStaff(id: string, inviteHash: string, userId: string): Promise<boolean>;
+  deleteStaff(id: string): Promise<void>;
 
   // Telegram orqali kirish so'rovlari
   createLoginRequest(input: Omit<LoginRequest, 'userId' | 'confirmedAt'>): Promise<void>;

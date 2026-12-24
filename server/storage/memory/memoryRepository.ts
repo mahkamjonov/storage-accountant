@@ -25,6 +25,7 @@ import type {
   ProductPatch,
   Repository,
   ShopMembership,
+  StoredStaff,
   StoredUzumKey,
   TelegramProfile,
   UzumEventFilter,
@@ -58,6 +59,7 @@ interface State {
   loginRequests: Map<string, LoginRequest>;
   /** userId → kalit */
   uzumKeys: Map<string, StoredUzumKey>;
+  staff: Map<string, StoredStaff>;
 }
 
 export class MemoryRepository implements Repository {
@@ -74,6 +76,7 @@ export class MemoryRepository implements Repository {
     members: new Map(),
     loginRequests: new Map(),
     uzumKeys: new Map(),
+    staff: new Map(),
   };
   private queue: Promise<unknown> = Promise.resolve();
   private lastTimestamp = 0;
@@ -434,6 +437,39 @@ export class MemoryRepository implements Repository {
 
   async removeShopMember(shopId: string, userId: string): Promise<void> {
     this.s.members.delete(`${shopId}|${userId}`);
+  }
+
+  // ---------- Xodimlar ----------
+
+  private staffWhere(ok: (s: StoredStaff) => boolean): StoredStaff[] {
+    return [...this.s.staff.values()].filter(ok).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(clone);
+  }
+
+  async listStaff(ownerId: string): Promise<StoredStaff[]> {
+    return this.staffWhere((s) => s.ownerId === ownerId);
+  }
+
+  async listStaffOf(userId: string): Promise<StoredStaff[]> {
+    return this.staffWhere((s) => s.userId === userId);
+  }
+
+  async findStaffByInvite(inviteHash: string): Promise<StoredStaff | null> {
+    return this.staffWhere((s) => s.inviteHash === inviteHash)[0] ?? null;
+  }
+
+  async saveStaff(row: StoredStaff): Promise<void> {
+    this.s.staff.set(row.id, clone(row));
+  }
+
+  async acceptStaff(id: string, inviteHash: string, userId: string): Promise<boolean> {
+    const s = this.s.staff.get(id);
+    if (!s || s.userId !== null || s.inviteHash !== inviteHash) return false;
+    this.s.staff.set(id, { ...s, userId, inviteHash: null, inviteUntil: null, updatedAt: this.now() });
+    return true;
+  }
+
+  async deleteStaff(id: string): Promise<void> {
+    this.s.staff.delete(id);
   }
 
   // ---------- Kirish so'rovlari ----------

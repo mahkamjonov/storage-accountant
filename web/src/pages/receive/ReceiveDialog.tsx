@@ -9,6 +9,7 @@ import { matchesVariant } from '../../components/ProductPicker.tsx';
 import { useToast } from '../../components/Toast.tsx';
 import { Empty, Thumb } from '../../components/ui.tsx';
 import { money, num, variantName } from '../../format.ts';
+import { useShop } from '../../shop.tsx';
 import { downloadBlob, readSheet, writeXlsx } from '../../xlsx.ts';
 import { parseImport } from '../products/excel.ts';
 import { SHEET_ACCEPT } from '../products/ImportDialog.tsx';
@@ -28,6 +29,7 @@ interface Notice {
 }
 
 export function ReceiveDialog({ open, products, shopName, onClose }: { open: boolean; products: ProductWithStock[]; shopName?: (id: string) => string | undefined; onClose: () => void }) {
+  const { cost } = useShop();
   const ref = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -115,11 +117,11 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
       const result = await api.recordBatch({
         type: 'received',
         date,
-        items: filled.map(({ v, line }) => ({ variantId: v.id, quantity: Number(line.qty), ...(line.cost ? { cost: Number(line.cost) } : {}) })),
+        items: filled.map(({ v, line }) => ({ variantId: v.id, quantity: Number(line.qty), ...(cost && line.cost ? { cost: Number(line.cost) } : {}) })),
       });
       const ids = result.movements.map((m) => m.id);
       // Qaytarilsa tannarx ham avvalgi holatiga qaytadi.
-      const oldCosts = filled.filter(({ v, line }) => line.cost && Number(line.cost) !== v.costPrice).map(({ v }) => ({ variantId: v.id, costPrice: v.costPrice }));
+      const oldCosts = filled.filter(({ v, line }) => cost && line.cost && Number(line.cost) !== v.costPrice).map(({ v }) => ({ variantId: v.id, costPrice: v.costPrice }));
       for (const { v } of lines) removeLine(v.id);
       setDraftDate(null);
       onClose();
@@ -144,7 +146,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
 
   async function fromFile(f: File) {
     try {
-      const parsed = parseImport(await readSheet(f), products, ['qty', 'cost']);
+      const parsed = parseImport(await readSheet(f), products, cost ? ['qty', 'cost'] : ['qty']);
       let added = 0;
       for (const { variant: v, values } of parsed.rows) {
         if (!values.qty) continue;
@@ -169,7 +171,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
   }
 
   function template() {
-    const rows = products.flatMap((p) => activeVariants(p).map((v) => [p.name, v.attributes.length ? variantName(v) : null, v.code, v.barcode, v.stock.own, null, v.pricing.cost]));
+    const rows = products.flatMap((p) => activeVariants(p).map((v) => [p.name, v.attributes.length ? variantName(v) : null, v.code, v.barcode, v.stock.own, null, ...(cost ? [v.pricing.cost] : [])]));
     const columns = [
       ['Mahsulot', 48],
       ['SKU', 28],
@@ -177,7 +179,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
       ['Shtrix-kod', 16],
       ['Omborimda', 12],
       ['Soni', 10],
-      ['Tannarx', 12],
+      ...(cost ? [['Tannarx', 12] as const] : []),
     ] as const;
     downloadBlob(writeXlsx([{ name: 'Kirim', columns: columns.map(([header, width]) => ({ header, width })), rows }]), 'slotbox-kirim-namuna.xlsx');
   }
@@ -360,6 +362,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
 
 /** Bitta SKU: + bosilsa — son va (ixtiyoriy) tannarx shu qatorning o'zida. */
 function Row({ name, image, shop, v, line, sku, onAdd, onEnter }: { name: string; image: string | null; shop?: string; v: VariantWithStock; line?: DraftLine; sku: boolean; onAdd: () => void; onEnter: (e: KeyboardEvent<HTMLInputElement>) => void }) {
+  const { cost } = useShop();
   const n = Number(line?.qty) || 0;
   return (
     <li className={`receive-row${sku ? ' receive-row--sku' : ''}${line ? ' is-added' : ''}`}>
@@ -405,7 +408,7 @@ function Row({ name, image, shop, v, line, sku, onAdd, onEnter }: { name: string
           <Icon name="plus" size={20} />
         </button>
       )}
-      {line && (
+      {line && cost && (
         <label className="receive-cost">
           Tannarxi, 1 dona
           <input

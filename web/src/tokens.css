@@ -37,6 +37,7 @@
   --color-ok-soft: oklch(96.5% 0.03 155);
   --color-warn: oklch(55% 0.13 62);
   --color-warn-soft: oklch(96.5% 0.04 80);
+  --color-star: oklch(76% 0.16 75); /* sharh bahosi, ikki ko'rinishda ham bir xil */
   --color-danger: oklch(53% 0.19 25);
   --color-danger-soft: oklch(96.5% 0.022 25);
   --color-info: oklch(50% 0.13 250);

@@ -49,7 +49,7 @@ import {
 // ---------- Sahifa ----------
 
 export function ProductsPage({ view }: { view: View }) {
-  const { shop, shops, uzumLinked, allShops } = useShop();
+  const { shop, shops, uzumLinked, allShops, can, cost, owner } = useShop();
   const [query, setQuery] = useState('');
   // Hisobotlardagi "Tannarxni kiritish" to'g'ri kerakli ro'yxatni ochadi.
   const from = useLocation().state as { group?: Group; receive?: boolean } | null;
@@ -132,7 +132,7 @@ export function ProductsPage({ view }: { view: View }) {
             <ScopePicker />
             {uzumStatus?.configured && (
               <>
-                {uzumStatus.lastError && !busy && (
+                {uzumStatus.lastError && !busy && owner && (
                   <Link to="/profil" className="stock-meta__error">
                     Uzum bilan bog'lanishda muammo
                   </Link>
@@ -156,6 +156,7 @@ export function ProductsPage({ view }: { view: View }) {
         actions={
           <>
             <ExcelMenu
+              cost={cost}
               disabled={!loaded || products.length === 0}
               onExport={() => {
                 const { blob, filename } = exportProducts(products, allShops ? (p) => shopName.get(p.shopId) : undefined, tax.rate);
@@ -243,7 +244,7 @@ export function ProductsPage({ view }: { view: View }) {
               <div className="stock-summary">
                 {view === 'money' ? (
                   <p className="stock-summary__text">
-                    Hammasi 1 dona uchun, so'mda. Saqlash va reklama ayirilmagan, umumiy foyda <Link to="/hisobotlar">Hisobotlarda</Link>.
+                    Hammasi 1 dona uchun, so'mda. Saqlash va reklama ayirilmagan, umumiy foyda {can('hisobotlar') ? <Link to="/hisobotlar">Hisobotlarda</Link> : 'Hisobotlarda'}.
                   </p>
                 ) : (
                   <Summary variants={visible.flatMap(activeVariants)} all={visible.length === products.length} uzum={anyUzum} />
@@ -663,12 +664,12 @@ function StatusText({ status }: { status: Status | null }) {
 }
 
 /** "Excel" tugmasi: ro'yxatni yuklab olish yoki fayldan yangilash. Menyu sahifa ustida (fixed) chiziladi. */
-function ExcelMenu({ disabled, onExport, onImport }: { disabled: boolean; onExport: () => void; onImport: () => void }) {
+function ExcelMenu({ cost, disabled, onExport, onImport }: { cost: boolean; disabled: boolean; onExport: () => void; onImport: () => void }) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const items: { label: string; hint: string; icon: IconName; run: () => void }[] = [
-    { label: "Excel'ga yuklab olish", hint: 'Barcha SKU: qoldiq, narx, tannarx', icon: 'download', run: onExport },
-    { label: "Excel'dan yuklash", hint: 'Tannarx, narx yoki omborimdagi sonni yangilash', icon: 'upload', run: onImport },
+    { label: "Excel'ga yuklab olish", hint: cost ? 'Barcha SKU: qoldiq, narx, tannarx' : 'Barcha SKU: qoldiq va narx', icon: 'download', run: onExport },
+    { label: "Excel'dan yuklash", hint: cost ? 'Tannarx, narx yoki omborimdagi sonni yangilash' : 'Omborimdagi sonni yangilash', icon: 'upload', run: onImport },
   ];
 
   useEffect(() => {

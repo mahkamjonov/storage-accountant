@@ -27,6 +27,7 @@ import type {
   ProductPatch,
   Repository,
   ShopMembership,
+  StoredStaff,
   StoredUzumKey,
   TelegramProfile,
   UzumEventFilter,
@@ -48,7 +49,7 @@ export interface PgDriver extends SqlClient {
 
 type Row = Record<string, unknown>;
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS shops (
@@ -228,8 +229,40 @@ const UPGRADE_5 = [
 /** 6-versiya: qaytish sabablari (JSON: Uzum matni → dona). Faqat yangi, bo'sh ustun. */
 const UPGRADE_6 = ['ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS return_causes TEXT'];
 
+/** 7-versiya: xodimlar. Faqat yangi jadval. */
+const UPGRADE_7 = [
+  `CREATE TABLE IF NOT EXISTS staff (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id),
+    user_id TEXT REFERENCES users(id),
+    name TEXT NOT NULL,
+    sections TEXT NOT NULL,
+    shop_ids TEXT NOT NULL,
+    invite_hash TEXT UNIQUE,
+    invite_until TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (owner_id, user_id)
+  )`,
+  'CREATE INDEX IF NOT EXISTS staff_user ON staff(user_id)',
+];
+
 const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+/** Xodim qatori: ro'yxatlar JSON matn sifatida. */
+const toStaff = (r: Row): StoredStaff => ({
+  id: String(r.id),
+  ownerId: String(r.owner_id),
+  userId: str(r.user_id),
+  name: String(r.name),
+  sections: JSON.parse(String(r.sections)) as StoredStaff['sections'],
+  shopIds: JSON.parse(String(r.shop_ids)) as string[],
+  inviteHash: str(r.invite_hash),
+  inviteUntil: str(r.invite_until),
+  createdAt: String(r.created_at),
+  updatedAt: String(r.updated_at),
+});
 
 function toShop(r: Row): Shop {
   return {
@@ -451,6 +484,7 @@ export class PostgresRepository implements Repository {
         if (version < 4) for (const stmt of UPGRADE_4) await c.query(stmt);
         if (version < 5) for (const stmt of UPGRADE_5) await c.query(stmt);
         if (version < 6) for (const stmt of UPGRADE_6) await c.query(stmt);
+        if (version < 7) for (const stmt of UPGRADE_7) await c.query(stmt);
         await c.query(`INSERT INTO settings (key, value) VALUES ('schema.version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [
           String(SCHEMA_VERSION),
         ]);
@@ -921,6 +955,41 @@ export class PostgresRepository implements Repository {
 
   async removeShopMember(shopId: string, userId: string): Promise<void> {
     await this.q('DELETE FROM shop_members WHERE shop_id = $1 AND user_id = $2', [shopId, userId]);
+  }
+
+  // ---------- Xodimlar ----------
+
+  async listStaff(ownerId: string): Promise<StoredStaff[]> {
+    return (await this.q('SELECT * FROM staff WHERE owner_id = $1 ORDER BY created_at, id', [ownerId])).map(toStaff);
+  }
+
+  async listStaffOf(userId: string): Promise<StoredStaff[]> {
+    return (await this.q('SELECT * FROM staff WHERE user_id = $1 ORDER BY created_at, id', [userId])).map(toStaff);
+  }
+
+  async findStaffByInvite(inviteHash: string): Promise<StoredStaff | null> {
+    const r = await this.one('SELECT * FROM staff WHERE invite_hash = $1', [inviteHash]);
+    return r ? toStaff(r) : null;
+  }
+
+  async saveStaff(row: StoredStaff): Promise<void> {
+    await this.q(
+      `INSERT INTO staff (id, owner_id, user_id, name, sections, shop_ids, invite_hash, invite_until, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, sections = EXCLUDED.sections, shop_ids = EXCLUDED.shop_ids, invite_hash = EXCLUDED.invite_hash, invite_until = EXCLUDED.invite_until, updated_at = EXCLUDED.updated_at`,
+      [row.id, row.ownerId, row.userId, row.name, JSON.stringify(row.sections), JSON.stringify(row.shopIds), row.inviteHash, row.inviteUntil, row.createdAt, row.updatedAt],
+    );
+  }
+
+  async acceptStaff(id: string, inviteHash: string, userId: string): Promise<boolean> {
+    const rows = await this.q(
+      'UPDATE staff SET user_id = $3, invite_hash = NULL, invite_until = NULL, updated_at = $4 WHERE id = $1 AND invite_hash = $2 AND user_id IS NULL RETURNING id',
+      [id, inviteHash, userId, this.now()],
+    );
+    return rows.length === 1;
+  }
+
+  async deleteStaff(id: string): Promise<void> {
+    await this.q('DELETE FROM staff WHERE id = $1', [id]);
   }
 
   // ---------- Kirish so'rovlari ----------

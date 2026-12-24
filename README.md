@@ -209,6 +209,8 @@ Kirish — Telegram orqali, Slotbox boti (@slotboxuz_bot, alohida loyiha) tasdiq
 
 Foydalanuvchilar `users` jadvalida (Telegram ID bo'yicha bitta). Ma'lumotlar avvalgidek do'kon bo'yicha, kim qaysi do'konga kirishi — `shop_members` jadvalida. Kirgandan keyingi har bir API yo'li `server/services/userInventory.ts` orqali ishlaydi: boshqaning do'koni, kartochkasi, varianti yoki yozuvi so'ralsa — "topilmadi" (borligi ham oshkor qilinmaydi). Qo'lda ochilgan do'kon (masalan, "Mening do'konim") ochgan odamniki.
 
+**Xodimlar.** Egasi `/xodimlar` da do'kon va bo'limlarni tanlab, bir martalik havola oladi (`/taklif/<token>`, 7 kun, bazada faqat xeshi). Odam o'z Telegrami bilan kirib qabul qiladi (`staff` jadvali). Shundan keyin so'rovlari egasining hisobida bajariladi: `server/services/staff.ts` hisobni aniqlaydi (`x-account` sarlavhasi), `server/http/staffRules.ts` esa ruxsatni tekshiradi. Yangi API yo'li xodimga yopiq, ochish uchun shu ro'yxatga qo'shiladi. Tannarx faqat "Narx va foyda" yoki "Ta'minlashlar" ochiq xodimga boradi.
+
 Ko'p foydalanuvchiga o'tish avtomatik va bir marta (`server/services/multiUserMigration.ts`): faqat yangi jadvallar qo'shiladi, hech narsa o'chirilmaydi; eski do'konlarning hammasi `OWNER_TELEGRAM_ID` egasiga biriktiriladi, `UZUM_API_KEY` berilgan bo'lsa — u egasining kaliti sifatida shifrlab saqlanadi.
 
 ## Uzum Market bilan bog'lanish
@@ -294,6 +296,10 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 
 Uzumning rasmiy API'sida nakladnoy yaratish va vaqt tanlash yo'q, shuning uchun buni Slotbox boti bajaradi: sotuvchi bot raqamini kabinetida xodim qilib qo'shadi, parol so'ralmaydi. Sayt botga imzolangan so'rov yuboradi (`server/integrations/slotbox/bot.ts`), qoidalar `server/services/supply.ts` da. Sayt faqat foydalanuvchining o'z API kaliti ochadigan do'konlarga ruxsat beradi. Javob kechiksa, o'sha `requestId` qayta yuboriladi, ikkinchi nakladnoy yaratilmaydi. Yaratilgan nakladnoy darrov hisobga yoziladi. Nakleyka va narx rasmiy API orqali.
 
+### Sharhlar
+
+`/sharhlar` — botdagi avtojavob xizmatining o'zi (`server/services/reviews.ts` → bot): sozlama, oylik narx va balans bitta. Pul faqat foydalanuvchi ekranda ko'rgan summa bo'lsa yechiladi. Uzum javob yozishni faqat «Menejer» rolidagi xodimga ochadi. Yoqish va o'chirish faqat egasida.
+
 ### Ta'minlashlar va Taymslotlar
 
 `/taymslotlar` — vaqti yo'q nakladnoylar: taymsloti qidirilayotgani va vaqti tanlanmagani.
@@ -354,7 +360,7 @@ Hali taxmin bo'lib qolgan qoidalar (o'zgartirish kerak bo'lsa, faqat `server/int
 
 ## Keyinchalik qo'shiladiganlar
 
-Hali yo'q: shtrix-kod skaneri, Telegram botda ombor bo'limlari (hozir bot faqat kirishni tasdiqlaydi), do'konga odam taklif qilish, narx va foyda hisobi, "yo'lda" holati, hisobot grafiklari, omborimdagi qoldiqni Uzumdagi FBS qoldig'iga avtomatik yuborish (`POST /v2/fbs/sku/stocks`). Ular uchun joy tayyor:
+Hali yo'q: shtrix-kod skaneri, Telegram botda ombor bo'limlari (hozir bot faqat kirishni tasdiqlaydi), omborimdagi qoldiqni Uzumdagi FBS qoldig'iga avtomatik yuborish (`POST /v2/fbs/sku/stocks`). Ular uchun joy tayyor:
 
 - Yangi harakat turi (masalan, "yo'lda") — `domain/types.ts` dagi `MovementType` va `domain/stock.ts` dagi `movementEffect` ga qo'shiladi; qolgan hisob-kitob o'zi ishlaydi.
 - Telegram bot — `InventoryService` ni chaqiradigan yangi kirish nuqtasi (`server/http` yonida), biznes qoidalari takrorlanmaydi.

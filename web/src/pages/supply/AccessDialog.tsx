@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
 
-export function AccessDialog({ shopId, shopName, phone, onReady, onClose }: { shopId: string; shopName: string; phone: string | null; onReady: () => void; onClose: () => void }) {
+export function AccessDialog({ shopId, shopName, phone, reviews, onReady, onClose }: { shopId: string; shopName: string; phone: string | null; /** Sharhlarga javob yozish uchun: rol boshqa. */ reviews?: boolean; onReady: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -14,8 +14,8 @@ export function AccessDialog({ shopId, shopName, phone, onReady, onClose }: { sh
     setBusy(true);
     setError(null);
     try {
-      const access = await api.supplyAccess(shopId, true);
-      if (access.connected) return onReady();
+      const connected = reviews ? (await api.reviews(true)).shops.find((s) => s.shopId === shopId)?.connected : (await api.supplyAccess(shopId, true)).connected;
+      if (connected) return onReady();
       setError(`Slotbox «${shopName}» do'konida hali ko'rinmayapti. Xodim saqlanganini tekshirib, bir daqiqadan keyin yana bosing.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -29,7 +29,7 @@ export function AccessDialog({ shopId, shopName, phone, onReady, onClose }: { sh
         <h2 id="access-title" className="dialog__title">Slotbox'ga bir marta ruxsat bering</h2>
         <button type="button" className="icon-btn" onClick={() => ref.current?.close()} aria-label="Yopish"><Icon name="close" size={20} /></button>
       </div>
-      <p className="access__lead">Nakladnoyni sizning nomingizdan yaratish uchun Slotbox «{shopName}» do'konida xodim bo'lishi kerak. Parolingiz so'ralmaydi.</p>
+      <p className="access__lead">{reviews ? 'Sharhlarga' : 'Nakladnoyni'} sizning nomingizdan {reviews ? 'javob yozish' : 'yaratish'} uchun Slotbox «{shopName}» do'konida xodim bo'lishi kerak. Parolingiz so'ralmaydi.</p>
       <ol className="invoice-steps">
         <li>
           <strong>Raqamni nusxalang</strong>
@@ -49,8 +49,8 @@ export function AccessDialog({ shopId, shopName, phone, onReady, onClose }: { sh
           <a href="https://seller.uzum.uz/seller/employees" target="_blank" rel="noopener noreferrer" className="text-link">Xodimlar sahifasini ochish</a>
         </li>
         <li>
-          <strong>Rol: «Tovarlarni tayyorlash markazi xodimi»</strong>
-          <p>Bu rol faqat nakladnoy bilan ishlaydi, pulingizni ko'rmaydi. Istalgan payt o'chirib qo'yasiz.</p>
+          <strong>Rol: {reviews ? '«Menejer»' : '«Tovarlarni tayyorlash markazi xodimi»'}</strong>
+          <p>{reviews ? 'Uzum sharhga javob yozishni faqat shu rolga ochadi.' : "Bu rol faqat nakladnoy bilan ishlaydi, pulingizni ko'rmaydi."} Istalgan payt o'chirib qo'yasiz.</p>
         </li>
       </ol>
       {error && <p className="notice notice--error" role="alert">{error}</p>}

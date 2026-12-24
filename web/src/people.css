@@ -1,0 +1,91 @@
+/* Hallmark · component: review replies, staff, invite, more-sheet · genre: modern-minimal · theme: Slotbox (design.md)
+ * states: default · hover · focus · active · disabled · loading · error · success · contrast: pass
+ * pre-emit critique: P4 H4 E4 S4 R5 V4 */
+
+/* Telefon: "Yana" tabi va oynasi */
+button.tabbar__link { padding: 0; border: 0; background: none; }
+.more-sheet[open] { width: 100%; max-width: 100%; margin: auto 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom)); border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+.more-sheet ul { margin: 0; }
+.more-sheet__link { display: flex; align-items: center; gap: var(--space-md); min-height: 52px; padding: 0 var(--space-xs); border-radius: var(--radius-md); font-family: var(--font-title); font-size: var(--text-lg); font-weight: 500; text-decoration: none; }
+.more-sheet__link:hover, .more-sheet__link.active { background: var(--color-sunken); }
+.more-sheet__link.active svg { color: var(--color-accent); }
+
+/* Sharhlar */
+.reviews-page, .staff-page { gap: var(--space-lg); }
+.reviews-shop .integration__text { min-width: 0; }
+.reviews-shop .integration { flex-wrap: nowrap; }
+.reviews-shop .panel__alert { border-top: 1px solid var(--color-rule); }
+.reviews-tabs .segmented__option { min-height: var(--tap); padding-inline: var(--space-md); font-size: var(--text-md); }
+.reviews-hint { max-width: 68ch; color: var(--color-ink-2); }
+.review-list { display: flex; flex-direction: column; gap: var(--space-xs); margin: 0; }
+.review { display: flex; align-items: flex-start; gap: var(--space-md); padding: var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-surface); }
+.review__body { display: flex; flex: 1; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.review__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); }
+.review__meta { color: var(--color-ink-3); font-size: var(--text-sm); }
+.review__text { max-width: 72ch; overflow-wrap: anywhere; white-space: pre-line; }
+.review__text.is-empty { color: var(--color-ink-3); }
+.review__open { align-self: flex-start; }
+.review__reply { display: flex; flex-direction: column; gap: var(--space-sm); }
+.review__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.reply-text { min-height: 112px; line-height: 1.5; resize: vertical; }
+.stars { display: inline-flex; flex: none; gap: 1px; color: var(--color-rule-strong); }
+.stars svg { fill: currentColor; stroke: none; }
+.stars .is-on { color: var(--color-star); }
+
+/* Tayyor javoblar */
+.reply-list, .staff-list { margin: 0; }
+.reply-row__head { display: flex; align-items: center; gap: var(--space-sm); padding-right: var(--space-md); }
+.reply-row__toggle { display: flex; flex: 1; align-items: center; gap: var(--space-md); min-width: 0; min-height: 60px; padding: var(--space-sm) 0 var(--space-sm) var(--space-md); border: 0; background: none; text-align: left; }
+.reply-row__toggle:hover .reply-row__text { color: var(--color-ink); }
+.reply-row__toggle:focus-visible { outline-offset: -3px; }
+.reply-row__toggle > svg { flex: none; color: var(--color-ink-3); transition: transform var(--dur-med) var(--ease-out); }
+.reply-row__toggle > svg.is-open { transform: rotate(180deg); }
+.reply-row__text { flex: 1; min-width: 0; overflow: hidden; color: var(--color-ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.reply-row.is-off .stars { opacity: 0.5; }
+.reply-row.is-off .reply-row__text { color: var(--color-ink-3); }
+.reply-row__form { display: grid; gap: var(--space-md); padding: var(--space-2xs) var(--space-md) var(--space-md); }
+.reply-row__form > .notice, .reply-row__form > .review__actions { grid-column: 1 / -1; }
+.reply-row__reset { min-height: 40px; margin-left: auto; font-size: var(--text-sm); }
+@media (min-width: 760px) { .reply-row__form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599.98px) {
+  .review { gap: var(--space-sm); padding: var(--space-sm); }
+  .reply-row__toggle { flex-wrap: wrap; gap: var(--space-2xs) var(--space-sm); }
+  .reply-row__toggle > svg { margin-left: auto; }
+  .reply-row__text { flex-basis: 100%; order: 3; }
+  .reply-row__reset { margin-left: 0; }
+}
+
+/* Xodimlar */
+@media (max-width: 959.98px) { .staff-page .plan-header__title { display: flex; align-items: center; min-height: var(--tap); } }
+.staff-row { display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: 72px; padding: var(--space-sm) var(--space-md); border: 0; background: none; text-align: left; }
+.staff-row:hover { background: var(--color-hover); }
+.staff-row:focus-visible { outline-offset: -3px; }
+.staff-row > svg { flex: none; color: var(--color-ink-3); }
+.staff-row__text { display: flex; flex: 1; flex-direction: column; gap: var(--space-3xs); min-width: 0; color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.staff-row__text strong { color: var(--color-ink); font-size: var(--text-base); font-weight: 600; }
+.staff-row__state.is-warn { color: var(--color-warn); }
+.staff-row__state.is-danger { color: var(--color-danger); }
+.staff-dialog { width: min(520px, calc(100vw - 2 * var(--space-md))); }
+.staff-picks { display: flex; flex-direction: column; margin-top: var(--space-md); padding: 0; border: 0; }
+.staff-picks legend { padding: 0; margin-bottom: var(--space-2xs); }
+.staff-picks--shops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.staff-picks--shops .staff-pick { align-items: center; }
+.staff-picks--shops input { margin: 0; }
+.staff-pick { display: flex; align-items: flex-start; gap: var(--space-sm); min-height: var(--tap); padding: var(--space-xs); border-radius: var(--radius-md); cursor: pointer; }
+.staff-pick:hover { background: var(--color-hover); }
+.staff-pick input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--color-accent); }
+.staff-pick span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.staff-pick strong { font-weight: 500; }
+.staff-pick small { color: var(--color-ink-3); font-size: var(--text-sm); }
+.staff-dialog__remove { margin-right: auto; color: var(--color-danger); }
+.staff-link { font-size: var(--text-sm); text-overflow: ellipsis; }
+
+/* Taklif sahifasi */
+.invite { display: grid; place-items: center; min-height: 100dvh; padding: var(--space-md); }
+.invite__card { display: flex; flex-direction: column; gap: var(--space-md); width: min(440px, 100%); padding: var(--space-xl) var(--space-lg); border: 1px solid var(--color-rule); border-radius: var(--radius-xl); background: var(--color-surface); }
+.invite__title { font-family: var(--font-title); font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+.invite__lead { color: var(--color-ink-2); overflow-wrap: anywhere; }
+.invite__sections { display: flex; flex-direction: column; gap: var(--space-xs); margin: 0; }
+.invite__sections li { display: flex; align-items: center; gap: var(--space-xs); }
+.invite__sections svg { flex: none; color: var(--color-ok); }
+.invite__who { color: var(--color-ink-3); font-size: var(--text-sm); }

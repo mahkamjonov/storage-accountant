@@ -151,12 +151,12 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
         <p>«{name}» uchun bir oyga {money(cost)} so'm Slotbox balansingizdan yechiladi. Balansda {money(all.balance)} so'm bor.</p>
         <p>Balansda pul yetsa, har oy o'zi uzayadi. Istalgan payt o'chirasiz.</p>
       </ConfirmDialog>
-      {paying && short > 0 && <ShortDialog cost={cost} balance={all.balance} short={short} botUrl={all.botUrl} onClose={() => setPaying(false)} />}
+      {paying && short > 0 && <ShortDialog cost={cost} balance={all.balance} short={short} topUpUrl={all.topUpUrl} onClose={() => setPaying(false)} />}
     </div>
   );
 }
 
-function ShortDialog({ cost, balance, short, botUrl, onClose }: { cost: number; balance: number; short: number; botUrl: string | null; onClose: () => void }) {
+function ShortDialog({ cost, balance, short, topUpUrl, onClose }: { cost: number; balance: number; short: number; topUpUrl: string | null; onClose: () => void }) {
   return (
     <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="dialog" onClose={onClose} aria-labelledby="short-title">
       <h2 id="short-title" className="dialog__title">Balansda {money(short)} so'm yetmayapti</h2>
@@ -165,10 +165,10 @@ function ShortDialog({ cost, balance, short, botUrl, onClose }: { cost: number; 
       </div>
       <div className="dialog__actions">
         <button type="button" className="btn btn--secondary" onClick={onClose}>Yopish</button>
-        {botUrl && (
-          <a href={botUrl} target="_blank" rel="noopener noreferrer" className="btn btn--primary">
+        {topUpUrl && (
+          <a href={topUpUrl} target="_blank" rel="noopener noreferrer" className="btn btn--primary">
             <Icon name="telegram" size={18} />
-            Botni ochish
+            Balansni to'ldirish
           </a>
         )}
       </div>

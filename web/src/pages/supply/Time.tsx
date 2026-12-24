@@ -315,8 +315,8 @@ function Picker({
         {error && <p className="notice notice--error" role="alert">{error}</p>}
         <div className="sum__go">
           <p aria-hidden="true"><b>{num(units)} dona{stock?.title && `, ${stock.title}`}</b>{searching ? (price ?? (wanted.length ? daysText(wanted) : '')) : slot ? `${dayText(day!)}, ${hours(slot)}` : ''}</p>
-          {short && access.botUrl ? (
-            <a className="btn btn--invoice" href={access.botUrl} target="_blank" rel="noopener noreferrer">Balansni to'ldirish</a>
+          {short && access.topUpUrl ? (
+            <a className="btn btn--invoice" href={access.topUpUrl} target="_blank" rel="noopener noreferrer">Balansni to'ldirish</a>
           ) : (
             <button type="button" className="btn btn--invoice" disabled={busy !== null || (searching ? !wanted.length : !slot) || (!supply && !stock)} onClick={() => void go('main')}>
               {busy === 'main' ? (supply ? 'Saqlanmoqda…' : 'Yaratilmoqda…') : main}

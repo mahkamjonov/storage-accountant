@@ -65,7 +65,8 @@ export interface SupplyAccess {
   balance: number;
   searchHours: number;
   /** Balansni to'ldirish uchun Telegram bot. */
-  botUrl: string | null;
+  /** Botda balansni to'ldirish oynasi. */
+  topUpUrl: string | null;
 }
 
 export interface LabelType {

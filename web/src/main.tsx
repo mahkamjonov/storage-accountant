@@ -11,6 +11,7 @@ import './styles.css';
 import './supply.css';
 import './truck.css';
 import './people.css';
+import './wallet.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

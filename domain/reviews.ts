@@ -34,7 +34,8 @@ export interface ReviewsOverview {
   balance: number;
   /** Necha daqiqada bir tekshiriladi. */
   every: number;
-  botUrl: string | null;
+  /** Botda balansni to'ldirish oynasi. */
+  topUpUrl: string | null;
 }
 
 export interface WaitingReview {

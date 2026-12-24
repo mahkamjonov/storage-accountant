@@ -173,6 +173,7 @@ describe('Xodim ruxsati', () => {
 
   it("ro'yxatda yo'q yo'l xodimga yopiq", () => {
     const all = ['ombor', 'narx', 'taminot', 'yoqolgan', 'sharhlar', 'hisobotlar'] as const;
+    expect(staffMay(all, 'GET', '/balance')).toBe(false);
     for (const p of ['/yangi', '/staff', '/uzum/key', '/uzum/events', '/reviews/switch', '/settings/taxes']) expect(staffMay(all, 'PUT', p)).toBe(false);
     expect(staffMay(all, 'GET', '/supply/a/1')).toBe(true);
     expect(staffMay(['ombor'], 'GET', '/supply')).toBe(false);
@@ -183,7 +184,7 @@ describe('Sharhlar', () => {
   it("bot egasining nomidan so'raladi, xodim to'lovni yoqa olmaydi", async () => {
     await t.hire(['sharhlar']);
     const { json } = await t.worker('GET', '/reviews');
-    expect(json).toMatchObject({ price: 25_000, balance: 5_000, botUrl: 'https://t.me/bot', shops: [{ shopId: t.mira.id, connected: true, enabled: true, replied: 3 }] });
+    expect(json).toMatchObject({ price: 25_000, balance: 5_000, topUpUrl: 'https://t.me/bot?start=balans', shops: [{ shopId: t.mira.id, connected: true, enabled: true, replied: 3 }] });
     expect(t.bot.calls.at(-1)).toMatchObject({ telegramId: OWNER, body: { owned: [7] } });
     expect((await t.worker('PUT', '/reviews/switch', { shopIds: [t.mira.id], on: true, price: 25_000 })).status).toBe(403);
     expect((await t.owner('PUT', '/reviews/switch', { shopIds: [t.mira.id, t.lola.id], on: true, price: 50_000 })).status).toBe(200);

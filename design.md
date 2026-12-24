@@ -96,6 +96,10 @@ Bitta savol: **qancha topdim va nega?**
 - Faqat vaqti yo'q nakladnoylar: "Taymslot qidirilmoqda" va "Vaqti tanlanmagan" (qidiruvi topmay tugagani tepada). Qator bosilsa nakladnoy sahifasi ochiladi, orqaga tugmasi shu yerga qaytaradi.
 - Qidiruv ketayotganda oynaga qaytilsa, ro'yxat yangilanadi. Doimiy so'rov yo'q.
 
+## Balans (`Wallet`)
+- Egasiga har sahifada ko'rinadi: kompyuterda chap menyu pastida, Profil ustida; telefonda sahifa tepasida, Profil tugmasi yonida. Nakladnoy yaratish oynalarida telefonda yashirin.
+- Butun blok bitta havola: botda to'ldirish oynasi ochiladi. Xodimga ko'rinmaydi.
+
 ## Sharhlar (`/sharhlar`)
 - Botdagi avtojavob xizmatining o'zi: sozlama, narx va balans bitta. Tepada har do'kon alohida qator, `.switch` bilan yoqiladi. Pul yechiladigan bo'lsa, summasi tasdiqlash oynasida va tugmaning o'zida.
 - Ikki bo'lim: "Javobsiz sharhlar" (javob qatorning o'zida yoziladi, tayyor matn oldindan qo'yiladi) va "Tayyor javoblar" (5 dan 1 gacha baho, o'zbekcha va ruscha). Yulduz rangi `--color-star`, faqat shu yerda.

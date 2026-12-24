@@ -296,6 +296,10 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 
 Uzumning rasmiy API'sida nakladnoy yaratish va vaqt tanlash yo'q, shuning uchun buni Slotbox boti bajaradi: sotuvchi bot raqamini kabinetida xodim qilib qo'shadi, parol so'ralmaydi. Sayt botga imzolangan so'rov yuboradi (`server/integrations/slotbox/bot.ts`), qoidalar `server/services/supply.ts` da. Sayt faqat foydalanuvchining o'z API kaliti ochadigan do'konlarga ruxsat beradi. Javob kechiksa, o'sha `requestId` qayta yuboriladi, ikkinchi nakladnoy yaratilmaydi. Yaratilgan nakladnoy darrov hisobga yoziladi. Nakleyka va narx rasmiy API orqali.
 
+### Balans
+
+Slotbox balansi botda turadi, sayt uni faqat ko'rsatadi (`GET /api/balance`, faqat egasiga). "To'ldirish" `t.me/<bot>?start=balans` ni ochadi, bot shu yerdan summa tanlash oynasini chiqaradi.
+
 ### Sharhlar
 
 `/sharhlar` — botdagi avtojavob xizmatining o'zi (`server/services/reviews.ts` → bot): sozlama, oylik narx va balans bitta. Pul faqat foydalanuvchi ekranda ko'rgan summa bo'lsa yechiladi. Uzum javob yozishni faqat «Menejer» rolidagi xodimga ochadi. Yoqish va o'chirish faqat egasida.

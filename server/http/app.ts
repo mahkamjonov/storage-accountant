@@ -421,6 +421,8 @@ export function createApp(deps: AppDeps) {
   };
   const shopOf = (c: Context<Env>): string => c.req.param('shopId')!;
 
+  // Xodimga yopiq (staffRules): balans egasiniki.
+  app.get('/balance', async (c) => c.json(await supply().balance(await actor(c))));
   app.get('/supply', async (c) => c.json({ supplies: await supply().list(await actor(c)) }));
   app.get('/supply/labels/types', async (c) => c.json({ types: await supply().labelTypes(await actor(c)) }));
   app.get('/supply/:shopId/access', async (c) => c.json(await supply().access(await actor(c), shopOf(c), c.req.query('fresh') === '1')));

@@ -5,6 +5,7 @@ import { useSession } from '../session.tsx';
 import { useShop } from '../shop.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 import { Logo } from './Logo.tsx';
+import { useBalance, Wallet } from './Wallet.tsx';
 
 interface NavItem {
   to: string;
@@ -47,7 +48,10 @@ export function initialOf(name: string): string {
 export function Layout() {
   const { pathname } = useLocation();
   const { user } = useSession();
-  const { accounts, account, owner } = useShop();
+  const { accounts, account, owner, supply } = useShop();
+  // Balans egasiniki; bot ulanmagan bo'lsa, ko'rsatadigan narsa yo'q.
+  const hasWallet = owner && supply;
+  const wallet = useBalance(hasWallet);
   const nav = useNav();
   const tabs = nav.length > MAX_TABS ? nav.slice(0, MAX_TABS - 1) : nav;
   const rest = nav.slice(tabs.length);
@@ -57,7 +61,7 @@ export function Layout() {
   const focus = pathname.endsWith('/yangi') || pathname.endsWith('/tahrirlash') || pathname.startsWith('/taminot/');
 
   return (
-    <div className={`shell${focus ? ' shell--focus' : ''}`}>
+    <div className={`shell${focus ? ' shell--focus' : ''}${hasWallet ? ' shell--wallet' : ''}`}>
       <aside className="sidebar" aria-label="Asosiy menyu">
         <Link to="/" className="brand" aria-label="Slotbox — bosh sahifa">
           <Logo size={32} />
@@ -71,6 +75,7 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
+        {hasWallet && <Wallet state={wallet} />}
         <NavLink to={PROFILE.to} className="sidebar__account">
           <span className="avatar avatar--sm" aria-hidden="true">
             {initialOf(name)}
@@ -83,6 +88,7 @@ export function Layout() {
       </aside>
 
       <main className="main">
+        {!focus && hasWallet && <Wallet state={wallet} phone />}
         {!focus && (
           <NavLink to={PROFILE.to} className="profile-btn" aria-label={PROFILE.label}>
             <Icon name={PROFILE.icon} />

@@ -96,7 +96,7 @@ export function setAccountLostHandler(fn: () => void) {
 }
 
 /** Yozmaydigan yoki sahifa o'zi yangilaydigan so'rovlar: boshqa sahifalarni qayta yuklatmaydi. */
-const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews.*|staff.*|invites\/.+)$/;
+const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews(?!\/switch$).*|staff.*|invites\/.+)$/;
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -254,6 +254,7 @@ export const api = {
   acceptInvite: (token: string) => request<{ account: string }>('POST', `/invites/${id(token)}`),
 
   // Sharhlarga avtojavob
+  balance: () => request<{ balance: number; topUpUrl: string | null }>('GET', '/balance'),
   reviews: (fresh = false) => request<ReviewsOverview>('GET', `/reviews${fresh ? '?fresh=1' : ''}`),
   /** `price` — foydalanuvchi rozi bo'lgan summa. */
   switchReviews: (shopIds: string[], on: boolean, price: number) => request<{ ok: true }>('PUT', '/reviews/switch', { shopIds, on, price }),

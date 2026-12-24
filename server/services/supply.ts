@@ -100,6 +100,9 @@ function uzumError(err: UzumApiError): AppError {
   return new AppError(err.status >= 400 && err.status < 500 && err.status !== 429 ? 409 : 503, 'UZUM_REFUSED', err.message);
 }
 
+/** Botda to'g'ri balansni to'ldirish oynasini ochadigan havola (bot `/start balans`ni shunday tushunadi). */
+export const topUpUrl = (botUsername: string | null) => botUsername && `https://t.me/${botUsername}?start=balans`;
+
 export class SupplyService {
   constructor(
     private readonly repo: Repository,
@@ -127,7 +130,13 @@ export class SupplyService {
       search_hours: number;
     }>(actor, 'access', { owned: [uzumShopId], fresh });
     const s = r.shops[String(uzumShopId)];
-    return { connected: s?.connected ?? false, free: s?.free ?? false, short: s?.short ?? 0, phone: r.phone, price: r.price, balance: r.balance, searchHours: r.search_hours, botUrl: this.botUsername && `https://t.me/${this.botUsername}` };
+    return { connected: s?.connected ?? false, free: s?.free ?? false, short: s?.short ?? 0, phone: r.phone, price: r.price, balance: r.balance, searchHours: r.search_hours, topUpUrl: topUpUrl(this.botUsername) };
+  }
+
+  /** Slotbox balansi: botdagi bilan bitta, saytda faqat ko'rinadi. */
+  async balance(actor: Actor): Promise<{ balance: number; topUpUrl: string | null }> {
+    const { balance } = await this.ask<{ balance: number }>(actor, 'balance', {});
+    return { balance, topUpUrl: topUpUrl(this.botUsername) };
   }
 
   // ---------- Nakladnoylar ----------

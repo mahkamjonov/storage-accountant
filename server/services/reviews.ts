@@ -5,7 +5,7 @@ import { SlotboxBotError, type SlotboxBot } from '../integrations/slotbox/bot.ts
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
 import type { Repository } from '../storage/repository.ts';
 import { AppError } from './inventory.ts';
-import type { Actor } from './supply.ts';
+import { topUpUrl, type Actor } from './supply.ts';
 
 interface BotShopReviews {
   connected: boolean;
@@ -54,7 +54,7 @@ export class ReviewsService {
 
   async overview(actor: Actor, fresh = false): Promise<ReviewsOverview> {
     const shops = await this.owned(actor);
-    const base = { botUrl: this.botUsername && `https://t.me/${this.botUsername}` };
+    const base = { topUpUrl: topUpUrl(this.botUsername) };
     if (!shops.size) return { ...base, shops: [], phone: null, price: 0, balance: 0, every: 60 };
     const r = await this.ask<{ shops: Record<string, BotShopReviews>; phone: string | null; price: number; balance: number; every: number }>(actor, 'reviews', { owned: [...shops.values()], fresh });
     return {

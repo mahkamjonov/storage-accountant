@@ -21,6 +21,7 @@ class FakeBot implements SlotboxBot {
     this.calls.push({ action, telegramId, body });
     if (this.fail) throw this.fail;
     if (action === 'access') return { shops: { 7: { connected: true, free: false, short: 5_000 } }, phone: '+998', price: 25_000, balance: 20_000, search_hours: 12 } as T;
+    if (action === 'balance') return { balance: 20_000 } as T;
     if (action === 'slots') return { stock: this.invoice.stock, slots: [SLOT] } as T;
     if (action === 'invoices') return { invoices: [this.invoice, { ...this.invoice, id: 901 }, { ...this.invoice, id: 5, shop_id: 999 }] } as T;
     if (action === 'act') return { pdf: 'JVBERi0=' } as T;
@@ -81,7 +82,7 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
 
   it("ruxsat va narxni botdan oladi, faqat o'z kaliti ochadigan do'konga kafil bo'ladi", async () => {
     const t = await setup();
-    expect(await t.service.access(t.actor, t.shop.id)).toEqual({ connected: true, free: false, short: 5_000, phone: '+998', price: 25_000, balance: 20_000, searchHours: 12, botUrl: 'https://t.me/bot' });
+    expect(await t.service.access(t.actor, t.shop.id)).toEqual({ connected: true, free: false, short: 5_000, phone: '+998', price: 25_000, balance: 20_000, searchHours: 12, topUpUrl: 'https://t.me/bot?start=balans' });
     expect(t.bot.calls[0]).toMatchObject({ action: 'access', telegramId: 5001, body: { owned: [7] } });
 
     const key = (await t.repo.getUzumKey(t.actor.id))!;
@@ -89,6 +90,12 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
     await expectAppError(t.service.access(t.actor, t.shop.id), 'UZUM_NOT_CONNECTED');
     expect(await t.service.list(t.actor)).toEqual([]);
     expect(t.bot.calls).toHaveLength(1);
+  });
+
+  it("balans botdan, to'ldirish havolasi bilan; Uzum kaliti kerak emas", async () => {
+    const t = await setup();
+    expect(await t.service.balance({ ...t.actor, shops: [] })).toEqual({ balance: 20_000, topUpUrl: 'https://t.me/bot?start=balans' });
+    expect(t.bot.calls).toEqual([{ action: 'balance', telegramId: 5001, body: {} }]);
   });
 
   it("nakladnoy yaratadi, omborimdan ayiradi va yo'lda deb yozadi; bekor qilinsa qaytaradi", async () => {

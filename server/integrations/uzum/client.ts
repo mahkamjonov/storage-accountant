@@ -103,6 +103,8 @@ export interface RawOrderItem {
   amount?: number | null;
   /** Qaytgan son. Olishdan oldin bekor qilinganlar ham shu yerda keladi — ularni `dateIssued` ajratadi. */
   amountReturns?: number | null;
+  /** Qaytish sababi: ruscha matn ("Не подошёл размер") yoki kod (BAD_QUALITY). */
+  returnCause?: string | null;
   cancelled?: number | null;
   /** Xaridorga berilgan vaqt; berilmagan bo'lsa — yo'q. */
   dateIssued?: number | string | null;

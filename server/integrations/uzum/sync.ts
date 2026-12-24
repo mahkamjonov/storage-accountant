@@ -148,8 +148,8 @@ const FBS_MARGIN_MS = 3 * 86_400_000;
 /** Eski sotuvlar tarixi bir yangilashda shuncha sahifadan o'qiladi (Netlify vaqti cheklangan). */
 const HISTORY_PAGES = 3;
 /** 2 — komissiya va yetkazish alohida qo'shilgandan keyin tarix yana bir marta o'qiladi (oldingi belgi — 'done'). */
-const HISTORY_VERSION = 2;
-const HISTORY_DONE = 'done2';
+const HISTORY_VERSION = 3;
+const HISTORY_DONE = 'done3';
 const EXPENSE_PAGE_SIZE = 200;
 
 export interface SyncReport {

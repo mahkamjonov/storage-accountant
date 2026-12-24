@@ -373,6 +373,26 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
       expect(v.pricing).toMatchObject({ commission: 15, logistics: 50 });
     });
 
+    it("qaytish sabablari: oldin sababsiz yig'ilgan sotuvlar bir marta qayta o'qiladi, son va qoldiq o'zgarmaydi", async () => {
+      const { fake, inventory, shop, sync, stock } = await setup();
+      const back = (id: number, date: string, returnCause?: string) => order(id, date, { amount: 0, amountReturns: 1, returnCause });
+      fake.orders = newest([order(1, '2026-07-10'), back(2, '2026-07-10', 'Не подошёл размер'), back(3, '2026-07-11', 'Клиент не указал причину'), back(4, '2025-12-20', 'PHOTO_MISMATCH'), back(5, '2026-07-12')]);
+      await sync();
+      // Eski versiya yozgandek: sabablar yo'q, belgi versiyasiz
+      for (const e of await repo.listUzumEvents({})) if (e.sale) await repo.saveUzumEvent({ ...e, sale: { ...e.sale, causes: null } });
+      const mark = JSON.parse((await repo.getSetting('uzum.pastSales.7'))!);
+      delete mark.v;
+      await repo.setSetting('uzum.pastSales.7', JSON.stringify(mark));
+      const july = () => inventory.salesReport([shop.id], monthPeriod('2026-07'));
+      expect(await july()).toMatchObject({ returned: 3, causes: {}, collecting: null });
+      const before = await stock();
+      await sync();
+      expect(await july()).toMatchObject({ units: 1, returned: 3, causes: { size: 1, none: 2 } });
+      expect((await inventory.salesReport([shop.id], monthPeriod('2025-12'))).causes).toEqual({ photo: 1 });
+      expect(await stock()).toEqual(before);
+      expect(JSON.parse((await repo.getSetting('uzum.pastSales.7'))!).v).toBe(2);
+    });
+
     it("sahifa chegarasida bo'lingan buyurtma to'liq sanaladi", async () => {
       const { fake, inventory, shop, sync } = await setup();
       fake.orders = newest(Array.from({ length: 150 }, (_, i) => order(i + 1, '2026-07-10')));
@@ -392,11 +412,11 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
       const units = async (m: string) => (await inventory.salesReport([shop.id], monthPeriod(m))).units;
       expect([await units('2026-09'), await units('2026-10')]).toEqual([1, 1]);
       const before = await stock();
-      fake.orders[1] = order(1, '2026-09-28', { amount: 0, amountReturns: 1 });
-      await repo.setSetting('uzum.pastSales.7', JSON.stringify({ until: '2026-10-01', at: '2026-09-29T00:00:00.000Z' })); // bir kundan ko'p o'tdi
+      fake.orders[1] = order(1, '2026-09-28', { amount: 0, amountReturns: 1, returnCause: 'BAD_QUALITY' });
+      await repo.setSetting('uzum.pastSales.7', JSON.stringify({ v: 2, until: '2026-10-01', at: '2026-09-29T00:00:00.000Z' })); // bir kundan ko'p o'tdi
       await sync();
       expect([await units('2026-09'), await units('2026-10')]).toEqual([0, 1]);
-      expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'))).returned).toBe(1);
+      expect((await inventory.salesReport([shop.id], monthPeriod('2026-09')))).toMatchObject({ returned: 1, causes: { quality: 1 } });
       expect(await stock()).toEqual(before);
       expect((await uzum.scanPast(user.id)).done).toBe(true);
     });

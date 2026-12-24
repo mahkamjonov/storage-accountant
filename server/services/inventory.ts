@@ -248,6 +248,8 @@ interface CostChange {
   cost: number | null | undefined;
   forAll?: boolean;
   history?: CostHistory;
+  /** Yozish boshlangandagi tannarx (berilmasa — hozirgisi). */
+  from?: number | null;
 }
 
 async function readCosts(repo: Repository, shopId: string): Promise<Record<string, CostHistory>> {
@@ -623,12 +625,13 @@ export class InventoryService {
    * Bir nechta SKU tannarxi va narxini birdan yangilash (Excel'dan import). Hammasi yoziladi yoki hech biri.
    * Har qatorda `costPrice` va/yoki `salePrice`; null — o'chirish, berilmasa — o'zgarmaydi. Yangi tannarx bugundan amal
    * qiladi; `costForAll` — oldingi sotuvlarga ham (xato tuzatish), bunda o'chirilgan tarix qaytariladi va uni
-   * `costHistory` bilan tiklash mumkin.
+   * `costHistory` bilan tiklash mumkin. `costFrom` — yozish boshlangandagi tannarx: son yozilayotganda o'zi saqlanib
+   * turadi, chala son ("45", keyin "45 000") oldingi sotuvlarning tannarxi bo'lib qolmasin.
    */
   async updatePrices(items: unknown): Promise<{ updated: number; costHistory?: Record<string, CostHistory> }> {
     if (!Array.isArray(items) || items.length === 0) throw bad('ITEMS_REQUIRED', "O'zgaradigan narx yo'q.");
     if (items.length > MAX_VARIANTS) throw bad('TOO_MANY_ITEMS', `Bir martada ${MAX_VARIANTS} tadan ko'p qator kiritib bo'lmaydi.`);
-    const rows = items as { variantId?: unknown; costPrice?: unknown; salePrice?: unknown; costForAll?: unknown; costHistory?: unknown }[];
+    const rows = items as { variantId?: unknown; costPrice?: unknown; salePrice?: unknown; costForAll?: unknown; costHistory?: unknown; costFrom?: unknown }[];
     return this.repo.transaction(async (tx) => {
       let n = 0;
       const costs: CostChange[] = [];
@@ -642,7 +645,7 @@ export class InventoryService {
         if (row.salePrice !== undefined) patch.salePrice = parsePrice(row.salePrice, `${name}: narx`);
         if (patch.costPrice === undefined && patch.salePrice === undefined) continue;
         await tx.updateVariant(row.variantId, patch);
-        costs.push({ variant, cost: patch.costPrice, forAll: row.costForAll === true, history: row.costHistory === undefined ? undefined : parseCostHistory(row.costHistory) });
+        costs.push({ variant, cost: patch.costPrice, forAll: row.costForAll === true, history: row.costHistory === undefined ? undefined : parseCostHistory(row.costHistory), from: row.costFrom === undefined ? undefined : parsePrice(row.costFrom, `${name}: tannarx`) });
         n += 1;
       }
       const removed = await this.keepCosts(tx, costs);
@@ -655,13 +658,13 @@ export class InventoryService {
     const removed: Record<string, CostHistory> = {};
     const byShop = new Map<string, Record<string, CostHistory>>();
     const touched = new Set<string>();
-    for (const { variant, cost, forAll, history } of changes) {
+    for (const { variant, cost, forAll, history, from } of changes) {
       if (cost === undefined) continue;
       const shopId = (await tx.getProduct(variant.productId))!.shopId;
       let all = byShop.get(shopId);
       if (!all) byShop.set(shopId, (all = await readCosts(tx, shopId)));
       const before = all[variant.id] ?? [];
-      const next = history ?? (forAll ? [] : nextCostHistory(before, variant.costPrice, cost, todayIso(this.now())));
+      const next = history ?? (forAll ? [] : nextCostHistory(before, from === undefined ? variant.costPrice : from, cost, todayIso(this.now())));
       // Tarix bo'sh bo'lsa ham qaytariladi: usiz "Qaytarish" yangi o'zgarish deb yozilib, oldingi sotuvlar tiklanmasdi.
       if (forAll) removed[variant.id] = before;
       if (next === before || (!next.length && !before.length)) continue;

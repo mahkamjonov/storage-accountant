@@ -200,6 +200,8 @@ export interface PriceItem {
   salePrice?: number | null;
   /** Yangi tannarx oldingi sotuvlarga ham (xato tuzatish). */
   costForAll?: boolean;
+  /** Yozish boshlangandagi tannarx: yozilayotganda saqlangan chala sonlar tarixga tushmaydi. */
+  costFrom?: number | null;
   /** `costForAll` ni qaytarish uchun: server bergan oldingi tarix. */
   costHistory?: CostHistory;
 }

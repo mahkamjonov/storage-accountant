@@ -1,11 +1,12 @@
 // Bitta ro'yxat, ikki sahifa: Ombor (`stock`) — nechta bor (omborimda, Uzumda, yo'lda); "Narx va foyda" (`money`) — tannarx, narx, foyda.
 // Tepadagi katta tugmalar ham son, ham filtr. Kartochka bosilsa — SKU'lari ochiladi.
-// Qalamchali son bosilsa — o'sha SKU ostida yozish qatori ochiladi (./products/QuickEdit.tsx).
+// Tannarx (va qo'lda kiritiladigan narx) joyida yoziladi va o'zi saqlanadi (./products/MoneyField.tsx). Kartochkaniki — hamma SKU'ga.
+// Omborimdagi son: qalamcha bosilsa, SKU ostida yozish qatori (./products/QuickEdit.tsx).
 // Excel: ro'yxatni yuklab olish va fayldan tannarx, narx, omborimdagi sonni yangilash (./products/ImportDialog.tsx).
 // "Omborga qo'shish" — oyna (./receive/ReceiveDialog.tsx).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import type { ProductWithStock, VariantWithStock } from '../../../domain/index.ts';
+import { todayIso, type ProductWithStock, type VariantWithStock } from '../../../domain/index.ts';
 import { api, type PriceItem } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { PageHeader } from '../components/Layout.tsx';
@@ -21,9 +22,10 @@ import { useUzumSync } from '../uzumSync.ts';
 import { downloadBlob } from '../xlsx.ts';
 import { exportProducts } from './products/excel.ts';
 import { ImportDialog } from './products/ImportDialog.tsx';
+import { MoneyField } from './products/MoneyField.tsx';
 import { PriceDialog } from './products/PriceDialog.tsx';
 import { ProfitSlip } from './products/ProfitSlip.tsx';
-import { editValue, QuickEdit, type Edit, type Field } from './products/QuickEdit.tsx';
+import { editValue, QuickEdit, type Edit } from './products/QuickEdit.tsx';
 import { TaxLine } from './products/TaxLine.tsx';
 import { useDraft } from './receive/draft.ts';
 import { ReceiveDialog } from './receive/ReceiveDialog.tsx';
@@ -56,6 +58,8 @@ export function ProductsPage({ view }: { view: View }) {
   const [sort, setSort] = useState<SortId>(sortsFor(view)[0]!.id);
   // Foydalanuvchi o'zi bosgan kartochkalar (odatdagi holatdan teskarisi).
   const [toggled, setToggled] = useState<Set<string>>(new Set());
+  /** Shu ro'yxatda tannarxi yozilgan SKU'lar: "Tannarxi yo'q"dan chiqsa ham, ro'yxat almashguncha ko'z oldida turadi. */
+  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const [receiving, setReceiving] = useState(from?.receive === true);
   const draft = useDraft();
@@ -75,7 +79,10 @@ export function ProductsPage({ view }: { view: View }) {
   const group = groups.some((g) => g.id === picked) ? picked : 'all';
   const variantsIn = (p: ProductWithStock, g: Group) => activeVariants(p).filter((v) => inGroup(v, g, isUzum(p), tax.rate));
 
+  const listedIn = (p: ProductWithStock) => activeVariants(p).filter((v) => held.has(v.id) || inGroup(v, group, isUzum(p), tax.rate));
+
   function pick(g: Group) {
+    setHeld(new Set());
     setPicked(g);
     setToggled(new Set());
   }
@@ -83,6 +90,7 @@ export function ProductsPage({ view }: { view: View }) {
   // Qidiruv boshlanganda yoki tozalanganda ochiq kartochkalar unutiladi: mos SKU'lar doim ko'rinadi.
   function search(text: string) {
     if ((text.trim() === '') !== (query.trim() === '')) setToggled(new Set());
+    setHeld(new Set());
     setQuery(text);
   }
 
@@ -98,13 +106,13 @@ export function ProductsPage({ view }: { view: View }) {
     return [...list].sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
   };
   const visible = steady(sortBy(
-    products.filter((p) => (group === 'all' || variantsIn(p, group).length > 0) && matchesVariant(p, null, query)),
+    products.filter((p) => (group === 'all' || listedIn(p).length > 0) && matchesVariant(p, null, query)),
     sort,
     (p) => ({ name: p.name, variants: activeVariants(p), uzum: isUzum(p) }),
     tax.rate,
   ));
   const skusFor = (p: ProductWithStock) => {
-    const list = variantsIn(p, group);
+    const list = listedIn(p);
     const found = searching ? list.filter((v) => matchesVariant(p, v, query)) : list;
     return steady(sortBy(found.length ? found : list, sort, (v) => ({ name: variantName(v), variants: [v], uzum: isUzum(p) }), tax.rate));
   };
@@ -266,6 +274,7 @@ export function ProductsPage({ view }: { view: View }) {
                       taxRate={tax.rate}
                       uzum={isUzum(p)}
                       transit={anyUzum}
+                      onHold={(ids) => setHeld((prev) => new Set([...prev, ...ids]))}
                       onToggle={() =>
                         setToggled((prev) => {
                           const next = new Set(prev);
@@ -306,9 +315,21 @@ function Summary({ variants, all, uzum }: { variants: VariantWithStock[]; all: b
 
 // ---------- Mahsulot kartochkasi ----------
 
-const current = (v: VariantWithStock, f: Field) => (f === 'own' ? v.stock.own : f === 'cost' ? v.pricing.cost : v.pricing.price);
+type Field = 'cost' | 'price';
+const FIELD_NAME: Record<Field, string> = { cost: "tannarxi, so'm", price: "sotuv narxi, so'm" };
 
-const FIELD_NAME: Record<Field, string> = { own: 'omborimda nechta', cost: "tannarxi, so'm", price: "sotuv narxi, so'm" };
+/**
+ * Bugun yozish boshlanmasdan oldingi tannarx. Son yozilayotganda saqlanib turadi: chala yozilgani ("45", keyin "45 000")
+ * yoki bugungi tuzatish oldingi sotuvlarning tannarxi bo'lib qolmasin.
+ */
+const dayStart = new Map<string, { day: string; cost: number | null }>();
+function costFrom(id: string, now: number | null): number | null {
+  const known = dayStart.get(id);
+  if (known?.day === todayIso()) return known.cost;
+  dayStart.set(id, { day: todayIso(), cost: now });
+  return now;
+}
+
 function ProductCard({
   product: p,
   variants,
@@ -318,6 +339,7 @@ function ProductCard({
   taxRate,
   uzum,
   transit,
+  onHold,
   onToggle,
 }: {
   product: ProductWithStock;
@@ -330,78 +352,65 @@ function ProductCard({
   uzum: boolean;
   /** "Yo'lda" soni ko'rsatiladi. */
   transit: boolean;
+  /** Tannarxi yozilayotgan SKU'lar filtrdan tushib qolmasin. */
+  onHold: (ids: string[]) => void;
   onToggle: () => void;
 }) {
   const toast = useToast();
-  /** Ochiq yozish qatori: bir vaqtda bitta. */
+  /** Omborimdagi sonni yozish qatori: bir vaqtda bitta. */
   const [edit, setEdit] = useState<Edit | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Kartochkaning o'zidagi tannarx yozilyapti: hamma SKU'niki o'zgaradi. */
+  const [all, setAll] = useState(false);
   /** "Narxni sinash" ochilgan SKU. */
   const [why, setWhy] = useState<string | null>(null);
   /** Uzumdagi narxi o'zgartirilayotgan SKU. */
   const [pricing, setPricing] = useState<VariantWithStock | null>(null);
-  const active = activeVariants(p);
+  /** Yozilayotgan sonlar ("cost:<id>"): foyda darrov ko'rinadi, serverdan yangisi kelgach o'chadi. */
+  const [typed, setTyped] = useState<Record<string, number | null>>({});
+  /** Yozish boshlangandagi qiymatlar — "Qaytarish" uchun. */
+  const sessions = useRef(new Map<string, { id: string; was: number | null }[]>());
+  useEffect(() => {
+    if (sessions.current.size === 0) setTyped((t) => (Object.keys(t).length ? {} : t));
+  }, [p]);
+  const live = (v: VariantWithStock): VariantWithStock => {
+    const [cost, price] = [typed[`cost:${v.id}`], typed[`price:${v.id}`]];
+    return cost === undefined && price === undefined ? v : { ...v, pricing: { ...v.pricing, ...(cost === undefined ? {} : { cost }), ...(price === undefined ? {} : { price }) } };
+  };
+  const active = activeVariants(p).map(live);
   const single = active.length <= 1;
   const only = active[0];
   // Yozib turilgan son yashirinib qolmasin.
   const shown = !single && (open || edit !== null);
-  const list = edit ? [...variants, ...active.filter((v) => !variants.includes(v) && v.id === edit.id)] : variants;
+  const listed = variants.map(live);
+  const list = edit ? [...listed, ...active.filter((v) => v.id === edit.id && !listed.some((x) => x.id === v.id))] : listed;
   const status = view === 'stock' ? statusOf(active, uzum) : lossStatus(active, taxRate);
   const meta = [shopName, single ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') : `${active.length} ta SKU`]
     .filter(Boolean)
     .join(' · ');
 
-  const editing = edit && active.find((v) => v.id === edit.id);
-  const value = edit && editValue(edit);
-  // Bo'sh son — o'zgarish emas; bo'sh narx yoki tannarx — o'chirish.
-  const targets =
-    !edit || !editing || (edit.field === 'own' && value === null)
-      ? []
-      : (edit.field === 'cost' && edit.every ? active : [editing]).filter((v) => value !== current(v, edit.field));
-  // Tannarx avval ham bo'lgan: yangisi faqat bugundanmi yoki oldingi sotuvlarga hammi — so'raladi.
-  const recost = edit?.field === 'cost' && value !== null && targets.some((v) => v.costPrice !== null);
-
-  const openEdit = (v: VariantWithStock, field: Field) => {
-    const n = current(v, field);
-    setEdit({ id: v.id, field, text: n === null ? '' : field === 'own' ? String(n) : money(n), past: false, every: false });
-  };
-
-  /** Saqlaydi. `next` — boshqa qalamcha bosilgan bo'lsa, keyin o'sha ochiladi; bo'lmasa tannarxi yo'q keyingi SKU. */
-  async function save(next?: { v: VariantWithStock; field: Field }) {
+  /** Omborimdagi sonni saqlaydi. `next` — boshqa qalamcha bosilgan bo'lsa, keyin o'sha ochiladi. */
+  async function save(next?: VariantWithStock) {
     if (saving || !edit) return;
-    const follow = () => (next ? openEdit(next.v, next.field) : setEdit(null));
-    if (!targets.length) return follow();
-    const { field } = edit;
+    const v = active.find((x) => x.id === edit.id);
+    const value = editValue(edit);
+    const follow = () => setEdit(next ? { id: next.id, text: String(next.stock.own) } : null);
+    if (!v || value === null || value === v.stock.own) return follow();
     setSaving(true);
     try {
-      let undo: () => Promise<unknown>;
-      if (field === 'own') {
-        const { movements } = await api.recordBatch({ type: 'adjustment', location: 'own', items: targets.map((v) => ({ variantId: v.id, counted: value! })) });
-        undo = () => api.voidBatch(movements.map((m) => m.id));
-      } else {
-        const key = field === 'cost' ? 'costPrice' : 'salePrice';
-        const saved = await api.updatePrices(targets.map((v): PriceItem => ({ variantId: v.id, [key]: value, ...(recost && edit.past ? { costForAll: true } : {}) })));
-        const before = targets.map((v): PriceItem => {
-          const costHistory = saved.costHistory?.[v.id];
-          return { variantId: v.id, [key]: v[key], ...(costHistory ? { costHistory } : {}) };
-        });
-        undo = () => api.updatePrices(before);
-      }
+      const { movements } = await api.recordBatch({ type: 'adjustment', location: 'own', items: [{ variantId: v.id, counted: value }] });
       toast.show({
         tone: 'ok',
-        message: targets.length > 1 ? `${num(targets.length)} ta SKU saqlandi` : 'Saqlandi',
+        message: 'Saqlandi',
         action: {
           label: 'Qaytarish',
           run: async () => {
-            await undo();
+            await api.voidBatch(movements.map((m) => m.id));
             return 'Avvalgi holatga qaytarildi';
           },
         },
       });
-      const i = list.findIndex((v) => v.id === edit.id);
-      const empty = field === 'cost' && value !== null && current(editing!, 'cost') === null ? list.slice(i + 1).find((v) => v.pricing.cost === null && !targets.includes(v)) : undefined;
-      if (!next && empty) openEdit(empty, 'cost');
-      else follow();
+      follow();
     } catch (err) {
       toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -409,21 +418,19 @@ function ProductCard({
     }
   }
 
-  function editable(v: VariantWithStock, f: Field) {
-    const n = current(v, f);
-    const open = edit?.id === v.id && edit.field === f;
-    const name = `${single ? p.name : variantName(v)}, ${FIELD_NAME[f]}`;
+  function ownButton(v: VariantWithStock) {
+    const open = edit?.id === v.id;
     return (
       <button
         type="button"
-        className={`stock-edit${n === null ? ' is-empty' : ''}${open ? ' is-open' : ''}`}
+        className={`stock-edit${open ? ' is-open' : ''}`}
         aria-expanded={open}
-        aria-label={`${name}: ${n === null ? 'kiritilmagan' : num(n)}. O'zgartirish`}
+        aria-label={`${single ? p.name : variantName(v)}, omborimda nechta: ${num(v.stock.own)}. O'zgartirish`}
         disabled={saving}
         // Boshqa sonni yozib turib bosilsa, avvalgisi saqlanadi — yozilgan narsa yo'qolmaydi.
-        onClick={() => (open ? setEdit(null) : edit ? void save({ v, field: f }) : openEdit(v, f))}
+        onClick={() => (open ? setEdit(null) : edit ? void save(v) : setEdit({ id: v.id, text: String(v.stock.own) }))}
       >
-        {n === null ? 'Kiriting' : num(n)}
+        {num(v.stock.own)}
         <Icon name="edit" size={15} />
       </button>
     );
@@ -432,20 +439,94 @@ function ProductCard({
   const editor = (v: VariantWithStock | undefined) =>
     edit &&
     v?.id === edit.id && (
-      <QuickEdit
-        key={`${v.id}:${edit.field}`}
-        edit={edit}
-        variant={v}
-        name={`${single ? p.name : variantName(v)}, ${FIELD_NAME[edit.field]}`}
-        skus={active.length}
-        recost={recost}
-        taxRate={taxRate}
-        saving={saving}
-        onChange={setEdit}
-        onSave={() => void save()}
-        onClose={() => setEdit(null)}
+      <QuickEdit key={v.id} edit={edit} name={`${single ? p.name : variantName(v)}, omborimda nechta`} saving={saving} onChange={setEdit} onSave={() => void save()} onClose={() => setEdit(null)} />
+    );
+
+  /** Joyida yoziladigan so'm: bitta SKU'niki yoki (`whole`) kartochkadagi hamma SKU'niki. */
+  function moneyField(f: Field, of: VariantWithStock[], whole = false) {
+    const key = `${f}:${whole ? '*' : of[0]!.id}`;
+    const column = f === 'cost' ? 'costPrice' : 'salePrice';
+    const values = of.map((v) => v.pricing[f]);
+    const mixed = values.some((n) => n !== values[0]);
+    const known = values.filter((n) => n !== null);
+    const show = (n: number | null | undefined) =>
+      setTyped((t) => {
+        const next = { ...t };
+        for (const v of of) {
+          if (n === undefined) delete next[`${f}:${v.id}`];
+          else next[`${f}:${v.id}`] = n;
+        }
+        return next;
+      });
+    const send = (items: { id: string; was: number | null }[], n: number | null) => api.updatePrices(items.map((x): PriceItem => ({ variantId: x.id, [column]: n, ...(f === 'cost' ? { costFrom: costFrom(x.id, x.was) } : {}) })));
+    return (
+      <MoneyField
+        key={key}
+        value={mixed ? null : values[0]!}
+        mixed={mixed}
+        placeholder={mixed ? (known.length < values.length ? `${num(values.length - known.length)} ta yo'q` : moneyRange(Math.min(...known), Math.max(...known))) : undefined}
+        label={whole ? `${p.name}: hamma ${num(of.length)} ta SKU ${FIELD_NAME[f]}` : `${single ? p.name : variantName(of[0]!)}, ${FIELD_NAME[f]}`}
+        onStart={() => {
+          sessions.current.set(key, of.map((v) => ({ id: v.id, was: v[column] })));
+          onHold(whole ? variants.map((v) => v.id) : [of[0]!.id]);
+          if (whole) setAll(true);
+        }}
+        // Har xil tannarx ustiga hali son yozilmagan — SKU'larniki o'z holicha ko'rinadi.
+        onType={(n) => show(n === null && mixed ? undefined : n)}
+        onSave={async (n) => {
+          try {
+            await send(sessions.current.get(key) ?? [], n);
+          } catch (err) {
+            toast.show({ tone: 'error', message: `Saqlanmadi: ${err instanceof Error ? err.message : String(err)}` });
+            throw err;
+          }
+        }}
+        onEnd={(changed, saved) => {
+          const before = sessions.current.get(key) ?? [];
+          sessions.current.delete(key);
+          if (whole) setAll(false);
+          if (!changed) return show(undefined);
+          const undo = {
+            label: 'Qaytarish',
+            run: async () => {
+              await api.updatePrices(before.map((x): PriceItem => ({ variantId: x.id, [column]: x.was, ...(f === 'cost' ? { costFrom: costFrom(x.id, x.was) } : {}) })));
+              show(undefined);
+              return 'Avvalgi holatga qaytarildi';
+            },
+          };
+          // Tannarx avval ham bo'lgan: yangisi bugundan. Oldingisi xato bo'lgan bo'lsa — bir bosishda hamma sotuvlarga.
+          const recost = f === 'cost' && saved !== null && before.some((x) => ![null, saved].includes(costFrom(x.id, x.was)));
+          toast.show({
+            tone: 'ok',
+            message: `${whole ? `${num(of.length)} ta SKU: ` : ''}${saved === null ? `${f === 'cost' ? 'tannarx' : 'narx'} o'chirildi` : `${f === 'cost' ? 'tannarx' : 'narx'} ${money(saved)} so'm${recost ? ', bugundan' : ''}`}`.replace(/^./, (x) => x.toUpperCase()),
+            action: undo,
+            also: recost
+              ? {
+                  label: 'Eski sotuvlarga ham',
+                  run: async () => {
+                    const past = await api.updatePrices(before.map((x): PriceItem => ({ variantId: x.id, costPrice: saved, costForAll: true })));
+                    const starts = before.map((x) => [x.id, dayStart.get(x.id)] as const);
+                    for (const x of before) dayStart.set(x.id, { day: todayIso(), cost: saved });
+                    return {
+                      tone: 'ok',
+                      message: 'Oldingi sotuvlar foydasi ham shu tannarxda hisoblanadi',
+                      action: {
+                        label: 'Qaytarish',
+                        run: async () => {
+                          await api.updatePrices(before.map((x): PriceItem => ({ variantId: x.id, costPrice: saved, costHistory: past.costHistory?.[x.id] ?? [] })));
+                          for (const [id, start] of starts) if (start) dayStart.set(id, start);
+                          return 'Yangi tannarx faqat bugundan';
+                        },
+                      },
+                    };
+                  },
+                }
+              : undefined,
+          });
+        }}
       />
     );
+  }
 
   function whyButton(v: VariantWithStock) {
     const open = why === v.id;
@@ -480,7 +561,7 @@ function ProductCard({
         {view === 'stock' ? (
           <>
             <Num label="Omborimda" zero={!v && m.own === 0}>
-              {v ? editable(v, 'own') : num(m.own)}
+              {v ? ownButton(v) : num(m.own)}
             </Num>
             <Num label="Uzumda" zero={m.sale === 0 && !uzum} danger={uzum && m.sale === 0}>
               {num(m.sale)}
@@ -493,11 +574,9 @@ function ProductCard({
           </>
         ) : (
           <>
-            <Num label="Tannarxi" zero={!v && !m.cost}>
-              {v ? editable(v, 'cost') : rangeText(m.cost)}
-            </Num>
+            <Num label={!v && all ? `${num(of.length)} ta SKU'ga` : 'Tannarxi'}>{moneyField('cost', of, !v)}</Num>
             <Num label="Sotuv narxi" zero={!v && !m.price}>
-              {!v ? rangeText(m.price) : v.pricing.priceSource === 'uzum' ? priceButton(v) : editable(v, 'price')}
+              {!v ? rangeText(m.price) : v.pricing.priceSource === 'uzum' ? priceButton(v) : moneyField('price', [v])}
             </Num>
             <Num label={loss && m.profit!.max < 0 ? 'Zarar' : 'Foyda'} zero={!m.profit} danger={loss} good={!!m.profit && m.profit.min > 0} after={v && v.pricing.priceSource !== 'uzum' && m.profit && whyButton(v)}>
               {rangeText(m.profit)}
@@ -537,9 +616,10 @@ function ProductCard({
           {slip(only)}
         </div>
       ) : (
-        <button type="button" className="stock-row stock-row--button" onClick={onToggle} aria-expanded={shown}>
+        <div className="stock-row stock-row--button">
+          <button type="button" className="stock-row__toggle" onClick={onToggle} aria-expanded={shown} aria-label={`${p.name}: ${active.length} ta SKU`} />
           {head}
-        </button>
+        </div>
       )}
       {shown && (
         <ul className="stock-skus" role="list">

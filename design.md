@@ -44,7 +44,7 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
 5. Kartochkalar alohida, ixcham (rasm 51×68, SKU'da 39×52; telefonda 48×64): rasm, nom, holat (gap bilan, faqat muammo bo'lsa), "do'kon · N ta SKU" va uchta son: Omborimda · Uzumda · Yo'lda. Nol — "0".
    - SKU'larni ochish — chapdagi yozuvsiz strelka va butun qator. O'ngda alohida tugma yo'q (e'tibordan chetda qolardi). Hamma joyda "SKU" deyiladi, "tur" emas.
    - Filtr yoki qidiruvda mos SKU'lar o'zi ochiq turadi.
-   - Qalamchali son bosilsa — o'sha SKU ostida yozish qatori ochiladi (`.quick`): son, yonida "Saqlash" va "Bekor qilish" (Enter / Esc ham). Boshqa qalamcha bosilsa, yozilgani saqlanib, o'shanisi ochiladi. Tannarxda foyda darrov ko'rinadi, "Bugundan / Hammasiga" va "Hamma N ta SKU'ga" ham shu yerda; saqlangach tannarxi yo'q keyingi SKU ochiladi. Saqlangach — "Qaytarish".
+   - Qalamchali son bosilsa — o'sha SKU ostida yozish qatori ochiladi (`.quick`): son, yonida "Saqlash" va "Bekor qilish" (Enter / Esc ham). Boshqa qalamcha bosilsa, yozilgani saqlanib, o'shanisi ochiladi. Faqat "Omborimda" soni uchun; tannarx va narx — `.money-field`. Saqlangach — "Qaytarish".
 6. "Uzumda" — Uzumning o'z soni (`uzumReported`), Hisobotlar va Ta'minlashlardagi bilan bir xil. "Tez tugaydi" — Uzumdagi son 14 kun ichida tugasa (7 kungacha qizil).
 7. **Excel'dan yuklash** — oyna: 3 qadamli izoh va fayl tashlash joyi (.xlsx, .csv). Fayl o'qilgach — oldindan ko'rish: nima o'zgaradi (eski qiymat chizilgan, yangisi qalin), tannarx/narx/son soni chiplarda; omborimdagi son faqat belgilansa yoziladi ("sanab tuzatish" sifatida). Mos kelmagan va noto'g'ri qatorlar yig'iladigan ro'yxatda. Qo'llangach — "Bekor qilish" bilan xabar.
 
@@ -60,7 +60,8 @@ Bitta savol: **qaysi tovarning narxi noto'g'ri?** Alohida sahifa (menyuda Ombord
 - Ro'yxat: Tannarxi · Sotuv narxi · Foyda (so'm va narxga nisbatan %). Odatdagi tartib — avval foydasi kami. "Yetkazish" emas, **"logistika"**.
 - Sotuv narxi Uzumdan olinadi va o'zgartirilmaydi; faqat Uzumda narxi yo'q SKU'da qo'lda yoziladi.
 - **"Narxni sinash"** — kartochka ichida hisob (`.slip`): narx yoziladi, foyda darrov qayta hisoblanadi. Hech narsa saqlanmaydi, shu ochiq aytiladi. "Zararsiz sotish uchun narx kamida…" doim ko'rinadi. Oxirgi 30 kundagi haqiqiy o'rtacha narx boshqacha bo'lsa — aytiladi.
-- Tannarx o'zgarsa — bugundan boshlab; saqlash qatorida "Oldingi sotuvlar ham shu tannarxda hisoblansin" belgisi (xato tuzatish uchun).
+- **Tannarx joyida yoziladi va o'zi saqlanadi** (`.money-field`): "Saqlash" ham, "Bekor qilish" ham yo'q. SKU'niki — faqat o'shaniki; kartochkaniki — ichidagi hamma SKU'niki (yozilayotganda ustida "N ta SKU'ga"). Foyda yozish bilan o'zgaradi, Enter — tannarxi yo'q keyingisi, Esc — saqlanmagani bekor. Tannarxi yo'q kartochkada "N ta yo'q".
+- Tannarx o'zgarsa — bugundan boshlab. Xabarda "Eski sotuvlarga ham" (xato tuzatish uchun) va "Qaytarish".
 - Noma'lum haq "noma'lum" deb yoziladi, taxmin qilinmaydi.
 
 ## Yo'qolgan tovarlar (`/yoqolgan`)
@@ -79,7 +80,7 @@ Bitta savol: **qancha topdim va nega?**
 4. **Pul qayerga ketdi**: nomi, ingichka chiziq, summa; minus belgisi yo'q. Yashil va qizil faqat yakuniy foyda/zararda.
 5. Grafik: 31 kungacha kunlar, 124 kungacha haftalar, undan ko'pi oylar. Tegish, sichqoncha va ← → ishlaydi.
 6. **SKU'lar** — bitta ro'yxat: Ko'p foyda · Zarar · Ko'p sotilgan · Sotilmagan. Rasmi bilan, 5 tadan, tugma bilan 20 tagacha.
-7. Qaytarishlar: katta foiz va eng ko'p qaytgan SKU'lar. Ma'lumot yo'q bo'lsa 0% emas, "hali yig'ilmagan".
+7. Qaytarishlar (`.returns`): chapda foiz va "Nega qaytgan" (sabablar, bitta rangli ustunchalar; sababi aytilmagani kulrang va oxirida), o'ngda SKU'lar. Sabab bosilsa — shu sabab bilan qaytgan SKU'lar va bitta maslahat. O'rtachadan 1,5 marta ko'p qaytgani (kamida 10 dona olingan, 3 tasi qaytgan) qizil yozuv bilan. Ma'lumot yo'q bo'lsa 0% emas, "hali yig'ilmagan".
 
 ## Uzumdagi narx oynasi
 "Narx va foyda"da Uzum narxi yonidagi qalamcha oyna ochadi: bitta katta son, − va +, sirpang'ich, ostida bitta sotuvdan qoladigan pul. Saqlansa narx Uzumda o'zgaradi. Uzum rad etsa, uning o'z sababi ko'rsatiladi.
@@ -101,7 +102,7 @@ Bitta savol: **qancha topdim va nega?**
 - "Nega?" — hisob oddiy gap bilan. Son o'zgartirilsa — ostida "necha kunga yetadi" va "N taga qaytarish".
 - Omborimda 0: kerakli son baribir ko'rsatiladi, "Omboringizda yo'q" izohi bilan; ro'yxatning yarmidan ko'pida 0 bo'lsa — panelda bitta umumiy izoh.
 - Panel (≥1100 px — o'ngda, yopishqoq; undan torda — ro'yxat tepasida): "Tovar qancha vaqtga yetsin?" (2 hafta / 1 oy / 1,5 oy / 2 oy), yetib borish kuni, Nusxalash, Chop etish.
-- **Yuk mashinasi** (`.truck-cta`, `plan/TruckCta.tsx`): bosh harakat. Mashinadagi son haqiqiy, ranglar `--truck-*`. Har bir harakatlanuvchi bo'lak alohida qatlam, faqat `transform`/`opacity`; ekrandan chiqsa to'xtaydi. SVG `mask` va SVG ichidagi animatsiya ishlatilmaydi: ular har kadrda qayta chizdiradi.
+- **Yuk mashinasi** (`.truck-cta`, `plan/TruckCta.tsx`): bosh harakat, balandligi 132px (telefonda 136px) — kattalashtirilmaydi. Telefonda ombor chetdan chiqib turadi. Mashinadagi son haqiqiy, ranglar `--truck-*`. Har bir harakatlanuvchi bo'lak alohida qatlam, faqat `transform`/`opacity`; ekrandan chiqsa to'xtaydi. SVG `mask` va SVG ichidagi animatsiya ishlatilmaydi: ular har kadrda qayta chizdiradi.
 - **"Nakladnoyingiz tayyor"** (`.report-cta--invoice`), faqat bot serveri ulanmagan bo'lsa — ro'yxat ustida to'q blok, sariq "Nakladnoyni olish" tugmasi, o'ngda fayldagi haqiqiy qatorlar (shtrixkod va son). Blok ko'rinmay qolsa, sariq tugma panelda (tor ekranda — pastda) chiqadi.
 - **Nakladnoy fayli** — oyna, 4 qadam: faylni yuklab olish (har do'konga alohida) → Uzum kabinetida «Ta'minlashlar» → «fayldan» → tekshirib tasdiqlash. Tannarxi yo'q kartochkalarniki shu yerda so'raladi va saqlanadi; faylga kirmaydigan SKU'lar ochiq aytiladi.
 - Pastda: "N ta tovarni hozir jo'natish shart emas" — ochilsa, qo'lda qo'shish mumkin.

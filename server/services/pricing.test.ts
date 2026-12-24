@@ -91,6 +91,18 @@ describe.each(adapters)('Narx va tannarx (%s)', (_name, makeRepo) => {
     await inv.recordBatch({ type: 'received', items: [{ variantId: id, quantity: 1, cost: 500 }] });
     expect(await costs()).toEqual([200, 300, 200]);
     await expectAppError(inv.updatePrices([{ variantId: id, costPrice: 1, costHistory: [['x', 1]] }]), 'INVALID_PRICE');
+    // Yozilayotganda o'zi saqlanadi: chala son ("18") oldingi sotuvlarga tushmaydi, qaytarilsa — iz qolmaydi
+    now = new Date(2026, 6, 1, 12);
+    for (const cost of [18, 180]) await inv.updatePrices([{ variantId: id, costPrice: cost, costFrom: 500 }]);
+    expect(await costs()).toEqual([200, 300, 200]);
+    await inv.updatePrices([{ variantId: id, costPrice: 500, costFrom: 500 }]);
+    now = new Date(2026, 6, 9, 12);
+    expect(await costs()).toEqual([200, 300, 200]);
+    // Birinchi marta yozilganda ham: oxirgi son hamma sotuvga tegishli
+    const other = (await inv.createProduct(shop, { name: 'Gilam', variants: [{ attributes: [], code: 'G-1' }] })).variants[0]!.id;
+    await repo.saveUzumEvent({ externalRef: 'order:3:G-1', kind: 'sold', uzumShopId: 7, location: null, uzumSkuId: 2, skuTitle: 'G-1', sellerSkuCode: 'G-1', productTitle: 'Gilam', quantity: 1, date: '2026-05-02', label: 'x', status: 'applied', reason: null, variantId: other, movementId: null, sale: { net: 1, issued: 1, returned: 0, revenue: 1000, payout: 800, commission: 150, logistics: 50 } } as never);
+    for (const cost of [4, 45, 450]) await inv.updatePrices([{ variantId: other, costPrice: cost, costFrom: null }]);
+    expect((await costs())[0]).toBe(650);
   });
 
   it("soliq foizi har bir foydalanuvchida alohida; noto'g'risi saqlanmaydi", async () => {

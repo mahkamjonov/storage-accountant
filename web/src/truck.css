@@ -1,17 +1,17 @@
 /* Hallmark · component: truck action card · genre: modern-minimal · theme: Slotbox (design.md), chizma egasining dizayni
  * states: default · hover · focus · active · to'xtatilgan (ekrandan tashqarida) · disabled, loading, error — blok chiqmaydi
  * Harakat faqat transform va opacity: videokartada yuradi, sahifa qayta chizilmaydi. */
-.truck-cta { position: relative; display: block; width: 100%; height: 225px; padding: 0; overflow: hidden; border: 0; border-radius: 24px; background: var(--truck-bg); color: var(--truck-white); font: inherit; text-align: left; cursor: pointer; contain: layout paint style; isolation: isolate; }
+.truck-cta { position: relative; display: block; width: 100%; height: 132px; padding: 0; overflow: hidden; border: 0; border-radius: 18px; background: var(--truck-bg); color: var(--truck-white); font: inherit; text-align: left; cursor: pointer; contain: layout paint style; isolation: isolate; }
 .truck-cta:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; }
 
-.truck-cta__text { position: absolute; inset: 0 auto 0 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-left: clamp(24px, 4.2cqw, 44px); line-height: 1.15; }
-.truck-cta__text > strong { font-family: var(--font-title); font-size: clamp(1.375rem, 3.2cqw, 2rem); font-weight: 700; letter-spacing: -0.024em; white-space: nowrap; }
-.truck-cta__text > span:not(.truck-cta__go) { margin-top: 8px; color: var(--truck-text-2); font-size: clamp(0.8125rem, 1.6cqw, 1rem); font-weight: 500; }
-.truck-cta__go { display: inline-flex; align-items: center; justify-content: center; gap: 12px; height: 50px; margin-top: 24px; padding: 0 24px; border-radius: 14px; background: var(--truck-yellow); color: var(--truck-ink); font-size: 1rem; font-weight: 600; white-space: nowrap; transition: transform var(--dur-fast) var(--ease-out); }
+.truck-cta__text { position: absolute; inset: 0 auto 0 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-left: 24px; line-height: 1.15; }
+.truck-cta__text > strong { font-family: var(--font-title); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.truck-cta__text > span:not(.truck-cta__go) { margin-top: 4px; color: var(--truck-text-2); font-size: var(--text-md); font-weight: 500; }
+.truck-cta__go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; margin-top: 12px; padding: 0 16px; border-radius: 10px; background: var(--truck-yellow); color: var(--truck-ink); font-size: var(--text-md); font-weight: 600; white-space: nowrap; transition: transform var(--dur-fast) var(--ease-out); }
 .truck-cta:active .truck-cta__go { transform: translateY(1px); }
 
 /* Sahna: o'lchami bitta joyda, ichidagi hamma narsa foizda */
-.truck { position: absolute; right: 0; bottom: 0; width: min(560px, 56cqw); aspect-ratio: 560 / 225; overflow-x: clip; overflow-y: visible; }
+.truck { position: absolute; z-index: 0; right: 0; bottom: 0; width: 328px; aspect-ratio: 560 / 225; overflow-x: clip; overflow-y: visible; }
 .truck > svg:first-child { overflow: visible; } /* quyosh doirasi tepada kesilib qolmasin */
 /* Shahar va yo'lning chap cheti fonga singadi (mashina ustida turadi). Niqob (mask) emas: u har kadrda butun sahnani qayta chizdirardi. */
 .truck::after { position: absolute; inset: 0 auto 0 0; width: 21.5%; background: linear-gradient(90deg, var(--truck-bg), var(--truck-bg-0)); content: ''; }
@@ -46,22 +46,28 @@
 .t-spoke { stroke: var(--truck-bg); stroke-width: 3; }
 .t-lines { stroke: var(--truck-lines); stroke-width: 4; stroke-linecap: round; }
 .t-tick { fill: none; stroke: var(--truck-white); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.truck__sign { fill: var(--truck-white); font-family: var(--font-body); font-size: 12px; font-weight: 600; }
+.truck__sign { fill: var(--truck-white); font-family: var(--font-body); font-size: 15px; font-weight: 600; }
 .truck__count { fill: var(--truck-ink); font-family: var(--font-title); font-weight: 800; }
-.truck__unit { fill: var(--truck-ink); font-family: var(--font-body); font-size: 14px; font-weight: 600; }
+.truck__unit { fill: var(--truck-ink); font-family: var(--font-body); font-size: 19px; font-weight: 600; }
 
-/* Tor joy: matn tepada, sahna ostida butun enida */
-@container (max-width: 679.98px) {
-  .truck-cta { height: auto; border-radius: 20px; }
-  .truck-cta__text { position: relative; padding: 20px 20px 0; }
-  .truck-cta__text > strong { font-size: clamp(1.25rem, 6.8cqw, 1.75rem); }
-  .truck-cta__text > span:not(.truck-cta__go) { font-size: var(--text-md); }
-  .truck-cta__go { align-self: stretch; margin-top: 16px; }
-  .truck { position: relative; display: block; width: 100%; max-width: 560px; margin-left: auto; }
-  .truck__sign { font-size: 15px; }
-  .truck__unit { font-size: 19px; }
+.truck-cta br { display: none; }
+
+/* O'rtacha en: sarlavha ikki qator, izoh sig'maydi */
+@container (max-width: 859.98px) {
+  .truck-cta br { display: inline; }
+  .truck-cta__text > strong { font-size: 1.125rem; }
+  .truck-cta__text > span:not(.truck-cta__go) { display: none; }
 }
-@container (max-width: 560px) { .truck::after { content: none; } }
+/* Telefon: ombor o'ng chetdan chiqib turadi, mashinaning o'zi to'liq ko'rinadi */
+@container (max-width: 619.98px) {
+  .truck-cta { height: 136px; border-radius: 16px; }
+  .truck-cta__text { justify-content: space-between; padding: 14px 0 14px 16px; }
+  .truck-cta__go { margin-top: 0; }
+  .truck { right: -94px; width: 264px; }
+  .truck__cloud, .truck > .truck__doc { display: none; }
+}
+
+@container (max-width: 330px) { .truck { right: -150px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .truck * { animation: none; transition: none; }

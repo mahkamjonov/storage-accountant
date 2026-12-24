@@ -167,7 +167,7 @@ describe.each(adapters)("Saqlash: foydalanuvchilar va a'zolik (%s)", (_name, mak
     expect(await refs({ uzumShopIds: [] })).toEqual([]);
     expect(await refs({})).toEqual(['a', 'b', 'c']);
     // Hisobot ma'lumoti saqlanadi, yangilanadi va berilmaganda null bo'lib qoladi
-    const sale = { net: 2, issued: 3, returned: 1, revenue: 12_000_000_000, payout: null, commission: 2_700_000_000, logistics: null };
+    const sale = { net: 2, issued: 3, returned: 1, revenue: 12_000_000_000, payout: null, commission: 2_700_000_000, logistics: null, causes: { 'Не подошёл размер': 1 } };
     await repo.saveUzumEvent({ ...base, externalRef: 'a', uzumShopId: 7, sale });
     expect((await repo.getUzumEvent('a'))!.sale).toEqual(sale);
     expect((await repo.getUzumEvent('b'))!.sale).toBeNull();

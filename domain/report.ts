@@ -24,6 +24,25 @@ export interface SaleStats {
   /** Uzum komissiyasi va yetkazish haqi, so'm (butun qator uchun). Doim: revenue − commission − logistics = payout. null — yig'ilmagan. */
   commission: number | null;
   logistics: number | null;
+  /** Qaytish sabablari Uzum yozganicha: matn → dona ('' — sabab aytilmagan). null yoki yo'q — yig'ilmagan yoki qaytmagan. */
+  causes?: Record<string, number> | null;
+}
+
+/** Qaytish sababi. `none` — xaridor sababini aytmagan, `other` — bizga notanish sabab. */
+export const RETURN_CAUSES = ['size', 'quality', 'photo', 'wrong', 'defect', 'missing', 'other', 'none'] as const;
+export type ReturnCause = (typeof RETURN_CAUSES)[number];
+
+/** Uzum sababni goh ruscha matn, goh kod bilan beradi. */
+export function returnCauseOf(raw: string): ReturnCause {
+  const s = raw.trim();
+  if (s === '' || /не указал|NO_REASON|NOT_SPECIFIED/i.test(s)) return 'none';
+  if (/размер|SIZE/i.test(s)) return 'size';
+  if (/не оказалось|NOT_IN_ORDER|MISSING/i.test(s)) return 'missing';
+  if (/не тот товар|WRONG/i.test(s)) return 'wrong';
+  if (/фото|PHOTO/i.test(s)) return 'photo';
+  if (/брак|DEFECT/i.test(s)) return 'defect';
+  if (/качеств|QUALITY/i.test(s)) return 'quality';
+  return 'other';
 }
 
 export interface SaleLine {
@@ -58,6 +77,8 @@ export interface SalesTotals {
   missing: number;
   /** Qaytarish ma'lumoti bor qatorlar. */
   known: number;
+  /** Qaytganlar sababi bo'yicha, dona. Yig'indisi `returned` dan kam bo'lsa — qolganining sababi hali yig'ilmagan. */
+  causes: Partial<Record<ReturnCause, number>>;
 }
 
 /** Solishtirish uchun oldingi davr. */
@@ -120,7 +141,7 @@ export function monthLength(month: string): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-export const emptySales = (): SalesTotals => ({ units: 0, revenue: 0, payout: 0, commission: 0, logistics: 0, unsplit: 0, pricedUnits: 0, costSum: 0, issued: 0, returned: 0, missing: 0, known: 0 });
+export const emptySales = (): SalesTotals => ({ units: 0, revenue: 0, payout: 0, commission: 0, logistics: 0, unsplit: 0, pricedUnits: 0, costSum: 0, issued: 0, returned: 0, missing: 0, known: 0, causes: {} });
 
 function add(t: SalesTotals, l: SaleLine): void {
   t.units += l.units;
@@ -128,6 +149,12 @@ function add(t: SalesTotals, l: SaleLine): void {
     t.known += 1;
     t.issued += l.sale.issued;
     t.returned += l.sale.returned;
+    if (l.sale.returned > 0) {
+      for (const [raw, n] of Object.entries(l.sale.causes ?? {})) {
+        const cause = returnCauseOf(raw);
+        t.causes[cause] = (t.causes[cause] ?? 0) + n;
+      }
+    }
     if (l.sale.revenue !== null) {
       t.revenue += l.sale.revenue;
       t.payout += l.sale.payout ?? 0;

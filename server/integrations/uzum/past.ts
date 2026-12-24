@@ -2,7 +2,7 @@
 // Qoldiq va harakatlarga tegmaydi: bu sotuvlar ulangan kundagi songa allaqachon kirgan (status 'ignored', PAST_SALE_REASON).
 // Uzun ish, Netlify vaqti esa cheklangan — sahifalab o'qiladi, keyingi chaqiruv to'xtagan joyidan davom etadi.
 import { addDays, PAST_SALE_REASON, type UzumEventDraft } from '../../../domain/index.ts';
-import { PAST_START, pastSalesKey, readPastMark, type PastMark } from '../../services/past.ts';
+import { PAST_START, PAST_VERSION, pastSalesKey, readPastMark, type PastMark } from '../../services/past.ts';
 import type { Repository, UzumEventInput } from '../../storage/repository.ts';
 import type { RawOrderItem, UzumApi } from './client.ts';
 import { financeOrderEvents } from './mapping.ts';
@@ -13,6 +13,7 @@ const SETTLE_DAYS = 45;
 const REFRESH_MS = 20 * 3_600_000;
 
 interface PastState {
+  v?: number;
   shops: string;
   /** Shu kundan oldingi sotuvlar o'qiladi (hisob boshlangan sana). */
   until: string;
@@ -34,6 +35,7 @@ const startMs = (day: string) => new Date(`${day}T00:00:00`).getTime();
 
 /** Nima o'qilishi kerak: birinchi marta — hammasi, keyin (ulanganiga 45 kun bo'lguncha) kuniga bir marta oxirgi qismi. */
 function planOf(marks: (PastMark | null)[], until: string, now: Date, today: string): string | null {
+  if (marks.some((m) => m && m.v !== PAST_VERSION)) return PAST_START;
   if (marks.some((m) => !m || m.until < until)) {
     // Oldin yig'ilgan bo'lsa (kalit uzilib qayta ulangan) — faqat oradagi qismi.
     return marks.every((m) => m) ? addDays(marks.map((m) => m!.until).sort()[0]!, -SETTLE_DAYS) : PAST_START;
@@ -54,7 +56,7 @@ export async function collectPast(
   const shops = shopIds.join(',');
   const raw = await repo.getSetting(stateKey);
   const saved = raw ? (JSON.parse(raw) as PastState) : null;
-  const state: PastState = saved?.shops === shops && saved.until === until ? saved : { shops, until, from, page: 0, total: null, tail: [] };
+  const state: PastState = saved?.v === PAST_VERSION && saved.shops === shops && saved.until === until ? saved : { v: PAST_VERSION, shops, until, from, page: 0, total: null, tail: [] };
   const mine = new Set(shopIds);
 
   for (;;) {
@@ -76,7 +78,7 @@ export async function collectPast(
     state.total = totalElements ?? state.total;
     await repo.transaction(async (tx) => {
       if (list.length) await tx.savePastSales(list);
-      if (last) for (const id of shopIds) await tx.setSetting(pastSalesKey(id), JSON.stringify({ until, at: opts.now.toISOString() } satisfies PastMark));
+      if (last) for (const id of shopIds) await tx.setSetting(pastSalesKey(id), JSON.stringify({ v: PAST_VERSION, until, at: opts.now.toISOString() } satisfies PastMark));
       await tx.setSetting(stateKey, last ? null : JSON.stringify(state));
     });
     if (last) return { done: true, percent: 100 };

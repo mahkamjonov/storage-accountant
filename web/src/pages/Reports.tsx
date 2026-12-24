@@ -18,6 +18,7 @@ import { previousProfit } from './reports/model.ts';
 import { periodOf, rangeLabel, readChoice, writeChoice, type Choice } from './reports/period.ts';
 import { PeriodPicker } from './reports/PeriodPicker.tsx';
 import { MoneyFlow } from './reports/Profit.tsx';
+import { CAUSE, causeRows, Returns } from './reports/Returns.tsx';
 import { SkuBoard } from './reports/SkuBoard.tsx';
 
 const percent = (n: number) => `${num(Math.round(n * 10) / 10)}%`;
@@ -73,6 +74,7 @@ export function ReportsPage() {
             ['Xaridorga berildi, dona', report.known > 0 ? report.issued : null],
             ['Qaytdi, dona', report.known > 0 ? report.returned : null],
             ['Qaytarishlar, %', rate === null ? null : Math.round(rate * 10) / 10],
+            ...causeRows(report.causes).map(({ id, n }): [string, number] => [`Qaytish sababi: ${CAUSE[id].label}, dona`, n]),
             ["FOYDA (tannarxi bor SKU'lar)", null],
             ['Hisobga kirgan dona', m.units],
             ["Sotuv, so'm", profit ? m.revenue : null],
@@ -296,68 +298,6 @@ function SalesChart({ report: r, today, picked, onPick }: { report: SalesReport;
           ))}
         </div>
       </div>
-    </section>
-  );
-}
-
-function SkuRows({ rows, fact, value }: { rows: ReportSkuRow[]; fact: (s: ReportSkuRow) => string; value: (s: ReportSkuRow) => string }) {
-  return (
-    <ol className="report-list" role="list">
-      {rows.map((s) => (
-        <li key={s.sku} className="report-row">
-          <div className="report-row__text">
-            <div className="report-row__name clamp-2" title={s.name}>
-              {s.name}
-            </div>
-            {skuName(s) && <div className="report-row__sku">{skuName(s)}</div>}
-            <div className="report-row__fact">{fact(s)}</div>
-          </div>
-          <div className="report-row__value">{value(s)}</div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function Returns({ report: r }: { report: SalesReport }) {
-  const rate = returnRate(r);
-  const prev = r.previous && r.previous.missing === 0 ? returnRate(r.previous) : null;
-  const rows = r.skus
-    .filter((s) => s.returned > 0)
-    .sort((a, b) => b.returned - a.returned || b.returned / b.issued - a.returned / a.issued)
-    .slice(0, 5);
-  return (
-    <section className="report-card report-card--wide report-returns" aria-labelledby="report-returns">
-      <div>
-        <h2 className="report-card__title" id="report-returns">
-          Qaytarishlar
-        </h2>
-        {rate === null ? (
-          <p className="report-card__sub">
-            {r.missing > 0 ? "Bu davr uchun qaytarish ma'lumoti hali yig'ilmagan. Uzum yangilangach, o'zi chiqadi." : 'Xaridorga hali tovar berilmagan.'}
-          </p>
-        ) : (
-          <>
-            <p className="report-returns__rate">{percent(rate)}</p>
-            <p className="report-card__sub">
-              Xaridorlar olgan {num(r.issued)} donadan {num(r.returned)} tasi qaytgan.
-              {prev !== null && ` Oldingi davrda ${percent(prev)} edi.`}
-              {r.missing > 0 && " Ma'lumot hali to'liq yig'ilmagan, foiz o'zgaradi."}
-              {r.current && r.missing === 0 && " Oxirgi buyurtmalar hali qaytishi mumkin."}
-            </p>
-          </>
-        )}
-      </div>
-      {rows.length > 0 && (
-        <div>
-          <h3 className="report-returns__label">Eng ko'p qaytgan SKU'lar</h3>
-          <SkuRows
-            rows={rows}
-            fact={(s) => `${num(s.issued)} donadan, ya'ni ${percent(returnRate(s)!)}`}
-            value={(s) => `${num(s.returned)} ta qaytgan`}
-          />
-        </div>
-      )}
     </section>
   );
 }

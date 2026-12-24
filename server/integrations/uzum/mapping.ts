@@ -247,7 +247,15 @@ function saleStats(o: RawOrderItem): SaleStats {
     revenue,
     payout,
     ...split,
+    causes: returned > 0 ? { [str(o.returnCause)?.slice(0, 120) ?? '']: returned } : null,
   };
+}
+
+function sumCauses(a: SaleStats['causes'], b: SaleStats['causes']): SaleStats['causes'] {
+  if (!a || !b) return a ?? b ?? null;
+  const sum = { ...a };
+  for (const [cause, n] of Object.entries(b)) sum[cause] = (sum[cause] ?? 0) + n;
+  return sum;
 }
 
 function sumStats(a: SaleStats, b: SaleStats): SaleStats {
@@ -260,6 +268,7 @@ function sumStats(a: SaleStats, b: SaleStats): SaleStats {
     payout: plus(a.payout, b.payout),
     commission: plus(a.commission, b.commission),
     logistics: plus(a.logistics, b.logistics),
+    causes: sumCauses(a.causes, b.causes),
   };
 }
 

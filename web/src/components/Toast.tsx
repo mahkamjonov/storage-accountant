@@ -6,7 +6,15 @@ interface ToastData {
   id: number;
   message: string;
   tone: 'ok' | 'error';
-  action?: { label: string; run: () => Promise<string | void> };
+  action?: ToastAction;
+  /** Ikkinchi tugma. */
+  also?: ToastAction;
+}
+
+interface ToastAction {
+  label: string;
+  /** Natija xabari; o'z tugmasi bilan ham bo'lishi mumkin. */
+  run: () => Promise<string | Omit<ToastData, 'id'> | void>;
 }
 
 interface ToastApi {
@@ -37,13 +45,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  async function runAction() {
-    if (!toast?.action) return;
+  async function runAction(action: ToastAction) {
     window.clearTimeout(timer.current);
     setBusy(true);
     try {
-      const msg = await toast.action.run();
-      show({ message: msg || 'Bekor qilindi', tone: 'ok' });
+      const next = await action.run();
+      show(typeof next === 'object' ? next : { message: next || 'Bekor qilindi', tone: 'ok' });
     } catch (e) {
       show({ message: e instanceof Error ? e.message : String(e), tone: 'error' });
     }
@@ -54,13 +61,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="toast-region" role="status" aria-live="polite">
         {toast && (
-          <div key={toast.id} className={`toast toast--${toast.tone}`}>
+          <div key={toast.id} className={`toast toast--${toast.tone}${toast.also ? ' toast--two' : ''}`}>
             <Icon name={toast.tone === 'ok' ? 'check' : 'written_off'} size={20} className="toast__icon" />
             <span className="toast__msg">{toast.message}</span>
-            {toast.action && (
-              <button type="button" className="toast__action" onClick={runAction} disabled={busy}>
-                {busy ? 'Kuting…' : toast.action.label}
-              </button>
+            {[toast.also, toast.action].map(
+              (a) =>
+                a && (
+                  <button key={a.label} type="button" className="toast__action" onClick={() => void runAction(a)} disabled={busy}>
+                    {a.label}
+                  </button>
+                ),
             )}
             <button type="button" className="toast__close" onClick={dismiss} aria-label="Yopish">
               <Icon name="close" size={18} />

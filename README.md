@@ -271,6 +271,7 @@ Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod,
 - **Sotildi** — buyurtma sanasi bo'yicha sof son; qoldiqqa yozilmagan (kutayotgan) sotuvlar ham kiradi. Sotuvchi o'zi bekor qilgan yozuv kirmaydi, qo'lda kiritilgan "Sotildi" kiradi (summasi yo'q).
 - **So'm** — `sellPrice × amount`. "Sizga" — `sellerProfit`: komissiya va logistikadan keyin, tannarx ayirilmagan.
 - **Qaytarishlar foizi** — xaridorga berilgan (`dateIssued` bor) donalardan nechtasi qaytgani. Olishdan oldin bekor qilingan buyurtma qaytarish emas.
+- **Qaytish sabablari** — `returnCause` (`uzum_events.return_causes`, JSON). Oldin yig'ilgan sotuvlar yangilanishlarda bir marta qayta o'qiladi (`PAST_VERSION`, `HISTORY_VERSION`); qoldiqqa tegmaydi.
 - **Solishtirish** (`previousPeriod`) — oy boshidan boshlangan davr oldingi oy(lar)ning shu kunlari bilan, yil o'tgan yil bilan, boshqasi oldingi xuddi shuncha kun bilan. Oldingi davr ma'lumoti to'liq bo'lmasa, solishtirilmaydi.
 - Bu ma'lumotlar `uzum_events` ning yangi ustunlarida; eski sotuvlarga keyingi yangilashlarda o'zi to'ldiriladi (`history` bosqichi). To'lguncha sahifa "hali yig'ilmagan" deydi.
 - Kunlar Toshkent vaqti bilan (Netlify'da ham).

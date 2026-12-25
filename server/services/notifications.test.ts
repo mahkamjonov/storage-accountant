@@ -192,6 +192,34 @@ describe('NotificationService', () => {
     expect(text({ pricedUnits: 5, taxed: true, profit: { ...profit, expenses: { storage: 0, ads: 0, withdrawal: 0, other: 0, shared: 0 } } })).not.toMatch(/ayirilmagan|noma'lum/);
   });
 
+  it("to'lovdan bir kun oldin: ertaga tushadigan pul; boshqa kuni va jadval noma'lum bo'lsa aytilmaydi", async () => {
+    const { repo, bot, service, user } = await setup();
+    const shop = await repo.createShop({ name: 'Uzumdagi', uzumShopId: 7 });
+    await repo.addShopMember({ shopId: shop.id, userId: user.id, source: 'owner' });
+    const sold = (externalRef: string, payout: number, issuedOn: string) =>
+      repo.saveUzumEvent({
+        externalRef, uzumShopId: 7, date: issuedOn, kind: 'sold', location: null, uzumSkuId: null, skuTitle: null, sellerSkuCode: null, productTitle: null, quantity: 1, label: 'Buyurtma', status: 'unmatched', reason: null, variantId: null, movementId: null,
+        sale: { net: 1, issued: 1, returned: 0, revenue: payout, payout, commission: null, logistics: null, causes: null, issuedOn },
+      });
+    // Haftalik jadval: 11–17-dekabrda olinganlarning puli 28-dekabrda (dushanba), 1% yechish haqi bilan.
+    await sold('a', 5_000_000, '2026-12-12');
+    await sold('b', 757_600, '2026-12-17');
+    await sold('c', 900_000, '2026-12-18');
+    const report = async (at: string) => {
+      clock = new Date(at);
+      await service.sendNow(user.id);
+      return bot.sent.at(-1)!.html;
+    };
+    expect(await report('2026-12-27T05:00:00Z')).not.toContain('Ertaga');
+    await repo.setSetting(`user.${user.id}.payoutSchedule`, 'week');
+    expect(await report('2026-12-27T05:00:00Z')).toContain("<b>Ertaga Uzumdan taxminan 5,7 mln so'm tushadi</b>");
+    expect(await report('2026-12-26T05:00:00Z')).not.toContain('Ertaga');
+    expect(await report('2026-12-28T05:00:00Z')).not.toContain('Ertaga');
+    expect(await report('2027-01-06T05:00:00Z')).toContain("taxminan 891 ming so'm tushadi");
+    await service.save(user.id, { lang: 'ru' });
+    expect(await report('2026-12-27T05:00:00Z')).toContain('Завтра от Uzum придёт примерно 5,7 млн сум');
+  });
+
   it("noto'g'ri qiymatlar rad etiladi", async () => {
     const { service, user } = await setup();
     await expectAppError(service.save(user.id, { hour: 3 }), 'INVALID_HOUR');

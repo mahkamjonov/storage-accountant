@@ -176,11 +176,12 @@ a.desk-contact:focus-visible { outline-offset: -3px; }
 .more-sheet__group + .more-sheet__group { margin-top: var(--space-xs); padding-top: var(--space-xs); border-top: 1px solid var(--color-rule); }
 @media (min-width: 960px) {
   .sidebar { gap: var(--space-md); }
-  .sidebar__nav { min-height: 0; overflow-y: auto; }
-  .sidebar__nav { gap: var(--space-md); }
+  /* Qator balandligi ekranga qarab: 12 bo'limning hammasi sig'adi, aylantirish chiqmaydi. 276px — logotip, balans, profil va oraliqlar. */
+  .sidebar { --row: clamp(28px, (100dvh - 276px) / 12, var(--tap)); }
+  .sidebar__nav { min-height: 0; overflow-y: auto; gap: var(--space-md); }
   .sidebar__group { display: flex; flex-direction: column; gap: var(--space-3xs); }
-  .sidebar__link { flex: none; }
+  .sidebar__link { flex: none; min-height: var(--row); }
   .sidebar__link > span { overflow: hidden; text-overflow: ellipsis; }
   .sidebar__link:focus-visible { outline-offset: -2px; }
 }
-@media (min-width: 960px) and (max-height: 800px) { .sidebar__link { min-height: 36px; } }
+@media (min-width: 960px) and (max-height: 760px) { .sidebar { --row: clamp(28px, (100dvh - 236px) / 12, var(--tap)); } .sidebar, .sidebar__nav { gap: var(--space-xs); } }

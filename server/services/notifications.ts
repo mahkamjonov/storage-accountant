@@ -10,6 +10,7 @@ import { eachLimit } from '../concurrent.ts';
 import { lockOf, type Repository } from '../storage/repository.ts';
 import { AppError, type InventoryService } from './inventory.ts';
 import { lostReport } from './lost.ts';
+import { readPayouts } from './payouts.ts';
 
 // Server o'zbekcha javob beradi; ruscha lug'at faqat hisobotni egasining tilida yozish uchun (withLang).
 setLang('uz', RU);
@@ -91,6 +92,8 @@ export interface DigestExtras {
   day?: DayResult | null;
   /** Uzumda topilmagan donalar (jami) va oxirgi hisobotdan beri qo'shilgani. */
   lost?: { total: number; added: number } | null;
+  /** Ertaga Uzumdan tushadigan taxminiy summa; ertaga to'lov bo'lmasa yoki ma'lumot chala bo'lsa — null. */
+  payout?: number | null;
 }
 
 export function tashkent(now: Date): { date: string; hour: number } {
@@ -104,6 +107,12 @@ export function escapeHtml(s: string): string {
 
 const nf = new Intl.NumberFormat('ru-RU');
 export const sum = (n: number) => tr`${nf.format(Math.abs(Math.round(n))).replace(/\s/g, ' ')} so'm`;
+
+/** Taxminiy pul, qisqa: "5,7 mln so'm", "850 ming so'm". */
+function roughSum(n: number): string {
+  if (n < 999_500) return tr`${Math.max(1, Math.round(n / 1e3))} ming so'm`;
+  return tr`${nf.format(Math.round(n / 1e5) / 10).replace(/\s/g, ' ')} mln so'm`;
+}
 
 function perDayText(n: number): string {
   if (n > 0 && n < 0.1) return tr`kuniga 0,1 tadan kam`;
@@ -203,8 +212,9 @@ function digestText(d: Digest, opts: DigestOptions, maxLines: number): string {
     parts.push(tr`<b>${title} — ${lines.length} ta SKU</b>
 ${shown.join('\n')}${more}`);
   };
-  const { day, lost } = opts;
+  const { day, lost, payout } = opts;
   if (day && day.units > 0) parts.push(formatDay(day));
+  if (payout) parts.push(tr`<b>Ertaga Uzumdan taxminan ${roughSum(payout)} tushadi</b>`);
   if (lost && lost.added > 0) {
     parts.push(
       tr`<b>Uzumda ${lost.added < lost.total ? tr`yana ` : ''}${lost.added} dona topilmadi</b>${opts.appUrl ? `\n<a href="${escapeHtml(opts.appUrl)}/yoqolgan">${tr`Ariza uchun hisobotni olish`}</a>` : ''}`,
@@ -323,7 +333,7 @@ export class NotificationService {
   }
 
   /** Foydalanuvchining barcha do'konlari bo'yicha hisobot. */
-  async digest(userId: string, days: number, lostSeen = 0): Promise<{ digest: Digest; multiShop: boolean; day: DayResult | null; lost: { total: number; added: number } | null }> {
+  async digest(userId: string, days: number, lostSeen = 0): Promise<{ digest: Digest; multiShop: boolean; day: DayResult | null; lost: { total: number; added: number } | null; payout: number | null }> {
     const [shops, taxRate] = await Promise.all([this.repo.listShops({ userId }), this.inventory.getTaxRate(userId)]);
     const all: Digest = { out: [], soon: [], restock: [], loss: [] };
     for (const shop of shops) {
@@ -338,12 +348,24 @@ export class NotificationService {
     const report = await this.inventory.salesReport((linked.length ? linked : shops).map((s) => s.id), { from: yesterday, to: yesterday }, { wholeAccount: true });
     const lost = await lostReport(this.repo, linked);
     const total = lost.skus.reduce((n, s) => n + s.lost - s.claim.done, 0);
+    const payout = await this.tomorrowPayout(userId, linked.map((s) => s.uzumShopId!));
     return {
       digest: all,
+      payout,
       multiShop: shops.length > 1,
       day: { units: report.units, pricedUnits: report.pricedUnits, revenue: report.revenue, profit: periodProfit(report, taxRate), taxed: taxRate !== null },
       lost: lost.at === null ? null : { total, added: Math.max(0, total - lostSeen) },
     };
+  }
+
+  /** Jadval taxmin bo'lsa (sotuvchi tanlamagan, yechish haqi ham yo'q), "ertaga" deb va'da qilinmaydi. */
+  private async tomorrowPayout(userId: string, uzumShopIds: number[]): Promise<number | null> {
+    if (!uzumShopIds.length) return null;
+    const plan = await readPayouts(this.repo, userId, uzumShopIds, true, this.now());
+    if (!plan.ready || plan.source === 'default') return null;
+    const tomorrow = addDays(tashkent(this.now()).date, 1);
+    const net = plan.payouts.filter((p) => p.date === tomorrow).reduce((n, p) => n + p.net, 0);
+    return net > 0 ? net : null;
   }
 
   /** Yuboradi va natijani `s`ga yozadi. `retry` — xato vaqtincha, yana urinsa bo'ladi. */
@@ -351,13 +373,13 @@ export class NotificationService {
     if (!this.sender) throw new AppError(503, 'TELEGRAM_NOT_CONFIGURED', tr`Telegram bildirishnomalari serverda sozlanmagan.`);
     const user = await this.repo.getUser(userId);
     if (!user) return { sent: false, retry: false };
-    const { digest, multiShop, day, lost } = await this.digest(userId, s.days, s.lostSeen);
+    const { digest, multiShop, day, lost, payout } = await this.digest(userId, s.days, s.lostSeen);
     // Uzum bir qismini topgan bo'lsa, keyingi yo'qolganlar ham aytilsin: eslab qolingan son kamayadi.
     if (lost) s.lostSeen = Math.min(s.lostSeen ?? 0, lost.total);
     // Rejali hisobot faqat aytadigan gap bo'lsa yuboriladi; "Sinab ko'rish" — har doim.
-    if (!opts.force && digestSize(digest) === 0 && !day?.units && !lost?.added) return { sent: false, retry: false };
+    if (!opts.force && digestSize(digest) === 0 && !day?.units && !lost?.added && !payout) return { sent: false, retry: false };
     try {
-      const text = withLang(s.lang, () => formatDigest(digest, { days: s.days, appUrl: this.opts.appUrl ?? null, multiShop, day, lost }));
+      const text = withLang(s.lang, () => formatDigest(digest, { days: s.days, appUrl: this.opts.appUrl ?? null, multiShop, day, lost, payout }));
       await this.sender.sendMessage(user.telegramId, text);
       if (lost) s.lostSeen = lost.total;
       s.lastSentAt = this.now().toISOString();

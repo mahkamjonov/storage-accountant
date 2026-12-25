@@ -31,6 +31,9 @@ export function PriceDialog({ product: p, variant: v, variants, taxRate, onClose
   // Ikki belgi yaqin tursa, yozuvlari ikki tomonga suriladi.
   const near = even !== null && Math.abs(even - old) < (max - min) * 0.27;
   const shift = (left: boolean) => (near ? (left ? 'translateX(calc(-100% - 5px))' : 'translateX(5px)') : undefined);
+  const { commission, logistics } = v.pricing;
+  /** Noma'lum haq 0 deb olingan: sizga qoladigani aslida kamroq. */
+  const unknown = commission === null ? tr`Uzum komissiyasi va logistika hali noma'lum, ular ayirilmagan.` : logistics === null ? tr`Logistika haqi hali noma'lum, u ayirilmagan. Birinchi sotuvdan keyin aniq bo'ladi.` : null;
   const diff = m && now ? m.profit - now.profit : 0;
   const move = (n: number) => setPrice(Math.max(0, n));
 
@@ -91,6 +94,7 @@ export function PriceDialog({ product: p, variant: v, variants, taxRate, onClose
           )}
           {m && (
             <p className="price__why">{tr`Uzum oladi ${money(m.commission + m.logistics)}, tannarx ${money(m.cost)}`}{m.tax > 0 && <>{tr`, soliq ${money(m.tax)}`}</>}.
+              {unknown && <><br />{unknown}</>}
             </p>
           )}
 

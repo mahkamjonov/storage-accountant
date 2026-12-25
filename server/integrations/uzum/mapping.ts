@@ -4,7 +4,7 @@ import type { RawExpense, RawFbsOrder, RawInvoice, RawInvoiceProduct, RawOrderIt
 
 /**
  * Uzum sanalari turlicha keladi: ms (son), ISO qator yoki "dd.MM.yyyy HH:mm".
- * Natija — mahalliy vaqt bo'yicha YYYY-MM-DD, tushunilmasa null.
+ * Natija — O'zbekiston vaqti bo'yicha YYYY-MM-DD, tushunilmasa null.
  */
 export function parseUzumDate(value: string | number | null | undefined): string | null {
   if (value === null || value === undefined || value === '') return null;
@@ -87,7 +87,8 @@ export function mapCatalog(cards: RawProductCard[], shopId = 0, now = new Date()
 export function parseCharacteristics(text: string | null | undefined): Attribute[] {
   const s = str(text);
   if (!s) return [];
-  const parts = s.split(/\s*[,;·|]\s*/).filter(Boolean);
+  // Ikki raqam orasidagi vergul — kasr ("0,5l"), ajratuvchi emas.
+  const parts = s.split(/\s*(?:(?<!\d),|,(?!\d)|[;·|])\s*/).filter(Boolean);
   // Uzum ko'pincha faqat qiymatlarni beradi: "L, Sargʻish" — nomini qiymat ko'rinishidan taxmin qilamiz.
   if (parts.every((p) => !p.includes(':'))) return nameBareValues(parts);
   const attrs: Attribute[] = [];

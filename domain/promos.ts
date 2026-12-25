@@ -122,6 +122,7 @@ export function promoStatus(p: PromoProduct, day: (ms: number) => string, sum: (
   switch (p.reason) {
     case 'cheap': {
       const [asked = 0, now = 0] = (p.detail ?? '').split('/').map(Number);
+      if (!(asked > 0 && now > 0)) return { text: tr`Uzum pastroq narx so'radi. Narxni o'zimiz tushirmadik`, problem: true };
       return { text: tr`Uzum ${sum(asked)} so'm so'radi, narxingiz ${sum(now)} so'm. Narxni o'zimiz tushirmadik`, problem: true };
     }
     case 'price':

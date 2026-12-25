@@ -33,7 +33,7 @@ export function ReportsPage() {
   const choice = readChoice(query, today);
   const period = periodOf(choice, today);
   const [picked, setPicked] = useState<number | null>(null);
-  const key = `${period.from}/${period.to}/${allShops}/${shop?.id}`;
+  const key = `${period.from}/${period.to}/${period.by}/${allShops}/${shop?.id}`;
   // Javob qaysi muddatniki ekani birga saqlanadi: yangisi kelguncha eski sonlar yangi nom ostida ko'rinmaydi.
   const state = useAsync(() => api.salesReport({ ...period, all: allShops }).then((r) => ({ key, report: r.report })), [key], { keep: true });
   const report = state.data?.report;

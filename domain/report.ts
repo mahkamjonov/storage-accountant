@@ -155,9 +155,10 @@ function add(t: SalesTotals, l: SaleLine): void {
         t.causes[cause] = (t.causes[cause] ?? 0) + n;
       }
     }
-    if (l.sale.revenue !== null) {
+    // Sotuvchiga tegadigani noma'lum bo'lsa, qator hisobga kirmaydi: aks holda butun summa "Uzum oldi" bo'lib, soxta zarar chiqardi.
+    if (l.sale.revenue !== null && l.sale.payout !== null) {
       t.revenue += l.sale.revenue;
-      t.payout += l.sale.payout ?? 0;
+      t.payout += l.sale.payout;
       if (l.sale.commission === null || l.sale.logistics === null) t.unsplit += 1;
       else {
         t.commission += l.sale.commission;
@@ -173,7 +174,11 @@ function add(t: SalesTotals, l: SaleLine): void {
 export interface Period {
   from: string | null;
   to: string;
+  /** Nima bilan solishtiriladi: `days` — oldingi shuncha kun ("7 kun", "30 kun"), `year` — o'tgan yilning shu kunlari. Berilmasa — kalendar bo'yicha. */
+  by?: PeriodStep;
 }
+export const PERIOD_STEPS = ['days', 'year'] as const;
+export type PeriodStep = (typeof PERIOD_STEPS)[number];
 
 export const monthPeriod = (month: string): Period => ({ from: `${month}-01`, to: `${month}-${monthLength(month)}` });
 
@@ -185,13 +190,13 @@ export const daysBetween = (from: string, to: string) => dayNumber(to) - dayNumb
  * Solishtiriladigan oldingi davr. Oy boshidan boshlangan davr — kalendar bo'yicha: dekabrning 1–23-kunlari noyabrning
  * 1–23-kunlari bilan, yil boshidan boshlangani o'tgan yilning shu kunlari bilan. Qolganlari — bundan oldingi shuncha kun.
  */
-export function previousPeriod(from: string, to: string, today: string): { from: string; to: string } {
+export function previousPeriod(from: string, to: string, today: string, step?: PeriodStep): { from: string; to: string } {
   const last = monthLength(to.slice(0, 7));
   const day = Number(to.slice(8, 10));
-  if (from.endsWith('-01') && (day === last || to === today)) {
+  if (step !== 'days' && from.endsWith('-01') && (day === last || to === today)) {
     const [a, b] = [from, to].map((d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7))) as [number, number];
     const months = b - a + 1;
-    const by = from.endsWith('-01-01') && months > 3 && months <= 12 ? 12 : months;
+    const by = step === 'year' || (from.endsWith('-01-01') && months > 3 && months <= 12) ? 12 : months;
     const end = shiftMonth(to.slice(0, 7), -by);
     const full = monthLength(end);
     return { from: `${shiftMonth(from.slice(0, 7), -by)}-01`, to: `${end}-${String(day === last ? full : Math.min(day, full)).padStart(2, '0')}` };
@@ -209,7 +214,7 @@ export function periodReport(lines: readonly SaleLine[], period: Period, today: 
   const to = period.to > today ? today : period.to;
   const from = period.from ?? (firstDate !== null && firstDate <= to ? firstDate : to);
   const length = Math.max(0, daysBetween(from, to));
-  const prev = period.from === null || length === 0 ? null : previousPeriod(from, to, today);
+  const prev = period.from === null || length === 0 ? null : previousPeriod(from, to, today, period.by);
 
   const total = emptySales();
   const before = emptySales();
@@ -226,10 +231,10 @@ export function periodReport(lines: readonly SaleLine[], period: Period, today: 
       add(s, l);
     } else if (prev && l.date >= prev.from && l.date <= prev.to) {
       add(before, l);
-      if (l.cost != null && l.sale && l.sale.revenue !== null) {
+      if (l.cost != null && l.sale && l.sale.revenue !== null && l.sale.payout !== null) {
         costed.units += l.units;
         costed.revenue += l.sale.revenue;
-        costed.payout += l.sale.payout ?? 0;
+        costed.payout += l.sale.payout;
         costed.costSum += l.cost * l.units;
       }
     }

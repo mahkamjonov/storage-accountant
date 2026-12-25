@@ -20,6 +20,17 @@ function dayNumber(iso: string): number {
 }
 
 /**
+ * `n` dona necha kunga yetadi (butun kun); sotilmayotgan bo'lsa — null. Avval ko'paytirib, keyin bo'linadi: kunlik sotuvga
+ * bo'linsa (masalan, 21 / 0,7), kasr xatosi tufayli bir kun kam chiqardi.
+ */
+export function daysFor(n: number, f: Pick<Forecast, 'sold' | 'days'>): number | null {
+  return f.sold > 0 ? Math.floor((Math.max(0, n) * f.days) / f.sold) : null;
+}
+
+/** Uzumda sotuvda turgani (yo'ldagisisiz). Uzumning o'z soni bo'lsa — o'sha: hamma sahifada va Telegram hisobotida bir xil. */
+export const onSale = (v: { uzumReported: number | null; stock: Stock; transit: number }): number => Math.max(0, v.uzumReported ?? v.stock.uzum - v.transit);
+
+/**
  * Bitta SKU prognozi. `transit` — Uzumga yo'lda (stock.uzum ichida): sotuvdagisi = stock.uzum − transit.
  * `firstDate` — SKU tarixi boshlangan kun, `moves` faqat oxirgi davrniki bo'lsa (eskilari o'qilmagan).
  * Davrda sotuv bo'lmasa — daysLeft va uzumDaysLeft null ("sotilmayapti", prognoz yo'q).
@@ -41,12 +52,11 @@ export function salesForecast(moves: readonly Movement[], stock: Stock, transit:
     const d = dayNumber(m.date);
     if (d >= from && d <= end) sold += m.quantity;
   }
-  const perDay = sold / days;
-  const left = (n: number) => (perDay > 0 ? Math.floor(Math.max(0, n) / perDay) : null);
+  const left = (n: number) => daysFor(n, { sold, days });
   return {
     sold,
     days,
-    perDay,
+    perDay: sold / days,
     daysLeft: left(stock.total),
     uzumDaysLeft: left(stock.uzum - transit),
   };
@@ -56,25 +66,29 @@ export function salesForecast(moves: readonly Movement[], stock: Stock, transit:
  * Kartochka prognozi: kunlik sotuv — SKU'lar yig'indisi; "qachon tugaydi" — qoldig'i bor SKU'lardan eng tez tugaydigani
  * (kartochkaning hammasi emas, birinchi tugaydigan SKU muhim). Hamma SKU tugagan bo'lsa — 0.
  */
-export function combineForecasts(items: readonly { stock: Stock; forecast: Forecast }[]): Forecast {
+export function combineForecasts(items: readonly { stock: Stock; transit?: number; forecast: Forecast }[]): Forecast {
   let sold = 0;
   let perDay = 0;
   let days = FORECAST_MIN_DAYS;
   let daysLeft: number | null = null;
   let uzumDaysLeft: number | null = null;
   const min = (a: number | null, b: number | null) => (b === null ? a : a === null ? b : Math.min(a, b));
-  for (const { stock, forecast: f } of items) {
+  const shelf = (i: { stock: Stock; transit?: number }) => i.stock.uzum - (i.transit ?? 0);
+  for (const i of items) {
+    const { stock, forecast: f } = i;
     sold += f.sold;
     perDay += f.perDay;
     days = Math.max(days, f.days);
     if (stock.total > 0) daysLeft = min(daysLeft, f.daysLeft);
-    if (stock.uzum > 0) uzumDaysLeft = min(uzumDaysLeft, f.uzumDaysLeft);
+    if (shelf(i) > 0) uzumDaysLeft = min(uzumDaysLeft, f.uzumDaysLeft);
   }
   if (daysLeft === null && perDay > 0 && items.every((i) => i.stock.total <= 0)) daysLeft = 0;
+  if (uzumDaysLeft === null && perDay > 0 && items.every((i) => shelf(i) <= 0)) uzumDaysLeft = 0;
   return { sold, days, perDay, daysLeft, uzumDaysLeft };
 }
 
 /** Uzum javonida tez tugaydi, lekin omborimda bor — Uzumga jo'natish vaqti. */
-export function needsRestock(stock: Stock, transit: number, f: Forecast): boolean {
-  return stock.own > 0 && f.uzumDaysLeft !== null && f.uzumDaysLeft <= URGENT_DAYS && transit === 0;
+export function needsRestock(v: { uzumReported: number | null; stock: Stock; transit: number; incoming: number; forecast: Forecast }): boolean {
+  const days = daysFor(onSale(v), v.forecast);
+  return v.stock.own > 0 && days !== null && days <= URGENT_DAYS && v.incoming === 0;
 }

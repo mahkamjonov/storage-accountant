@@ -115,6 +115,8 @@ describe('Uzum hujjatlarini o\'qish (sof funksiyalar)', () => {
       { name: 'Rang', value: 'Sargʻish' },
       { name: "O'lcham", value: 'L' },
     ]);
+    expect(parseCharacteristics('Yashil, 0,5l').map((a) => a.value)).toEqual(['Yashil', '0,5l']);
+    expect(parseCharacteristics('100, Oq,42').map((a) => a.value)).toEqual(['Oq', '100', '42']);
     expect(parseCharacteristics('Yashil, 0.5l')).toEqual([
       { name: 'Rang', value: 'Yashil' },
       { name: 'Hajm', value: '0.5l' },
@@ -618,6 +620,48 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     expect((await v()).stock.own).toBe(0);
     expect((await v()).incoming).toBe(30);
     expect((await v()).uzumReported).toBe(2);
+  });
+
+  it("bekor qilingan nakladnoy Uzum ro'yxatidan yo'qolsa — ikkinchi o'qishda yo'ldan chiqadi, tovar omborimga qaytadi", async () => {
+    const { fake, inventory, shop, sync } = await setup();
+    fake.cards.push(card(811, 'Lampa', [{ skuId: 46, code: 'LAMPA-1', qty: 2 }]));
+    await sync();
+    const v = () => inventory.listProducts(shop.id).then((ps) => ps.find((p) => p.uzumProductId === 811)!.variants[0]!);
+    await inventory.recordMovement({ variantId: (await v()).id, type: 'received', quantity: 50, date: '2026-10-01' });
+    const other = invoice(7, [{ skuId: 46, qty: 5 }]);
+    fake.invoices = [invoice(8, [{ skuId: 46, qty: 30 }]), other];
+    await sync();
+    expect(await v()).toMatchObject({ incoming: 35, stock: { own: 15 } });
+
+    fake.invoices = [other];
+    await sync();
+    expect((await v()).incoming).toBe(35); // hozircha shubha: hozirgina yaratilgan bo'lishi mumkin
+    await sync();
+    expect(await v()).toMatchObject({ incoming: 5, transit: 5, stock: { own: 45 } });
+    await sync();
+    expect(await v()).toMatchObject({ incoming: 5, stock: { own: 45, uzum: 7 } });
+
+    // Bir marta topilmay, keyin yana chiqqani — yo'qolmaydi.
+    fake.invoices = [];
+    await sync();
+    fake.invoices = [other];
+    await sync();
+    fake.invoices = [];
+    await sync();
+    expect((await v()).incoming).toBe(5);
+  });
+
+  it("hisob boshlanishidan oldin yaratilgan, hali qabul qilinmagan nakladnoy ham yo'lda; qabul qilingani — emas", async () => {
+    const { fake, inventory, shop, sync } = await setup();
+    fake.cards.push(card(812, 'Soat', [{ skuId: 47, code: 'SOAT-1', qty: 2 }]));
+    fake.invoices = [invoice(4, [{ skuId: 47, qty: 9 }], 'CREATED', '2026-08-01T09:00:00'), invoice(3, [{ skuId: 47, qty: 6 }], 'ACCEPTED', '2026-08-01T09:00:00')];
+    await sync();
+    const v = () => inventory.listProducts(shop.id).then((ps) => ps.find((p) => p.uzumProductId === 812)!.variants[0]!);
+    const own = (await v()).stock.own;
+    expect((await v()).incoming).toBe(9);
+    fake.invoices[0] = invoice(4, [{ skuId: 47, qty: 9 }], 'ACCEPTED', '2026-08-01T09:00:00');
+    await sync();
+    expect(await v()).toMatchObject({ incoming: 0, stock: { own } });
   });
 
   it("Uzumda arxivga olingan SKU va kartochka ro'yxatda ko'rinmaydi (bazadan o'chmaydi)", async () => {

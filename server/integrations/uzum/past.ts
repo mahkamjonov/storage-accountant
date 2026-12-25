@@ -1,7 +1,7 @@
 // Slotbox ulanishidan oldingi sotuvlar: Uzumdan butun tarix o'qiladi va faqat hisobot, komissiya va prognoz uchun saqlanadi.
 // Qoldiq va harakatlarga tegmaydi: bu sotuvlar ulangan kundagi songa allaqachon kirgan (status 'ignored', PAST_SALE_REASON).
 // Uzun ish, Netlify vaqti esa cheklangan — sahifalab o'qiladi, keyingi chaqiruv to'xtagan joyidan davom etadi.
-import { addDays, PAST_SALE_REASON, type UzumEventDraft } from '../../../domain/index.ts';
+import { addDays, dayStartMs, PAST_SALE_REASON, type UzumEventDraft } from '../../../domain/index.ts';
 import { PAST_START, PAST_VERSION, pastSalesKey, readPastMark, type PastMark } from '../../services/past.ts';
 import { lockOf, type Repository, type UzumEventInput } from '../../storage/repository.ts';
 import type { RawOrderItem, UzumApi } from './client.ts';
@@ -31,7 +31,6 @@ export interface PastProgress {
   idle?: boolean;
 }
 
-const startMs = (day: string) => new Date(`${day}T00:00:00`).getTime();
 
 /** Nima o'qilishi kerak: birinchi marta — hammasi, keyin (ulanganiga 45 kun bo'lguncha) kuniga bir marta oxirgi qismi. */
 function planOf(marks: (PastMark | null)[], until: string, now: Date, today: string): string | null {
@@ -61,7 +60,7 @@ export async function collectPast(
 
   for (;;) {
     // Oraliq oxiri o'tmishda — yangi buyurtma qo'shilib sahifalar siljimaydi.
-    const { orderItems, totalElements } = await api.ordersPage({ shopIds, dateFrom: startMs(state.from), dateTo: startMs(addDays(until, 1)), page: state.page, size: PAGE });
+    const { orderItems, totalElements } = await api.ordersPage({ shopIds, dateFrom: dayStartMs(state.from), dateTo: dayStartMs(addDays(until, 1)), page: state.page, size: PAGE });
     const last = orderItems.length < PAGE;
     const items = [...state.tail, ...orderItems];
     const edge = items.at(-1);

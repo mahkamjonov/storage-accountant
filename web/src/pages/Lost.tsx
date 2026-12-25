@@ -115,6 +115,8 @@ export function LostPage() {
   const sums = { open: sumOf(skus, 'open'), sent: sumOf(skus, 'sent'), done: sumOf(skus, 'done') };
   const missing = sums.open.units + sums.sent.units;
   const main = sums.open.units > 0 ? sums.open : sums.sent;
+  /** Kartadagi summa va uning izohi bitta to'plamdan. */
+  const shownSum = missing > 0 ? main : sums.done;
   const products = productsIn(skus, tab);
   const shown = all ? products : products.slice(0, FIRST);
   const shopName = allShops && shops.length > 1 ? new Map(shops.map((s) => [s.id, s.name])) : null;
@@ -249,7 +251,7 @@ export function LostPage() {
                   <h2 id="lost-money" className="calc-card__title">
                     {sums.open.units > 0 ? tr`Uzumdan so'rash mumkin, taxminan` : sums.sent.units > 0 ? tr`Da'vo yuborilgan, taxminan` : tr`Hal bo'lgan, taxminan`}
                   </h2>
-                  <strong className="calc-card__sum">{tr`${compactMoney((missing > 0 ? main : sums.done).money)} so'm`}</strong>
+                  <strong className="calc-card__sum">{tr`${compactMoney(shownSum.money)} so'm`}</strong>
                 </div>
               </div>
               {sums.open.units > 0 && <ReportCta lines={claimLines(skus)} onClick={() => setDialog(true)} />}
@@ -271,7 +273,7 @@ export function LostPage() {
                   },
                 ]}
               />
-              <p className="calc-card__note">{tr`Uzumning o'z sonlaridan hisoblandi. Yo'qolganini Uzum omborni tekshirib tasdiqlaydi.`}{main.unpriced > 0 && tr` ${num(main.unpriced)} donaning narxi noma'lum, summaga kirmagan.`}
+              <p className="calc-card__note">{tr`Uzumning o'z sonlaridan hisoblandi. Yo'qolganini Uzum omborni tekshirib tasdiqlaydi.`}{shownSum.unpriced > 0 && tr` ${num(shownSum.unpriced)} donaning narxi noma'lum, summaga kirmagan.`}
               </p>
             </section>
           )}

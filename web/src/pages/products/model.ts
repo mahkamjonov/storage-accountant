@@ -1,20 +1,16 @@
 // "Ombor" va "Narx va foyda" sahifalarining hisob-kitobi: tepadagi tugmalar (guruhlar), holat, tartib va qator sonlari (sof funksiyalar).
 import { tr } from '../../../../domain/i18n.ts';
-import { SOON_DAYS, unitMoney, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
+import { daysFor, onSale, SOON_DAYS, unitMoney, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 
 /** Qaysi sahifa: Ombor (nechta bor, dona) yoki Narx va foyda (so'm). */
 export type View = 'stock' | 'money';
 
 export type Group = 'all' | 'out' | 'low' | 'transit' | 'loss' | 'nocost';
 
-/**
- * Uzumda sotuvda turgani (yo'ldagisisiz). Uzumning o'z soni bo'lsa — o'sha: Hisobotlar, Ta'minlashlar va Uzum
- * kabinetidagi bilan bir xil. Ilovadagi hisob undan bir-ikki yangilashga kechikishi mumkin (keyin tenglashtiriladi).
- */
-export const onSale = (v: VariantWithStock) => Math.max(0, v.uzumReported ?? v.stock.uzum - v.transit);
+export { onSale };
 
-/** Hammasi: omborimda, yo'lda va Uzumda. */
-export const totalOf = (v: VariantWithStock) => v.stock.own + v.transit + onSale(v);
+/** Hammasi: omborimda, yo'lda va Uzumda. Yo'ldagisi — nakladnoylardagi haqiqiy son (`incoming`), Ta'minlashlardagi bilan bir xil. */
+export const totalOf = (v: VariantWithStock) => v.stock.own + v.incoming + onSale(v);
 
 /** Do'kon Uzumga ulanmagan bo'lsa, tugash umumiy qoldiqdan hisoblanadi. */
 const shelf = (v: VariantWithStock, uzum: boolean) => (uzum ? onSale(v) : totalOf(v));
@@ -23,7 +19,7 @@ const shelf = (v: VariantWithStock, uzum: boolean) => (uzum ? onSale(v) : totalO
 export function daysOf(v: VariantWithStock, uzum: boolean): number | null {
   const n = shelf(v, uzum);
   if (n <= 0) return 0;
-  return v.forecast.perDay > 0 ? Math.floor(n / v.forecast.perDay) : null;
+  return daysFor(n, v.forecast);
 }
 
 /** 1 dona foydasi (soliq ham ayirilgan); narx yoki tannarx yo'q — null. */
@@ -47,7 +43,7 @@ export function inGroup(v: VariantWithStock, group: Group, uzum: boolean, taxRat
       return (d !== null && d <= SOON_DAYS) || (!uzum && v.low);
     }
     case 'transit':
-      return v.transit > 0;
+      return v.incoming > 0;
     case 'loss':
       return (profitOf(v, taxRate) ?? 0) < 0;
     case 'nocost':
@@ -106,7 +102,7 @@ export function metricsOf(variants: VariantWithStock[], taxRate: number | null =
   return {
     own: sum(variants, (v) => v.stock.own),
     sale: sum(variants, onSale),
-    transit: sum(variants, (v) => v.transit),
+    transit: sum(variants, (v) => v.incoming),
     cost: range(variants.map((v) => v.pricing.cost)),
     price: range(variants.map((v) => v.pricing.price)),
     profit: range(variants.map((v) => profitOf(v, taxRate))),

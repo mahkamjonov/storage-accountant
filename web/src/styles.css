@@ -2271,6 +2271,11 @@ button.tax-option:hover {
   white-space: nowrap;
 }
 
+/* "Foyda, logistikasiz" telefonda kesilmasin: ikki qatorga tushadi. */
+.stock-nums--money .stock-num small {
+  white-space: normal;
+}
+
 .stock-num__value {
   display: flex;
   align-items: center;

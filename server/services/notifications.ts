@@ -4,7 +4,7 @@
 // Uzumi ulangan har bir egaga o'zi boradi, yoqib-o'chirilmaydi. Kerak bo'lmasa, Telegram'da bot bildirishnomasi o'chiriladi.
 import { setLang, tr } from '../../domain/i18n.ts';
 import { RU } from '../../domain/ru.ts';
-import { addDays, LANGS, needsRestock, periodProfit, SOON_DAYS, unitMoney, variantLabel, withLang, type Lang, type PeriodProfit, type ProductWithStock, type VariantWithStock } from '../../domain/index.ts';
+import { addDays, daysFor, LANGS, needsRestock, onSale, periodProfit, SOON_DAYS, unitMoney, variantLabel, withLang, type Lang, type PeriodProfit, type ProductWithStock, type VariantWithStock } from '../../domain/index.ts';
 import { TelegramError, type TelegramSender } from '../integrations/telegram/bot.ts';
 import { eachLimit } from '../concurrent.ts';
 import { lockOf, type Repository } from '../storage/repository.ts';
@@ -76,8 +76,12 @@ export interface Digest {
 /** Kechagi natija. */
 export interface DayResult {
   units: number;
+  /** Shundan summasi ma'lum dona: `revenue` shularniki. */
+  pricedUnits: number;
   revenue: number;
   profit: PeriodProfit;
+  /** Soliq foizi tanlangan. */
+  taxed: boolean;
 }
 
 export interface DigestExtras {
@@ -133,22 +137,26 @@ export function digestFor(shop: string, products: ProductWithStock[], days: numb
       if (v.archived) continue;
       const f = v.forecast;
       const name = label(p, v);
+      const shelf = onSale(v);
+      const total = v.stock.own + v.incoming + shelf;
+      const left = daysFor(total, f);
+      const shelfDays = daysFor(shelf, f) ?? 0;
       const money = unitMoney(v.pricing, taxRate);
-      if (money && money.profit < 0 && v.stock.uzum - v.transit > 0) {
+      if (money && money.profit < 0 && shelf > 0) {
         loss.push({ shop, name, detail: tr`${sum(money.price)}ga sotilyapti, har sotuvda ${sum(money.profit)} yo'qotasiz`, rank: money.profit });
       }
-      if (v.stock.total <= 0) {
+      if (total <= 0) {
         // Faqat sotilayotgan edi — bu yo'qotilayotgan savdo. Sotilmaydigan nol SKU'lar shovqin.
         if (f.sold > 0) out.push({ shop, name, detail: tr`${perDayText(f.perDay)} sotilardi`, rank: -f.perDay });
-      } else if (needsRestock(v.stock, v.transit, f)) {
+      } else if (needsRestock(v)) {
         restock.push({
           shop,
           name,
-          detail: tr`Uzumda ${Math.max(0, v.stock.uzum - v.transit)} ta (${daysText(f.uzumDaysLeft ?? 0)}), omborimda ${v.stock.own} ta`,
-          rank: f.uzumDaysLeft ?? 0,
+          detail: tr`Uzumda ${shelf} ta (${daysText(shelfDays)}), omborimda ${v.stock.own} ta`,
+          rank: shelfDays,
         });
-      } else if (f.daysLeft !== null && f.daysLeft <= days) {
-        soon.push({ shop, name, detail: tr`${v.stock.total} ta qoldi, ${daysText(f.daysLeft)}`, rank: f.daysLeft });
+      } else if (left !== null && left <= days) {
+        soon.push({ shop, name, detail: tr`${total} ta qoldi, ${daysText(left)}`, rank: left });
       }
     }
   }
@@ -211,9 +219,14 @@ ${shown.join('\n')}${more}`);
   return parts.join('\n\n');
 }
 
-function formatDay({ units, revenue, profit: p }: DayResult): string {
-  const lines = [tr`<b>Kecha ${units} dona sotildi, ${sum(revenue)}</b>`];
-  if (p.units > 0) lines.push(p.net < 0 ? tr`Zarar: ${sum(p.net)}` : tr`Foyda: ${sum(p.net)}`);
+function formatDay({ units, pricedUnits, revenue, profit: p, taxed }: DayResult): string {
+  const lines = [pricedUnits > 0 ? tr`<b>Kecha ${units} dona sotildi, ${sum(revenue)}</b>` : tr`<b>Kecha ${units} dona sotildi</b>`];
+  if (pricedUnits < units) lines.push(tr`${units - pricedUnits} dona summasi hali noma'lum, hisobga kirmadi.`);
+  if (p.units > 0) {
+    lines.push(p.net < 0 ? tr`Zarar: ${sum(p.net)}` : tr`Foyda: ${sum(p.net)}`);
+    if (!taxed) lines.push(tr`Soliq hali ayirilmagan.`);
+    if (!p.expenses) lines.push(tr`Saqlash haqi va reklama hali ayirilmagan.`);
+  }
   if (p.noCostUnits > 0) lines.push(p.units > 0 ? tr`${p.noCostUnits} dona hisobga kirmadi: tannarxi yozilmagan.` : tr`Foydani ko'rish uchun tannarxni yozing.`);
   return lines.join('\n');
 }
@@ -313,7 +326,7 @@ export class NotificationService {
     return {
       digest: all,
       multiShop: shops.length > 1,
-      day: { units: report.units, revenue: report.revenue, profit: periodProfit(report, taxRate) },
+      day: { units: report.units, pricedUnits: report.pricedUnits, revenue: report.revenue, profit: periodProfit(report, taxRate), taxed: taxRate !== null },
       lost: lost.at === null ? null : { total, added: Math.max(0, total - lostSeen) },
     };
   }
@@ -324,6 +337,8 @@ export class NotificationService {
     const user = await this.repo.getUser(userId);
     if (!user) return { sent: false, retry: false };
     const { digest, multiShop, day, lost } = await this.digest(userId, s.days, s.lostSeen);
+    // Uzum bir qismini topgan bo'lsa, keyingi yo'qolganlar ham aytilsin: eslab qolingan son kamayadi.
+    if (lost) s.lostSeen = Math.min(s.lostSeen ?? 0, lost.total);
     // Rejali hisobot faqat aytadigan gap bo'lsa yuboriladi; "Sinab ko'rish" — har doim.
     if (!opts.force && digestSize(digest) === 0 && !day?.units && !lost?.added) return { sent: false, retry: false };
     try {

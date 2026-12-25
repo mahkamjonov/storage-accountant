@@ -96,6 +96,9 @@ describe('xlsx', () => {
     });
     expect(cellNumber('12 500 so‘m')).toBe(12500);
     expect(cellNumber('2,5')).toBe(2.5);
+    // Minglar vergul yoki nuqta bilan ajratilgan matn: 45 emas, 45 000
+    expect(['45,000', '45.000', '1,200,000', '1.200.000', '12 500,00'].map(cellNumber)).toEqual([45_000, 45_000, 1_200_000, 1_200_000, 12_500]);
+    expect(['0,125', '1,2345', '1.200,50'].map(cellNumber)).toEqual([0.125, 1.2345, null]);
     expect(cellNumber('—')).toBeNull();
   });
 });

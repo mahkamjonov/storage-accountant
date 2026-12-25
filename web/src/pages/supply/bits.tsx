@@ -33,7 +33,8 @@ export interface Good {
   barcode: string;
   image: string | null;
   qty: number;
-  cost: number;
+  /** null — tannarxi yozilmagan. */
+  cost: number | null;
 }
 export interface GoodsGroup {
   id: string;
@@ -52,7 +53,7 @@ export function goodsOf(products: ProductWithStock[], lines: SupplyLine[]): Good
       image: p.image,
       items: p.variants.flatMap((v): Good[] => {
         const n = qty.get(v.id);
-        return n ? [{ id: v.id, name: p.variants.length > 1 ? variantName(v) : p.name, code: v.code ?? '', barcode: v.barcode ?? '', image: v.image ?? p.image, qty: n, cost: v.pricing.cost ?? 0 }] : [];
+        return n ? [{ id: v.id, name: p.variants.length > 1 ? variantName(v) : p.name, code: v.code ?? '', barcode: v.barcode ?? '', image: v.image ?? p.image, qty: n, cost: v.pricing.cost }] : [];
       }),
     }))
     .filter((p) => p.items.length);

@@ -451,7 +451,9 @@ export function cellNumber(c: Cell): number | null {
   if (typeof c === 'number') return Number.isFinite(c) ? c : null;
   const t = c.replace(/[\s\u00a0]/g, '').replace(/so['ʻʼ’‘`]?m|сум|uzs/gi, '').replace(',', '.');
   if (t === '' || t === '-' || t === '—') return null;
-  const n = Number(t);
+  // "45,000" va "1.200.000" — minglar ajratilgan son, 45 yoki 1,2 emas.
+  const plain = c.replace(/[\s\u00a0]/g, '').replace(/so['ʻʼ’‘`]?m|сум|uzs/gi, '');
+  const n = Number(/^-?[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(plain) ? plain.replace(/[.,]/g, '') : t);
   return Number.isFinite(n) ? n : null;
 }
 

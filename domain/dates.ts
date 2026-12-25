@@ -1,4 +1,4 @@
-// Sana yordamchilari. Harakat sanasi YYYY-MM-DD ko'rinishida (mahalliy vaqt bo'yicha).
+// Sana yordamchilari. Harakat sanasi YYYY-MM-DD ko'rinishida (O'zbekiston vaqti bo'yicha).
 import { tr } from './i18n.ts';
 import { lang } from './i18n.ts';
 
@@ -10,13 +10,16 @@ export function isIsoDate(s: unknown): s is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-/** Mahalliy vaqt bo'yicha bugungi sana. */
+/** O'zbekiston vaqti: UTC+5, yozgi vaqt yo'q. Kunlar qurilma qaysi mamlakatda bo'lsa ham shu bilan hisoblanadi. */
+export const TASHKENT_MS = 5 * 3_600_000;
+
+/** O'zbekiston vaqti bo'yicha bugungi (yoki `now` dagi) sana. */
 export function todayIso(now: Date = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return new Date(now.getTime() + TASHKENT_MS).toISOString().slice(0, 10);
 }
+
+/** Shu kunning boshi (Toshkentda 00:00), ms. */
+export const dayStartMs = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) - TASHKENT_MS;
 
 export const MONTHS = [tr`yanvar`, tr`fevral`, tr`mart`, tr`aprel`, tr`may`, tr`iyun`, tr`iyul`, tr`avgust`, tr`sentabr`, tr`oktabr`, tr`noyabr`, tr`dekabr`];
 /** Ruschada sana yonida oy nomi boshqa shaklda: "12 марта". */

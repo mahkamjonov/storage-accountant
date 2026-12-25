@@ -56,7 +56,9 @@ export function SupplyPage() {
   const goods = goodsOf(products.data?.products ?? [], s.lines ?? []);
   const first = goods[0]?.items[0];
   const units = s.units ?? (s.lines ?? []).reduce((n, l) => n + l.quantity, 0);
-  const cost = goods.reduce((n, p) => n + p.items.reduce((m, i) => m + i.qty * i.cost, 0), 0);
+  const cost = goods.reduce((n, p) => n + p.items.reduce((m, i) => m + i.qty * (i.cost ?? 0), 0), 0);
+  /** Tannarxi noma'lum dona: summaga kirmagan. */
+  const noCost = units - goods.reduce((n, p) => n + p.items.reduce((m, i) => m + (i.cost === null ? 0 : i.qty), 0), 0);
   const day = s.slot && dateOf(s.slot[0]);
   const closed = s.status !== 'CREATED';
   const time = (t: TimeState = {}) => navigate(`/taminot/${shopId}/${id}/vaqt`, { state: { ...t, from: from?.from } satisfies TimeState });
@@ -173,7 +175,7 @@ export function SupplyPage() {
         <section className="supply__goods" aria-labelledby="goods-title">
           <div className="supply__title">
             <h2 id="goods-title">{tr`${num(units)} dona tovar`}</h2>
-            {cost > 0 && <span>{tr`tannarxi ${money(cost)} so'm`}</span>}
+            {cost > 0 && <span>{tr`tannarxi ${money(cost)} so'm`}{noCost > 0 && tr` (${num(noCost)} donaniki noma'lum)`}</span>}
           </div>
           {goods.length > 0 ? (
             <div className="goods" tabIndex={0} role="group" aria-labelledby="goods-title">

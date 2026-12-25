@@ -19,7 +19,7 @@ export const CAUSE: Record<ReturnCause, { label: string; tip: string }> = {
 
 const percent = (n: number) => `${num(Math.round(n * 10) / 10)}%`;
 const SHORT = 5;
-const LONG = 20;
+const STEP = 20;
 
 /** Ko'p uchragani tepada; sababi aytilmagani doim oxirida — undan xulosa chiqmaydi. */
 export function causeRows(causes: SalesReport['causes']): { id: ReturnCause; n: number }[] {
@@ -30,7 +30,7 @@ export function causeRows(causes: SalesReport['causes']): { id: ReturnCause; n: 
 
 export function Returns({ report: r }: { report: SalesReport }) {
   const [picked, setPicked] = useState<ReturnCause | null>(null);
-  const [more, setMore] = useState(false);
+  const [limit, setLimit] = useState(SHORT);
   const rate = returnRate(r);
   const prev = r.previous && r.previous.missing === 0 ? returnRate(r.previous) : null;
   const causes = causeRows(r.causes);
@@ -39,6 +39,7 @@ export function Returns({ report: r }: { report: SalesReport }) {
   const cause = causes.some((c) => c.id === picked) ? picked : null;
   const count = (s: ReportSkuRow) => (cause ? (s.causes[cause] ?? 0) : s.returned);
   const rows = r.skus.filter((s) => count(s) > 0).sort((a, b) => count(b) - count(a) || b.returned / b.issued - a.returned / a.issued);
+  const rest = rows.length - limit;
 
   if (rate === null || r.returned === 0) {
     return (
@@ -80,7 +81,7 @@ export function Returns({ report: r }: { report: SalesReport }) {
                     aria-pressed={cause === c.id}
                     onClick={() => {
                       setPicked(cause === c.id ? null : c.id);
-                      setMore(false);
+                      setLimit(SHORT);
                     }}
                   >
                     <span className="cause__name">{CAUSE[c.id].label}</span>
@@ -107,14 +108,14 @@ export function Returns({ report: r }: { report: SalesReport }) {
         </div>
         {cause && <p className="returns__tip">{CAUSE[cause].tip}</p>}
         <ol className="returns__skus" role="list">
-          {rows.slice(0, more ? LONG : SHORT).map((s) => (
+          {rows.slice(0, limit).map((s) => (
             <Row key={s.sku} s={s} n={count(s)} cause={cause} average={rate} />
           ))}
         </ol>
         {rows.length > SHORT && (
-          <button type="button" className="btn btn--secondary returns__more" aria-expanded={more} onClick={() => setMore((v) => !v)}>
-            {more ? tr`Kamroq ko'rsatish` : tr`Yana ${num(Math.min(rows.length, LONG) - SHORT)} ta SKU`}
-            <Icon name="expand" size={18} className={more ? 'is-up' : undefined} />
+          <button type="button" className="btn btn--secondary returns__more" onClick={() => setLimit(rest > 0 ? limit + STEP : SHORT)}>
+            {rest > 0 ? tr`Yana ${num(Math.min(rest, STEP))} ta SKU` : tr`Kamroq ko'rsatish`}
+            <Icon name="expand" size={18} className={rest > 0 ? undefined : 'is-up'} />
           </button>
         )}
       </div>

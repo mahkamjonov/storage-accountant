@@ -3,7 +3,7 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { AUTH_TEXT, isIsoDate, MOVEMENT_TYPES, seesCost, todayIso, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
+import { AUTH_TEXT, isIsoDate, MOVEMENT_TYPES, PERIOD_STEPS, seesCost, todayIso, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
 import { toPublicUser, type AuthProvider, type User } from '../auth/authProvider.ts';
 import type { SessionSigner } from '../auth/session.ts';
@@ -303,7 +303,7 @@ export function createApp(deps: AppDeps) {
     if (!isIsoDate(to) || (from !== null && (!isIsoDate(from) || from > to || from > todayIso()))) {
       throw new AppError(400, 'INVALID_PERIOD', "Sanalar noto'g'ri. Sahifani yangilab, qaytadan tanlang.");
     }
-    return c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, { from, to }) });
+    return c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, { from, to, by: PERIOD_STEPS.find((s) => s === c.req.query('by')) }) });
   });
 
   /** Ulanishdan oldingi sotuvlarni yig'ish. `done: false` — davom ettirish uchun yana chaqiriladi. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RecentSales, VariantWithStock } from '../../../../domain/index.ts';
 import { groupsFor, inGroup, lossStatus, metricsOf, sortBy, statusOf } from './model.ts';
 
-function sku(x: { own?: number; sale?: number; transit?: number; sold?: number; cost?: number | null; price?: number | null; low?: boolean; recent?: RecentSales | null; reported?: number | null }): VariantWithStock {
+function sku(x: { own?: number; sale?: number; transit?: number; incoming?: number; sold?: number; cost?: number | null; price?: number | null; low?: boolean; recent?: RecentSales | null; reported?: number | null }): VariantWithStock {
   const { own = 0, sale = 0, transit = 0, sold = 0, cost = null, price = null, low = false, recent = null, reported = null } = x;
   const uzum = sale + transit;
   return {
@@ -10,6 +10,7 @@ function sku(x: { own?: number; sale?: number; transit?: number; sold?: number; 
     low,
     uzumReported: reported,
     transit,
+    incoming: x.incoming ?? transit,
     stock: { own, uzum, total: own + uzum },
     forecast: { sold, days: 30, perDay: sold / 30 },
     pricing: { cost, price, priceSource: null, commission: 20, logistics: 10, logisticsFrom: 'recent', recent },
@@ -23,6 +24,23 @@ describe('Ombor sahifasi: holat va guruhlar', () => {
     expect(inGroup(v, 'out', true)).toBe(true);
     expect(inGroup(v, 'low', true)).toBe(false);
     expect(inGroup(v, 'transit', true)).toBe(true);
+  });
+
+  it("yo'lda — nakladnoydagi haqiqiy son, omborimda kiritilmagan bo'lsa ham", () => {
+    const v = sku({ own: 0, transit: 0, incoming: 40, reported: 5, sold: 30 });
+    expect(inGroup(v, 'transit', true)).toBe(true);
+    expect(metricsOf([v])).toMatchObject({ own: 0, sale: 5, transit: 40 });
+  });
+
+  it("guruh sanog'i va ro'yxat bir xil qoidada: har SKU bitta javob oladi", () => {
+    for (let sale = 0; sale < 40; sale++) {
+      for (let sold = 0; sold < 60; sold += 7) {
+        const v = sku({ sale, sold });
+        const out = inGroup(v, 'out', true);
+        expect(out && inGroup(v, 'low', true)).toBe(false);
+        expect(statusOf([v], true) !== null).toBe(out || inGroup(v, 'low', true));
+      }
+    }
   });
 
   it('kunlar faqat Uzumdagi sondan hisoblanadi', () => {

@@ -138,6 +138,8 @@ export interface Pricing {
 }
 
 export interface RecentSales {
+  /** Shundan komissiya va logistikasi alohida ma'lum dona: o'rtacha haq shulardan olinadi. */
+  feeUnits: number;
   /** Summasi ma'lum bo'lgan sotilgan dona. */
   units: number;
   revenue: number;

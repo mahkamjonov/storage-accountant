@@ -97,6 +97,15 @@ describe('NotificationService', () => {
     await service.sendNow(user.id);
     expect(bot.sent[1]!.html).toContain('Uzumda 5 dona topilmadi');
     expect(bot.sent[2]!.html).not.toContain('topilmadi');
+
+    // Uzum 3 donasini topdi, keyin yana 1 tasi yo'qoldi: eslab qolingan son kamaymasa, bu aytilmay qolardi.
+    const active = (n: number) => repo.setSetting('uzum.lost.7', JSON.stringify({ v: 2, at: clock.toISOString(), skus: [{ ...row, active: n }], short: [] }));
+    await active(6);
+    await service.sendNow(user.id);
+    expect(bot.sent[3]!.html).not.toContain('topilmadi');
+    await active(5);
+    await service.sendNow(user.id);
+    expect(bot.sent[4]!.html).toContain('Uzumda yana 1 dona topilmadi');
   });
 
   it('rejali: belgilangan soatdan keyin kuniga bir marta', async () => {
@@ -167,6 +176,20 @@ describe('NotificationService', () => {
     for (const tag of ['b', 'i', 'a']) expect(text.match(new RegExp(`<${tag}[ >]`, 'g'))?.length).toBe(text.match(new RegExp(`</${tag}>`, 'g'))?.length);
     expect(text).toContain('…va yana');
     expect(text.endsWith('</a>')).toBe(true);
+  });
+
+  it("summasi noma'lum sotuv 0 so'm deb aytilmaydi, ayirilmagan narsa ochiq yoziladi", () => {
+    const empty = { out: [], soon: [], restock: [], loss: [] };
+    const profit = { units: 2, revenue: 200, cost: 100, fees: 40, split: null, expenses: null, tax: 0, net: 60, noCostSkus: 0, noCostUnits: 0 };
+    const text = (day: Partial<Parameters<typeof formatDigest>[1]['day'] & object>) => formatDigest(empty, { days: 14, appUrl: null, multiShop: false, day: { units: 5, pricedUnits: 2, revenue: 200, profit, taxed: false, ...day } });
+    expect(text({})).toContain('Kecha 5 dona sotildi, 200');
+    expect(text({})).toContain("3 dona summasi hali noma'lum");
+    expect(text({})).toContain('Soliq hali ayirilmagan');
+    expect(text({})).toContain('Saqlash haqi va reklama hali ayirilmagan');
+    const none = text({ pricedUnits: 0, revenue: 0, profit: { ...profit, units: 0, net: 0 } });
+    expect(none).toContain('Kecha 5 dona sotildi</b>');
+    expect(none).not.toMatch(/ 0 so'm|Foyda/);
+    expect(text({ pricedUnits: 5, taxed: true, profit: { ...profit, expenses: { storage: 0, ads: 0, other: 0, shared: 0 } } })).not.toMatch(/ayirilmagan|noma'lum/);
   });
 
   it("noto'g'ri qiymatlar rad etiladi", async () => {

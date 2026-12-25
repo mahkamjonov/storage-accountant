@@ -5,6 +5,7 @@ import {
   allowsLocation,
   checkVoid,
   combineForecasts,
+  onSale,
   computeStock,
   isValidPrice,
   pricingOf,
@@ -693,7 +694,7 @@ export class InventoryService {
     const today = todayIso(this.now());
     // Faqat tanlangan va solishtiriladigan davr o'qiladi; birinchi sotuv kuni alohida so'raladi.
     const to = period.to > today ? today : period.to;
-    const dateFrom = period.from === null || period.from > to ? undefined : [period.from, previousPeriod(period.from, to, today).from].sort()[0];
+    const dateFrom = period.from === null || period.from > to ? undefined : [period.from, previousPeriod(period.from, to, today, period.by).from].sort()[0];
     const [events, firstSale, products, variants, costs, past] = await Promise.all([
       uzumShopIds.length ? this.repo.listSales({ uzumShopIds, dateFrom, dateTo: to }) : [],
       this.repo.firstSaleDate(uzumShopIds),
@@ -714,7 +715,7 @@ export class InventoryService {
     const shopOf = new Map(shops.map((s) => [s.uzumShopId, s.id]));
     for (const p of products) {
       for (const v of p.variants) {
-        const now = Math.max(0, v.uzumReported ?? v.stock.uzum - v.transit);
+        const now = onSale(v);
         info.set(v.id, { sku: v.id, shopId: p.shopId, name: p.name, attributes: v.attributes, code: v.code, now, image: v.image, cost: v.pricing.cost });
         if (p.archived || v.archived) hidden.add(v.id);
       }
@@ -785,7 +786,7 @@ export class InventoryService {
   }
 
   /** Bugungi (yoki berilgan kundagi) Uzumdan kelgan harakatlar xulosasi — bosh sahifa uchun. */
-  async uzumToday(shopId: string, date = todayIso()): Promise<Record<'to_uzum' | 'sold_fbo' | 'sold_fbs' | 'returned', number>> {
+  async uzumToday(shopId: string, date = todayIso(this.now())): Promise<Record<'to_uzum' | 'sold_fbo' | 'sold_fbs' | 'returned', number>> {
     const variantIds = (await this.repo.listVariants({ shopId, includeArchived: true })).map((v) => v.id);
     const moves = await this.repo.listMovements({ variantIds, includeVoided: false, source: 'uzum', dateFrom: date, dateTo: date });
     const sum = { to_uzum: 0, sold_fbo: 0, sold_fbs: 0, returned: 0 };

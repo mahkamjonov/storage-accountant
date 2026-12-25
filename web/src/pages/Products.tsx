@@ -197,12 +197,13 @@ export function ProductsPage({ view }: { view: View }) {
           {view === 'money' && <TaxLine tax={tax} />}
           <div className="stock-tiles" role="group" aria-label={tr`Qaysi mahsulotlar ko'rinsin`}>
             {groups.map((g) => {
-              const n = g.id === 'all' ? products.length : products.filter((p) => variantsIn(p, g.id).length > 0).length;
+              // Guruhlarda SKU sanaladi: 85 dona tovari bor mahsulotning bitta tugagan SKU'si uni "tugagan" qilib qo'ymasin.
+              const n = g.id === 'all' ? products.length : products.reduce((s, p) => s + variantsIn(p, g.id).length, 0);
               return (
                 <button key={g.id} type="button" className={`stock-tile stock-tile--${g.id}${n ? '' : ' is-zero'}`} aria-pressed={group === g.id} onClick={() => pick(g.id)}>
                   <span className="stock-tile__name">{g.label}</span>
                   <span className="stock-tile__count">
-                    <strong>{num(n)}</strong>{tr` ta mahsulot`}</span>
+                    <strong>{num(n)}</strong>{g.id === 'all' ? tr` ta mahsulot` : tr` ta SKU`}</span>
                 </button>
               );
             })}
@@ -236,7 +237,7 @@ export function ProductsPage({ view }: { view: View }) {
                   <p className="stock-summary__text">{tr`Hammasi 1 dona uchun, so'mda. Saqlash va reklama ayirilmagan, umumiy foyda `}{can('hisobotlar') ? <Link to="/hisobotlar">{tr`Hisobotlarda`}</Link> : tr`Hisobotlarda`}.
                   </p>
                 ) : (
-                  <Summary variants={visible.flatMap(activeVariants)} all={visible.length === products.length} uzum={anyUzum} />
+                  <Summary variants={visible.flatMap(filtered ? skusFor : activeVariants)} all={!filtered} uzum={anyUzum} />
                 )}
                 <label className="stock-sort">{tr`Tartibi`}<select value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
                     {sortsFor(view).map((s) => (
@@ -540,6 +541,8 @@ function ProductCard({
   function numbers(of: VariantWithStock[], v: VariantWithStock | null) {
     const m = metricsOf(of, taxRate);
     const loss = !!m.profit && m.profit.min < 0;
+    // Hech sotilmagan SKU'da logistika haqi noma'lum: foyda usiz hisoblangani yozib qo'yiladi.
+    const partial = !!m.profit && of.some((x) => x.uzumSkuId !== null && x.pricing.logistics === null && profitOf(x, taxRate) !== null);
     return (
       <span className={`stock-nums stock-nums--${view}`}>
         {view === 'stock' ? (
@@ -562,7 +565,7 @@ function ProductCard({
             <Num label={tr`Sotuv narxi`} zero={!v && !m.price}>
               {!v ? rangeText(m.price) : v.pricing.priceSource === 'uzum' ? priceButton(v) : moneyField('price', [v])}
             </Num>
-            <Num label={loss && m.profit!.max < 0 ? tr`Zarar` : tr`Foyda`} zero={!m.profit} danger={loss} good={!!m.profit && m.profit.min > 0} after={v && v.pricing.priceSource !== 'uzum' && m.profit && whyButton(v)}>
+            <Num label={loss && m.profit!.max < 0 ? tr`Zarar` : partial ? tr`Foyda, logistikasiz` : tr`Foyda`} zero={!m.profit} danger={loss} good={!!m.profit && m.profit.min > 0} after={v && v.pricing.priceSource !== 'uzum' && m.profit && whyButton(v)}>
               {rangeText(m.profit)}
               {m.margin && <small className={`stock-num__share${m.margin.min === m.margin.max ? '' : ' stock-num__share--range'}`}>{marginText(m.margin)}</small>}
             </Num>

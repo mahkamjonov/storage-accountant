@@ -10,7 +10,7 @@
 // omborimda qoldiq bo'lmasa nakladnoyni kutib turadi, va reja o'sha tovarni ikkinchi marta jo'nattirib qo'yardi.
 // Kunlik sotuv — oxirgi 30 kunlik "Sotildi" yozuvlari (domain/forecast.ts).
 import { tr } from '../../../../domain/i18n.ts';
-import type { ProductWithStock, VariantWithStock } from '../../../../domain/index.ts';
+import { daysFor, onSale as shelfOf, SOON_DAYS, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 import { num, variantName } from '../../format.ts';
 
 export interface PlanSettings {
@@ -28,10 +28,6 @@ export const COVER_OPTIONS = [
   { days: 45, label: tr`1,5 oy` },
   { days: 60, label: tr`2 oy` },
 ] as const;
-
-/** Shuncha kunga yetsa — qizil / sariq. */
-const URGENT = 7;
-const SOON = 14;
 
 /**
  * Sotuvchi o'zgartirgan son. Faqat shu kungi va shu holatdagi reja uchun: ertaga yoki nakladnoy yaratilgach (yo'ldagi son
@@ -65,16 +61,16 @@ export interface PlanRow {
 }
 
 export function planRow(product: ProductWithStock, variant: VariantWithStock, s: PlanSettings, override?: Override, today?: string): PlanRow {
-  const perDay = variant.forecast.perDay;
+  const { perDay, sold, days: window } = variant.forecast;
   const transit = Math.max(0, variant.incoming);
-  const onSale = Math.max(0, variant.uzumReported ?? variant.stock.uzum - variant.transit);
+  const onSale = shelfOf(variant);
   const own = Math.max(0, variant.stock.own);
-  const goal = perDay > 0 ? Math.ceil(perDay * (s.lead + s.cover) - 1e-9) : 0;
+  const goal = Math.ceil((sold * (s.lead + s.cover)) / window);
   const need = Math.max(0, goal - onSale - transit);
   const suggested = own > 0 ? Math.min(need, own) : need;
   const manual = override && override.date === today && override.transit === transit ? override.qty : undefined;
   const qty = manual ?? suggested;
-  const days = (n: number) => (perDay > 0 ? Math.floor(n / perDay + 1e-9) : null);
+  const days = (n: number) => daysFor(n, variant.forecast);
   return {
     product,
     variant,
@@ -154,7 +150,7 @@ export function daysFact(days: number): string {
 
 export function stockTone(r: PlanRow): 'danger' | 'warn' | null {
   if (r.daysNow === null) return null;
-  return r.daysNow <= URGENT ? 'danger' : r.daysNow <= SOON ? 'warn' : null;
+  return r.daysNow <= URGENT_DAYS ? 'danger' : r.daysNow <= SOON_DAYS ? 'warn' : null;
 }
 
 /** "Nega?" — son qayerdan chiqqani. */

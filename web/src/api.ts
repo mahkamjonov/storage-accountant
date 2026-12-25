@@ -307,7 +307,7 @@ export const api = {
   taxRate: () => request<{ rate: number | null }>('GET', '/settings/tax'),
   setTaxRate: (rate: number | null) => request<{ rate: number | null }>('PUT', '/settings/tax', { rate }),
   salesReport: (q: Period & { all?: boolean }) =>
-    request<{ report: SalesReport }>('GET', `/reports/sales?to=${id(q.to)}${q.from ? `&from=${id(q.from)}` : ''}${q.all ? '&all=1' : ''}`),
+    request<{ report: SalesReport }>('GET', `/reports/sales?to=${id(q.to)}${q.from ? `&from=${id(q.from)}` : ''}${q.by ? `&by=${q.by}` : ''}${q.all ? '&all=1' : ''}`),
   /** Ulanishdan oldingi sotuvlarni yig'ish; `done: false` — davom ettirish uchun yana chaqiriladi. */
   collectPast: () => request<{ done: boolean; percent: number }>('POST', '/reports/collect'),
   lost: (opts: { all: boolean }) => request<{ report: LostReport }>('GET', `/lost${opts.all ? '?all=1' : ''}`),

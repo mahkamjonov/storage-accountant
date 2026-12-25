@@ -6,15 +6,15 @@ const pick = (mode: Mode, back = 0) => periodOf({ mode, back, from: '2026-01-05'
 
 describe('Hisobot muddati', () => {
   it('tayyor oraliqlar va orqaga yurish', () => {
-    expect(pick('d7')).toEqual({ from: '2026-12-17', to: today });
-    expect(pick('d7', 1)).toEqual({ from: '2026-12-10', to: '2026-12-16' });
-    expect(pick('d30')).toEqual({ from: '2026-11-24', to: today });
+    expect(pick('d7')).toEqual({ from: '2026-12-17', to: today, by: 'days' });
+    expect(pick('d7', 1)).toEqual({ from: '2026-12-10', to: '2026-12-16', by: 'days' });
+    expect(pick('d30')).toEqual({ from: '2026-11-24', to: today, by: 'days' });
     expect(pick('month')).toEqual({ from: '2026-12-01', to: today });
     expect(pick('month', 10)).toEqual({ from: '2026-02-01', to: '2026-02-28' });
     expect(pick('m3')).toEqual({ from: '2026-10-01', to: today });
     expect(pick('m3', 1)).toEqual({ from: '2026-07-01', to: '2026-09-30' });
-    expect(pick('year')).toEqual({ from: '2026-01-01', to: today });
-    expect(pick('year', 1)).toEqual({ from: '2025-01-01', to: '2025-12-31' });
+    expect(pick('year')).toEqual({ from: '2026-01-01', to: today, by: 'year' });
+    expect(pick('year', 1)).toEqual({ from: '2025-01-01', to: '2025-12-31', by: 'year' });
     expect(pick('all')).toEqual({ from: null, to: today });
     expect(pick('custom')).toEqual({ from: '2026-01-05', to: '2026-02-01' });
   });

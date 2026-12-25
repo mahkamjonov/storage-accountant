@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combineForecasts, makeStock, needsRestock, salesForecast, type Movement, type MovementType } from './index.ts';
+import { combineForecasts, daysFor, onSale, makeStock, needsRestock, salesForecast, type Movement, type MovementType } from './index.ts';
 
 let seq = 0;
 function mv(type: MovementType, quantity: number, date: string, extra: Partial<Movement> = {}): Movement {
@@ -91,12 +91,44 @@ describe('combineForecasts', () => {
 });
 
 describe('needsRestock', () => {
-  const f = { sold: 30, days: 30, perDay: 1, daysLeft: 25, uzumDaysLeft: 5 };
+  const v = (own: number, onShelf: number, way = 0, reported: number | null = null) => ({ stock: makeStock(own, onShelf + way), transit: way, incoming: way, uzumReported: reported, forecast: { sold: 30, days: 30, perDay: 1, daysLeft: 25, uzumDaysLeft: onShelf } });
   it("Uzumda tez tugaydi va omborimda bor — jo'natish kerak", () => {
-    expect(needsRestock(makeStock(20, 5), 0, f)).toBe(true);
+    expect(needsRestock(v(20, 5))).toBe(true);
+    // Ilovadagi hisob kechiksa — Uzumning o'z soni hal qiladi.
+    expect(needsRestock(v(20, 5, 0, 40))).toBe(false);
+    expect(needsRestock(v(20, 40, 0, 5))).toBe(true);
   });
   it("omborimda yo'q yoki allaqachon yo'lda — kerak emas", () => {
-    expect(needsRestock(makeStock(0, 5), 0, f)).toBe(false);
-    expect(needsRestock(makeStock(20, 15), 10, f)).toBe(false);
+    expect(needsRestock(v(0, 5))).toBe(false);
+    expect(needsRestock(v(20, 5, 10))).toBe(false);
+  });
+});
+
+describe('daysFor va onSale', () => {
+  it("kasr xatosi yo'q: natija doim butun sonlar bilan tekshirilganidek", () => {
+    for (let days = 7; days <= 30; days++) {
+      for (let sold = 1; sold <= 60; sold++) {
+        for (let n = 0; n <= 90; n++) {
+          const d = daysFor(n, { sold, days })!;
+          // d kunga yetadi, d + 1 kunga yetmaydi
+          if (!(d * sold <= n * days && (d + 1) * sold > n * days)) throw new Error(`${n} dona, ${sold}/${days}: ${d}`);
+        }
+      }
+    }
+    expect(daysFor(21, { sold: 21, days: 30 })).toBe(30);
+    expect(daysFor(5, { sold: 0, days: 30 })).toBeNull();
+    expect(daysFor(-3, { sold: 3, days: 30 })).toBe(0);
+  });
+
+  it("javon: Uzumning soni ustun, bo'lmasa — hisobdagi, yo'ldagisisiz; manfiy bo'lmaydi", () => {
+    expect(onSale({ uzumReported: 7, stock: makeStock(0, 20), transit: 5 })).toBe(7);
+    expect(onSale({ uzumReported: 0, stock: makeStock(0, 20), transit: 5 })).toBe(0);
+    expect(onSale({ uzumReported: null, stock: makeStock(0, 20), transit: 5 })).toBe(15);
+    expect(onSale({ uzumReported: null, stock: makeStock(0, 2), transit: 5 })).toBe(0);
+  });
+
+  it("kartochka: javondagi hamma SKU tugagan bo'lsa, Uzumdagi kun ham 0", () => {
+    const f = { sold: 9, days: 30, perDay: 0.3, daysLeft: 10, uzumDaysLeft: 0 };
+    expect(combineForecasts([{ stock: makeStock(0, 3), transit: 3, forecast: f }])).toMatchObject({ daysLeft: 10, uzumDaysLeft: 0 });
   });
 });

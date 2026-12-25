@@ -11,7 +11,7 @@ function source(v: VariantWithStock): string {
   if (v.uzumSkuId === null) return tr`Bu SKU Uzumga ulanmagan, shuning uchun Uzum haqlari ayirilmagan.`;
   const fee = commission === null ? tr` Uzum komissiyasi ham noma'lum, u ayirilmagan.` : '';
   if (logistics === null) return tr`Bu SKU hali sotilmagan, logistika haqi noma'lum va foydadan ayirilmagan. Birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
-  if (logisticsFrom === 'recent') return tr`Komissiya va logistika taxmin emas: oxirgi 30 kunda sotilgan ${num(recent?.units ?? 0)} donadan Uzum haqiqatan ushlagan summaning o'rtachasi.`;
+  if (logisticsFrom === 'recent') return tr`Komissiya va logistika taxmin emas: oxirgi 30 kunda sotilgan ${num(recent?.feeUnits ?? 0)} donadan Uzum haqiqatan ushlagan summaning o'rtachasi.`;
   if (logisticsFrom === 'earlier') return tr`Oxirgi 30 kunda sotilmagan. Logistika undan oldingi sotuvda Uzum ushlagan summadan olindi.`;
   return tr`Bu SKU hali sotilmagan. Logistika shu mahsulotning boshqa SKU'lari sotuvidan olindi, birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
 }

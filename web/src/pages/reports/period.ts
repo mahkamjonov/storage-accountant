@@ -51,7 +51,7 @@ export function periodOf({ mode, back, from, to }: Choice, today: string): Perio
     case 'd30': {
       const n = mode === 'd7' ? 7 : 30;
       const end = addDays(today, -n * back);
-      return { from: addDays(end, 1 - n), to: end };
+      return { from: addDays(end, 1 - n), to: end, by: 'days' };
     }
     case 'month': {
       const m = shiftMonth(month, -back);
@@ -63,7 +63,7 @@ export function periodOf({ mode, back, from, to }: Choice, today: string): Perio
     }
     case 'year': {
       const y = Number(month.slice(0, 4)) - back;
-      return { from: `${y}-01-01`, to: until(`${y}-12-31`) };
+      return { from: `${y}-01-01`, to: until(`${y}-12-31`), by: 'year' };
     }
     case 'all':
       return { from: null, to: today };

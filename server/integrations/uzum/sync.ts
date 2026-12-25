@@ -21,6 +21,7 @@ import {
   movementEffect,
   normalizeCode,
   previewMovement,
+  dayStartMs,
   todayIso,
   variantLabel,
   type Movement,
@@ -41,7 +42,7 @@ import { AppError, expensesFromKey, type InventoryService } from '../../services
 import { lockOf, type Repository, type StoredUzumKey, type UzumEventFilter, type UzumEventInput } from '../../storage/repository.ts';
 import { collectPast, type PastProgress } from './past.ts';
 import { PAST_START } from '../../services/past.ts';
-import { saveOpenInvoice, transitBySku } from './transit.ts';
+import { readOpenInvoices, saveOpenInvoice, transitBySku } from './transit.ts';
 import { collectLost, lostScanDue } from './lost.ts';
 import { FBS_STATUSES, UzumApiError, type RawInvoice, type RawInvoiceProduct, type RawOrderItem, type RawProductCard, type RawShop, type UzumApi } from './client.ts';
 import {
@@ -77,6 +78,8 @@ export function keySettings(keyId: string) {
     fbsReturnedIds: `${p}fbsReturnedIds`,
     /** Qaytarishlar ro'yxatini shu sahifadan o'qish (eskidan yangiga tartiblangan). */
     returnsFrom: `${p}returnsFrom`,
+    /** Oxirgi to'liq o'qishda Uzum ro'yxatida topilmagan ochiq nakladnoylar (ID'lar). */
+    invoicesGone: `${p}invoicesGone`,
     /** Oxirgi yangilashda Uzum qaytargan do'konlar (keyingi bosqichlar shu ro'yxat bilan ishlaydi). */
     shopIds: `${p}shopIds`,
     /** Ixtiyoriy: faqat shu Uzum do'konlari (eski UZUM_SHOP_IDS sozlamasidan). */
@@ -657,7 +660,7 @@ export class UzumSyncService {
     const late = () => Date.now() >= run.deadline;
     const now = this.now();
     const windowStart = new Date(now.getTime() - ORDER_WINDOW_DAYS * 86_400_000);
-    const dateFrom = Math.max(new Date(`${syncFrom}T00:00:00`).getTime(), windowStart.getTime());
+    const dateFrom = Math.max(dayStartMs(syncFrom), windowStart.getTime());
 
     switch (stage) {
       // 1. Do'konlar: har bir Uzum do'koni — ilovada alohida do'kon
@@ -711,29 +714,37 @@ export class UzumSyncService {
       case 'invoices': {
         const shopIds = await this.uzumShopIds(run);
         const catalog = await this.loadCatalog(shopIds);
-        const state = await this.progress(run, stage, shopIds, { page: 0 });
+        const state = await this.progress(run, stage, shopIds, { page: 0, seen: [] as number[] });
+        let all = false;
         for (; state.page < PAGE_LIMIT; state.page++) {
           const invoices = await api.invoicesPage(state.page, DOC_PAGE_SIZE);
-          const inRange = invoices.filter((inv) => (parseUzumDate(inv.dateCreated) ?? '9999') >= syncFrom && !(typeof inv.shopId === 'number' && !shopIds.includes(inv.shopId)));
-          const known = await this.repo.getSettings(inRange.map((inv) => GLOBAL.fingerprint('invoice', inv.id)));
-          for (const inv of inRange) {
+          state.seen.push(...invoices.map((inv) => inv.id));
+          const mine = invoices.filter((inv) => !(typeof inv.shopId === 'number' && !shopIds.includes(inv.shopId)));
+          const known = await this.repo.getSettings(mine.map((inv) => GLOBAL.fingerprint('invoice', inv.id)));
+          for (const inv of mine) {
             const fp = this.invoiceFingerprint(inv);
-            if (known.get(GLOBAL.fingerprint('invoice', inv.id)) === fp) continue;
+            const before = known.get(GLOBAL.fingerprint('invoice', inv.id));
+            if (before === fp) continue;
+            // Hisob boshlangan kundan oldingi nakladnoy harakat bo'lib yozilmaydi, lekin hali qabul qilinmagan bo'lsa — yo'lda.
+            const old = (parseUzumDate(inv.dateCreated) ?? '9999') < syncFrom;
+            if (old && before === undefined && !invoiceInTransit(inv)) continue;
             const products = inv.productForInvoiceDto?.length ? inv.productForInvoiceDto : await api.invoiceProducts(inv.shopId ?? shopIds[0]!, inv.id);
-            track(await this.processDrafts(invoiceEvents(inv, products), catalog));
+            if (!old) track(await this.processDrafts(invoiceEvents(inv, products), catalog));
             const quantities = invoiceSkuQuantities(products);
             const shopId = inv.shopId ?? catalog.byId.get(Number(Object.keys(quantities)[0]))?.shopId ?? shopIds[0]!;
             await saveOpenInvoice(this.repo, shopId, inv.id, invoiceInTransit(inv) ? quantities : null);
             await this.repo.setSetting(GLOBAL.fingerprint('invoice', inv.id), fp);
             report.documents += 1;
           }
-          if (invoices.length < DOC_PAGE_SIZE || this.olderPage(invoices.map((i) => ({ id: i.id, date: i.dateCreated })), syncFrom)) break;
+          all = invoices.length < DOC_PAGE_SIZE;
+          if (all || this.olderPage(invoices.map((i) => ({ id: i.id, date: i.dateCreated })), syncFrom)) break;
           if (late()) {
             // Yangi nakladnoy qo'shilsa, eskilari keyingi sahifaga suriladi — tushib qolmaydi, eng ko'pi bittasi qayta ko'riladi.
-            await this.saveProgress(run, stage, shopIds, { page: state.page + 1 });
+            await this.saveProgress(run, stage, shopIds, { ...state, page: state.page + 1 });
             return false;
           }
         }
+        await this.closeGoneInvoices(run, shopIds, catalog, state.seen, all);
         await this.saveProgress(run, stage, shopIds, null);
         return true;
       }
@@ -876,7 +887,7 @@ export class UzumSyncService {
       case 'history': {
         const stored = await this.repo.getSetting(run.s.salesHistory);
         if (stored === HISTORY_DONE) return true;
-        const start = new Date(`${syncFrom}T00:00:00`).getTime();
+        const start = dayStartMs(syncFrom);
         // Oraliq oxiri birinchi safar qotiriladi — aks holda kun o'tishi bilan sahifalar siljib ketadi.
         const saved = stored?.startsWith('{') ? (JSON.parse(stored) as { v?: number; to: number; page: number; tail?: RawOrderItem[] }) : null;
         const state: NonNullable<typeof saved> = saved?.v === HISTORY_VERSION ? saved : { v: HISTORY_VERSION, to: windowStart.getTime() + 86_400_000, page: 0 };
@@ -1049,7 +1060,7 @@ export class UzumSyncService {
     // Oraliq oxiri qotiriladi — yangi xarajatlar qo'shilganda sahifalar siljimasin.
     const state = saved?.from === PAST_START && saved.shops === shops ? saved : { from: PAST_START, to, page: 0, shops };
     do {
-      if (await read(state.page, { from: new Date(`${PAST_START}T00:00:00`).getTime(), to: state.to })) {
+      if (await read(state.page, { from: dayStartMs(PAST_START), to: state.to })) {
         for (const id of shopIds) await this.repo.setSetting(expensesFromKey(id), PAST_START);
         await this.repo.setSetting(run.s.expenses, null);
         return true;
@@ -1215,6 +1226,34 @@ export class UzumSyncService {
       return v;
     }
     return null;
+  }
+
+  /**
+   * Bekor qilingan nakladnoyni Uzum ro'yxatdan olib tashlaydi, "bekor bo'ldi" demaydi. Shuning uchun ochiq deb turgani ro'yxatda
+   * ketma-ket ikki marta topilmasa — bekor bo'lgan: tovar "yo'lda"dan chiqadi. Bir marta topilmagani yetarli emas: u hozirgina
+   * yaratilgan bo'lishi mumkin. `all` false — ro'yxat oxirigacha o'qilmagan, o'qilganidan eskilari haqida hech narsa deyilmaydi.
+   */
+  private async closeGoneInvoices(run: KeyRun, shopIds: number[], catalog: Catalog, seen: number[], all: boolean): Promise<void> {
+    const listed = new Set(seen);
+    const oldest = all ? -Infinity : seen.reduce((a, b) => Math.min(a, b), Infinity);
+    const missedBefore = new Set(JSON.parse((await this.repo.getSetting(run.s.invoicesGone)) ?? '[]') as number[]);
+    const missed: number[] = [];
+    for (const shopId of shopIds) {
+      for (const [key, skus] of Object.entries(await readOpenInvoices(this.repo, [shopId]))) {
+        const id = Number(key);
+        if (listed.has(id) || id < oldest || missed.includes(id)) continue;
+        // Umumiy eski yozuvda boshqa sotuvchilarniki ham bor: tovari shu do'konniki bo'lsagina.
+        if (!Object.keys(skus).some((sku) => catalog.byId.get(Number(sku))?.shopId === shopId)) continue;
+        if (!missedBefore.has(id)) {
+          missed.push(id);
+          continue;
+        }
+        await this.recordInvoice({ id, uzumShopId: shopId, number: '', cancelled: true }, Object.entries(skus).map(([sku, quantity]) => ({ skuId: Number(sku), quantity })));
+        // Ro'yxatda yana paydo bo'lsa, qaytadan o'qiladi.
+        await this.repo.setSetting(GLOBAL.fingerprint('invoice', id), null);
+      }
+    }
+    if (missed.length || missedBefore.size) await this.repo.setSetting(run.s.invoicesGone, missed.length ? JSON.stringify(missed) : null);
   }
 
   // ---------- Hodisani qo'llash ----------

@@ -43,7 +43,7 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
         v.code,
         v.barcode,
         v.stock.own,
-        v.transit,
+        v.incoming,
         onSale(v),
         pr.cost,
         pr.price,

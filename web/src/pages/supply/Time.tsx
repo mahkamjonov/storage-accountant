@@ -1,5 +1,6 @@
 // Qachon olib boriladi: yangi nakladnoy uchun (Ta'minlashlardan) yoki borining vaqtini o'zgartirish. Hammasi bitta ekranda, surilmasdan.
 // Bo'sh kun bosilsa soatlari chiqadi, band kun bosilsa taymslot qidirishga qo'shiladi.
+import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { addDays, type Supply, type SupplyAccess, type SupplyLine, type SupplySlot } from '../../../../domain/index.ts';
@@ -51,19 +52,19 @@ function Loader({ shopId, id, state }: { shopId: string; id?: string; state: Tim
   }, []);
   const back = () => (id ? navigate(`/taminot/${shopId}/${id}`, { replace: true, state: { from: state.from } }) : navigate('/taminot'));
   const d = data.data;
-  const shopName = shops.find((s) => s.id === shopId)?.name ?? "Do'kon";
+  const shopName = shops.find((s) => s.id === shopId)?.name ?? tr`Do'kon`;
 
   return (
     <div className="page when">
       <header className="when__head">
-        <button type="button" className="icon-btn" aria-label={id ? 'Nakladnoyga qaytish' : "Ta'minlashlarga qaytish"} onClick={back}><Icon name="back" size={20} /></button>
-        <h1 className="plan-header__title">Qachon olib borasiz?</h1>
-        {state.groups && (state.total ?? 1) > 1 && <span>{state.total! - state.groups.length + 1}-nakladnoy, jami {state.total} ta: {shopName}</span>}
+        <button type="button" className="icon-btn" aria-label={id ? tr`Nakladnoyga qaytish` : tr`Ta'minlashlarga qaytish`} onClick={back}><Icon name="back" size={20} /></button>
+        <h1 className="plan-header__title">{tr`Qachon olib borasiz?`}</h1>
+        {state.groups && (state.total ?? 1) > 1 && <span>{tr`${state.total! - state.groups.length + 1}-nakladnoy, jami ${state.total!} ta: ${shopName}`}</span>}
       </header>
       {data.error ? (
         <div className="when__error">
           <ErrorBox error={data.error} onRetry={data.reload} />
-          {!id && <button type="button" className="btn btn--secondary" onClick={() => navigate('/taminot', { state: { excel: true } })}><Icon name="download" size={18} />Excel faylini olish</button>}
+          {!id && <button type="button" className="btn btn--secondary" onClick={() => navigate('/taminot', { state: { excel: true } })}><Icon name="download" size={18} />{tr`Excel faylini olish`}</button>}
         </div>
       ) : !d ? (
         <SkeletonList rows={6} />
@@ -181,7 +182,7 @@ function Picker({
       const made = await create({ timeFrom: time, days: find });
       const rest = state.groups!.slice(1);
       if (rest.length) {
-        toast.show({ tone: 'ok', message: `№ ${made.number} yaratildi. Endi keyingi nakladnoy vaqtini tanlang.` });
+        toast.show({ tone: 'ok', message: tr`№ ${made.number} yaratildi. Endi keyingi nakladnoy vaqtini tanlang.` });
         navigate('/taminot/vaqt', { replace: true, state: { groups: rest, total: state.total } satisfies TimeState });
       } else {
         navigate(`/taminot/${shopId}/${made.id}`, { replace: true, state: { fresh: true, noSearch: Boolean(find) && made.search?.state !== 'active' } });
@@ -229,7 +230,7 @@ function Picker({
             if (!d || (!free && !canSearch)) return <span key={date} className="day is-off" style={style}>{dayNum(date)}</span>;
             const on = free ? !searching && date === day : searching && wanted.includes(date);
             return (
-              <button key={date} type="button" style={style} className={`day ${free ? 'is-free' : 'is-busy'}`} aria-pressed={on} aria-label={`${dayFull(date)}, ${free ? "bo'sh vaqt bor" : 'band, Slotbox joy qidiradi'}`} onClick={() => press(d)}>
+              <button key={date} type="button" style={style} className={`day ${free ? 'is-free' : 'is-busy'}`} aria-pressed={on} aria-label={`${dayFull(date)}, ${free ? tr`bo'sh vaqt bor` : tr`band, Slotbox joy qidiradi`}`} onClick={() => press(d)}>
                 {dayNum(date)}
               </button>
             );
@@ -239,8 +240,8 @@ function Picker({
     );
   };
 
-  const main = searching ? (wanted.length ? 'Qidirishni boshlash' : 'Kunni belgilang') : !slot ? 'Kunni tanlang' : supply ? 'Vaqtni saqlash' : 'Nakladnoy yaratish';
-  const price = !costs ? null : access.free ? 'Birinchi taymslot tekin.' : `Joy topilsa ${money(access.price)} so'm, balansda ${money(access.balance)} so'm.`;
+  const main = searching ? (wanted.length ? tr`Qidirishni boshlash` : tr`Kunni belgilang`) : !slot ? tr`Kunni tanlang` : supply ? tr`Vaqtni saqlash` : tr`Nakladnoy yaratish`;
+  const price = !costs ? null : access.free ? tr`Birinchi taymslot tekin.` : tr`Joy topilsa ${money(access.price)} so'm, balansda ${money(access.balance)} so'm.`;
 
   return (
     <div className="when__grid" style={{ '--weeks': weeks } as CSSProperties}>
@@ -258,73 +259,73 @@ function Picker({
           })}
           {canSearch && (
             <button type="button" className="near__card near__card--find" aria-pressed={searching} onClick={() => setSearching(true)}>
-              <span><Icon name="search" size={18} />Taymslot qidirish</span>
-              <strong>Binafsha kunlar band</strong>
-              <b>Taymslotni qidirib, ilib olamiz</b>
+              <span><Icon name="search" size={18} />{tr`Taymslot qidirish`}</span>
+              <strong>{tr`Binafsha kunlar band`}</strong>
+              <b>{tr`Taymslotni qidirib, ilib olamiz`}</b>
             </button>
           )}
         </div>
 
-        <section className="cal" aria-label="Kunni tanlang">
-          <button type="button" className="cal__nav cal__nav--prev" aria-label="Oldingi oy" disabled={at === 0} onClick={() => setPage(at - 1)}><Icon name="chevron" size={20} /></button>
-          <button type="button" className="cal__nav cal__nav--next" aria-label="Keyingi oy" disabled={at >= last} onClick={() => setPage(at + 1)}><Icon name="chevron" size={20} /></button>
+        <section className="cal" aria-label={tr`Kunni tanlang`}>
+          <button type="button" className="cal__nav cal__nav--prev" aria-label={tr`Oldingi oy`} disabled={at === 0} onClick={() => setPage(at - 1)}><Icon name="chevron" size={20} /></button>
+          <button type="button" className="cal__nav cal__nav--next" aria-label={tr`Keyingi oy`} disabled={at >= last} onClick={() => setPage(at + 1)}><Icon name="chevron" size={20} /></button>
           <div className="cal__months">{visible.map(month)}</div>
           <p className="cal__key">
-            <span><i className="is-free">7</i>Bo'sh vaqt bor</span>
-            {canSearch ? <span><i className="is-busy">7</i>Band, Slotbox joy qidiradi</span> : <span><i className="is-off">7</i>Band</span>}
+            <span><i className="is-free">7</i>{tr`Bo'sh vaqt bor`}</span>
+            {canSearch ? <span><i className="is-busy">7</i>{tr`Band, Slotbox joy qidiradi`}</span> : <span><i className="is-off">7</i>{tr`Band`}</span>}
           </p>
           <div className="cal__pick" aria-live="polite">
             {searching ? (
               <>
-                <h2>{wanted.length ? daysText(wanted) : 'Qaysi kunlari bora olasiz?'}</h2>
-                <p>{wanted.length ? `Joy ${num(access.searchHours)} soat qidiriladi. Topilsa, band qilib Telegram'da yozamiz.` : "Binafsha kunlarni bosing, bir nechta bo'lsa ham mayli."}</p>
+                <h2>{wanted.length ? daysText(wanted) : tr`Qaysi kunlari bora olasiz?`}</h2>
+                <p>{wanted.length ? tr`Joy ${num(access.searchHours)} soat qidiriladi. Topilsa, band qilib Telegram'da yozamiz.` : tr`Binafsha kunlarni bosing, bir nechta bo'lsa ham mayli.`}</p>
               </>
             ) : slot ? (
               <>
                 <h2>{dayFull(day!)}</h2>
-                <div className="hours" role="radiogroup" aria-label="Soatni tanlang">
+                <div className="hours" role="radiogroup" aria-label={tr`Soatni tanlang`}>
                   {byDate.get(day!)!.slots.map((s) => (
                     <button key={s[0]} type="button" role="radio" aria-checked={slot[0] === s[0]} className="hour" onClick={() => pick(s)}>{hours(s)}</button>
                   ))}
                 </div>
               </>
             ) : (
-              <h2>Hozir bo'sh vaqt yo'q</h2>
+              <h2>{tr`Hozir bo'sh vaqt yo'q`}</h2>
             )}
           </div>
         </section>
       </div>
 
-      <aside className="sum" aria-label="Nakladnoy">
+      <aside className="sum" aria-label={tr`Nakladnoy`}>
         <Photos goods={goods} />
-        <p className="sum__units"><strong>{num(units)} dona</strong> {lines.length > 0 && `${num(lines.length)} ta SKU, `}{shopName}</p>
+        <p className="sum__units"><strong>{tr`${num(units)} dona`}</strong> {lines.length > 0 && tr`${num(lines.length)} ta SKU, `}{shopName}</p>
         <dl>
-          {stock && <div className="sum__where"><dt>Qayerga</dt><dd>{stock.title}</dd></div>}
+          {stock && <div className="sum__where"><dt>{tr`Qayerga`}</dt><dd>{stock.title}</dd></div>}
           <div>
-            <dt>{searching ? 'Qidiriladigan kunlar' : 'Qachon'}</dt>
-            <dd>{searching ? (wanted.length ? daysText(wanted) : 'Belgilanmagan') : slot ? `${dayText(day!)}, ${hours(slot)}` : 'Tanlanmagan'}</dd>
+            <dt>{searching ? tr`Qidiriladigan kunlar` : tr`Qachon`}</dt>
+            <dd>{searching ? (wanted.length ? daysText(wanted) : tr`Belgilanmagan`) : slot ? `${dayText(day!)}, ${hours(slot)}` : tr`Tanlanmagan`}</dd>
           </div>
         </dl>
         {searching && (price || !supply) && (
           <p className="sum__note">
-            {!supply && 'Nakladnoy hozir yaratiladi, vaqti topilgach yoziladi. '}
+            {!supply && tr`Nakladnoy hozir yaratiladi, vaqti topilgach yoziladi. `}
             {price && <b>{price}</b>}
           </p>
         )}
-        {!searching && supply?.slot && isLate(supply.slot[0]) && <p className="sum__note is-warn">Olib borishga 2 kundan kam qoldi. Uzum vaqt o'zgartirilgani uchun jarima olishi mumkin.</p>}
+        {!searching && supply?.slot && isLate(supply.slot[0]) && <p className="sum__note is-warn">{tr`Olib borishga 2 kundan kam qoldi. Uzum vaqt o'zgartirilgani uchun jarima olishi mumkin.`}</p>}
         {error && <p className="notice notice--error" role="alert">{error}</p>}
         <div className="sum__go">
-          <p aria-hidden="true"><b>{num(units)} dona{stock?.title && `, ${stock.title}`}</b>{searching ? (price ?? (wanted.length ? daysText(wanted) : '')) : slot ? `${dayText(day!)}, ${hours(slot)}` : ''}</p>
+          <p aria-hidden="true"><b>{tr`${num(units)} dona`}{stock?.title && `, ${stock.title}`}</b>{searching ? (price ?? (wanted.length ? daysText(wanted) : '')) : slot ? `${dayText(day!)}, ${hours(slot)}` : ''}</p>
           {short && access.topUpUrl ? (
-            <a className="btn btn--invoice" href={access.topUpUrl} target="_blank" rel="noopener noreferrer">Balansni to'ldirish</a>
+            <a className="btn btn--invoice" href={access.topUpUrl} target="_blank" rel="noopener noreferrer">{tr`Balansni to'ldirish`}</a>
           ) : (
             <button type="button" className="btn btn--invoice" disabled={busy !== null || (searching ? !wanted.length : !slot) || (!supply && !stock)} onClick={() => void go('main')}>
-              {busy === 'main' ? (supply ? 'Saqlanmoqda…' : 'Yaratilmoqda…') : main}
+              {busy === 'main' ? (supply ? tr`Saqlanmoqda…` : tr`Yaratilmoqda…`) : main}
             </button>
           )}
           {!supply && (
             <button type="button" className="btn btn--ghost" disabled={busy !== null || !stock} onClick={() => void go('later')}>
-              {busy === 'later' ? 'Yaratilmoqda…' : wide ? 'Vaqtni keyinroq tanlash' : 'Vaqtsiz yaratish'}
+              {busy === 'later' ? tr`Yaratilmoqda…` : wide ? tr`Vaqtni keyinroq tanlash` : tr`Vaqtsiz yaratish`}
             </button>
           )}
         </div>

@@ -1,16 +1,17 @@
 // Hisobot muddati: tayyor oraliqlar, ‹ › bilan orqaga yurish va o'zi tanlagan sanalar. Sof funksiyalar.
-import { addDays, daysBetween, monthLength, MONTHS, shiftMonth, type Period } from '../../../../domain/index.ts';
+import { tr } from '../../../../domain/i18n.ts';
+import { addDays, dayMonth, daysBetween, monthLength, MONTHS, shiftMonth, type Period, withYear } from '../../../../domain/index.ts';
 
 export type Mode = 'd7' | 'd30' | 'month' | 'm3' | 'year' | 'all' | 'custom';
 
 export const MODES: { id: Mode; label: string }[] = [
-  { id: 'd7', label: '7 kun' },
-  { id: 'd30', label: '30 kun' },
-  { id: 'month', label: 'Oy' },
-  { id: 'm3', label: '3 oy' },
-  { id: 'year', label: 'Yil' },
-  { id: 'all', label: 'Hammasi' },
-  { id: 'custom', label: 'Sana tanlash' },
+  { id: 'd7', label: tr`7 kun` },
+  { id: 'd30', label: tr`30 kun` },
+  { id: 'month', label: tr`Oy` },
+  { id: 'm3', label: tr`3 oy` },
+  { id: 'year', label: tr`Yil` },
+  { id: 'all', label: tr`Hammasi` },
+  { id: 'custom', label: tr`Sana tanlash` },
 ];
 
 export interface Choice {
@@ -77,19 +78,21 @@ export function rangeLabel(from: string, to: string, today: string): string {
   const [y2, m2, d2] = to.split('-').map(Number) as [number, number, number];
   const now = Number(today.slice(0, 4));
   const name = MONTHS[m - 1]!;
-  const tail = y2 === now ? '' : `, ${y2}`;
-  if (from === to) return `${d}-${name}${tail}`;
-  if (y === y2 && d === 1 && m === 1 && m2 === 12 && d2 === 31) return `${y}-yil`;
-  if (y === y2 && m === m2) return d === 1 && d2 === monthLength(from.slice(0, 7)) ? `${name}${y === now ? '' : ` ${y}`}` : `${d}–${d2}-${name}${tail}`;
-  return `${d}-${name}${y === y2 ? '' : `, ${y}`} – ${d2}-${MONTHS[m2 - 1]!}${y === y2 ? tail : `, ${y2}`}`;
+  const tail = (label: string) => (y2 === now ? label : withYear(label, y2));
+  if (from === to) return tail(dayMonth(d, m - 1));
+  if (y === y2 && d === 1 && m === 1 && m2 === 12 && d2 === 31) return tr`${y}-yil`;
+  if (y === y2 && m === m2) return d === 1 && d2 === monthLength(from.slice(0, 7)) ? `${name}${y === now ? '' : ` ${y}`}` : tail(dayMonth(`${d}–${d2}`, m - 1));
+  const first = dayMonth(d, m - 1);
+  const last = dayMonth(d2, m2 - 1);
+  return y === y2 ? `${first} – ${tail(last)}` : `${withYear(first, y)} – ${withYear(last, y2)}`;
 }
 
 /** Strelkalar orasidagi yozuv. */
 export function choiceLabel(c: Choice, p: Period, today: string): string {
   if (c.mode === 'month') return `${MONTHS[Number(p.to.slice(5, 7)) - 1]!.replace(/^./, (x) => x.toUpperCase())} ${p.to.slice(0, 4)}`;
-  if (c.mode === 'year') return `${p.to.slice(0, 4)}-yil`;
+  if (c.mode === 'year') return tr`${p.to.slice(0, 4)}-yil`;
   return rangeLabel(p.from ?? p.to, p.to, today);
 }
 
 /** Hisoblangan davr: necha kun. */
-export const lengthText = (from: string, to: string) => `${daysBetween(from, to)} kun`;
+export const lengthText = (from: string, to: string) => tr`${daysBetween(from, to)} kun`;

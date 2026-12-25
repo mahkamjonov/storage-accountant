@@ -5,7 +5,7 @@ import { SessionSigner } from './auth/session.ts';
 import { TelegramLogin } from './auth/telegramLogin.ts';
 import { config } from './config.ts';
 import { HttpSlotboxBot } from './integrations/slotbox/bot.ts';
-import { HttpTelegramBot } from './integrations/telegram/bot.ts';
+import { HttpTelegramBot, SlotboxSender } from './integrations/telegram/bot.ts';
 import { HttpUzumApi } from './integrations/uzum/client.ts';
 import { UzumSyncService } from './integrations/uzum/sync.ts';
 import { InventoryService } from './services/inventory.ts';
@@ -77,7 +77,7 @@ export async function createContainer() {
     auth: new RepositoryAuthProvider(repo),
     sessions: new SessionSigner(config.sessionSecret),
     telegram: new TelegramLogin(repo, { botUsername: config.telegramBotUsername, linkSecret: config.slotboxLinkSecret }),
-    notifications: new NotificationService(repo, inventory, config.telegramBotToken ? new HttpTelegramBot(config.telegramBotToken, config.telegramApiUrl) : null, {
+    notifications: new NotificationService(repo, inventory, config.telegramBotToken ? new HttpTelegramBot(config.telegramBotToken, config.telegramApiUrl) : bot && new SlotboxSender(bot), {
       appUrl: config.appUrl,
     }),
     requisites: new RequisitesService(repo, box),

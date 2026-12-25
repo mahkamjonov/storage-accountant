@@ -1,5 +1,7 @@
 // Telegram Bot API: faqat xabar yuborish. Token — o'sha Slotbox boti (u kirishni tasdiqlaydi, foydalanuvchi uni allaqachon ishga tushirgan).
 
+import { SlotboxBotError, type SlotboxBot } from '../slotbox/bot.ts';
+
 export interface TelegramSender {
   sendMessage(chatId: number, html: string): Promise<void>;
 }
@@ -37,5 +39,19 @@ export class HttpTelegramBot implements TelegramSender {
     }
     // Tokenni xato matniga hech qachon qo'shmaymiz.
     throw new TelegramError(description, res.status === 403 || /chat not found|blocked|deactivated/i.test(description));
+  }
+}
+
+/** Saytda token bo'lmasa, xabarni Slotbox botining o'zi yetkazadi (timeslot_bot/site_api.py, `report`). */
+export class SlotboxSender implements TelegramSender {
+  constructor(private readonly bot: SlotboxBot) {}
+
+  async sendMessage(chatId: number, html: string): Promise<void> {
+    try {
+      await this.bot.call('report', chatId, { html });
+    } catch (err) {
+      const code = err instanceof SlotboxBotError ? err.code : 'offline';
+      throw new TelegramError(code, code === 'not_delivered');
+    }
   }
 }

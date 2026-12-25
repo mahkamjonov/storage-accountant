@@ -1,4 +1,5 @@
 // Slotbox balansi. Pul botda turadi: sayt uni ko'rsatadi, to'ldirish oynasi Telegramda ochiladi.
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useState } from 'react';
 import { api, dataChanged } from '../api.ts';
 import { money } from '../format.ts';
@@ -48,17 +49,17 @@ export function Wallet({ state: { data, failed }, phone }: { state: Balance; pho
   const className = `wallet ${phone ? 'wallet--phone' : 'wallet--side'}`;
   const text = (
     <span className="wallet__text">
-      <span className="wallet__label">Balans</span>
+      <span className="wallet__label">{tr`Balans`}</span>
       <span className="wallet__sum" aria-busy={!data && !failed}>
-        {data ? `${money(data.balance)} so'm` : failed ? "Aloqa yo'q" : '…'}
+        {data ? tr`${money(data.balance)} so'm` : failed ? tr`Aloqa yo'q` : '…'}
       </span>
     </span>
   );
   if (!data?.topUpUrl) return <div className={className}>{text}</div>;
   return (
-    <a className={className} href={data.topUpUrl} target="_blank" rel="noopener noreferrer" title="Telegram botda to'ldiriladi">
+    <a className={className} href={data.topUpUrl} target="_blank" rel="noopener noreferrer" title={tr`Telegram botda to'ldiriladi`}>
       {text}
-      <span className="wallet__add">To'ldirish</span>
+      <span className="wallet__add">{tr`To'ldirish`}</span>
     </a>
   );
 }

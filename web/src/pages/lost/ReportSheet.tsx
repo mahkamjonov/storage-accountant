@@ -1,4 +1,5 @@
 // Tayyor ariza varag'i: yuklab olinadigan faylning kichik ko'rinishi (Uzum shabloni tilida, haqiqiy qatorlar bilan).
+import { tr } from '../../../../domain/i18n.ts';
 import type { Requisites } from '../../../../domain/index.ts';
 import { money, num } from '../../format.ts';
 import type { ClaimLine } from './claimFile.ts';
@@ -43,9 +44,7 @@ export function ReportSheet({ lines, who }: { lines: ClaimLine[]; who: Requisite
         </tbody>
       </table>
       {lines.length > ROWS && (
-        <p className="sheet__more" lang="uz">
-          va yana {num(lines.length - ROWS)} ta SKU
-        </p>
+        <p className="sheet__more" lang="uz">{tr`va yana ${num(lines.length - ROWS)} ta SKU`}</p>
       )}
       <p className="sheet__total">Итоговая сумма к выплате {money(total)} сум.</p>
     </div>

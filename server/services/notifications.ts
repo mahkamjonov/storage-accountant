@@ -1,16 +1,20 @@
 // Telegram bildirishnomalari: har kuni belgilangan soatda — kecha qancha sotildi va foyda, nima zararga sotilyapti, nima yo'qoldi, nima tugadi, nima tez orada tugaydi, nimani Uzumga jo'natish kerak.
 // Sozlamalar mavjud "sozlamalar" (kalit → qiymat) jadvalida saqlanadi — bazaga yangi jadval qo'shilmaydi:
 //   notify:<userId>  — foydalanuvchi sozlamasi va oxirgi yuborish holati (JSON)
-//   notify:users     — bildirishnomani yoqqanlar ro'yxati (rejali ishga tushirish shu bo'yicha yuradi)
-import { addDays, needsRestock, periodProfit, SOON_DAYS, unitMoney, variantLabel, type PeriodProfit, type ProductWithStock, type VariantWithStock } from '../../domain/index.ts';
+// Uzumi ulangan har bir egaga o'zi boradi, yoqib-o'chirilmaydi. Kerak bo'lmasa, Telegram'da bot bildirishnomasi o'chiriladi.
+import { setLang, tr } from '../../domain/i18n.ts';
+import { RU } from '../../domain/ru.ts';
+import { addDays, LANGS, needsRestock, periodProfit, SOON_DAYS, unitMoney, variantLabel, withLang, type Lang, type PeriodProfit, type ProductWithStock, type VariantWithStock } from '../../domain/index.ts';
 import { TelegramError, type TelegramSender } from '../integrations/telegram/bot.ts';
 import type { Repository } from '../storage/repository.ts';
 import { AppError, type InventoryService } from './inventory.ts';
 import { lostReport } from './lost.ts';
 
+// Server o'zbekcha javob beradi; ruscha lug'at faqat hisobotni egasining tilida yozish uchun (withLang).
+setLang('uz', RU);
+
 /** O'zbekiston vaqti (UTC+5, yozgi vaqt yo'q). */
 const TZ_OFFSET_MS = 5 * 3_600_000;
-const INDEX_KEY = 'notify:users';
 const userKey = (userId: string) => `notify:${userId}`;
 
 export const NOTIFY_HOURS = { min: 6, max: 22 } as const;
@@ -20,7 +24,8 @@ const MAX_LINES = 12;
 const MAX_TEXT = 3900;
 
 export interface NotifySettings {
-  enabled: boolean;
+  /** Hisobot tili — saytda tanlangani. */
+  lang: Lang;
   /** Toshkent vaqti bo'yicha soat (6–22). */
   hour: number;
   /** Shuncha kun ichida tugaydiganlar haqida ogohlantirish. */
@@ -43,7 +48,7 @@ interface Stored extends NotifySettings {
   lostSeen?: number;
 }
 
-const DEFAULTS: Stored = { enabled: false, hour: 9, days: SOON_DAYS, lastRunDate: null, lastSentAt: null, lastError: null };
+const DEFAULTS: Stored = { lang: 'uz', hour: 9, days: SOON_DAYS, lastRunDate: null, lastSentAt: null, lastError: null };
 
 export interface DigestLine {
   shop: string;
@@ -82,17 +87,17 @@ function escapeHtml(s: string): string {
 }
 
 const nf = new Intl.NumberFormat('ru-RU');
-const sum = (n: number) => `${nf.format(Math.abs(Math.round(n))).replace(/\s/g, ' ')} so'm`;
+const sum = (n: number) => tr`${nf.format(Math.abs(Math.round(n))).replace(/\s/g, ' ')} so'm`;
 
 function perDayText(n: number): string {
-  if (n > 0 && n < 0.1) return "kuniga 0,1 tadan kam";
+  if (n > 0 && n < 0.1) return tr`kuniga 0,1 tadan kam`;
   const v = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
-  return `${String(v).replace('.', ',')} ta/kun`;
+  return tr`${String(v).replace('.', ',')} ta/kun`;
 }
 
 function daysText(n: number): string {
-  if (n <= 0) return 'bugun';
-  return `~${n} kun`;
+  if (n <= 0) return tr`bugun`;
+  return tr`~${n} kun`;
 }
 
 function short(s: string, max: number): string {
@@ -121,20 +126,20 @@ export function digestFor(shop: string, products: ProductWithStock[], days: numb
       const name = label(p, v);
       const money = unitMoney(v.pricing, taxRate);
       if (money && money.profit < 0 && v.stock.uzum - v.transit > 0) {
-        loss.push({ shop, name, detail: `${sum(money.price)}ga sotilyapti, har sotuvda ${sum(money.profit)} yo'qotasiz`, rank: money.profit });
+        loss.push({ shop, name, detail: tr`${sum(money.price)}ga sotilyapti, har sotuvda ${sum(money.profit)} yo'qotasiz`, rank: money.profit });
       }
       if (v.stock.total <= 0) {
         // Faqat sotilayotgan edi — bu yo'qotilayotgan savdo. Sotilmaydigan nol SKU'lar shovqin.
-        if (f.sold > 0) out.push({ shop, name, detail: `${perDayText(f.perDay)} sotilardi`, rank: -f.perDay });
+        if (f.sold > 0) out.push({ shop, name, detail: tr`${perDayText(f.perDay)} sotilardi`, rank: -f.perDay });
       } else if (needsRestock(v.stock, v.transit, f)) {
         restock.push({
           shop,
           name,
-          detail: `Uzumda ${Math.max(0, v.stock.uzum - v.transit)} ta (${daysText(f.uzumDaysLeft ?? 0)}), omborimda ${v.stock.own} ta`,
+          detail: tr`Uzumda ${Math.max(0, v.stock.uzum - v.transit)} ta (${daysText(f.uzumDaysLeft ?? 0)}), omborimda ${v.stock.own} ta`,
           rank: f.uzumDaysLeft ?? 0,
         });
       } else if (f.daysLeft !== null && f.daysLeft <= days) {
-        soon.push({ shop, name, detail: `${v.stock.total} ta qoldi, ${daysText(f.daysLeft)}`, rank: f.daysLeft });
+        soon.push({ shop, name, detail: tr`${v.stock.total} ta qoldi, ${daysText(f.daysLeft)}`, rank: f.daysLeft });
       }
     }
   }
@@ -152,41 +157,43 @@ export function digestSize(d: Digest): number {
 
 /** Hisobot matni (Telegram HTML). Bo'sh bo'lsa — "hammasi joyida". */
 export function formatDigest(d: Digest, opts: { days: number; appUrl: string | null; multiShop: boolean } & DigestExtras): string {
-  const parts: string[] = ['<b>Slotbox · ombor hisoboti</b>'];
+  const parts: string[] = [tr`<b>Slotbox · ombor hisoboti</b>`];
   const section = (title: string, lines: DigestLine[]) => {
     if (!lines.length) return;
     const shown = lines.slice(0, MAX_LINES).map((l) => {
       const shop = opts.multiShop ? ` <i>(${escapeHtml(l.shop)})</i>` : '';
       return `• ${escapeHtml(l.name)}${shop}\n   ${escapeHtml(l.detail)}`;
     });
-    const more = lines.length > MAX_LINES ? `\n…va yana ${lines.length - MAX_LINES} ta` : '';
-    parts.push(`<b>${title} — ${lines.length} ta SKU</b>\n${shown.join('\n')}${more}`);
+    const more = lines.length > MAX_LINES ? tr`
+…va yana ${lines.length - MAX_LINES} ta` : '';
+    parts.push(tr`<b>${title} — ${lines.length} ta SKU</b>
+${shown.join('\n')}${more}`);
   };
   const { day, lost } = opts;
   if (day && day.units > 0) parts.push(formatDay(day));
   if (lost && lost.added > 0) {
     parts.push(
-      `<b>Uzumda ${lost.added < lost.total ? 'yana ' : ''}${lost.added} dona topilmadi</b>${opts.appUrl ? `\n<a href="${escapeHtml(opts.appUrl)}/yoqolgan">Ariza uchun hisobotni olish</a>` : ''}`,
+      tr`<b>Uzumda ${lost.added < lost.total ? tr`yana ` : ''}${lost.added} dona topilmadi</b>${opts.appUrl ? `\n<a href="${escapeHtml(opts.appUrl)}/yoqolgan">${tr`Ariza uchun hisobotni olish`}</a>` : ''}`,
     );
   }
   if (digestSize(d) === 0) {
-    parts.push(`Hammasi joyida: ${opts.days} kun ichida tugaydigan mahsulot yo'q.`);
+    parts.push(tr`Hammasi joyida: ${opts.days} kun ichida tugaydigan mahsulot yo'q.`);
   } else {
-    section('Zararga sotilyapti', d.loss);
-    section('Tugadi (sotilayotgan edi)', d.out);
-    section("Uzumga jo'nating", d.restock);
-    section(`${opts.days} kun ichida tugaydi`, d.soon);
+    section(tr`Zararga sotilyapti`, d.loss);
+    section(tr`Tugadi (sotilayotgan edi)`, d.out);
+    section(tr`Uzumga jo'nating`, d.restock);
+    section(tr`${opts.days} kun ichida tugaydi`, d.soon);
   }
-  if (opts.appUrl) parts.push(`<a href="${escapeHtml(opts.appUrl)}/mahsulotlar">Slotbox'da ochish</a>`);
+  if (opts.appUrl) parts.push(`<a href="${escapeHtml(opts.appUrl)}/mahsulotlar">${tr`Slotbox'da ochish`}</a>`);
   let text = parts.join('\n\n');
   if (text.length > MAX_TEXT) text = `${text.slice(0, MAX_TEXT)}…`;
   return text;
 }
 
 function formatDay({ units, revenue, profit: p }: DayResult): string {
-  const lines = [`<b>Kecha ${units} dona sotildi, ${sum(revenue)}</b>`];
-  if (p.units > 0) lines.push(p.net < 0 ? `Zarar: ${sum(p.net)}` : `Foyda: ${sum(p.net)}`);
-  if (p.noCostUnits > 0) lines.push(p.units > 0 ? `${p.noCostUnits} dona hisobga kirmadi: tannarxi yozilmagan.` : 'Foydani ko\'rish uchun tannarxni yozing.');
+  const lines = [tr`<b>Kecha ${units} dona sotildi, ${sum(revenue)}</b>`];
+  if (p.units > 0) lines.push(p.net < 0 ? tr`Zarar: ${sum(p.net)}` : tr`Foyda: ${sum(p.net)}`);
+  if (p.noCostUnits > 0) lines.push(p.units > 0 ? tr`${p.noCostUnits} dona hisobga kirmadi: tannarxi yozilmagan.` : tr`Foydani ko'rish uchun tannarxni yozing.`);
   return lines.join('\n');
 }
 
@@ -220,18 +227,13 @@ export class NotificationService {
     await this.repo.setSetting(userKey(userId), JSON.stringify(s));
   }
 
-  private async index(): Promise<string[]> {
-    const raw = await this.repo.getSetting(INDEX_KEY);
-    try {
-      const list = raw ? (JSON.parse(raw) as unknown) : [];
-      return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
-    } catch {
-      return [];
-    }
+  /** Uzum kalitini ulaganlar: hisobot faqat ularda ma'noga ega. */
+  private async receivers(): Promise<string[]> {
+    return [...new Set((await this.repo.listUzumKeys()).map((k) => k.userId))].sort();
   }
 
   private toStatus(s: Stored): NotifyStatus {
-    return { enabled: s.enabled, hour: s.hour, days: s.days, available: this.available, lastSentAt: s.lastSentAt, lastError: s.lastError };
+    return { lang: s.lang, hour: s.hour, days: s.days, available: this.available, lastSentAt: s.lastSentAt, lastError: s.lastError };
   }
 
   async status(userId: string): Promise<NotifyStatus> {
@@ -240,34 +242,24 @@ export class NotificationService {
 
   async save(userId: string, input: Record<string, unknown>): Promise<NotifyStatus> {
     const s = await this.load(userId);
-    if (input.enabled !== undefined) {
-      if (typeof input.enabled !== 'boolean') throw new AppError(400, 'INVALID', "Noto'g'ri qiymat.");
-      s.enabled = input.enabled;
-      if (s.enabled) s.lastError = null;
+    if (input.lang !== undefined) {
+      if (!LANGS.includes(input.lang as Lang)) throw new AppError(400, 'INVALID', tr`Noto'g'ri qiymat.`);
+      s.lang = input.lang as Lang;
     }
     if (input.hour !== undefined) {
       const h = input.hour;
       if (typeof h !== 'number' || !Number.isInteger(h) || h < NOTIFY_HOURS.min || h > NOTIFY_HOURS.max) {
-        throw new AppError(400, 'INVALID_HOUR', `Soatni ${NOTIFY_HOURS.min}:00 dan ${NOTIFY_HOURS.max}:00 gacha tanlang.`);
+        throw new AppError(400, 'INVALID_HOUR', tr`Soatni ${NOTIFY_HOURS.min}:00 dan ${NOTIFY_HOURS.max}:00 gacha tanlang.`);
       }
       s.hour = h;
     }
     if (input.days !== undefined) {
       if (!NOTIFY_DAYS.includes(input.days as (typeof NOTIFY_DAYS)[number])) {
-        throw new AppError(400, 'INVALID_DAYS', `Kunlarni tanlang: ${NOTIFY_DAYS.join(', ')}.`);
+        throw new AppError(400, 'INVALID_DAYS', tr`Kunlarni tanlang: ${NOTIFY_DAYS.join(', ')}.`);
       }
       s.days = input.days as number;
     }
-    // Bugun belgilangan soat allaqachon o'tgan bo'lsa ham bugun yuborilmaydi — ertadan boshlanadi (sozlagan zahoti xabar kelmasin).
-    if (s.enabled && input.enabled === true) {
-      const t = tashkent(this.now());
-      if (t.hour >= s.hour) s.lastRunDate = t.date;
-    }
     await this.store(userId, s);
-    const ids = new Set(await this.index());
-    if (s.enabled) ids.add(userId);
-    else ids.delete(userId);
-    await this.repo.setSetting(INDEX_KEY, JSON.stringify([...ids]));
     return this.toStatus(s);
   }
 
@@ -296,14 +288,15 @@ export class NotificationService {
   }
 
   private async deliver(userId: string, s: Stored, opts: { force: boolean }): Promise<boolean> {
-    if (!this.sender) throw new AppError(503, 'TELEGRAM_NOT_CONFIGURED', 'Telegram bildirishnomalari serverda sozlanmagan.');
+    if (!this.sender) throw new AppError(503, 'TELEGRAM_NOT_CONFIGURED', tr`Telegram bildirishnomalari serverda sozlanmagan.`);
     const user = await this.repo.getUser(userId);
     if (!user) return false;
     const { digest, multiShop, day, lost } = await this.digest(userId, s.days, s.lostSeen);
     // Rejali hisobot faqat aytadigan gap bo'lsa yuboriladi; "Sinab ko'rish" — har doim.
     if (!opts.force && digestSize(digest) === 0 && !day?.units && !lost?.added) return false;
     try {
-      await this.sender.sendMessage(user.telegramId, formatDigest(digest, { days: s.days, appUrl: this.opts.appUrl ?? null, multiShop, day, lost }));
+      const text = withLang(s.lang, () => formatDigest(digest, { days: s.days, appUrl: this.opts.appUrl ?? null, multiShop, day, lost }));
+      await this.sender.sendMessage(user.telegramId, text);
       if (lost) s.lostSeen = lost.total;
       s.lastSentAt = this.now().toISOString();
       s.lastError = null;
@@ -311,8 +304,8 @@ export class NotificationService {
     } catch (err) {
       s.lastError =
         err instanceof TelegramError && err.blocked
-          ? "Bot xabar yubora olmadi: Telegram'da Slotbox botini oching va «Start»ni bosing."
-          : `Xabar yuborilmadi: ${err instanceof Error ? err.message.slice(0, 160) : String(err)}`;
+          ? tr`Bot xabar yubora olmadi: Telegram'da Slotbox botini oching va «Start»ni bosing.`
+          : tr`Xabar yuborilmadi: ${err instanceof Error ? err.message.slice(0, 160) : String(err)}`;
       if (opts.force) {
         await this.store(userId, s);
         throw new AppError(502, 'TELEGRAM_FAILED', s.lastError);
@@ -339,10 +332,11 @@ export class NotificationService {
     const t = tashkent(this.now());
     let checked = 0;
     let sent = 0;
-    for (const userId of await this.index()) {
+    if (t.hour > NOTIFY_HOURS.max) return { checked, sent }; // kechasi bezovta qilinmaydi
+    for (const userId of await this.receivers()) {
       if (opts.budgetMs && Date.now() - started > opts.budgetMs) break;
       const s = await this.load(userId);
-      if (!s.enabled || s.lastRunDate === t.date || t.hour < s.hour) continue;
+      if (s.lastRunDate === t.date || t.hour < s.hour) continue;
       checked += 1;
       try {
         if (await this.deliver(userId, s, { force: false })) sent += 1;

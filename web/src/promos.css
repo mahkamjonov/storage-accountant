@@ -11,13 +11,9 @@
 .promo-title { font-size: var(--text-lg); font-weight: 650; }
 .promo-head { flex-wrap: nowrap; }
 .promo-head .integration__text { min-width: 0; }
-.promo-limit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md) var(--space-xl); padding: var(--space-md); }
-.promo-limit__text { flex: 1 1 320px; display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
-.promo-limit h3 { font-size: var(--text-base); font-weight: 600; }
-.promo-limit p { max-width: 62ch; color: var(--color-ink-2); font-size: var(--text-sm); text-wrap: pretty; }
-.promo-limit__options { align-self: center; }
-.promo-limit__options .segmented__option { min-width: 48px; min-height: var(--tap); justify-content: center; padding-inline: var(--space-xs); font-size: var(--text-md); font-variant-numeric: tabular-nums; }
-.promo-limit__options .segmented__option:disabled { opacity: 0.6; }
+.promo-rule { display: flex; gap: var(--space-xs); padding: 0 var(--space-md) var(--space-md); color: var(--color-ink-2); font-size: var(--text-sm); text-wrap: pretty; }
+.promo-rule > span { max-width: 68ch; }
+.promo-rule svg { flex: none; margin-top: 1px; color: var(--color-accent); }
 
 /* Vaqt chizig'i */
 .promo-sale { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-md); padding: var(--space-md); }
@@ -46,8 +42,6 @@
   .promo-sale { grid-template-columns: minmax(0, 1fr); }
   .promo-sale__when { text-align: left; }
   .promo-product { gap: var(--space-sm); padding-inline: var(--space-sm); }
-  .promo-limit__options { width: 100%; }
-  .promo-limit__options .segmented__option { flex: 1; min-width: 0; }
 }
 
 /* Taklif qoldirish va Bog'lanish */
@@ -75,14 +69,14 @@ a.desk-contact:focus-visible { outline-offset: -3px; }
 @media (max-width: 959.98px) { .desk-page .plan-header__title { display: flex; align-items: center; min-height: var(--tap); } }
 
 /* Menyu pastidagi yordam bo'limlari */
-.more-sheet__support { margin-top: var(--space-xs); padding-top: var(--space-xs); border-top: 1px solid var(--color-rule); }
+.more-sheet__group + .more-sheet__group { margin-top: var(--space-xs); padding-top: var(--space-xs); border-top: 1px solid var(--color-rule); }
 @media (min-width: 960px) {
   .sidebar { gap: var(--space-md); }
   .sidebar__nav { min-height: 0; overflow-y: auto; }
-  .sidebar__support { display: flex; flex-direction: column; margin-top: auto; padding-top: var(--space-sm); }
-  .sidebar__support .sidebar__link { min-height: 36px; color: var(--color-ink-3); font-size: var(--text-md); }
-  .sidebar__support .sidebar__link svg { width: 18px; height: 18px; }
+  .sidebar__nav { gap: var(--space-md); }
+  .sidebar__group { display: flex; flex-direction: column; gap: var(--space-3xs); }
   .sidebar__link { flex: none; }
+  .sidebar__link > span { overflow: hidden; text-overflow: ellipsis; }
   .sidebar__link:focus-visible { outline-offset: -2px; }
 }
-@media (min-width: 960px) and (max-height: 760px) { .sidebar__link { min-height: 38px; } }
+@media (min-width: 960px) and (max-height: 800px) { .sidebar__link { min-height: 36px; } }

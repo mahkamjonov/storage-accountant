@@ -1,4 +1,5 @@
 // Xodimlar (faqat egasiga): taklif havolasi, kimga qaysi do'kon va bo'lim ochiq. Xodim o'z Telegrami bilan kiradi.
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { INVITE_DAYS, STAFF_SECTION_TEXT, STAFF_SECTIONS, type StaffMember, type StaffSection } from '../../../domain/index.ts';
 import { api } from '../api.ts';
@@ -19,23 +20,21 @@ export function StaffPage() {
   const staff = state.data?.staff ?? [];
   const add = (
     <button type="button" className="btn btn--primary" disabled={!state.data} onClick={() => setDialog('new')}>
-      <Icon name="plus" size={18} />
-      Xodim qo'shish
-    </button>
+      <Icon name="plus" size={18} />{tr`Xodim qo'shish`}</button>
   );
   return (
     <div className="page staff-page">
       <header className="plan-header">
         <div className="plan-header__text">
-          <h1 className="plan-header__title">Xodimlar</h1>
-          <p className="plan-header__sub">Xodim o'z Telegrami bilan kiradi va faqat siz ochgan bo'limlarni ko'radi. Uzum kaliti va xodimlar ro'yxati unga ko'rinmaydi.</p>
+          <h1 className="plan-header__title">{tr`Xodimlar`}</h1>
+          <p className="plan-header__sub">{tr`Xodim o'z Telegrami bilan kiradi va faqat siz ochgan bo'limlarni ko'radi. Uzum kaliti va xodimlar ro'yxati unga ko'rinmaydi.`}</p>
         </div>
         {staff.length > 0 && add}
       </header>
       {!state.data ? (
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={3} />
       ) : staff.length === 0 ? (
-        <Empty title="Hali xodim yo'q" action={add}>Omborchi yoki menejeringizni qo'shing. Unga bitta havola yuborasiz, parol kerak emas.</Empty>
+        <Empty title={tr`Hali xodim yo'q`} action={add}>{tr`Omborchi yoki menejeringizni qo'shing. Unga bitta havola yuborasiz, parol kerak emas.`}</Empty>
       ) : (
         <ul className="panel staff-list" role="list">
           {staff.map((m) => <StaffRow key={m.id} m={m} onOpen={() => setDialog(m)} />)}
@@ -49,15 +48,15 @@ export function StaffPage() {
 function inviteState(m: StaffMember): { text: string; tone: string } | null {
   if (!m.inviteUntil) return null;
   const left = Math.ceil((Date.parse(m.inviteUntil) - Date.now()) / 86_400_000);
-  return left > 0 ? { text: `Hali qo'shilmagan, havola yana ${left} kun ishlaydi`, tone: 'warn' } : { text: 'Havola eskirgan', tone: 'danger' };
+  return left > 0 ? { text: tr`Hali qo'shilmagan, havola yana ${left} kun ishlaydi`, tone: 'warn' } : { text: tr`Havola eskirgan`, tone: 'danger' };
 }
 
 function StaffRow({ m, onOpen }: { m: StaffMember; onOpen: () => void }) {
   const { shops } = useShop();
   const invite = inviteState(m);
   const names = m.shopIds.flatMap((id) => shops.find((s) => s.id === id)?.name ?? []);
-  const where = shops.length > 1 ? (names.length === shops.length ? "Hamma do'kon" : names.join(', ')) : '';
-  const what = m.sections.length === STAFF_SECTIONS.length ? "Hamma bo'lim" : m.sections.map((s) => STAFF_SECTION_TEXT[s].name).join(', ');
+  const where = shops.length > 1 ? (names.length === shops.length ? tr`Hamma do'kon` : names.join(', ')) : '';
+  const what = m.sections.length === STAFF_SECTIONS.length ? tr`Hamma bo'lim` : m.sections.map((s) => STAFF_SECTION_TEXT[s].name).join(', ');
   return (
     <li>
       <button type="button" className="staff-row" onClick={onOpen}>
@@ -105,7 +104,7 @@ function StaffDialog({ member, onClose, onChange }: { member: StaffMember | null
       const input = { name, sections, shopIds };
       if (member) {
         await api.updateStaff(member.id, input);
-        toast.show({ tone: 'ok', message: 'Saqlandi' });
+        toast.show({ tone: 'ok', message: tr`Saqlandi` });
         onChange();
         ref.current?.close();
       } else {
@@ -123,8 +122,8 @@ function StaffDialog({ member, onClose, onChange }: { member: StaffMember | null
   return (
     <dialog ref={ref} className="dialog staff-dialog" onClose={(e) => e.target === ref.current && onClose()} aria-labelledby="staff-title">
       <div className="dialog__header">
-        <h2 id="staff-title" className="dialog__title">{link ? `Havolani ${name.trim()}ga yuboring` : member ? member.name : "Xodim qo'shish"}</h2>
-        <button type="button" className="icon-btn" aria-label="Yopish" onClick={() => ref.current?.close()}><Icon name="close" size={20} /></button>
+        <h2 id="staff-title" className="dialog__title">{link ? tr`Havolani ${name.trim()}ga yuboring` : member ? member.name : tr`Xodim qo'shish`}</h2>
+        <button type="button" className="icon-btn" aria-label={tr`Yopish`} onClick={() => ref.current?.close()}><Icon name="close" size={20} /></button>
       </div>
       {link ? (
         <InviteLink link={link} />
@@ -136,12 +135,12 @@ function StaffDialog({ member, onClose, onChange }: { member: StaffMember | null
           }}
         >
           <label className="field">
-            <span className="field-label">Ismi</span>
-            <input className="input" value={name} maxLength={60} autoComplete="off" placeholder="Masalan, Aziz" onChange={(e) => setName(e.target.value)} />
+            <span className="field-label">{tr`Ismi`}</span>
+            <input className="input" value={name} maxLength={60} autoComplete="off" placeholder={tr`Masalan, Aziz`} onChange={(e) => setName(e.target.value)} />
           </label>
           {shops.length > 1 && (
             <fieldset className="staff-picks staff-picks--shops">
-              <legend className="field-label">Qaysi do'konlar</legend>
+              <legend className="field-label">{tr`Qaysi do'konlar`}</legend>
               {shops.map((s) => (
                 <label key={s.id} className="staff-pick">
                   <input type="checkbox" checked={shopIds.includes(s.id)} onChange={() => setShopIds(flip(shopIds, s.id))} />
@@ -151,7 +150,7 @@ function StaffDialog({ member, onClose, onChange }: { member: StaffMember | null
             </fieldset>
           )}
           <fieldset className="staff-picks">
-            <legend className="field-label">Qaysi bo'limlar</legend>
+            <legend className="field-label">{tr`Qaysi bo'limlar`}</legend>
             {STAFF_SECTIONS.map((s) => (
               <label key={s} className="staff-pick">
                 <input type="checkbox" checked={sections.includes(s)} onChange={() => setSections(flip(sections, s))} />
@@ -164,9 +163,9 @@ function StaffDialog({ member, onClose, onChange }: { member: StaffMember | null
           </fieldset>
           {error && <p className="notice notice--error" role="alert">{error}</p>}
           <div className="dialog__actions staff-dialog__actions">
-            {member && <button type="button" className="btn btn--ghost staff-dialog__remove" disabled={busy} onClick={() => setRemoving(true)}>O'chirish</button>}
-            {member?.inviteUntil && <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => void renew()}>Yangi havola</button>}
-            <button type="submit" className="btn btn--primary" disabled={busy || !ready}>{busy ? 'Kuting…' : member ? 'Saqlash' : 'Havola yaratish'}</button>
+            {member && <button type="button" className="btn btn--ghost staff-dialog__remove" disabled={busy} onClick={() => setRemoving(true)}>{tr`O'chirish`}</button>}
+            {member?.inviteUntil && <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => void renew()}>{tr`Yangi havola`}</button>}
+            <button type="submit" className="btn btn--primary" disabled={busy || !ready}>{busy ? tr`Kuting…` : member ? tr`Saqlash` : tr`Havola yaratish`}</button>
           </div>
         </form>
       )}
@@ -174,17 +173,17 @@ function StaffDialog({ member, onClose, onChange }: { member: StaffMember | null
         <ConfirmDialog
           open={removing}
           danger
-          title={`${member.name} o'chirilsinmi?`}
-          confirmLabel="O'chirish"
+          title={tr`${member.name} o'chirilsinmi?`}
+          confirmLabel={tr`O'chirish`}
           onClose={() => setRemoving(false)}
           onConfirm={async () => {
             await api.removeStaff(member.id);
-            toast.show({ tone: 'ok', message: `${member.name} o'chirildi` });
+            toast.show({ tone: 'ok', message: tr`${member.name} o'chirildi` });
             onChange();
             onClose();
           }}
         >
-          <p>{member.person ? "U do'koningizga darrov kira olmay qoladi." : 'Yuborilgan havola ishlamay qoladi.'} U kiritgan ma'lumotlar saqlanadi.</p>
+          <p>{tr`${member.person ? tr`U do'koningizga darrov kira olmay qoladi.` : tr`Yuborilgan havola ishlamay qoladi.`} U kiritgan ma'lumotlar saqlanadi.`}</p>
         </ConfirmDialog>
       )}
     </dialog>
@@ -193,20 +192,18 @@ function StaffDialog({ member, onClose, onChange }: { member: StaffMember | null
 
 function InviteLink({ link }: { link: string }) {
   const [copied, setCopied] = useState(false);
-  const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("Slotbox'da do'konimga xodim bo'lib qo'shiling")}`;
+  const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(tr`Slotbox'da do'konimga xodim bo'lib qo'shiling`)}`;
   return (
     <>
-      <p className="dialog__lead">Havola {num(INVITE_DAYS)} kun ishlaydi va faqat bir kishi uchun. Uni boshqa hech kimga bermang.</p>
-      <input className="input staff-link" readOnly value={link} aria-label="Taklif havolasi" onFocus={(e) => e.currentTarget.select()} />
+      <p className="dialog__lead">{tr`Havola ${num(INVITE_DAYS)} kun ishlaydi va faqat bir kishi uchun. Uni boshqa hech kimga bermang.`}</p>
+      <input className="input staff-link" readOnly value={link} aria-label={tr`Taklif havolasi`} onFocus={(e) => e.currentTarget.select()} />
       <div className="dialog__actions">
         <button type="button" className="btn btn--secondary" onClick={() => void navigator.clipboard?.writeText(link).then(() => setCopied(true), () => undefined)}>
           <Icon name={copied ? 'check' : 'copy'} size={18} />
-          {copied ? 'Nusxalandi' : 'Nusxalash'}
+          {copied ? tr`Nusxalandi` : tr`Nusxalash`}
         </button>
         <a href={share} target="_blank" rel="noopener noreferrer" className="btn btn--primary">
-          <Icon name="telegram" size={18} />
-          Telegramda yuborish
-        </a>
+          <Icon name="telegram" size={18} />{tr`Telegramda yuborish`}</a>
       </div>
     </>
   );

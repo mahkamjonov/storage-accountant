@@ -1,4 +1,5 @@
 // Uzum Market bilan sinxronlash tushunchalari (faqat turlar va sof funksiyalar).
+import { tr } from './i18n.ts';
 import type { SaleStats } from './report.ts';
 import type { Movement } from './types.ts';
 
@@ -125,15 +126,15 @@ export interface UzumStatus {
  * yoki Uzum bilan tenglashtirish) allaqachon kirgan. Bunday sotuvlar qoldiqqa ta'sir qilmaydi, lekin sotuv tarixida
  * (prognoz va ta'minot rejasi uchun) hisobga olinadi.
  */
-export const INCLUDED_IN_COUNT_REASON = "Sanab qo'yilgan qoldiqqa kirgan — qayta ayirilmaydi";
+export const INCLUDED_IN_COUNT_REASON = tr`Sanab qo'yilgan qoldiqqa kirgan — qayta ayirilmaydi`;
 /** Eski (import paytidagi) sabab — ma'nosi o'sha. */
-export const LEGACY_INCLUDED_REASON = 'Uzumdan import qilingan qoldiqqa kiritilgan';
+export const LEGACY_INCLUDED_REASON = tr`Uzumdan import qilingan qoldiqqa kiritilgan`;
 
 /** Slotbox ulanishidan oldingi sotuv: ulangan kundagi songa kirgan, faqat hisobot va prognoz uchun saqlanadi. */
-export const PAST_SALE_REASON = "Slotbox ulanishidan oldingi sotuv";
+export const PAST_SALE_REASON = tr`Slotbox ulanishidan oldingi sotuv`;
 
 /** Uzum bilan tenglashtirish yozuvining belgisi (tarixda ko'rinadi). */
-export const RECONCILE_LABEL = 'Uzum bilan tenglashtirish';
+export const RECONCILE_LABEL = tr`Uzum bilan tenglashtirish`;
 
 export function isIncludedInCount(e: Pick<UzumEvent, 'status' | 'reason'>): boolean {
   return e.status === 'ignored' && (e.reason === INCLUDED_IN_COUNT_REASON || e.reason === LEGACY_INCLUDED_REASON || e.reason === PAST_SALE_REASON);

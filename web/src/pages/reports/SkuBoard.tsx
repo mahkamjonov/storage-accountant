@@ -1,4 +1,5 @@
 // SKU'lar: bitta ro'yxat, tepasida nima bo'yicha ko'rish tanlanadi. Rasmi bilan, avval 5 ta, tugma bilan 20 ta.
+import { tr } from '../../../../domain/i18n.ts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ReportSkuRow, SalesReport } from '../../../../domain/index.ts';
@@ -9,10 +10,10 @@ import type { Tax } from '../../tax.ts';
 import { boardRows, type Board } from './model.ts';
 
 const TABS: { id: Board; label: string; sub: string; empty: string }[] = [
-  { id: 'profit', label: "Ko'p foyda", sub: 'Sizga eng ko\'p pul qoldirgan SKU\'lar. Saqlash va reklama ayirilmagan.', empty: "Foydani ko'rish uchun sotilgan SKU'larning tannarxini kiriting." },
-  { id: 'loss', label: 'Zarar', sub: "Sotilgani sayin pul yo'qotgan SKU'lar. Saqlash va reklama ayirilmagan.", empty: "Zararga sotilgan SKU yo'q." },
-  { id: 'sold', label: "Ko'p sotilgan", sub: "Xaridorlar eng ko'p olgan SKU'lar.", empty: "Bu davrda sotilgan SKU yo'q." },
-  { id: 'idle', label: 'Sotilmagan', sub: "Hozir Uzumda turibdi, lekin bu davrda bittasi ham sotilmagan.", empty: "Uzumda bor SKU'larning hammasidan sotilgan." },
+  { id: 'profit', label: tr`Ko'p foyda`, sub: tr`Sizga eng ko'p pul qoldirgan SKU'lar. Saqlash va reklama ayirilmagan.`, empty: tr`Foydani ko'rish uchun sotilgan SKU'larning tannarxini kiriting.` },
+  { id: 'loss', label: tr`Zarar`, sub: tr`Sotilgani sayin pul yo'qotgan SKU'lar. Saqlash va reklama ayirilmagan.`, empty: tr`Zararga sotilgan SKU yo'q.` },
+  { id: 'sold', label: tr`Ko'p sotilgan`, sub: tr`Xaridorlar eng ko'p olgan SKU'lar.`, empty: tr`Bu davrda sotilgan SKU yo'q.` },
+  { id: 'idle', label: tr`Sotilmagan`, sub: tr`Hozir Uzumda turibdi, lekin bu davrda bittasi ham sotilmagan.`, empty: tr`Uzumda bor SKU'larning hammasidan sotilgan.` },
 ];
 
 export function SkuBoard({ report, tax }: { report: SalesReport; tax: Tax }) {
@@ -25,10 +26,8 @@ export function SkuBoard({ report, tax }: { report: SalesReport; tax: Tax }) {
   const rows = all[tab];
   return (
     <section className="report-card report-card--wide" aria-labelledby="report-skus">
-      <h2 className="report-card__title" id="report-skus">
-        SKU'lar
-      </h2>
-      <div className="period__modes board__tabs" role="radiogroup" aria-label="Qaysi SKU'lar">
+      <h2 className="report-card__title" id="report-skus">{tr`SKU'lar`}</h2>
+      <div className="period__modes board__tabs" role="radiogroup" aria-label={tr`Qaysi SKU'lar`}>
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -58,7 +57,7 @@ export function SkuBoard({ report, tax }: { report: SalesReport; tax: Tax }) {
                   {s.name}
                 </span>
                 {s.attributes.length > 0 && <span>{variantName(s)}</span>}
-                {tab !== 'idle' && (s.now > 0 ? <span>Uzumda {num(s.now)} ta qoldi</span> : <span className="report-sku__out">Uzumda tugagan</span>)}
+                {tab !== 'idle' && (s.now > 0 ? <span>{tr`Uzumda ${num(s.now)} ta qoldi`}</span> : <span className="report-sku__out">{tr`Uzumda tugagan`}</span>)}
               </div>
             </li>
           ))}
@@ -67,18 +66,14 @@ export function SkuBoard({ report, tax }: { report: SalesReport; tax: Tax }) {
       <div className="board__more">
         {rows.length > 5 && (
           <button type="button" className="btn btn--secondary" aria-expanded={more} onClick={() => setMore((v) => !v)}>
-            {more ? "Kamroq ko'rsatish" : "Yana ko'rsatish"}
+            {more ? tr`Kamroq ko'rsatish` : tr`Yana ko'rsatish`}
           </button>
         )}
         {tab === 'loss' && rows.length > 0 && can('narx') && (
-          <Link to="/narx" state={{ group: 'loss' }} className="text-link">
-            Narxini tekshirish
-          </Link>
+          <Link to="/narx" state={{ group: 'loss' }} className="text-link">{tr`Narxini tekshirish`}</Link>
         )}
         {tab === 'profit' && rows.length === 0 && can('narx') && (
-          <Link to="/narx" state={{ group: 'nocost' }} className="text-link">
-            Tannarxni kiritish
-          </Link>
+          <Link to="/narx" state={{ group: 'nocost' }} className="text-link">{tr`Tannarxni kiritish`}</Link>
         )}
       </div>
     </section>
@@ -87,24 +82,21 @@ export function SkuBoard({ report, tax }: { report: SalesReport; tax: Tax }) {
 
 /** Tanlangan ro'yxatga mos asosiy son. */
 function Main({ tab, s, profit }: { tab: Board; s: ReportSkuRow; profit: number | null }) {
-  if (tab === 'idle') return <strong>{num(s.now)} ta turibdi</strong>;
+  if (tab === 'idle') return <strong>{tr`${num(s.now)} ta turibdi`}</strong>;
   if (tab === 'sold') {
     return (
       <>
-        <strong>{num(s.units)} dona sotildi</strong>
-        {s.pricedUnits > 0 && <span>{compactMoney(s.revenue)} so'm</span>}
+        <strong>{tr`${num(s.units)} dona sotildi`}</strong>
+        {s.pricedUnits > 0 && <span>{tr`${compactMoney(s.revenue)} so'm`}</span>}
       </>
     );
   }
   const p = profit ?? 0;
   return (
     <>
-      <strong className={p < 0 ? 'is-danger' : 'is-good'}>{compactMoney(Math.abs(p))} so'm</strong>
+      <strong className={p < 0 ? 'is-danger' : 'is-good'}>{tr`${compactMoney(Math.abs(p))} so'm`}</strong>
       <span>
-        <span className="report-sku__nb">{num(s.pricedUnits)} dona,</span> har biridan{' '}
-        <span className="report-sku__nb">
-          {money(Math.abs(p) / s.pricedUnits)} so'm{p < 0 ? ' zarar' : ''}
-        </span>
+        <span className="report-sku__nb">{tr`${num(s.pricedUnits)} dona,`}</span>{tr` har biridan `}<span className="report-sku__nb">{tr`${money(Math.abs(p) / s.pricedUnits)} so'm${p < 0 ? tr` zarar` : ''}`}</span>
       </span>
     </>
   );

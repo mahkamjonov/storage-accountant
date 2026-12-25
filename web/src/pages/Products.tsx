@@ -4,6 +4,7 @@
 // Omborimdagi son: qalamcha bosilsa, SKU ostida yozish qatori (./products/QuickEdit.tsx).
 // Excel: ro'yxatni yuklab olish va fayldan tannarx, narx, omborimdagi sonni yangilash (./products/ImportDialog.tsx).
 // "Omborga qo'shish" — oyna (./receive/ReceiveDialog.tsx).
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { todayIso, type ProductWithStock, type VariantWithStock } from '../../../domain/index.ts';
@@ -126,27 +127,25 @@ export function ProductsPage({ view }: { view: View }) {
   return (
     <div className="page stock-page">
       <PageHeader
-        title={view === 'money' ? 'Narx va foyda' : 'Ombor'}
+        title={view === 'money' ? tr`Narx va foyda` : tr`Ombor`}
         subtitle={
           <div className="stock-meta">
             <ScopePicker />
             {uzumStatus?.configured && (
               <>
                 {uzumStatus.lastError && !busy && owner && (
-                  <Link to="/profil" className="stock-meta__error">
-                    Uzum bilan bog'lanishda muammo
-                  </Link>
+                  <Link to="/profil" className="stock-meta__error">{tr`Uzum bilan bog'lanishda muammo`}</Link>
                 )}
-                <button type="button" className="stock-sync" onClick={sync} disabled={busy} title="Uzumdan hozir yangilash">
+                <button type="button" className="stock-sync" onClick={sync} disabled={busy} title={tr`Uzumdan hozir yangilash`}>
                   <Icon name="sync" size={18} className={busy ? 'spin' : undefined} />
                   <span>
                     {busy
-                      ? 'Yangilanmoqda…'
+                      ? tr`Yangilanmoqda…`
                       : uzumStatus.lastError
-                        ? 'Qayta urinish'
+                        ? tr`Qayta urinish`
                         : uzumStatus.lastSyncAt
-                          ? `${timeAgo(uzumStatus.lastSyncAt)} yangilandi`
-                          : 'Uzumdan yangilash'}
+                          ? tr`${timeAgo(uzumStatus.lastSyncAt)} yangilandi`
+                          : tr`Uzumdan yangilash`}
                   </span>
                 </button>
               </>
@@ -170,11 +169,9 @@ export function ProductsPage({ view }: { view: View }) {
                 className="btn btn--primary stock-add"
                 onClick={() => setReceiving(true)}
                 disabled={!loaded || products.length === 0}
-                title={waiting ? 'Saqlanmagan kirim bor — davom ettirish' : undefined}
+                title={waiting ? tr`Saqlanmagan kirim bor — davom ettirish` : undefined}
               >
-                <Icon name="plus" size={18} />
-                Omborga qo'shish
-                {waiting > 0 && <span className="btn__badge">{num(waiting)}</span>}
+                <Icon name="plus" size={18} />{tr`Omborga qo'shish`}{waiting > 0 && <span className="btn__badge">{num(waiting)}</span>}
               </button>
             )}
           </>
@@ -185,32 +182,27 @@ export function ProductsPage({ view }: { view: View }) {
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={6} />
       ) : products.length === 0 ? (
         uzumLinked || allShops ? (
-          <Empty title="Hali mahsulot yo'q">Uzumdagi mahsulotlaringiz bir necha daqiqada o'zi chiqadi.</Empty>
+          <Empty title={tr`Hali mahsulot yo'q`}>{tr`Uzumdagi mahsulotlaringiz bir necha daqiqada o'zi chiqadi.`}</Empty>
         ) : (
           <Empty
-            title="Hali mahsulot yo'q"
+            title={tr`Hali mahsulot yo'q`}
             action={
               <Link to="/mahsulotlar/yangi" className="btn btn--primary">
-                <Icon name="plus" size={18} />
-                Mahsulot qo'shish
-              </Link>
+                <Icon name="plus" size={18} />{tr`Mahsulot qo'shish`}</Link>
             }
-          >
-            Kartochka qo'shing va ichida rang, o'lcham kabi SKU'larni yarating.
-          </Empty>
+          >{tr`Kartochka qo'shing va ichida rang, o'lcham kabi SKU'larni yarating.`}</Empty>
         )
       ) : (
         <>
           {view === 'money' && <TaxLine tax={tax} />}
-          <div className="stock-tiles" role="group" aria-label="Qaysi mahsulotlar ko'rinsin">
+          <div className="stock-tiles" role="group" aria-label={tr`Qaysi mahsulotlar ko'rinsin`}>
             {groups.map((g) => {
               const n = g.id === 'all' ? products.length : products.filter((p) => variantsIn(p, g.id).length > 0).length;
               return (
                 <button key={g.id} type="button" className={`stock-tile stock-tile--${g.id}${n ? '' : ' is-zero'}`} aria-pressed={group === g.id} onClick={() => pick(g.id)}>
                   <span className="stock-tile__name">{g.label}</span>
                   <span className="stock-tile__count">
-                    <strong>{num(n)}</strong> ta mahsulot
-                  </span>
+                    <strong>{num(n)}</strong>{tr` ta mahsulot`}</span>
                 </button>
               );
             })}
@@ -218,12 +210,12 @@ export function ProductsPage({ view }: { view: View }) {
 
           {/* Qidiruv ro'yxat surilganda tepada qoladi. */}
           <div className="stock-toolbar">
-            <SearchInput value={query} onChange={search} placeholder="Mahsulot nomini yozing" />
+            <SearchInput value={query} onChange={search} placeholder={tr`Mahsulot nomini yozing`} />
           </div>
 
           {visible.length === 0 ? (
             <Empty
-              title={searching ? `"${query}" bo'yicha hech narsa topilmadi` : group === 'nocost' ? "Hamma SKU'da tannarx bor" : group === 'loss' ? "Zararga sotilayotgan mahsulot yo'q" : "Bunday mahsulot yo'q"}
+              title={searching ? tr`"${query}" bo'yicha hech narsa topilmadi` : group === 'nocost' ? tr`Hamma SKU'da tannarx bor` : group === 'loss' ? tr`Zararga sotilayotgan mahsulot yo'q` : tr`Bunday mahsulot yo'q`}
               action={
                 <button
                   type="button"
@@ -232,26 +224,21 @@ export function ProductsPage({ view }: { view: View }) {
                     pick('all');
                     setQuery('');
                   }}
-                >
-                  Hammasini ko'rsatish
-                </button>
+                >{tr`Hammasini ko'rsatish`}</button>
               }
             >
-              {searching ? "Nomning bir qismini yoki artikulni yozib ko'ring." : undefined}
+              {searching ? tr`Nomning bir qismini yoki artikulni yozib ko'ring.` : undefined}
             </Empty>
           ) : (
             <>
               <div className="stock-summary">
                 {view === 'money' ? (
-                  <p className="stock-summary__text">
-                    Hammasi 1 dona uchun, so'mda. Saqlash va reklama ayirilmagan, umumiy foyda {can('hisobotlar') ? <Link to="/hisobotlar">Hisobotlarda</Link> : 'Hisobotlarda'}.
+                  <p className="stock-summary__text">{tr`Hammasi 1 dona uchun, so'mda. Saqlash va reklama ayirilmagan, umumiy foyda `}{can('hisobotlar') ? <Link to="/hisobotlar">{tr`Hisobotlarda`}</Link> : tr`Hisobotlarda`}.
                   </p>
                 ) : (
                   <Summary variants={visible.flatMap(activeVariants)} all={visible.length === products.length} uzum={anyUzum} />
                 )}
-                <label className="stock-sort">
-                  Tartibi
-                  <select value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
+                <label className="stock-sort">{tr`Tartibi`}<select value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
                     {sortsFor(view).map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.label}
@@ -302,12 +289,8 @@ export function ProductsPage({ view }: { view: View }) {
 function Summary({ variants, all, uzum }: { variants: VariantWithStock[]; all: boolean; uzum: boolean }) {
   const m = metricsOf(variants);
   return (
-    <p className="stock-summary__text" aria-live="polite">
-      {all ? 'Hammasi' : "Ko'rinib turgani"}: omboringizda <b>{num(m.own)}</b> dona, Uzumda <b>{num(m.sale)}</b> dona
-      {uzum && (
-        <>
-          , yo'lda <b>{num(m.transit)}</b> dona
-        </>
+    <p className="stock-summary__text" aria-live="polite">{tr`${all ? tr`Hammasi` : tr`Ko'rinib turgani`}: omboringizda `}<b>{num(m.own)}</b>{tr` dona, Uzumda `}<b>{num(m.sale)}</b>{tr` dona`}{uzum && (
+        <>{tr`, yo'lda `}<b>{num(m.transit)}</b>{tr` dona`}</>
       )}
       .
     </p>
@@ -317,7 +300,7 @@ function Summary({ variants, all, uzum }: { variants: VariantWithStock[]; all: b
 // ---------- Mahsulot kartochkasi ----------
 
 type Field = 'cost' | 'price';
-const FIELD_NAME: Record<Field, string> = { cost: "tannarxi, so'm", price: "sotuv narxi, so'm" };
+const FIELD_NAME: Record<Field, string> = { cost: tr`tannarxi, so'm`, price: tr`sotuv narxi, so'm` };
 
 /**
  * Bugun yozish boshlanmasdan oldingi tannarx. Son yozilayotganda saqlanib turadi: chala yozilgani ("45", keyin "45 000")
@@ -386,7 +369,7 @@ function ProductCard({
   const listed = variants.map(live);
   const list = edit ? [...listed, ...active.filter((v) => v.id === edit.id && !listed.some((x) => x.id === v.id))] : listed;
   const status = view === 'stock' ? statusOf(active, uzum) : lossStatus(active, taxRate);
-  const meta = [shopName, single ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') : `${active.length} ta SKU`]
+  const meta = [shopName, single ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') : tr`${active.length} ta SKU`]
     .filter(Boolean)
     .join(' · ');
 
@@ -402,12 +385,12 @@ function ProductCard({
       const { movements } = await api.recordBatch({ type: 'adjustment', location: 'own', items: [{ variantId: v.id, counted: value }] });
       toast.show({
         tone: 'ok',
-        message: 'Saqlandi',
+        message: tr`Saqlandi`,
         action: {
-          label: 'Qaytarish',
+          label: tr`Qaytarish`,
           run: async () => {
             await api.voidBatch(movements.map((m) => m.id));
-            return 'Avvalgi holatga qaytarildi';
+            return tr`Avvalgi holatga qaytarildi`;
           },
         },
       });
@@ -426,7 +409,7 @@ function ProductCard({
         type="button"
         className={`stock-edit${open ? ' is-open' : ''}`}
         aria-expanded={open}
-        aria-label={`${single ? p.name : variantName(v)}, omborimda nechta: ${num(v.stock.own)}. O'zgartirish`}
+        aria-label={tr`${single ? p.name : variantName(v)}, omborimda nechta: ${num(v.stock.own)}. O'zgartirish`}
         disabled={saving}
         // Boshqa sonni yozib turib bosilsa, avvalgisi saqlanadi — yozilgan narsa yo'qolmaydi.
         onClick={() => (open ? setEdit(null) : edit ? void save(v) : setEdit({ id: v.id, text: String(v.stock.own) }))}
@@ -440,7 +423,7 @@ function ProductCard({
   const editor = (v: VariantWithStock | undefined) =>
     edit &&
     v?.id === edit.id && (
-      <QuickEdit key={v.id} edit={edit} name={`${single ? p.name : variantName(v)}, omborimda nechta`} saving={saving} onChange={setEdit} onSave={() => void save()} onClose={() => setEdit(null)} />
+      <QuickEdit key={v.id} edit={edit} name={tr`${single ? p.name : variantName(v)}, omborimda nechta`} saving={saving} onChange={setEdit} onSave={() => void save()} onClose={() => setEdit(null)} />
     );
 
   /** Joyida yoziladigan so'm: bitta SKU'niki yoki (`whole`) kartochkadagi hamma SKU'niki. */
@@ -465,8 +448,8 @@ function ProductCard({
         key={key}
         value={mixed ? null : values[0]!}
         mixed={mixed}
-        placeholder={mixed ? (known.length < values.length ? `${num(values.length - known.length)} ta yo'q` : moneyRange(Math.min(...known), Math.max(...known))) : undefined}
-        label={whole ? `${p.name}: hamma ${num(of.length)} ta SKU ${FIELD_NAME[f]}` : `${single ? p.name : variantName(of[0]!)}, ${FIELD_NAME[f]}`}
+        placeholder={mixed ? (known.length < values.length ? tr`${num(values.length - known.length)} ta yo'q` : moneyRange(Math.min(...known), Math.max(...known))) : undefined}
+        label={whole ? tr`${p.name}: hamma ${num(of.length)} ta SKU ${FIELD_NAME[f]}` : `${single ? p.name : variantName(of[0]!)}, ${FIELD_NAME[f]}`}
         onStart={() => {
           sessions.current.set(key, of.map((v) => ({ id: v.id, was: v[column] })));
           onHold(whole ? variants.map((v) => v.id) : [of[0]!.id]);
@@ -478,7 +461,7 @@ function ProductCard({
           try {
             await send(sessions.current.get(key) ?? [], n);
           } catch (err) {
-            toast.show({ tone: 'error', message: `Saqlanmadi: ${err instanceof Error ? err.message : String(err)}` });
+            toast.show({ tone: 'error', message: tr`Saqlanmadi: ${err instanceof Error ? err.message : String(err)}` });
             throw err;
           }
         }}
@@ -488,35 +471,35 @@ function ProductCard({
           if (whole) setAll(false);
           if (!changed) return show(undefined);
           const undo = {
-            label: 'Qaytarish',
+            label: tr`Qaytarish`,
             run: async () => {
               await api.updatePrices(before.map((x): PriceItem => ({ variantId: x.id, [column]: x.was, ...(f === 'cost' ? { costFrom: costFrom(x.id, x.was) } : {}) })));
               show(undefined);
-              return 'Avvalgi holatga qaytarildi';
+              return tr`Avvalgi holatga qaytarildi`;
             },
           };
           // Tannarx avval ham bo'lgan: yangisi bugundan. Oldingisi xato bo'lgan bo'lsa — bir bosishda hamma sotuvlarga.
           const recost = f === 'cost' && saved !== null && before.some((x) => ![null, saved].includes(costFrom(x.id, x.was)));
           toast.show({
             tone: 'ok',
-            message: `${whole ? `${num(of.length)} ta SKU: ` : ''}${saved === null ? `${f === 'cost' ? 'tannarx' : 'narx'} o'chirildi` : `${f === 'cost' ? 'tannarx' : 'narx'} ${money(saved)} so'm${recost ? ', bugundan' : ''}`}`.replace(/^./, (x) => x.toUpperCase()),
+            message: `${whole ? tr`${num(of.length)} ta SKU: ` : ''}${saved === null ? (f === 'cost' ? tr`tannarx o'chirildi` : tr`narx o'chirildi`) : f === 'cost' ? tr`tannarx ${money(saved)} so'm${recost ? tr`, bugundan` : ''}` : tr`narx ${money(saved)} so'm`}`.replace(/^./, (x) => x.toUpperCase()),
             action: undo,
             also: recost
               ? {
-                  label: 'Eski sotuvlarga ham',
+                  label: tr`Eski sotuvlarga ham`,
                   run: async () => {
                     const past = await api.updatePrices(before.map((x): PriceItem => ({ variantId: x.id, costPrice: saved, costForAll: true })));
                     const starts = before.map((x) => [x.id, dayStart.get(x.id)] as const);
                     for (const x of before) dayStart.set(x.id, { day: todayIso(), cost: saved });
                     return {
                       tone: 'ok',
-                      message: 'Oldingi sotuvlar foydasi ham shu tannarxda hisoblanadi',
+                      message: tr`Oldingi sotuvlar foydasi ham shu tannarxda hisoblanadi`,
                       action: {
-                        label: 'Qaytarish',
+                        label: tr`Qaytarish`,
                         run: async () => {
                           await api.updatePrices(before.map((x): PriceItem => ({ variantId: x.id, costPrice: saved, costHistory: past.costHistory?.[x.id] ?? [] })));
                           for (const [id, start] of starts) if (start) dayStart.set(id, start);
-                          return 'Yangi tannarx faqat bugundan';
+                          return tr`Yangi tannarx faqat bugundan`;
                         },
                       },
                     };
@@ -537,15 +520,15 @@ function ProductCard({
         className="text-link stock-why"
         aria-expanded={open}
         aria-controls={`slip-${v.id}`}
-        aria-label={`${single ? p.name : variantName(v)}: hisobi va boshqa narxni sinab ko'rish`}
+        aria-label={tr`${single ? p.name : variantName(v)}: hisobi va boshqa narxni sinab ko'rish`}
         onClick={() => setWhy(open ? null : v.id)}
       >
-        {open ? 'Yopish' : 'Narxni sinash'}
+        {open ? tr`Yopish` : tr`Narxni sinash`}
       </button>
     );
   }
   const priceButton = (v: VariantWithStock) => (
-    <button type="button" className="stock-edit" aria-haspopup="dialog" aria-label={`${single ? p.name : variantName(v)}: narxi ${num(v.pricing.price ?? 0)}. O'zgartirish`} onClick={() => setPricing(v)}>
+    <button type="button" className="stock-edit" aria-haspopup="dialog" aria-label={tr`${single ? p.name : variantName(v)}: narxi ${num(v.pricing.price ?? 0)}. O'zgartirish`} onClick={() => setPricing(v)}>
       {num(v.pricing.price ?? 0)}
       <Icon name="edit" size={15} />
     </button>
@@ -561,25 +544,25 @@ function ProductCard({
       <span className={`stock-nums stock-nums--${view}`}>
         {view === 'stock' ? (
           <>
-            <Num label="Omborimda" zero={!v && m.own === 0}>
+            <Num label={tr`Omborimda`} zero={!v && m.own === 0}>
               {v ? ownButton(v) : num(m.own)}
             </Num>
-            <Num label="Uzumda" zero={m.sale === 0 && !uzum} danger={uzum && m.sale === 0}>
+            <Num label={tr`Uzumda`} zero={m.sale === 0 && !uzum} danger={uzum && m.sale === 0}>
               {num(m.sale)}
             </Num>
             {transit && (
-              <Num label="Yo'lda" zero={m.transit === 0}>
+              <Num label={tr`Yo'lda`} zero={m.transit === 0}>
                 {num(m.transit)}
               </Num>
             )}
           </>
         ) : (
           <>
-            <Num label={!v && all ? `${num(of.length)} ta SKU'ga` : 'Tannarxi'}>{moneyField('cost', of, !v)}</Num>
-            <Num label="Sotuv narxi" zero={!v && !m.price}>
+            <Num label={!v && all ? tr`${num(of.length)} ta SKU'ga` : tr`Tannarxi`}>{moneyField('cost', of, !v)}</Num>
+            <Num label={tr`Sotuv narxi`} zero={!v && !m.price}>
               {!v ? rangeText(m.price) : v.pricing.priceSource === 'uzum' ? priceButton(v) : moneyField('price', [v])}
             </Num>
-            <Num label={loss && m.profit!.max < 0 ? 'Zarar' : 'Foyda'} zero={!m.profit} danger={loss} good={!!m.profit && m.profit.min > 0} after={v && v.pricing.priceSource !== 'uzum' && m.profit && whyButton(v)}>
+            <Num label={loss && m.profit!.max < 0 ? tr`Zarar` : tr`Foyda`} zero={!m.profit} danger={loss} good={!!m.profit && m.profit.min > 0} after={v && v.pricing.priceSource !== 'uzum' && m.profit && whyButton(v)}>
               {rangeText(m.profit)}
               {m.margin && <small className={`stock-num__share${m.margin.min === m.margin.max ? '' : ' stock-num__share--range'}`}>{marginText(m.margin)}</small>}
             </Num>
@@ -618,7 +601,7 @@ function ProductCard({
         </div>
       ) : (
         <div className="stock-row stock-row--button">
-          <button type="button" className="stock-row__toggle" onClick={onToggle} aria-expanded={shown} aria-label={`${p.name}: ${active.length} ta SKU`} />
+          <button type="button" className="stock-row__toggle" onClick={onToggle} aria-expanded={shown} aria-label={tr`${p.name}: ${active.length} ta SKU`} />
           {head}
         </div>
       )}
@@ -647,7 +630,7 @@ function ProductCard({
 }
 
 const marginText = ({ min, max }: Range) => (min === max ? `${num(min)}%` : `${num(min)}${min < 0 ? ' … ' : '–'}${num(max)}%`);
-const rangeText = (r: Range | null) => (r ? moneyRange(r.min, r.max) : "yo'q");
+const rangeText = (r: Range | null) => (r ? moneyRange(r.min, r.max) : tr`yo'q`);
 
 function Num({ label, zero, danger, good, after, children }: { label: string; zero?: boolean; danger?: boolean; good?: boolean; after?: ReactNode; children: ReactNode }) {
   return (
@@ -668,8 +651,8 @@ function ExcelMenu({ cost, disabled, onExport, onImport }: { cost: boolean; disa
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const items: { label: string; hint: string; icon: IconName; run: () => void }[] = [
-    { label: "Excel'ga yuklab olish", hint: cost ? 'Barcha SKU: qoldiq, narx, tannarx' : 'Barcha SKU: qoldiq va narx', icon: 'download', run: onExport },
-    { label: "Excel'dan yuklash", hint: cost ? 'Tannarx, narx yoki omborimdagi sonni yangilash' : 'Omborimdagi sonni yangilash', icon: 'upload', run: onImport },
+    { label: tr`Excel'ga yuklab olish`, hint: cost ? tr`Barcha SKU: qoldiq, narx, tannarx` : tr`Barcha SKU: qoldiq va narx`, icon: 'download', run: onExport },
+    { label: tr`Excel'dan yuklash`, hint: cost ? tr`Tannarx, narx yoki omborimdagi sonni yangilash` : tr`Omborimdagi sonni yangilash`, icon: 'upload', run: onImport },
   ];
 
   useEffect(() => {
@@ -700,9 +683,7 @@ function ExcelMenu({ cost, disabled, onExport, onImport }: { cost: boolean; disa
           setPos(pos ? null : { top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
         }}
       >
-        <Icon name="sheet" size={18} />
-        Excel
-      </button>
+        <Icon name="sheet" size={18} />{tr`Excel`}</button>
       {pos && (
         <>
           <div className="menu-backdrop" onClick={() => setPos(null)} />

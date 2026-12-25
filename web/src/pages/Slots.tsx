@@ -1,4 +1,5 @@
 // Taymslotlar: vaqti hali yo'q nakladnoylar — joyi qidirilayotgani va vaqti tanlanmagani. Qator nakladnoy sahifasini ochadi.
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import type { Supply } from '../../../domain/index.ts';
@@ -32,7 +33,7 @@ export function SlotsPage() {
   const group = (id: string, title: string, rows: Supply[]) =>
     rows.length > 0 && (
       <section className="supply-list" aria-labelledby={id}>
-        <h2 id={id}>{title}: {num(rows.length)} ta</h2>
+        <h2 id={id}>{title}{tr`: ${num(rows.length)} ta`}</h2>
         <ul role="list">
           {rows.map((s) => <SupplyRow key={s.id} s={s} from="taymslot" products={products.data?.products ?? []} shop={allShops ? shops.find((x) => x.id === s.shopId)?.name : undefined} />)}
         </ul>
@@ -43,21 +44,19 @@ export function SlotsPage() {
     <div className="page slots-page">
       <header className="plan-header">
         <div className="plan-header__text">
-          <h1 className="plan-header__title">Taymslotlar</h1>
+          <h1 className="plan-header__title">{tr`Taymslotlar`}</h1>
           <ScopePicker />
-          <p className="plan-header__sub">Olib borish vaqti hali yo'q nakladnoylar. Vaqtini tanlash yoki qidiruvni o'zgartirish uchun ustiga bosing.</p>
+          <p className="plan-header__sub">{tr`Olib borish vaqti hali yo'q nakladnoylar. Vaqtini tanlash yoki qidiruvni o'zgartirish uchun ustiga bosing.`}</p>
         </div>
       </header>
       {!state.data ? (
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={4} />
       ) : list.length === 0 ? (
-        <Empty title="Vaqtsiz nakladnoy yo'q" action={<Link to="/taminot" className="btn btn--secondary btn--sm">Ta'minlashlarga o'tish</Link>}>
-          Taymslot qidirsangiz yoki nakladnoyni vaqtsiz yaratsangiz, shu yerda chiqadi.
-        </Empty>
+        <Empty title={tr`Vaqtsiz nakladnoy yo'q`} action={<Link to="/taminot" className="btn btn--secondary btn--sm">{tr`Ta'minlashlarga o'tish`}</Link>}>{tr`Taymslot qidirsangiz yoki nakladnoyni vaqtsiz yaratsangiz, shu yerda chiqadi.`}</Empty>
       ) : (
         <>
-          {group('slots-search', 'Taymslot qidirilmoqda', searching)}
-          {group('slots-none', 'Vaqti tanlanmagan', waiting)}
+          {group('slots-search', tr`Taymslot qidirilmoqda`, searching)}
+          {group('slots-none', tr`Vaqti tanlanmagan`, waiting)}
         </>
       )}
     </div>

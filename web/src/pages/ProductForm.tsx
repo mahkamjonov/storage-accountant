@@ -1,4 +1,5 @@
 // Kartochka qo'shish va tahrirlash. Xususiyatlar (Rang, O'lcham, ...) va qiymatlaridan barcha variantlar yasaladi — Uzumdagi kabi.
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -21,7 +22,7 @@ import { useAsync } from '../hooks.ts';
 const digits = (s: string) => s.replace(/\D/g, '').slice(0, 7);
 const toInt = (s: string) => (s === '' ? 0 : Number(s));
 const attrKey = (attrs: readonly Attribute[]) => attrs.map((a) => `${a.name}=${a.value}`.toLowerCase()).join('|');
-const SUGGESTED = ['Rang', "O'lcham", 'Hajm', 'Model', 'Material'];
+const SUGGESTED = [tr`Rang`, tr`O'lcham`, tr`Hajm`, tr`Model`, tr`Material`];
 
 // ---------------------------------------------------------------------------
 // Yangi kartochka
@@ -74,7 +75,7 @@ export function NewProductPage() {
     }
     const incomplete = chars.find((c) => c.name.trim() && c.values.length === 0);
     if (incomplete) {
-      setError(`"${incomplete.name}" uchun kamida bitta qiymat qo'shing (masalan, Qora) yoki bu xususiyatni olib tashlang.`);
+      setError(tr`"${incomplete.name}" uchun kamida bitta qiymat qo'shing (masalan, Qora) yoki bu xususiyatni olib tashlang.`);
       return;
     }
     setBusy(true);
@@ -88,7 +89,7 @@ export function NewProductPage() {
           return { attributes, code: r.code, initialOwn: toInt(r.own), initialUzum: toInt(r.uzum) };
         }),
       });
-      toast.show({ tone: 'ok', message: `"${product.name}" qo'shildi: ${product.variants.length} ta SKU` });
+      toast.show({ tone: 'ok', message: tr`"${product.name}" qo'shildi: ${product.variants.length} ta SKU` });
       if (safeNext) {
         const sep = safeNext.includes('?') ? '&' : '?';
         const target = product.variants.length === 1 ? `variant=${product.variants[0]!.id}` : `kartochka=${product.id}`;
@@ -104,19 +105,17 @@ export function NewProductPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Yangi mahsulot" back={safeNext ?? '/mahsulotlar'} />
+      <PageHeader title={tr`Yangi mahsulot`} back={safeNext ?? '/mahsulotlar'} />
       <form className="form form--wide" onSubmit={submit} noValidate>
         <section className="form-section">
           <div className="field">
-            <label htmlFor={`${ids}-name`} className="field-label">
-              Nomi
-            </label>
+            <label htmlFor={`${ids}-name`} className="field-label">{tr`Nomi`}</label>
             <input
               id={`${ids}-name`}
               className="input"
               value={name}
               maxLength={200}
-              placeholder="Masalan: Hoodie oversize, paxta"
+              placeholder={tr`Masalan: Hoodie oversize, paxta`}
               aria-invalid={nameError}
               autoFocus={!name}
               onChange={(e) => {
@@ -124,16 +123,13 @@ export function NewProductPage() {
                 setName(e.target.value);
               }}
             />
-            {nameError && <p className="field-error">Mahsulot nomini yozing.</p>}
+            {nameError && <p className="field-error">{tr`Mahsulot nomini yozing.`}</p>}
           </div>
         </section>
 
         <section className="form-section">
-          <h2 className="form-section__title">Xususiyatlar</h2>
-          <p className="field-hint">
-            Rang, o'lcham va boshqalar. Har bir kombinatsiya alohida SKU bo'ladi (Qora M, Qora L, Oq M ...). Bitta xil
-            mahsulot bo'lsa — bo'sh qoldiring.
-          </p>
+          <h2 className="form-section__title">{tr`Xususiyatlar`}</h2>
+          <p className="field-hint">{tr`Rang, o'lcham va boshqalar. Har bir kombinatsiya alohida SKU bo'ladi (Qora M, Qora L, Oq M ...). Bitta xil mahsulot bo'lsa — bo'sh qoldiring.`}</p>
           {chars.map((c, i) => (
             <CharacteristicEditor
               key={i}
@@ -152,33 +148,27 @@ export function NewProductPage() {
                 </button>
               ))}
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setChars([...chars, { name: '', values: [] }])}>
-              <Icon name="plus" size={18} />
-              Boshqa xususiyat
-            </button>
+              <Icon name="plus" size={18} />{tr`Boshqa xususiyat`}</button>
           </div>
         </section>
 
         <section className="form-section">
           <h2 className="form-section__title">
-            {matrix.length > 1 ? `SKU'lar — ${matrix.length} ta` : 'Artikul va hozirgi qoldiq'}
+            {matrix.length > 1 ? tr`SKU'lar — ${matrix.length} ta` : tr`Artikul va hozirgi qoldiq`}
           </h2>
           <div className="field">
-            <label htmlFor={`${ids}-base`} className="field-label">
-              Asosiy artikul <span className="optional">(ixtiyoriy)</span>
+            <label htmlFor={`${ids}-base`} className="field-label">{tr`Asosiy artikul `}<span className="optional">{tr`(ixtiyoriy)`}</span>
             </label>
             <input
               id={`${ids}-base`}
               className="input"
               value={baseCode}
               maxLength={80}
-              placeholder="Masalan: HOODIE"
+              placeholder={tr`Masalan: HOODIE`}
               autoCapitalize="characters"
               onChange={(e) => setBaseCode(e.target.value)}
             />
-            <p className="field-hint">
-              Har bir SKU artikuli shundan yasaladi: HOODIE-QORA-L. Uzumdagi artikul bilan bir xil bo'lsa, ilova Uzumdagi
-              jo'natish va sotuvlarni o'zi taniydi.
-            </p>
+            <p className="field-hint">{tr`Har bir SKU artikuli shundan yasaladi: HOODIE-QORA-L. Uzumdagi artikul bilan bir xil bo'lsa, ilova Uzumdagi jo'natish va sotuvlarni o'zi taniydi.`}</p>
           </div>
 
           <ul className="variant-editor" role="list">
@@ -187,38 +177,36 @@ export function NewProductPage() {
               const key = attrKey(attrs);
               return (
                 <li key={key} className="variant-editor__row">
-                  <span className="variant-editor__label">{variantLabel(attrs) || name.trim() || 'Mahsulot'}</span>
+                  <span className="variant-editor__label">{variantLabel(attrs) || name.trim() || tr`Mahsulot`}</span>
                   <label className="variant-editor__code">
-                    <span className="visually-hidden">Artikul</span>
+                    <span className="visually-hidden">{tr`Artikul`}</span>
                     <input
                       className="input input--mono"
                       value={r.code}
-                      placeholder="Artikul"
+                      placeholder={tr`Artikul`}
                       maxLength={200}
                       autoCapitalize="characters"
                       onChange={(e) => setRow(attrs, { code: e.target.value, codeTouched: true })}
                     />
                   </label>
                   <label className="variant-editor__qty">
-                    <span className="variant-editor__qty-label">Omborimda</span>
+                    <span className="variant-editor__qty-label">{tr`Omborimda`}</span>
                     <input className="input" inputMode="numeric" placeholder="0" value={r.own} onChange={(e) => setRow(attrs, { own: digits(e.target.value) })} />
                   </label>
                   <label className="variant-editor__qty">
-                    <span className="variant-editor__qty-label">Uzumda</span>
+                    <span className="variant-editor__qty-label">{tr`Uzumda`}</span>
                     <input className="input" inputMode="numeric" placeholder="0" value={r.uzum} onChange={(e) => setRow(attrs, { uzum: digits(e.target.value) })} />
                   </label>
                 </li>
               );
             })}
           </ul>
-          <p className="field-hint">Hozir qancha borligini sanab yozing (ixtiyoriy) — qoldiq shundan boshlanadi.</p>
+          <p className="field-hint">{tr`Hozir qancha borligini sanab yozing (ixtiyoriy) — qoldiq shundan boshlanadi.`}</p>
         </section>
 
         <section className="form-section">
           <div className="field">
-            <label htmlFor={`${ids}-threshold`} className="field-label">
-              Nechta qolganda ogohlantirsin?
-            </label>
+            <label htmlFor={`${ids}-threshold`} className="field-label">{tr`Nechta qolganda ogohlantirsin?`}</label>
             <input
               id={`${ids}-threshold`}
               className="input input--short"
@@ -226,7 +214,7 @@ export function NewProductPage() {
               value={threshold}
               onChange={(e) => setThreshold(digits(e.target.value))}
             />
-            <p className="field-hint">Har bir SKU uchun: jami qoldig'i shu songa tushsa, bosh sahifada ko'rinadi.</p>
+            <p className="field-hint">{tr`Har bir SKU uchun: jami qoldig'i shu songa tushsa, bosh sahifada ko'rinadi.`}</p>
           </div>
         </section>
 
@@ -238,7 +226,7 @@ export function NewProductPage() {
 
         <div className="form-bar">
           <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={busy}>
-            {busy ? 'Saqlanmoqda…' : matrix.length > 1 ? `Qo'shish — ${matrix.length} ta SKU` : "Qo'shish"}
+            {busy ? tr`Saqlanmoqda…` : matrix.length > 1 ? tr`Qo'shish — ${matrix.length} ta SKU` : tr`Qo'shish`}
           </button>
         </div>
       </form>
@@ -286,24 +274,22 @@ function CharacteristicEditor({
     }
   }
 
-  const placeholder = /rang/i.test(value.name) ? 'Masalan: Qora' : /o.lcham|razmer/i.test(value.name) ? 'Masalan: M' : 'Qiymat';
+  const placeholder = /rang/i.test(value.name) ? tr`Masalan: Qora` : /o.lcham|razmer/i.test(value.name) ? tr`Masalan: M` : tr`Qiymat`;
 
   return (
     <div className="char">
       <div className="char__head">
-        <label className="visually-hidden" htmlFor={`${ids}-n`}>
-          Xususiyat nomi
-        </label>
+        <label className="visually-hidden" htmlFor={`${ids}-n`}>{tr`Xususiyat nomi`}</label>
         <input
           id={`${ids}-n`}
           ref={nameRef}
           className="input char__name"
           value={value.name}
-          placeholder="Xususiyat nomi"
+          placeholder={tr`Xususiyat nomi`}
           maxLength={60}
           onChange={(e) => onChange({ ...value, name: e.target.value })}
         />
-        <button type="button" className="icon-btn" aria-label={`"${value.name || 'Xususiyat'}"ni olib tashlash`} onClick={onRemove}>
+        <button type="button" className="icon-btn" aria-label={tr`"${value.name || tr`Xususiyat`}"ni olib tashlash`} onClick={onRemove}>
           <Icon name="trash" size={20} />
         </button>
       </div>
@@ -313,7 +299,7 @@ function CharacteristicEditor({
             {v}
             <button
               type="button"
-              aria-label={`${v} ni olib tashlash`}
+              aria-label={tr`${v} ni olib tashlash`}
               onClick={(e) => {
                 e.stopPropagation();
                 onChange({ ...value, values: value.values.filter((x) => x !== v) });
@@ -327,10 +313,10 @@ function CharacteristicEditor({
           ref={inputRef}
           className="char__input"
           value={draft}
-          placeholder={value.values.length ? "Yana qo'shing" : placeholder}
+          placeholder={value.values.length ? tr`Yana qo'shing` : placeholder}
           maxLength={100}
           enterKeyHint="enter"
-          aria-label={`${value.name || 'Xususiyat'} qiymati`}
+          aria-label={tr`${value.name || tr`Xususiyat`} qiymati`}
           onChange={(e) => {
             if (e.target.value.includes(',')) add(e.target.value);
             else setDraft(e.target.value);
@@ -339,9 +325,7 @@ function CharacteristicEditor({
           onBlur={() => draft.trim() && add(draft)}
         />
         {draft.trim() && (
-          <button type="button" className="btn btn--secondary btn--sm" onMouseDown={(e) => e.preventDefault()} onClick={() => add(draft)}>
-            Qo'shish
-          </button>
+          <button type="button" className="btn btn--secondary btn--sm" onMouseDown={(e) => e.preventDefault()} onClick={() => add(draft)}>{tr`Qo'shish`}</button>
         )}
       </div>
     </div>
@@ -362,7 +346,7 @@ export function EditProductPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Tahrirlash" back={`/mahsulotlar/${id}`} />
+      <PageHeader title={tr`Tahrirlash`} back={`/mahsulotlar/${id}`} />
       {state.loading && !product ? (
         <Loading />
       ) : state.error ? (
@@ -372,42 +356,38 @@ export function EditProductPage() {
           <CardFields product={product} />
           <VariantsEditor product={product} />
           <section className="form-section archive">
-            <h2 className="form-section__title">Arxiv</h2>
+            <h2 className="form-section__title">{tr`Arxiv`}</h2>
             {product.archived ? (
               <>
-                <p>Bu mahsulot arxivda: ro'yxatlarda ko'rinmaydi va unga harakat kiritib bo'lmaydi.</p>
+                <p>{tr`Bu mahsulot arxivda: ro'yxatlarda ko'rinmaydi va unga harakat kiritib bo'lmaydi.`}</p>
                 <button
                   type="button"
                   className="btn btn--secondary"
                   onClick={async () => {
                     await api.updateProduct(id, { archived: false });
-                    toast.show({ tone: 'ok', message: 'Arxivdan chiqarildi' });
+                    toast.show({ tone: 'ok', message: tr`Arxivdan chiqarildi` });
                   }}
-                >
-                  Arxivdan chiqarish
-                </button>
+                >{tr`Arxivdan chiqarish`}</button>
               </>
             ) : (
               <>
-                <p>Endi sotilmaydigan mahsulotni arxivga o'tkazing. Tarix o'chmaydi.</p>
-                <button type="button" className="btn btn--secondary" onClick={() => setConfirmArchive(true)}>
-                  Arxivga o'tkazish
-                </button>
+                <p>{tr`Endi sotilmaydigan mahsulotni arxivga o'tkazing. Tarix o'chmaydi.`}</p>
+                <button type="button" className="btn btn--secondary" onClick={() => setConfirmArchive(true)}>{tr`Arxivga o'tkazish`}</button>
               </>
             )}
           </section>
           <ConfirmDialog
             open={confirmArchive}
-            title="Arxivga o'tkazasizmi?"
-            confirmLabel="Ha, arxivga"
+            title={tr`Arxivga o'tkazasizmi?`}
+            confirmLabel={tr`Ha, arxivga`}
             onClose={() => setConfirmArchive(false)}
             onConfirm={async () => {
               await api.updateProduct(id, { archived: true });
-              toast.show({ tone: 'ok', message: `"${product.name}" arxivga o'tkazildi` });
+              toast.show({ tone: 'ok', message: tr`"${product.name}" arxivga o'tkazildi` });
               navigate('/mahsulotlar', { replace: true });
             }}
           >
-            <p>Kartochka va uning barcha SKU'lari ro'yxatlardan yashiriladi. Tarix saqlanib qoladi, keyin qaytarish mumkin.</p>
+            <p>{tr`Kartochka va uning barcha SKU'lari ro'yxatlardan yashiriladi. Tarix saqlanib qoladi, keyin qaytarish mumkin.`}</p>
           </ConfirmDialog>
         </div>
       ) : null}
@@ -427,14 +407,14 @@ function CardFields({ product }: { product: ProductWithStock }) {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Mahsulot nomini yozing.');
+      setError(tr`Mahsulot nomini yozing.`);
       return;
     }
     setBusy(true);
     setError(null);
     try {
       await api.updateProduct(product.id, { name, lowStockThreshold: toInt(threshold) });
-      toast.show({ tone: 'ok', message: "O'zgarishlar saqlandi" });
+      toast.show({ tone: 'ok', message: tr`O'zgarishlar saqlandi` });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -445,15 +425,11 @@ function CardFields({ product }: { product: ProductWithStock }) {
   return (
     <form className="form-section" onSubmit={save} noValidate>
       <div className="field">
-        <label htmlFor={`${ids}-name`} className="field-label">
-          Nomi
-        </label>
+        <label htmlFor={`${ids}-name`} className="field-label">{tr`Nomi`}</label>
         <input id={`${ids}-name`} className="input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor={`${ids}-t`} className="field-label">
-          Nechta qolganda ogohlantirsin?
-        </label>
+        <label htmlFor={`${ids}-t`} className="field-label">{tr`Nechta qolganda ogohlantirsin?`}</label>
         <input id={`${ids}-t`} className="input input--short" inputMode="numeric" value={threshold} onChange={(e) => setThreshold(digits(e.target.value))} />
       </div>
       {error && (
@@ -463,7 +439,7 @@ function CardFields({ product }: { product: ProductWithStock }) {
       )}
       {dirty && (
         <button type="submit" className="btn btn--primary" disabled={busy}>
-          {busy ? 'Saqlanmoqda…' : 'Saqlash'}
+          {busy ? tr`Saqlanmoqda…` : tr`Saqlash`}
         </button>
       )}
     </form>
@@ -481,7 +457,7 @@ function VariantsEditor({ product }: { product: ProductWithStock }) {
 
   return (
     <section className="form-section">
-      <h2 className="form-section__title">SKU'lar — {product.variants.filter((v) => !v.archived).length} ta</h2>
+      <h2 className="form-section__title">{tr`SKU'lar — ${product.variants.filter((v) => !v.archived).length} ta`}</h2>
       <ul className="list" role="list">
         {product.variants.map((v) => (
           <VariantEditRow key={v.id} variant={v} />
@@ -491,9 +467,7 @@ function VariantsEditor({ product }: { product: ProductWithStock }) {
         <AddVariantForm product={product} names={names} onDone={() => setAdding(false)} />
       ) : (
         <button type="button" className="btn btn--secondary" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={20} />
-          SKU qo'shish
-        </button>
+          <Icon name="plus" size={20} />{tr`SKU qo'shish`}</button>
       )}
     </section>
   );
@@ -512,7 +486,7 @@ function VariantEditRow({ variant: v }: { variant: VariantWithStock }) {
     setError(null);
     try {
       await api.updateVariant(v.id, { code, attributes: attrs });
-      toast.show({ tone: 'ok', message: 'SKU saqlandi' });
+      toast.show({ tone: 'ok', message: tr`SKU saqlandi` });
       setEditing(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -524,7 +498,7 @@ function VariantEditRow({ variant: v }: { variant: VariantWithStock }) {
   async function toggleArchive() {
     try {
       await api.updateVariant(v.id, { archived: !v.archived });
-      toast.show({ tone: 'ok', message: v.archived ? 'SKU arxivdan chiqarildi' : "SKU arxivga o'tkazildi" });
+      toast.show({ tone: 'ok', message: v.archived ? tr`SKU arxivdan chiqarildi` : tr`SKU arxivga o'tkazildi` });
     } catch (err) {
       toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
     }
@@ -536,19 +510,15 @@ function VariantEditRow({ variant: v }: { variant: VariantWithStock }) {
         <span className="row__main">
           <span className="row__title">
             {variantName(v)}
-            {v.archived && <span className="badge badge--muted">Arxivda</span>}
+            {v.archived && <span className="badge badge--muted">{tr`Arxivda`}</span>}
             {v.uzumSkuId !== null && <span className="badge badge--uzum">Uzum</span>}
           </span>
-          <span className="row__meta">
-            {v.code ?? 'Artikul yo\'q'} · jami {num(v.stock.total)} ta
-          </span>
+          <span className="row__meta">{tr`${v.code ?? tr`Artikul yo'q`} · jami ${num(v.stock.total)} ta`}</span>
         </span>
         <span className="variant-line__actions">
-          <button type="button" className="link-btn link-btn--plain" onClick={() => setEditing(true)}>
-            O'zgartirish
-          </button>
+          <button type="button" className="link-btn link-btn--plain" onClick={() => setEditing(true)}>{tr`O'zgartirish`}</button>
           <button type="button" className="link-btn link-btn--plain" onClick={toggleArchive}>
-            {v.archived ? 'Qaytarish' : 'Arxivga'}
+            {v.archived ? tr`Qaytarish` : tr`Arxivga`}
           </button>
         </span>
       </li>
@@ -564,7 +534,7 @@ function VariantEditRow({ variant: v }: { variant: VariantWithStock }) {
         </label>
       ))}
       <label className="field">
-        <span className="field-label">Artikul</span>
+        <span className="field-label">{tr`Artikul`}</span>
         <input className="input input--mono" value={code} autoCapitalize="characters" onChange={(e) => setCode(e.target.value)} />
       </label>
       {error && (
@@ -574,7 +544,7 @@ function VariantEditRow({ variant: v }: { variant: VariantWithStock }) {
       )}
       <div className="row-actions">
         <button type="button" className="btn btn--primary btn--sm" onClick={save} disabled={busy}>
-          {busy ? 'Saqlanmoqda…' : 'Saqlash'}
+          {busy ? tr`Saqlanmoqda…` : tr`Saqlash`}
         </button>
         <button
           type="button"
@@ -585,9 +555,7 @@ function VariantEditRow({ variant: v }: { variant: VariantWithStock }) {
             setAttrs(v.attributes);
             setError(null);
           }}
-        >
-          Bekor
-        </button>
+        >{tr`Bekor`}</button>
       </div>
     </li>
   );
@@ -601,20 +569,20 @@ function AddVariantForm({ product, names, onDone }: { product: ProductWithStock;
   const [uzum, setUzum] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const fieldNames = names.length ? names : ['Variant'];
+  const fieldNames = names.length ? names : [tr`Variant`];
 
   async function save(e: FormEvent) {
     e.preventDefault();
     const attributes = fieldNames.map((n) => ({ name: n, value: (values[n] ?? '').trim() })).filter((a) => a.value);
     if (attributes.length === 0) {
-      setError(`${fieldNames.join(', ')} qiymatini yozing.`);
+      setError(tr`${fieldNames.join(', ')} qiymatini yozing.`);
       return;
     }
     setBusy(true);
     setError(null);
     try {
       await api.addVariant(product.id, { attributes, code, initialOwn: toInt(own), initialUzum: toInt(uzum) });
-      toast.show({ tone: 'ok', message: `"${variantLabel(attributes)}" SKU qo'shildi` });
+      toast.show({ tone: 'ok', message: tr`"${variantLabel(attributes)}" SKU qo'shildi` });
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -624,7 +592,7 @@ function AddVariantForm({ product, names, onDone }: { product: ProductWithStock;
 
   return (
     <form className="card card--quiet add-variant" onSubmit={save} noValidate>
-      <h3 className="card__title">Yangi SKU</h3>
+      <h3 className="card__title">{tr`Yangi SKU`}</h3>
       <div className="field-row field-row--tight">
         {fieldNames.map((n) => (
           <label key={n} className="field">
@@ -634,16 +602,16 @@ function AddVariantForm({ product, names, onDone }: { product: ProductWithStock;
         ))}
       </div>
       <label className="field">
-        <span className="field-label">Artikul</span>
+        <span className="field-label">{tr`Artikul`}</span>
         <input className="input input--mono" value={code} autoCapitalize="characters" onChange={(e) => setCode(e.target.value)} />
       </label>
       <div className="field-row field-row--tight">
         <label className="field">
-          <span className="field-label">Omborimda</span>
+          <span className="field-label">{tr`Omborimda`}</span>
           <input className="input" inputMode="numeric" placeholder="0" value={own} onChange={(e) => setOwn(digits(e.target.value))} />
         </label>
         <label className="field">
-          <span className="field-label">Uzumda</span>
+          <span className="field-label">{tr`Uzumda`}</span>
           <input className="input" inputMode="numeric" placeholder="0" value={uzum} onChange={(e) => setUzum(digits(e.target.value))} />
         </label>
       </div>
@@ -654,11 +622,9 @@ function AddVariantForm({ product, names, onDone }: { product: ProductWithStock;
       )}
       <div className="row-actions">
         <button type="submit" className="btn btn--primary" disabled={busy}>
-          {busy ? 'Saqlanmoqda…' : "Qo'shish"}
+          {busy ? tr`Saqlanmoqda…` : tr`Qo'shish`}
         </button>
-        <button type="button" className="btn btn--ghost" onClick={onDone}>
-          Bekor
-        </button>
+        <button type="button" className="btn btn--ghost" onClick={onDone}>{tr`Bekor`}</button>
       </div>
     </form>
   );

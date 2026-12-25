@@ -32,7 +32,7 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda va fayl olish
 
 ## Shriftlar
 - Matn, tugma, jadval va kartochka sarlavhalari — **Inter**: sarlavhalar 600–650, matn 400–500, raqamlar `tabular-nums`.
-- **Outfit** (`--font-title`) — "Slotbox" yozuvi, menyu bandlari va sahifa nomi (`--text-title`, 600). Boshqa joyda ishlatilmaydi.
+- **Outfit** (`--font-title`) — "Slotbox" yozuvi va sahifa nomi (`--text-title`, 600). Unda kirill harflari yo'q, shuning uchun ruscha va kirillchada o'rnini Inter oladi.
 - Sarlavhalar tik, kursiv yo'q.
 
 ## Ombor sahifasi (`/mahsulotlar`)
@@ -96,20 +96,29 @@ Bitta savol: **qancha topdim va nega?**
 - Faqat vaqti yo'q nakladnoylar: "Taymslot qidirilmoqda" va "Vaqti tanlanmagan" (qidiruvi topmay tugagani tepada). Qator bosilsa nakladnoy sahifasi ochiladi, orqaga tugmasi shu yerga qaytaradi.
 - Qidiruv ketayotganda oynaga qaytilsa, ro'yxat yangilanadi. Doimiy so'rov yo'q.
 
+## Menyu
+- Uchta guruh, orasida bo'sh joy, sarlavhasiz: tovar (Ombor, Ta'minlashlar, Taymslotlar, Yo'qolgan tovarlar) · pul (Narx va foyda, Aksiyalar, Sharhlar, Hisobotlar) · qolgani (Xodimlar, Bog'lanish, Taklif qoldirish).
+- Nomlar Inter 400, siyoh rangida; faol band ham qalin emas, u fon va rang bilan ajraladi. "Yana" oynasida ham shu guruhlar.
+
+## Tillar
+- O'zbekcha (lotin), o'zbekcha (kirill), ruscha. Kirishda va Profilda tanlanadi (`LangPicker`).
+- Yangi matn doim tr`...` ichida, to'liq gap bo'lib yoziladi: ruschada so'z tartibi va son shakli boshqa, bo'laklardan gap yig'ilmaydi.
+- Ruscha matn 20–30% uzunroq: yangi blok uchala tilda 320 px da tekshiriladi.
+
 ## Balans (`Wallet`)
 - Egasiga har sahifada ko'rinadi: kompyuterda chap menyu pastida, Profil ustida; telefonda sahifa tepasida, Profil tugmasi yonida. Nakladnoy yaratish oynalarida telefonda yashirin.
 - Butun blok bitta havola: botda to'ldirish oynasi ochiladi. Xodimga ko'rinmaydi.
 
 ## Sharhlar (`/sharhlar`)
-- Uch bo'lim: **Xulosa** · Javobsiz · Avtojavob.
+- Uch bo'lim: **Avtojavob** (birinchi ochiladi) · Javobsiz · Xulosa.
 - **Xulosa** (`pages/reviews/Voice.tsx`, hisob `domain/voice.ts`): javob sarlavhaning o'zi, "Xaridorlar ko'proq o'lchamidan norozi". Sabab bosilsa — xaridorlarning o'z gapi, sababchi so'z belgilangan (`.voice__mark`), va bitta maslahat. Faqat sharhlarda bor so'z sanaladi: 1–3 baho matni va «Kamchiliklari». Sun'iy intellekt va taxmin yo'q, hisob brauzerda.
-- Tovar faqat 3 ta va undan ko'p sharhi bo'lsa "bahoni tushiryapti" deyiladi; o'zgarish faqat ikkala davrda 10 tadan sharh bo'lsa.
+- "Bahosi past tovarlar"ga faqat 3 ta va undan ko'p sharhi, 4,3 dan past o'rtachasi va kamida 2 ta past bahosi (1–3) bor tovar chiqadi; o'zgarish faqat ikkala davrda 10 tadan sharh bo'lsa.
 - **Javobsiz**: javob qatorning o'zida yoziladi, tayyor matn oldindan qo'yiladi.
 - **Avtojavob**: botdagi xizmatning o'zi, sozlama, narx va balans bitta. Har do'kon alohida qator, `.switch` bilan yoqiladi; yechiladigan summa tasdiqlash oynasida va tugmada. Ostida tayyor javoblar. Yulduz rangi `--color-star`, faqat Sharhlarda.
 
 ## Aksiyalar (`/aksiyalar`)
 - Faqat egasiga. Aksiya tugagach tovar keyingisiga o'zi o'tadi, ishni bot har soatda qiladi. Yoqishdan oldin tasdiqlash oynasi nima bo'lishini aytadi.
-- Bitta sozlama: ko'pi bilan necha foiz arzonlashsin. Narx — Uzum ruxsat bergan eng yuqorisi, chegara va tannarxdan past bo'lsa o'tkazilmaydi.
+- Narx sozlamasi yo'q: har SKU hozirgi aksiyadagi narxi bilan o'tadi. Uzum arzonroq so'rasa, tovar o'tkazilmaydi va ikkala narx yoziladi.
 - Aksiyalar vaqt chizig'ida: to'la binafsha — hozirgi, och binafsha — keyingi, qora chiziq — bugun.
 - O'tmagan tovarlar tepada, sababi bir gap bilan. Bir nechta do'kon bo'lsa, tafsiloti yig'iq turadi.
 
@@ -151,11 +160,7 @@ Bitta savol: **qancha topdim va nega?**
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
 
 ## Profil sahifasi
-- Sozlamalar ko'rinishi: har bir bo'lim — chapda nomi va izohi (900px+), o'ngda karta; telefonda ustma-ust.
-- Bo'limlar: Hisob (avatar, Telegram, Chiqish) · Uzum Market (holat, oxirgi yangilanish, raqamlar, do'konlar ro'yxati, hisob sanasi, API kaliti) · Ko'rinish.
-- Xavfli amal ("Uzum'ni uzish") asosiy kartadan alohida, tasdiqlash oynasi bilan.
-
-## Bildirishnomalar (Profil)
-- Panel: Telegram belgisi, "Kunlik hisobot", holati ("Har kuni 09:00 da"), o'ngda yoqish/o'chirish tugmasi (`.switch`).
-- Sozlamalar: yuborish vaqti (06:00–22:00, Toshkent), ogohlantirish (7/14/21/30 kun). Pastda — oxirgi yuborilgan vaqt va "Hozir yuborish".
-- Xabar: "Tugadi (sotilayotgan edi)", "Uzumga jo'nating", "N kun ichida tugaydi" bo'limlari; aytadigan gap bo'lmasa, rejali xabar yuborilmaydi.
+- Ikki ustun (960+): chapda ish — Uzum Market va Telegram hisoboti; o'ngda shaxsiy — hisob kartasi, Til, Ko'rinish. Telefonda ustma-ust.
+- Uzum Market: holat, oxirgi yangilanish, do'konlar ro'yxati, hisob sanasi, API kaliti. Uzish — tasdiqlash oynasi bilan.
+- Telegram hisoboti hammaga o'zi boradi, yoqish-o'chirish yo'q. Faqat vaqti (06:00–22:00, Toshkent) va necha kun oldin ogohlantirish tanlanadi, "Hozir yuborish" bor.
+- Hisobot foydalanuvchining tilida; aytadigan gap bo'lmasa, rejali xabar yuborilmaydi.

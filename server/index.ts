@@ -41,9 +41,9 @@ if (container.uzum.configured) {
   if (config.uzumSyncMinutes > 0) timer = setInterval(run, config.uzumSyncMinutes * 60_000);
 }
 
-// Telegram bildirishnomalari: har soatda tekshiriladi (har kim o'zi tanlagan soatda, kuniga bir marta oladi).
+// Telegram hisoboti (token berilgan bo'lsa; lokal sinov odamlarga xabar yubormasin): har soatda tekshiriladi (har kim o'zi tanlagan soatda, kuniga bir marta oladi).
 let notifyTimer: NodeJS.Timeout | undefined;
-if (container.notifications.available) {
+if (config.telegramBotToken) {
   const notify = () =>
     container.notifications
       .runDue()

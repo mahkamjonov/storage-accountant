@@ -1,4 +1,5 @@
 // Saqlangandan keyingi xabar va "Bekor qilish" (Undo) tugmasi.
+import { tr } from '../../../domain/i18n.ts';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon.tsx';
 
@@ -50,7 +51,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     try {
       const next = await action.run();
-      show(typeof next === 'object' ? next : { message: next || 'Bekor qilindi', tone: 'ok' });
+      show(typeof next === 'object' ? next : { message: next || tr`Bekor qilindi`, tone: 'ok' });
     } catch (e) {
       show({ message: e instanceof Error ? e.message : String(e), tone: 'error' });
     }
@@ -72,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   </button>
                 ),
             )}
-            <button type="button" className="toast__close" onClick={dismiss} aria-label="Yopish">
+            <button type="button" className="toast__close" onClick={dismiss} aria-label={tr`Yopish`}>
               <Icon name="close" size={18} />
             </button>
           </div>
@@ -84,6 +85,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export function useToast(): ToastApi {
   const v = useContext(ToastContext);
-  if (!v) throw new Error('ToastProvider yo\'q');
+  if (!v) throw new Error(tr`ToastProvider yo'q`);
   return v;
 }

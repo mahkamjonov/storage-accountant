@@ -48,6 +48,7 @@ async function setup() {
   // Sotilmaydigan nol SKU — hisobotga tushmaydi.
   await inventory.createProduct(shop.id, { name: 'Eski', variants: [{ code: 'E-1' }] });
 
+  await repo.saveUzumKey(user.id, 'shifr');
   return { repo, bot, service, user };
 }
 
@@ -55,7 +56,7 @@ describe('NotificationService', () => {
   it("hisobot: tugagan, jo'natish kerak va tez tugaydiganlar; HTML xavfsiz", async () => {
     clock = new Date('2026-12-19T05:00:00Z');
     const { bot, service, user } = await setup();
-    await service.save(user.id, { enabled: true, hour: 9, days: 14 });
+    await service.save(user.id, { hour: 9, days: 14 });
     await service.sendNow(user.id);
     expect(bot.sent).toHaveLength(1);
     const { chatId, html } = bot.sent[0]!;
@@ -101,7 +102,6 @@ describe('NotificationService', () => {
   it('rejali: belgilangan soatdan keyin kuniga bir marta', async () => {
     clock = new Date('2026-12-19T02:00:00Z'); // Toshkent 07:00
     const { bot, service, user } = await setup();
-    await service.save(user.id, { enabled: true, hour: 9 });
     expect(await service.runDue()).toEqual({ checked: 0, sent: 0 });
 
     clock = new Date('2026-12-19T04:05:00Z'); // 09:05
@@ -113,25 +113,22 @@ describe('NotificationService', () => {
     expect((await service.runDue()).sent).toBe(1);
   });
 
-  it("soat o'tgandan keyin yoqilsa — bugun emas, ertadan", async () => {
-    clock = new Date('2026-12-19T10:00:00Z'); // 15:00
-    const { bot, service, user } = await setup();
-    await service.save(user.id, { enabled: true, hour: 9 });
+  it("yoqilmagan bo'lsa ham o'zi keladi; Uzumi ulanmaganga va kechasi kelmaydi", async () => {
+    clock = new Date('2026-12-19T18:30:00Z'); // 23:30
+    const { repo, bot, service, user } = await setup();
+    await makeUser(repo, 777); // kaliti yo'q
+    await repo.setSetting(`notify:${user.id}`, JSON.stringify({ enabled: false, hour: 9, days: 14 })); // eski "o'chiq" yozuvi
     expect((await service.runDue()).sent).toBe(0);
     clock = new Date('2026-12-20T04:30:00Z');
-    expect((await service.runDue()).sent).toBe(1);
-    expect(bot.sent).toHaveLength(1);
+    expect(await service.runDue()).toEqual({ checked: 1, sent: 1 });
+    expect(bot.sent.map((m) => m.chatId)).toEqual([555]);
   });
 
-  it("o'chirilsa — yuborilmaydi; noto'g'ri qiymatlar rad etiladi", async () => {
-    clock = new Date('2026-12-19T02:00:00Z');
+  it("noto'g'ri qiymatlar rad etiladi", async () => {
     const { service, user } = await setup();
-    await service.save(user.id, { enabled: true });
-    await service.save(user.id, { enabled: false });
-    clock = new Date('2026-12-19T06:00:00Z');
-    expect(await service.runDue()).toEqual({ checked: 0, sent: 0 });
     await expectAppError(service.save(user.id, { hour: 3 }), 'INVALID_HOUR');
     await expectAppError(service.save(user.id, { days: 5 }), 'INVALID_DAYS');
+    await expectAppError(service.save(user.id, { lang: 'en' }), 'INVALID');
   });
 
   it('bot bloklangan bo\'lsa — tushunarli xato saqlanadi', async () => {

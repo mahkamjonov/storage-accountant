@@ -1,4 +1,5 @@
 // Ochiq nakladnoylar: vaqti tanlangan, qidirilayotgan va vaqtsizlari.
+import { tr } from '../../../../domain/i18n.ts';
 import { Link } from 'react-router-dom';
 import type { ProductWithStock, Supply } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
@@ -15,15 +16,14 @@ export function SupplyList({ products }: { products: ProductWithStock[] }) {
   const list = (state.data?.supplies ?? []).filter((s) => allShops || s.shopId === shop?.id);
   if (state.error && !state.data) {
     return (
-      <p className="supply-list__error">
-        Nakladnoylaringizni hozir ko'rsatib bo'lmadi. <button type="button" className="text-link" onClick={state.reload}>Qaytadan urinish</button>
+      <p className="supply-list__error">{tr`Nakladnoylaringizni hozir ko'rsatib bo'lmadi. `}<button type="button" className="text-link" onClick={state.reload}>{tr`Qaytadan urinish`}</button>
       </p>
     );
   }
   if (!list.length) return null;
   return (
-    <section className="supply-list" aria-label="Nakladnoylaringiz">
-      <h2>Nakladnoylaringiz</h2>
+    <section className="supply-list" aria-label={tr`Nakladnoylaringiz`}>
+      <h2>{tr`Nakladnoylaringiz`}</h2>
       <ul role="list">
         {list.map((s) => <SupplyRow key={s.id} s={s} products={products} shop={allShops ? shops.find((x) => x.id === s.shopId)?.name : undefined} />)}
       </ul>
@@ -34,16 +34,16 @@ export function SupplyList({ products }: { products: ProductWithStock[] }) {
 export function SupplyRow({ s, products, shop, from }: { s: Supply; products: ProductWithStock[]; shop?: string; /** Qaysi sahifadan ochildi: nakladnoydan shu yerga qaytiladi. */ from?: 'taymslot' }) {
   const day = s.slot ? dateOf(s.slot[0]) : null;
   const active = s.search?.state === 'active';
-  const what = s.slot ? `${hours(s.slot)}, ${weekName(day!)}` : active ? 'Taymslot qidirilmoqda' : s.hasTime ? 'Vaqti tanlangan' : s.search?.state === 'timed_out' ? 'Joy topilmadi, davom ettiring' : 'Vaqtini tanlang';
-  const sub = [day ? until(day) : active ? daysText(s.search!.days) : `№ ${s.number}`, s.units !== null && `${num(s.units)} dona`, shop].filter(Boolean).join(', ');
+  const what = s.slot ? `${hours(s.slot)}, ${weekName(day!)}` : active ? tr`Taymslot qidirilmoqda` : s.hasTime ? tr`Vaqti tanlangan` : s.search?.state === 'timed_out' ? tr`Joy topilmadi, davom ettiring` : tr`Vaqtini tanlang`;
+  const sub = [day ? until(day) : active ? daysText(s.search!.days) : `№ ${s.number}`, s.units !== null && tr`${num(s.units)} dona`, shop].filter(Boolean).join(', ');
   // Taymslotlar sahifasida holat bo'lim nomida yozilgan: qatorda kunlar, raqam va qidiruv tugashi.
   const ends = s.search?.until;
-  const rest = [s.units !== null && `${num(s.units)} dona`, shop];
+  const rest = [s.units !== null && tr`${num(s.units)} dona`, shop];
   const [title, note] = !from
     ? [what, sub]
     : active
-      ? [daysText(s.search!.days), [`№ ${s.number}`, ...rest, ends && `${dayText(dateOf(ends))} ${clock(ends)} gacha qidiriladi`].filter(Boolean).join(', ')]
-      : [s.search?.state === 'timed_out' ? 'Joy topilmadi, davom ettiring' : `№ ${s.number}`, [s.search?.state === 'timed_out' && `№ ${s.number}`, ...rest].filter(Boolean).join(', ')];
+      ? [daysText(s.search!.days), [`№ ${s.number}`, ...rest, ends && tr`${dayText(dateOf(ends))} ${clock(ends)} gacha qidiriladi`].filter(Boolean).join(', ')]
+      : [s.search?.state === 'timed_out' ? tr`Joy topilmadi, davom ettiring` : `№ ${s.number}`, [s.search?.state === 'timed_out' && `№ ${s.number}`, ...rest].filter(Boolean).join(', ')];
   return (
     <li>
       <Link to={`/taminot/${s.shopId}/${s.id}`} state={from && { from }} className="supply-row">

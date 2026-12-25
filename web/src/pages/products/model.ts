@@ -1,4 +1,5 @@
 // "Ombor" va "Narx va foyda" sahifalarining hisob-kitobi: tepadagi tugmalar (guruhlar), holat, tartib va qator sonlari (sof funksiyalar).
+import { tr } from '../../../../domain/i18n.ts';
 import { SOON_DAYS, unitMoney, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 
 /** Qaysi sahifa: Ombor (nechta bor, dona) yoki Narx va foyda (so'm). */
@@ -58,17 +59,17 @@ export function inGroup(v: VariantWithStock, group: Group, uzum: boolean, taxRat
 export function groupsFor(view: View, uzum: boolean): { id: Group; label: string }[] {
   if (view === 'money') {
     return [
-      { id: 'all', label: 'Hammasi' },
-      { id: 'loss', label: 'Zararga sotilyapti' },
-      { id: 'nocost', label: "Tannarxi yo'q" },
+      { id: 'all', label: tr`Hammasi` },
+      { id: 'loss', label: tr`Zararga sotilyapti` },
+      { id: 'nocost', label: tr`Tannarxi yo'q` },
     ];
   }
   const list: { id: Group; label: string }[] = [
-    { id: 'all', label: 'Hammasi' },
-    { id: 'out', label: uzum ? 'Uzumda tugagan' : 'Tugagan' },
-    { id: 'low', label: 'Tez tugaydi' },
+    { id: 'all', label: tr`Hammasi` },
+    { id: 'out', label: uzum ? tr`Uzumda tugagan` : tr`Tugagan` },
+    { id: 'low', label: tr`Tez tugaydi` },
   ];
-  if (uzum) list.push({ id: 'transit', label: "Uzumga yo'lda" });
+  if (uzum) list.push({ id: 'transit', label: tr`Uzumga yo'lda` });
   return list;
 }
 
@@ -118,18 +119,18 @@ export function metricsOf(variants: VariantWithStock[], taxRate: number | null =
 export type SortId = 'urgent' | 'sold' | 'own' | 'sale' | 'name' | 'profit-low' | 'profit-high';
 
 const STOCK_SORTS: { id: SortId; label: string }[] = [
-  { id: 'urgent', label: 'Avval tugayotganlari' },
-  { id: 'sold', label: "Avval ko'p sotilgani" },
-  { id: 'own', label: "Avval omborimda ko'pi" },
-  { id: 'sale', label: "Avval Uzumda ko'pi" },
-  { id: 'name', label: "Nomi bo'yicha" },
+  { id: 'urgent', label: tr`Avval tugayotganlari` },
+  { id: 'sold', label: tr`Avval ko'p sotilgani` },
+  { id: 'own', label: tr`Avval omborimda ko'pi` },
+  { id: 'sale', label: tr`Avval Uzumda ko'pi` },
+  { id: 'name', label: tr`Nomi bo'yicha` },
 ];
 
 const MONEY_SORTS: { id: SortId; label: string }[] = [
-  { id: 'profit-low', label: 'Avval foydasi kami' },
-  { id: 'profit-high', label: "Avval foydasi ko'pi" },
-  { id: 'sold', label: "Avval ko'p sotilgani" },
-  { id: 'name', label: "Nomi bo'yicha" },
+  { id: 'profit-low', label: tr`Avval foydasi kami` },
+  { id: 'profit-high', label: tr`Avval foydasi ko'pi` },
+  { id: 'sold', label: tr`Avval ko'p sotilgani` },
+  { id: 'name', label: tr`Nomi bo'yicha` },
 ];
 
 /** Birinchisi — odatdagi tartib. */
@@ -183,23 +184,23 @@ export interface Status {
 export function lossStatus(variants: VariantWithStock[], taxRate: number | null): Status | null {
   const n = variants.filter((v) => inGroup(v, 'loss', true, taxRate)).length;
   if (n === 0) return null;
-  return { tone: 'danger', label: variants.length === 1 ? 'Zararga sotilyapti' : `${n} ta SKU zararga sotilyapti` };
+  return { tone: 'danger', label: variants.length === 1 ? tr`Zararga sotilyapti` : tr`${n} ta SKU zararga sotilyapti` };
 }
 
 /** Bitta SKU yoki kartochkaning holati oddiy gap bilan — faqat muammo bo'lsa. */
 export function statusOf(variants: VariantWithStock[], uzum: boolean): Status | null {
   const out = variants.filter((v) => inGroup(v, 'out', uzum));
-  if (variants.length > 0 && out.length === variants.length) return { tone: 'danger', label: uzum ? 'Uzumda tugagan' : 'Tugagan' };
+  if (variants.length > 0 && out.length === variants.length) return { tone: 'danger', label: uzum ? tr`Uzumda tugagan` : tr`Tugagan` };
   const low = variants.filter((v) => inGroup(v, 'low', uzum));
   const isUrgent = (v: VariantWithStock) => (daysOf(v, uzum) ?? Infinity) <= URGENT_DAYS;
   if (variants.length === 1) {
     const v = variants[0]!;
     if (!low.length) return null;
     const d = daysOf(v, uzum);
-    if (d === null || d > SOON_DAYS) return { tone: 'warn', label: 'Kam qoldi' };
-    return { tone: isUrgent(v) ? 'danger' : 'warn', label: d <= 0 ? 'Bugun tugaydi' : `${d} kunda tugaydi` };
+    if (d === null || d > SOON_DAYS) return { tone: 'warn', label: tr`Kam qoldi` };
+    return { tone: isUrgent(v) ? 'danger' : 'warn', label: d <= 0 ? tr`Bugun tugaydi` : tr`${d} kunda tugaydi` };
   }
-  const parts = [out.length ? `${out.length} ta SKU tugagan` : '', low.length ? `${low.length} ta SKU tez tugaydi` : ''].filter(Boolean);
+  const parts = [out.length ? tr`${out.length} ta SKU tugagan` : '', low.length ? tr`${low.length} ta SKU tez tugaydi` : ''].filter(Boolean);
   if (!parts.length) return null;
   return { tone: out.length || low.some(isUrgent) ? 'danger' : 'warn', label: parts.join(', ') };
 }

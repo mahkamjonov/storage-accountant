@@ -1,4 +1,5 @@
 // Xaridorlar nima deyapti: oxirgi sharhlardan xulosa. Faqat sharhlarda bor so'zlar sanaladi, taxmin yo'q.
+import { tr } from './i18n.ts';
 import type { Rating } from './reviews.ts';
 
 export interface RecentReview {
@@ -30,25 +31,25 @@ interface TopicRule {
 const at = (words: string) => new RegExp(`(?<![\\p{L}'])(?:${words})`, 'u');
 
 const TOPICS: TopicRule[] = [
-  { id: 'size', from: "o'lchamidan", label: "O'lchami", advice: "Tovar sahifasiga aniq o'lchamlarni santimetrda yozing va o'lcham ko'rsatilgan rasm qo'ying.", re: at("o'lcham|razmer|размер|ўлчам|kichkina|kichik|kichig|кичик|маленьк|мал[ао]? ?(?=$|[ .,!])|больш(?:ой|ая|ое|ие|еват)|узк|коротк|широк|qisqa|кичкина|tor(?=$|[ .,!])|kalta|uzun|длинн") },
-  { id: 'broken', from: 'siniq yoki nosoz kelganidan', label: 'Siniq yoki nosoz', advice: "Shu tovar partiyasini tekshiring va qadog'ini mustahkamlang.", re: at("sin(?:gan|iq|di|ib)|slom|слом|разбит|битый|битая|брак|brak|buzil|buzuq|ishlamay|ishlamad|не работает|не работают|nosoz|yaroqsiz|дефект|трещин|yoril|синган|синик|бузил|ишлама|порван|yirtil|yirtiq|дыр") },
-  { id: 'photo', from: 'rasmdagiga mos emasligidan', label: 'Rasmdagidek emas', advice: "Rasm va tavsifni haqiqiy tovar bilan solishtirib, farqini to'g'rilang.", re: at("rasmda(?:gi)?(?:dek|day)? (?:emas|boshqa)|rasmga (?:mos|o'xsha)|rasmdan boshqa|не как на (?:фото|картин)|не соответств|на фото друг|на картинке друг|расмдаги(?:дек)? эмас|mos emas|mos kelma|boshqa (?:tovar|narsa|mahsulot)|друго[йе] товар|не тот") },
-  { id: 'color', from: 'rangidan', label: 'Rangi', advice: "Rangni kunduzgi yorug'likda suratga oling, tavsifda aniq nomini yozing.", re: at("rang|цвет|ранг") },
-  { id: 'smell', from: 'hididan', label: 'Hidi', advice: "Tovarni qadoqlashdan oldin shamollating va hidi ketishini tavsifda yozing.", re: at("hid(?:i|li|lan)?(?=$|[^\\p{L}])|sassiq|запах|воня|вонь|ҳид|хид(?=и|л|$|[ .,!])") },
-  { id: 'missing', from: "to'liq kelmaganidan", label: "To'liq emas", advice: "Qutidagi narsalar ro'yxatini tavsifga yozing va jo'natishdan oldin sanang.", re: at("kam kel|yetishma|yetmay|to'liq emas|bittasi yo'q|не хват|недоста[её]т|не полож|не полн|неполн|кам кел|етишма") },
-  { id: 'pack', from: "qadog'idan", label: "Qadog'i", advice: "Qadog'ini mustahkamlang: tovar g'ijimlanmay va ezilmay yetib borsin.", re: at("qado[qg]|o'ram|упаков|мят|g'ijim|ezil|кадок|қадоқ|gijim") },
-  { id: 'delivery', from: 'yetkazishdan', label: 'Yetkazish', advice: "Yetkazish Uzumning ishi. Tovar Uzum omborida bo'lsa, xaridorga tezroq boradi.", re: at("yetkaz|kech kel|kechik|uzoq kut|доставк|опозд|задерж|долго|етказ|кеч кел") },
-  { id: 'quality', from: 'sifatidan', label: 'Sifati', advice: 'Bu sharhlarni ishlab chiqaruvchiga ko\'rsating yoki tavsifda materialini aniq yozing.', re: at("sifat|качеств|сифат|yupqa|тонк|юпка|одноразов|yomon(?=$|[^\\p{L}])|ёмон|плох|ужас|chidamsiz") },
-  { id: 'price', from: 'narxidan', label: 'Narxi', advice: "Shu tovar narxini raqobatchilar bilan solishtiring («Narx va foyda»da sinab ko'ring).", re: at("qimmat|дорог(?:о|ой|ая|ое)|киммат|қиммат|narxi baland") },
+  { id: 'size', from: tr`o'lchamidan`, label: tr`O'lchami`, advice: tr`Tovar sahifasiga aniq o'lchamlarni santimetrda yozing va o'lcham ko'rsatilgan rasm qo'ying.`, re: at("o'lcham|razmer|размер|ўлчам|kichkina|kichik|kichig|кичик|маленьк|мал[ао]? ?(?=$|[ .,!])|больш(?:ой|ая|ое|ие|еват)|узк|коротк|широк|qisqa|кичкина|tor(?=$|[ .,!])|kalta|uzun|длинн") },
+  { id: 'broken', from: tr`siniq yoki nosoz kelganidan`, label: tr`Siniq yoki nosoz`, advice: tr`Shu tovar partiyasini tekshiring va qadog'ini mustahkamlang.`, re: at("sin(?:gan|iq|di|ib)|slom|слом|разбит|битый|битая|брак|brak|buzil|buzuq|ishlamay|ishlamad|не работает|не работают|nosoz|yaroqsiz|дефект|трещин|yoril|синган|синик|бузил|ишлама|порван|yirtil|yirtiq|дыр") },
+  { id: 'photo', from: tr`rasmdagiga mos emasligidan`, label: tr`Rasmdagidek emas`, advice: tr`Rasm va tavsifni haqiqiy tovar bilan solishtirib, farqini to'g'rilang.`, re: at("rasmda(?:gi)?(?:dek|day)? (?:emas|boshqa)|rasmga (?:mos|o'xsha)|rasmdan boshqa|не как на (?:фото|картин)|не соответств|на фото друг|на картинке друг|расмдаги(?:дек)? эмас|mos emas|mos kelma|boshqa (?:tovar|narsa|mahsulot)|друго[йе] товар|не тот") },
+  { id: 'color', from: tr`rangidan`, label: tr`Rangi`, advice: tr`Rangni kunduzgi yorug'likda suratga oling, tavsifda aniq nomini yozing.`, re: at("rang|цвет|ранг") },
+  { id: 'smell', from: tr`hididan`, label: tr`Hidi`, advice: tr`Tovarni qadoqlashdan oldin shamollating va hidi ketishini tavsifda yozing.`, re: at("hid(?:i|li|lan)?(?=$|[^\\p{L}])|sassiq|запах|воня|вонь|ҳид|хид(?=и|л|$|[ .,!])") },
+  { id: 'missing', from: tr`to'liq kelmaganidan`, label: tr`To'liq emas`, advice: tr`Qutidagi narsalar ro'yxatini tavsifga yozing va jo'natishdan oldin sanang.`, re: at("kam kel|yetishma|yetmay|to'liq emas|bittasi yo'q|не хват|недоста[её]т|не полож|не полн|неполн|кам кел|етишма") },
+  { id: 'pack', from: tr`qadog'idan`, label: tr`Qadog'i`, advice: tr`Qadog'ini mustahkamlang: tovar g'ijimlanmay va ezilmay yetib borsin.`, re: at("qado[qg]|o'ram|упаков|мят|g'ijim|ezil|кадок|қадоқ|gijim") },
+  { id: 'delivery', from: tr`yetkazishdan`, label: tr`Yetkazish`, advice: tr`Yetkazish Uzumning ishi. Tovar Uzum omborida bo'lsa, xaridorga tezroq boradi.`, re: at("yetkaz|kech kel|kechik|uzoq kut|доставк|опозд|задерж|долго|етказ|кеч кел") },
+  { id: 'quality', from: tr`sifatidan`, label: tr`Sifati`, advice: tr`Bu sharhlarni ishlab chiqaruvchiga ko'rsating yoki tavsifda materialini aniq yozing.`, re: at("sifat|качеств|сифат|yupqa|тонк|юпка|одноразов|yomon(?=$|[^\\p{L}])|ёмон|плох|ужас|chidamsiz") },
+  { id: 'price', from: tr`narxidan`, label: tr`Narxi`, advice: tr`Shu tovar narxini raqobatchilar bilan solishtiring («Narx va foyda»da sinab ko'ring).`, re: at("qimmat|дорог(?:о|ой|ая|ое)|киммат|қиммат|narxi baland") },
 ];
 
 const PRAISE: { label: string; re: RegExp }[] = [
-  { label: 'sifati', re: at("sifat|качеств|сифат") },
-  { label: "ko'rinishi", re: at("chiroyli|go'zal|красив|чиройли|стильн|did bilan") },
-  { label: 'rasmdagidek kelgani', re: at("rasmda(?:gi)?(?:dek|day|gidek|gidey)|xuddi rasm|как на (?:фото|картин)|соответств|расмдаги") },
-  { label: 'tez yetib borgani', re: at("tez (?:kel|yet)|быстр|тез кел|tezda") },
-  { label: 'narxi', re: at("arzon|hamyonbop|недорог|дёшев|дешев|арзон|narxiga arzi") },
-  { label: 'qulayligi', re: at("qulay|удобн|кулай|қулай") },
+  { label: tr`sifati`, re: at("sifat|качеств|сифат") },
+  { label: tr`ko'rinishi`, re: at("chiroyli|go'zal|красив|чиройли|стильн|did bilan") },
+  { label: tr`rasmdagidek kelgani`, re: at("rasmda(?:gi)?(?:dek|day|gidek|gidey)|xuddi rasm|как на (?:фото|картин)|соответств|расмдаги") },
+  { label: tr`tez yetib borgani`, re: at("tez (?:kel|yet)|быстр|тез кел|tezda") },
+  { label: tr`narxi`, re: at("arzon|hamyonbop|недорог|дёшев|дешев|арзон|narxiga arzi") },
+  { label: tr`qulayligi`, re: at("qulay|удобн|кулай|қулай") },
 ];
 
 const clean = (s: string) => s.toLowerCase().replace(/[ʻʼ‘’`´]/g, "'").replace(/\s+/g, ' ').trim();
@@ -61,6 +62,8 @@ export interface VoiceProduct {
   image: string | null;
   count: number;
   average: number;
+  /** 1–3 baho qo'yganlar. */
+  low: number;
 }
 
 export interface VoiceTopic {
@@ -84,13 +87,17 @@ export interface Voice {
   trend: { recent: number; before: number } | null;
   topics: VoiceTopic[];
   praise: { label: string; count: number }[];
-  /** Bahoni pastga tortayotgan tovarlar. */
+  /** Bahosi haqiqatan past tovarlar: do'kon o'rtachasidan sal past bo'lgani yetmaydi. */
   drags: VoiceProduct[];
 }
 
 const TREND_DAYS = 30;
 const TREND_MIN = 10;
 const DRAG_MIN = 3;
+/** Shundan past o'rtacha va kamida ikkita past baho — muammo. 4,9 yoki bitta tasodifiy 1 baho emas. */
+const DRAG_BELOW = 4.3;
+const DRAG_LOW = 2;
+const lowCount = (rows: RecentReview[]) => rows.filter((r) => r.rating <= 3).length;
 const mean = (rows: RecentReview[]) => rows.reduce((s, r) => s + r.rating, 0) / rows.length;
 
 /** Sharhdagi norozilik matni: past bahoda hammasi, yuqori bahoda faqat "Kamchiliklari". */
@@ -131,11 +138,10 @@ export function reviewVoice(input: readonly RecentReview[], now = Date.now()): V
   for (const r of rows) if (r.productId !== null) products.set(r.productId, [...(products.get(r.productId) ?? []), r]);
   const average = mean(rows);
   const drags = [...products]
-    .filter(([, list]) => list.length >= DRAG_MIN && mean(list) < average)
-    .map(([id, list]) => ({ id, title: list[0]!.product ?? '', image: list[0]!.image, count: list.length, average: mean(list), lost: list.reduce((s, r) => s + 5 - r.rating, 0) }))
-    .sort((a, b) => b.lost - a.lost)
-    .slice(0, 3)
-    .map(({ lost: _lost, ...p }) => p);
+    .filter(([, list]) => list.length >= DRAG_MIN && mean(list) < DRAG_BELOW && lowCount(list) >= DRAG_LOW)
+    .map(([id, list]) => ({ id, title: list[0]!.product ?? '', image: list[0]!.image, count: list.length, average: mean(list), low: lowCount(list) }))
+    .sort((a, b) => b.low - a.low || a.average - b.average)
+    .slice(0, 3);
 
   return {
     count: rows.length,
@@ -152,10 +158,10 @@ export function reviewVoice(input: readonly RecentReview[], now = Date.now()): V
 /** Bosh xulosa: bitta gap. */
 export function voiceHeadline(v: Voice): string {
   const [first] = v.topics;
-  if (first && first.reviews.length >= 2) return `Xaridorlar ko'proq ${first.from} norozi`;
+  if (first && first.reviews.length >= 2) return tr`Xaridorlar ko'proq ${first.from} norozi`;
   const good = v.stars[5] + v.stars[4];
-  if (good === v.count) return "Yomon baho yo'q";
-  return `${v.count} ta sharhdan ${good} tasi 4 yoki 5 baho`;
+  if (good === v.count) return tr`Yomon baho yo'q`;
+  return tr`${v.count} ta sharhdan ${good} tasi 4 yoki 5 baho`;
 }
 
 /** Sharh matnida shu mavzuga sabab bo'lgan so'zlar (butun so'z qilib): sahifada belgilab ko'rsatiladi. */

@@ -1,12 +1,5 @@
 import '@fontsource-variable/outfit';
 import '@fontsource-variable/inter';
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import { App } from './App.tsx';
-import { ToastProvider } from './components/Toast.tsx';
-import { SessionProvider } from './session.tsx';
-import { ShopProvider } from './shop.tsx';
 import './styles.css';
 import './supply.css';
 import './truck.css';
@@ -14,20 +7,14 @@ import './people.css';
 import './wallet.css';
 import './voice.css';
 import './promos.css';
+import './profile.css';
+import { loadLang } from './lang.ts';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <SessionProvider>
-        <ShopProvider>
-          <ToastProvider>
-            <App />
-          </ToastProvider>
-        </ShopProvider>
-      </SessionProvider>
-    </BrowserRouter>
-  </StrictMode>,
-);
+// Avval til, keyin ilova: matnlar o'qilayotganda til allaqachon ma'lum bo'lsin. Lug'at yuklanmasa, sayt o'zbekcha ochiladi.
+void loadLang()
+  .catch(() => undefined)
+  .then(() => import('./app-root.tsx'))
+  .then(({ mount }) => mount(document.getElementById('root')!));
 
 // PWA: faqat qurilgan versiyada (ishlab chiqishda kesh xalaqit beradi).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

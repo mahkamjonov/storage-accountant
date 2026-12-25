@@ -1,4 +1,5 @@
 // Joriy do'kon. Har bir do'konning hisobi alohida — tanlangan do'kon barcha so'rovlarga qo'shiladi.
+import { tr } from '../../domain/i18n.ts';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { seesCost, type ShopWithStats, type StaffSection, type WorkAccount } from '../../domain/index.ts';
 import { api, ApiError, dataChanged, setAccountLostHandler, setCurrentAccount, setCurrentShopId } from './api.ts';
@@ -206,6 +207,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
 export function useShop(): ShopValue {
   const v = useContext(ShopContext);
-  if (!v) throw new Error("ShopProvider yo'q");
+  if (!v) throw new Error(tr`ShopProvider yo'q`);
   return v;
 }

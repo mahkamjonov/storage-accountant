@@ -1,5 +1,5 @@
 // Netlify rejali funksiyasi: har soatda Telegram hisobotlarini yuboradi — har bir foydalanuvchiga o'zi tanlagan soatda,
-// kuniga bir marta. TELEGRAM_BOT_TOKEN berilmagan bo'lsa — hech narsa qilmaydi.
+// kuniga bir marta. TELEGRAM_BOT_TOKEN berilmagan bo'lsa, Slotbox botining serveri orqali yuboriladi.
 // Bazani alohida uyg'otmaslik uchun soatning 5-daqiqasida (Uzum yangilashi har 20 daqiqada — 0, 20, 40 — baza baribir uyg'oq).
 import type { Config } from '@netlify/functions';
 

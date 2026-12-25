@@ -1,4 +1,5 @@
 // Bog'lanish: Slotbox kontaktlari. Admin shu sahifaning o'zida kiritadi va o'zgartiradi.
+import { tr } from '../../../domain/i18n.ts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cleanContact, contactLink, CONTACT_FIELDS, phoneLabel, type ContactField, type Contacts } from '../../../domain/index.ts';
@@ -10,11 +11,11 @@ import { useAsync } from '../hooks.ts';
 
 const FIELDS: Record<ContactField, { label: string; icon: IconName; example: string; type?: string }> = {
   telegram: { label: 'Telegram', icon: 'telegram', example: '@slotbox_yordam' },
-  phone: { label: 'Telefon', icon: 'phone', example: '+998 90 123 45 67', type: 'tel' },
+  phone: { label: tr`Telefon`, icon: 'phone', example: '+998 90 123 45 67', type: 'tel' },
   email: { label: 'Email', icon: 'mail', example: 'yordam@slotbox.uz', type: 'email' },
   instagram: { label: 'Instagram', icon: 'camera', example: '@slotbox.uz' },
-  hours: { label: 'Ish vaqti', icon: 'clock', example: 'Dushanba–shanba, 9:00–18:00' },
-  address: { label: 'Manzil', icon: 'pin', example: 'Toshkent shahri, …' },
+  hours: { label: tr`Ish vaqti`, icon: 'clock', example: tr`Dushanba–shanba, 9:00–18:00` },
+  address: { label: tr`Manzil`, icon: 'pin', example: tr`Toshkent shahri, …` },
 };
 
 const show = (f: ContactField, v: string) => (f === 'phone' ? phoneLabel(v) : f === 'telegram' || f === 'instagram' ? `@${v}` : v);
@@ -30,8 +31,8 @@ export function ContactsPage() {
     <div className="page desk-page">
       <header className="plan-header">
         <div className="plan-header__text">
-          <h1 className="plan-header__title">Bog'lanish</h1>
-          <p className="plan-header__sub">Savolingiz bo'lsa, qulay usulda yozing yoki qo'ng'iroq qiling.</p>
+          <h1 className="plan-header__title">{tr`Bog'lanish`}</h1>
+          <p className="plan-header__sub">{tr`Savolingiz bo'lsa, qulay usulda yozing yoki qo'ng'iroq qiling.`}</p>
         </div>
       </header>
       {!view ? (
@@ -49,11 +50,11 @@ export function ContactsPage() {
         <>
           <ul className="panel desk-list" role="list">
             {filled.map((f) => <Contact key={f} icon={FIELDS[f].icon} label={FIELDS[f].label} value={show(f, view.contacts[f]!)} href={contactLink(f, view.contacts[f]!)} />)}
-            {filled.length === 0 && view.botUrl && <Contact icon="telegram" label="Telegram bot" value={`@${view.botUrl.split('/').pop()}`} href={view.botUrl} />}
+            {filled.length === 0 && view.botUrl && <Contact icon="telegram" label={tr`Telegram bot`} value={`@${view.botUrl.split('/').pop()}`} href={view.botUrl} />}
             <li>
               <Link to="/taklif-qoldirish" className="desk-contact">
                 <Icon name="bulb" />
-                <span className="desk-contact__text"><small>Shu yerdan yozish</small><strong>Taklif, xato yoki savol</strong></span>
+                <span className="desk-contact__text"><small>{tr`Shu yerdan yozish`}</small><strong>{tr`Taklif, xato yoki savol`}</strong></span>
                 <Icon name="chevron" size={18} />
               </Link>
             </li>
@@ -61,7 +62,7 @@ export function ContactsPage() {
           {view.admin && (
             <button type="button" className="btn btn--secondary desk-edit" onClick={() => setEditing(true)}>
               <Icon name="edit" size={18} />
-              {filled.length ? "Kontaktlarni o'zgartirish" : 'Kontaktlarni kiritish'}
+              {filled.length ? tr`Kontaktlarni o'zgartirish` : tr`Kontaktlarni kiritish`}
             </button>
           )}
         </>
@@ -104,7 +105,7 @@ function Edit({ contacts, onClose, onSaved }: { contacts: Contacts; onClose: () 
     setError(null);
     try {
       const v = await api.saveContacts(Object.fromEntries(CONTACT_FIELDS.map((f) => [f, clean[f].value])) as Contacts);
-      toast.show({ tone: 'ok', message: 'Kontaktlar saqlandi' });
+      toast.show({ tone: 'ok', message: tr`Kontaktlar saqlandi` });
       onSaved(v);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -121,7 +122,7 @@ function Edit({ contacts, onClose, onSaved }: { contacts: Contacts; onClose: () 
         void save();
       }}
     >
-      <p className="field-hint">Kontaktlar saytdan foydalanadigan hammaga ko'rinadi. Bo'sh qoldirilgani chiqmaydi.</p>
+      <p className="field-hint">{tr`Kontaktlar saytdan foydalanadigan hammaga ko'rinadi. Bo'sh qoldirilgani chiqmaydi.`}</p>
       {CONTACT_FIELDS.map((f) => {
         const wrong = checked ? clean[f].error : undefined;
         return (
@@ -134,8 +135,8 @@ function Edit({ contacts, onClose, onSaved }: { contacts: Contacts; onClose: () 
       })}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="review__actions">
-        <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? 'Saqlanmoqda…' : 'Saqlash'}</button>
-        <button type="button" className="btn btn--ghost" disabled={busy} onClick={onClose}>Bekor qilish</button>
+        <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? tr`Saqlanmoqda…` : tr`Saqlash`}</button>
+        <button type="button" className="btn btn--ghost" disabled={busy} onClick={onClose}>{tr`Bekor qilish`}</button>
       </div>
     </form>
   );

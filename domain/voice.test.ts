@@ -55,8 +55,15 @@ describe('reviewVoice', () => {
 
   it('bahoni pastga tortayotgan tovar', () => {
     const v = reviewVoice([review(1), review(3), review(5), ...Array.from({ length: 9 }, () => review(5, '', { productId: 2 }))], NOW)!;
-    expect(v.drags).toMatchObject([{ id: 1, count: 3, average: 3 }]);
+    expect(v.drags).toMatchObject([{ id: 1, count: 3, average: 3, low: 2 }]);
     expect(voiceHeadline(v)).toBe('12 ta sharhdan 10 tasi 4 yoki 5 baho');
+  });
+
+  it("yaxshi tovar do'kon o'rtachasidan sal past bo'lsa ham muammo emas", () => {
+    const good = (productId: number, n: number, low: number) => [...Array.from({ length: n - low }, () => review(5, '', { productId })), ...Array.from({ length: low }, () => review(1, '', { productId }))];
+    // 73 ta sharhda 4,9; 10 ta sharhda 4,6 (bitta past baho): ikkalasi ham ro'yxatga kirmaydi.
+    expect(reviewVoice([...good(1, 73, 2), ...good(2, 10, 1), ...good(3, 40, 0)], NOW)!.drags).toEqual([]);
+    expect(reviewVoice([...good(1, 73, 2), ...good(2, 10, 2)], NOW)!.drags).toMatchObject([{ id: 2, count: 10, low: 2 }]);
   });
 
   it("o'zgarish faqat ikkala davrda sharh yetarli bo'lsa", () => {

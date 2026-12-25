@@ -6,6 +6,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AUTH_TEXT } from '../../../domain/index.ts';
 import { api, type AuthOptions, type User } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
+import { LangPicker } from '../components/LangPicker.tsx';
 import { Logo } from '../components/Logo.tsx';
 import { useSession } from '../session.tsx';
 
@@ -228,6 +229,7 @@ export function LoginPage() {
       </section>
 
       <div className="login__card">
+        <div className="login__lang"><LangPicker compact /></div>
         <h1 className="login__title">{AUTH_TEXT.heading}</h1>
         <p className="login__sub">{AUTH_TEXT.lead}</p>
 

@@ -3,6 +3,8 @@
 // LibreOffice buni bemalol ochadi. O'qishda siqilgan fayllar brauzerning DecompressionStream('deflate-raw') bilan ochiladi.
 // CSV ham o'qiladi (vergul, nuqtali vergul yoki tab bilan ajratilgan).
 
+import { tr } from '../../domain/i18n.ts';
+
 export type Cell = string | number | null;
 
 export interface SheetColumn {
@@ -299,7 +301,7 @@ export function writeXlsx(sheets: SheetSpec[]): Blob {
 // ---------- O'qish ----------
 
 export class FileError extends Error {
-  constructor(message = "Faylni o'qib bo'lmadi. Excel (.xlsx) yoki CSV fayl tanlang.") {
+  constructor(message = tr`Faylni o'qib bo'lmadi. Excel (.xlsx) yoki CSV fayl tanlang.`) {
     super(message);
   }
 }
@@ -416,7 +418,7 @@ export async function readSheet(file: Blob & { name?: string }): Promise<Cell[][
     }
   }
   if (/\.xls$/i.test(file.name ?? '') || (buf[0] === 0xd0 && buf[1] === 0xcf)) {
-    throw new FileError("Eski .xls format o'qilmaydi. Excel'da \"Saqlash: .xlsx\" qilib, qayta tanlang.");
+    throw new FileError(tr`Eski .xls format o'qilmaydi. Excel'da "Saqlash: .xlsx" qilib, qayta tanlang.`);
   }
   return parseCsv(new TextDecoder().decode(buf));
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../domain/i18n.ts';
 import { LOCATION_LABEL, movementEffect, variantLabel, type Movement, type Product, type Variant } from '../../domain/index.ts';
 
 const nf = new Intl.NumberFormat('ru-RU');
@@ -18,9 +19,9 @@ export function compactMoney(n: number): string {
   const abs = Math.abs(n);
   const sign = n < 0 ? '−' : '';
   const one = (x: number) => (x >= 100 ? String(Math.round(x)) : String(Math.round(x * 10) / 10).replace('.', ','));
-  if (abs >= 1e9) return `${sign}${one(abs / 1e9)} mlrd`;
-  if (abs >= 1e6) return `${sign}${one(abs / 1e6)} mln`;
-  if (abs >= 1e4) return `${sign}${Math.round(abs / 1e3)} ming`;
+  if (abs >= 1e9) return tr`${sign}${one(abs / 1e9)} mlrd`;
+  if (abs >= 1e6) return tr`${sign}${one(abs / 1e6)} mln`;
+  if (abs >= 1e4) return tr`${sign}${Math.round(abs / 1e3)} ming`;
   return `${sign}${num(Math.round(abs))}`;
 }
 
@@ -28,7 +29,7 @@ export function compactMoney(n: number): string {
 export function moneyRange(min: number, max: number): string {
   if (min === max) return money(min);
   const top = Math.max(Math.abs(min), Math.abs(max));
-  const [div, unit] = top >= 1e6 ? [1e6, ' mln'] : top >= 1e4 ? [1e3, ' ming'] : [1, ''];
+  const [div, unit] = top >= 1e6 ? [1e6, tr` mln`] : top >= 1e4 ? [1e3, tr` ming`] : [1, ''];
   const f = (x: number) => {
     const v = x / div;
     const r = div === 1e6 && Math.abs(v) < 100 ? Math.round(v * 10) / 10 : Math.round(v);
@@ -46,7 +47,7 @@ export function signed(n: number): string {
 
 /** Variant nomi: "Qora · L". Xususiyatsiz variant — "Asosiy". */
 export function variantName(v: Pick<Variant, 'attributes'>): string {
-  return variantLabel(v.attributes) || 'Asosiy';
+  return variantLabel(v.attributes) || tr`Asosiy`;
 }
 
 /** "Hoodie · Qora · L" (xususiyatsiz variantda faqat kartochka nomi). */
@@ -73,10 +74,10 @@ export function timeOf(iso: string): string {
 export function timeAgo(iso: string, now = Date.now()): string {
   const diff = Math.max(0, now - new Date(iso).getTime());
   const min = Math.round(diff / 60_000);
-  if (min < 1) return 'hozirgina';
-  if (min < 60) return `${min} daqiqa oldin`;
+  if (min < 1) return tr`hozirgina`;
+  if (min < 60) return tr`${min} daqiqa oldin`;
   const h = Math.round(min / 60);
-  if (h < 24) return `${h} soat oldin`;
+  if (h < 24) return tr`${h} soat oldin`;
   const d = new Date(iso);
   return `${d.toLocaleDateString('ru-RU')} ${timeOf(iso)}`;
 }

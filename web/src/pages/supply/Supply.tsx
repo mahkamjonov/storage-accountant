@@ -1,4 +1,5 @@
 // Bitta nakladnoy: qachon va qayerga, olib borishgacha nima qilish kerak, ichida nima bor. Kompyuterda bitta ekranga sig'adi.
+import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { SupplyStep } from '../../../../domain/index.ts';
@@ -45,8 +46,8 @@ export function SupplyPage() {
   const shopName = shops.find((x) => x.id === shopId)?.name ?? '';
   const head = (
     <header className="supply__head">
-      <button type="button" className="icon-btn" aria-label={from?.from ? 'Taymslotlarga qaytish' : "Ta'minlashlarga qaytish"} onClick={() => navigate(home)}><Icon name="back" size={20} /></button>
-      <h1 className="plan-header__title">{from?.fresh ? 'Nakladnoy yaratildi' : 'Nakladnoy'}</h1>
+      <button type="button" className="icon-btn" aria-label={from?.from ? tr`Taymslotlarga qaytish` : tr`Ta'minlashlarga qaytish`} onClick={() => navigate(home)}><Icon name="back" size={20} /></button>
+      <h1 className="plan-header__title">{from?.fresh ? tr`Nakladnoy yaratildi` : tr`Nakladnoy`}</h1>
       {s && <p>№ {s.number}, {shopName}</p>}
     </header>
   );
@@ -98,7 +99,7 @@ export function SupplyPage() {
         <p>{text}</p>
       </div>
       {action}
-      <button type="button" className="prep__check" role="checkbox" aria-checked={done.includes(key)} aria-label={`${title}: tayyor`} onClick={() => mark(key, !done.includes(key))}><Icon name="check" size={18} /></button>
+      <button type="button" className="prep__check" role="checkbox" aria-checked={done.includes(key)} aria-label={tr`${title}: tayyor`} onClick={() => mark(key, !done.includes(key))}><Icon name="check" size={18} /></button>
     </li>
   );
   const left = 3 - done.length;
@@ -114,29 +115,29 @@ export function SupplyPage() {
           {s.slot ? (
             <><strong>{hours(s.slot)}</strong><p>{dayText(day!)}, {until(day!)}</p></>
           ) : s.hasTime ? (
-            <><strong>Vaqti tanlangan</strong><p>Aniq vaqtini Uzum kabinetida ko'rasiz.</p></>
+            <><strong>{tr`Vaqti tanlangan`}</strong><p>{tr`Aniq vaqtini Uzum kabinetida ko'rasiz.`}</p></>
           ) : active ? (
-            <><strong>Taymslot qidirilmoqda</strong><p>{daysText(s.search!.days)}. Joy bo'shasa, band qilamiz va Telegram'da yozamiz.</p></>
+            <><strong>{tr`Taymslot qidirilmoqda`}</strong><p>{tr`${daysText(s.search!.days)}. Joy bo'shasa, band qilamiz va Telegram'da yozamiz.`}</p></>
           ) : from?.noSearch ? (
-            <><strong>Qidiruv boshlanmadi</strong><p>Nakladnoy yaratildi, lekin taymslot qidirilmayapti. Kunlarni qayta belgilang.</p></>
+            <><strong>{tr`Qidiruv boshlanmadi`}</strong><p>{tr`Nakladnoy yaratildi, lekin taymslot qidirilmayapti. Kunlarni qayta belgilang.`}</p></>
           ) : s.search?.state === 'timed_out' ? (
-            <><strong>Joy topilmadi</strong><p>{daysText(s.search.days)} uchun qidiruv tugadi. Davom ettiring yoki boshqa kun tanlang.</p></>
+            <><strong>{tr`Joy topilmadi`}</strong><p>{tr`${daysText(s.search.days)} uchun qidiruv tugadi. Davom ettiring yoki boshqa kun tanlang.`}</p></>
           ) : (
-            <><strong>Vaqti tanlanmagan</strong><p>Uzum tovarni vaqti band qilingan nakladnoy bilan qabul qiladi.</p></>
+            <><strong>{tr`Vaqti tanlanmagan`}</strong><p>{tr`Uzum tovarni vaqti band qilingan nakladnoy bilan qabul qiladi.`}</p></>
           )}
           {!closed && (
             <div className="visit__actions">
               {s.hasTime ? (
-                s.updatesLeft === 0 ? <p>Uzum bu nakladnoy vaqtini boshqa o'zgartirtirmaydi.</p> : <button type="button" className="btn btn--secondary" onClick={() => time()}><Icon name="calendar" size={18} />Vaqtni o'zgartirish</button>
+                s.updatesLeft === 0 ? <p>{tr`Uzum bu nakladnoy vaqtini boshqa o'zgartirtirmaydi.`}</p> : <button type="button" className="btn btn--secondary" onClick={() => time()}><Icon name="calendar" size={18} />{tr`Vaqtni o'zgartirish`}</button>
               ) : active ? (
                 s.search!.mine && (
                   <>
-                    <button type="button" className="btn btn--secondary" onClick={() => time({ search: true })}>Kunlarni o'zgartirish</button>
-                    <button type="button" className="btn btn--ghost" disabled={busy !== null} onClick={() => void stop()}>{busy === 'stop' ? "To'xtatilmoqda…" : "To'xtatish"}</button>
+                    <button type="button" className="btn btn--secondary" onClick={() => time({ search: true })}>{tr`Kunlarni o'zgartirish`}</button>
+                    <button type="button" className="btn btn--ghost" disabled={busy !== null} onClick={() => void stop()}>{busy === 'stop' ? tr`To'xtatilmoqda…` : tr`To'xtatish`}</button>
                   </>
                 )
               ) : (
-                <button type="button" className="btn btn--invoice" onClick={() => time({ search: s.search?.state === 'timed_out' || from?.noSearch })}>{s.search?.state === 'timed_out' ? 'Davom ettirish' : 'Vaqt tanlash'}</button>
+                <button type="button" className="btn btn--invoice" onClick={() => time({ search: s.search?.state === 'timed_out' || from?.noSearch })}>{s.search?.state === 'timed_out' ? tr`Davom ettirish` : tr`Vaqt tanlash`}</button>
               )}
             </div>
           )}
@@ -147,7 +148,7 @@ export function SupplyPage() {
             {s.stock.address && (
               <>
                 <p>{s.stock.address}</p>
-                <button type="button" className="btn btn--ghost" onClick={() => void navigator.clipboard?.writeText(s.stock!.address!).then(() => toast.show({ tone: 'ok', message: 'Manzil nusxalandi' }), () => undefined)}><Icon name="copy" size={18} /><span>Manzilni nusxalash</span></button>
+                <button type="button" className="btn btn--ghost" onClick={() => void navigator.clipboard?.writeText(s.stock!.address!).then(() => toast.show({ tone: 'ok', message: tr`Manzil nusxalandi` }), () => undefined)}><Icon name="copy" size={18} /><span>{tr`Manzilni nusxalash`}</span></button>
               </>
             )}
           </div>
@@ -157,22 +158,22 @@ export function SupplyPage() {
       <div className="supply__grid">
         <section aria-labelledby="prep-title">
           <div className="supply__title">
-            <h2 id="prep-title">Olib borishdan oldin</h2>
-            <span>{left ? `${left} ta ish qoldi` : 'Hammasi tayyor'}</span>
+            <h2 id="prep-title">{tr`Olib borishdan oldin`}</h2>
+            <span>{left ? tr`${left} ta ish qoldi` : tr`Hammasi tayyor`}</span>
           </div>
           <ul role="list" className="preps">
-            {step('qr', <Label code={first?.code ?? ''} barcode={first?.barcode ?? ''} length={43} width={25} />, 'QR nakleyka yopishtiring', <>Har bir donaga bittadan, jami {num(units)} ta.</>,
-              <button type="button" className="btn btn--primary" disabled={!first} onClick={() => setLabels(true)}>{printIcon}<span>{print ? 'Chop etish' : 'Yuklab olish'}</span></button>)}
-            {step('act', <Sheet number={s.number} />, 'Dalolatnomani imzolang', '2 nusxa chiqaring: biri quti ichiga, biri ustiga plastik faylda.',
-              <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={() => void act()}>{printIcon}<span>{busy === 'act' ? 'Olinmoqda…' : print ? 'Chop etish' : 'Yuklab olish'}</span></button>)}
-            {step('box', <Box />, 'Qutiga joylang', "Boshqa nakladnoy tovari bilan aralashmasin. Qutilar ko'p bo'lsa, birga bog'lang.", null)}
+            {step('qr', <Label code={first?.code ?? ''} barcode={first?.barcode ?? ''} length={43} width={25} />, tr`QR nakleyka yopishtiring`, <>{tr`Har bir donaga bittadan, jami ${num(units)} ta.`}</>,
+              <button type="button" className="btn btn--primary" disabled={!first} onClick={() => setLabels(true)}>{printIcon}<span>{print ? tr`Chop etish` : tr`Yuklab olish`}</span></button>)}
+            {step('act', <Sheet number={s.number} />, tr`Dalolatnomani imzolang`, tr`2 nusxa chiqaring: biri quti ichiga, biri ustiga plastik faylda.`,
+              <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={() => void act()}>{printIcon}<span>{busy === 'act' ? tr`Olinmoqda…` : print ? tr`Chop etish` : tr`Yuklab olish`}</span></button>)}
+            {step('box', <Box />, tr`Qutiga joylang`, tr`Boshqa nakladnoy tovari bilan aralashmasin. Qutilar ko'p bo'lsa, birga bog'lang.`, null)}
           </ul>
         </section>
 
         <section className="supply__goods" aria-labelledby="goods-title">
           <div className="supply__title">
-            <h2 id="goods-title">{num(units)} dona tovar</h2>
-            {cost > 0 && <span>tannarxi {money(cost)} so'm</span>}
+            <h2 id="goods-title">{tr`${num(units)} dona tovar`}</h2>
+            {cost > 0 && <span>{tr`tannarxi ${money(cost)} so'm`}</span>}
           </div>
           {goods.length > 0 ? (
             <div className="goods" tabIndex={0} role="group" aria-labelledby="goods-title">
@@ -184,27 +185,25 @@ export function SupplyPage() {
               ))}
             </div>
           ) : (
-            products.data && <p className="supply__none">Tarkibi keyingi yangilanishda chiqadi.</p>
+            products.data && <p className="supply__none">{tr`Tarkibi keyingi yangilanishda chiqadi.`}</p>
           )}
-          {!closed && <button type="button" className="btn btn--ghost supply__cancel" onClick={() => setAsking(true)}>Nakladnoyni bekor qilish</button>}
+          {!closed && <button type="button" className="btn btn--ghost supply__cancel" onClick={() => setAsking(true)}>{tr`Nakladnoyni bekor qilish`}</button>}
         </section>
       </div>
 
       {labels && <LabelsDialog shopId={shopId} number={s.number} goods={goods} onClose={() => setLabels(false)} onPrinted={() => { setLabels(false); mark('qr', true); }} />}
       <ConfirmDialog
         open={asking}
-        title="Nakladnoyni bekor qilasizmi?"
-        confirmLabel="Bekor qilish"
+        title={tr`Nakladnoyni bekor qilasizmi?`}
+        confirmLabel={tr`Bekor qilish`}
         danger
         onClose={() => setAsking(false)}
         onConfirm={async () => {
           await api.cancelSupply(shopId, s.id);
-          toast.show({ tone: 'ok', message: `№ ${s.number} bekor qilindi` });
+          toast.show({ tone: 'ok', message: tr`№ ${s.number} bekor qilindi` });
           navigate(home, { replace: true });
         }}
-      >
-        Uzumdagi {s.number} raqamli nakladnoy bekor bo'ladi{s.hasTime && ", band qilingan vaqti bo'shaydi"}. Buni qaytarib bo'lmaydi.
-        {s.slot && isLate(s.slot[0]) && <> Olib borishga 2 kundan kam qoldi: Uzum jarima olishi mumkin.</>}
+      >{tr`Uzumdagi ${s.number} raqamli nakladnoy bekor bo'ladi`}{s.hasTime && tr`, band qilingan vaqti bo'shaydi`}{tr`. Buni qaytarib bo'lmaydi.`}{s.slot && isLate(s.slot[0]) && <>{tr` Olib borishga 2 kundan kam qoldi: Uzum jarima olishi mumkin.`}</>}
       </ConfirmDialog>
     </div>
   );

@@ -1,5 +1,6 @@
 // Ta'minlashlar: Uzumga nimadan nechta jo'natish kerak. Bitta javob (sarlavhada), bitta ro'yxat, bitta asosiy tugma.
 // Muddat va qo'lda o'zgartirilgan sonlar brauzerda saqlanadi. Hisob — plan/model.ts.
+import { tr } from '../../../domain/i18n.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { MAX_SUPPLY_SKUS, todayIso } from '../../../domain/index.ts';
@@ -157,7 +158,7 @@ export function PlanPage() {
 
   async function copy() {
     const text = [
-      [...(byShop ? ["Do'kon"] : []), 'Artikul', 'Shtrix-kod', 'Mahsulot', 'SKU', 'Soni'].join('\t'),
+      [...(byShop ? [tr`Do'kon`] : []), tr`Artikul`, tr`Shtrix-kod`, tr`Mahsulot`, 'SKU', tr`Soni`].join('\t'),
       ...shopGroups(ship).flatMap(([shopId, list]) =>
         list.map((r) =>
           [...(byShop ? [shopName.get(shopId) ?? ''] : []), r.variant.code ?? '', r.variant.barcode ?? '', r.product.name, skuLabel(r), r.qty].join('\t'),
@@ -166,21 +167,19 @@ export function PlanPage() {
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
-      toast.show({ tone: 'ok', message: "Nusxalandi. Excel yoki Google Sheets'ga qo'yishingiz mumkin." });
+      toast.show({ tone: 'ok', message: tr`Nusxalandi. Excel yoki Google Sheets'ga qo'yishingiz mumkin.` });
     } catch {
-      toast.show({ tone: 'error', message: "Nusxalab bo'lmadi. Nakladnoy faylini yuklab oling." });
+      toast.show({ tone: 'error', message: tr`Nusxalab bo'lmadi. Nakladnoy faylini yuklab oling.` });
     }
   }
 
   const showPlan = loaded && plan.hasSales;
-  const title = !showPlan ? "Ta'minlashlar" : listed.length ? `Uzumga ${num(plan.units)} dona jo'nating` : "Hozir jo'natish shart emas";
+  const title = !showPlan ? tr`Ta'minlashlar` : listed.length ? tr`Uzumga ${num(plan.units)} dona jo'nating` : tr`Hozir jo'natish shart emas`;
   const doneNote = done && (
     <p className="plan-done" role="status">
       <Icon name="check" size={20} />
       <span>
-        <strong>Fayl yuklab olindi.</strong> Uni Uzum kabinetida «Ta'minlashlar» bo'limiga yuklang. Nakladnoy yaratilgach, bu tovarlar ro'yxatdan o'zi
-        chiqadi.
-      </span>
+        <strong>{tr`Fayl yuklab olindi.`}</strong>{tr` Uni Uzum kabinetida «Ta'minlashlar» bo'limiga yuklang. Nakladnoy yaratilgach, bu tovarlar ro'yxatdan o'zi chiqadi.`}</span>
     </p>
   );
 
@@ -195,8 +194,8 @@ export function PlanPage() {
           {showPlan && (
             <p className="plan-header__sub">
               {listed.length
-                ? `Uzumdagi tovaringiz ${cover}ga yetishi uchun. Eng tez tugaydiganlari tepada.`
-                : `Uzumdagi tovaringiz ${cover}ga yetadi. Kamaya boshlasa, shu yerda ko'rinadi.`}
+                ? tr`Uzumdagi tovaringiz ${cover}ga yetishi uchun. Eng tez tugaydiganlari tepada.`
+                : tr`Uzumdagi tovaringiz ${cover}ga yetadi. Kamaya boshlasa, shu yerda ko'rinadi.`}
             </p>
           )}
         </div>
@@ -206,15 +205,11 @@ export function PlanPage() {
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={6} />
       ) : !plan.hasSales ? (
         <Empty
-          title="Hali sotuv ma'lumoti yo'q"
+          title={tr`Hali sotuv ma'lumoti yo'q`}
           action={
-            <Link to="/profil" className="btn btn--secondary btn--sm">
-              Uzum ulanishini tekshirish
-            </Link>
+            <Link to="/profil" className="btn btn--secondary btn--sm">{tr`Uzum ulanishini tekshirish`}</Link>
           }
-        >
-          Nechta jo'natish kerakligi Uzumdagi sotuvlardan hisoblanadi. Birinchi sotuvlar kelgach, ro'yxat shu yerda chiqadi.
-        </Empty>
+        >{tr`Nechta jo'natish kerakligi Uzumdagi sotuvlardan hisoblanadi. Birinchi sotuvlar kelgach, ro'yxat shu yerda chiqadi.`}</Empty>
       ) : (
         <>
         {ship.length > 0 && (
@@ -225,10 +220,8 @@ export function PlanPage() {
         )}
         {supply && <SupplyList products={products} />}
         <div className="plan-layout">
-          <aside className="plan-panel" aria-label="Reja sozlamalari">
-            <h2 className="plan-panel__title" id="plan-cover">
-              Tovar qancha vaqtga yetsin?
-            </h2>
+          <aside className="plan-panel" aria-label={tr`Reja sozlamalari`}>
+            <h2 className="plan-panel__title" id="plan-cover">{tr`Tovar qancha vaqtga yetsin?`}</h2>
             <div className="plan-cover" role="group" aria-labelledby="plan-cover">
               {COVER_OPTIONS.map((c) => (
                 <button key={c.days} type="button" className="plan-cover__option" aria-pressed={stored.cover === c.days} onClick={() => save({ cover: c.days, overrides: {} })}>
@@ -237,44 +230,36 @@ export function PlanPage() {
               ))}
             </div>
             <div className="plan-lead">
-              <span id="plan-lead">Uzumga yetib borishi</span>
+              <span id="plan-lead">{tr`Uzumga yetib borishi`}</span>
               <span className="plan-lead__control" role="group" aria-labelledby="plan-lead">
-                <button type="button" className="plan-step" aria-label="Bir kun kamaytirish" disabled={stored.lead <= 0} onClick={() => save({ lead: stored.lead - 1 })}>
+                <button type="button" className="plan-step" aria-label={tr`Bir kun kamaytirish`} disabled={stored.lead <= 0} onClick={() => save({ lead: stored.lead - 1 })}>
                   <Icon name="minus" size={16} />
                 </button>
-                <output className="plan-lead__value">{num(stored.lead)} kun</output>
-                <button type="button" className="plan-step" aria-label="Bir kun ko'paytirish" disabled={stored.lead >= MAX_LEAD} onClick={() => save({ lead: stored.lead + 1 })}>
+                <output className="plan-lead__value">{tr`${num(stored.lead)} kun`}</output>
+                <button type="button" className="plan-step" aria-label={tr`Bir kun ko'paytirish`} disabled={stored.lead >= MAX_LEAD} onClick={() => save({ lead: stored.lead + 1 })}>
                   <Icon name="plus" size={16} />
                 </button>
               </span>
             </div>
             {quietZero && (
-              <p className="plan-note">
-                Ro'yxatdagi {num(plan.noOwn)} ta tovar omboringizda 0 ta deb turibdi. Sonini kiritsangiz, yetish-yetmasligini ham aytamiz.{' '}
-                {can('ombor') && <Link to="/mahsulotlar" state={{ receive: true }}>Qoldiqni kiritish</Link>}
+              <p className="plan-note">{tr`Ro'yxatdagi ${num(plan.noOwn)} ta tovar omboringizda 0 ta deb turibdi. Sonini kiritsangiz, yetish-yetmasligini ham aytamiz. `}{can('ombor') && <Link to="/mahsulotlar" state={{ receive: true }}>{tr`Qoldiqni kiritish`}</Link>}
               </p>
             )}
             {listed.length > 0 && (
               <div className="plan-actions">
                 <div className="plan-actions__more">
                   <button type="button" className="btn btn--secondary" onClick={copy} disabled={!ship.length}>
-                    <Icon name="copy" size={18} />
-                    Nusxalash
-                  </button>
+                    <Icon name="copy" size={18} />{tr`Nusxalash`}</button>
                   <button type="button" className="btn btn--secondary" onClick={() => window.print()} disabled={!ship.length}>
-                    <Icon name="print" size={18} />
-                    Chop etish
-                  </button>
+                    <Icon name="print" size={18} />{tr`Chop etish`}</button>
                 </div>
                 {supply && ship.length > 0 && (
-                  <button type="button" className="text-link supply-file" onClick={() => setInvoice(true)}>
-                    Excel faylini olish
-                  </button>
+                  <button type="button" className="text-link supply-file" onClick={() => setInvoice(true)}>{tr`Excel faylini olish`}</button>
                 )}
                 {!ctaSeen && ship.length > 0 && (
                   <button type="button" className="btn btn--invoice" onClick={next}>
                     {!supply && <Icon name="download" size={18} />}
-                    {supply ? 'Nakladnoy yaratish' : 'Nakladnoyni olish'}
+                    {supply ? tr`Nakladnoy yaratish` : tr`Nakladnoyni olish`}
                   </button>
                 )}
               </div>
@@ -292,7 +277,7 @@ export function PlanPage() {
                     </h2>
                     {byShop && <span className="plan-card__shop">{shopName.get(g.product.shopId)}</span>}
                   </div>
-                  <span className="plan-card__sum">{num(g.units)} dona</span>
+                  <span className="plan-card__sum">{tr`${num(g.units)} dona`}</span>
                 </div>
                 {g.rows.map((r) => (
                   <PlanLine
@@ -311,8 +296,8 @@ export function PlanPage() {
             {plan.rest.length > 0 && (
               <div className="plan-rest">
                 <button type="button" className="plan-rest__toggle" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
-                  <span>{num(plan.rest.length)} ta tovarni hozir jo'natish shart emas</span>
-                  <span className="plan-rest__action">{showRest ? 'Yopish' : "Ko'rish"}</span>
+                  <span>{tr`${num(plan.rest.length)} ta tovarni hozir jo'natish shart emas`}</span>
+                  <span className="plan-rest__action">{showRest ? tr`Yopish` : tr`Ko'rish`}</span>
                 </button>
                 {showRest && (
                   <ul className="plan-rest__list" role="list">
@@ -325,14 +310,12 @@ export function PlanPage() {
                         <button
                           type="button"
                           className="btn btn--secondary btn--sm"
-                          aria-label={`${fullLabel(r)}: ro'yxatga qo'shish`}
+                          aria-label={tr`${fullLabel(r)}: ro'yxatga qo'shish`}
                           onClick={() => {
                             setQty(r, 1);
                             setAdded(r.variant.id);
                           }}
-                        >
-                          Qo'shish
-                        </button>
+                        >{tr`Qo'shish`}</button>
                       </li>
                     ))}
                   </ul>
@@ -346,9 +329,9 @@ export function PlanPage() {
               <div className="plan-bar__row">
                 <button type="button" className="btn btn--invoice" onClick={next}>
                   {!supply && <Icon name="download" size={18} />}
-                  {supply ? 'Nakladnoy yaratish' : 'Nakladnoyni olish'}
+                  {supply ? tr`Nakladnoy yaratish` : tr`Nakladnoyni olish`}
                 </button>
-                <button type="button" className="btn btn--secondary plan-bar__icon" aria-label="Nusxalash" onClick={copy} disabled={!ship.length}>
+                <button type="button" className="btn btn--secondary plan-bar__icon" aria-label={tr`Nusxalash`} onClick={copy} disabled={!ship.length}>
                   <Icon name="copy" size={20} />
                 </button>
               </div>
@@ -369,7 +352,7 @@ export function PlanPage() {
       <InvoiceDialog
         open={invoice}
         ship={ship}
-        shopName={(id) => shopName.get(id) ?? "Do'kon"}
+        shopName={(id) => shopName.get(id) ?? tr`Do'kon`}
         date={today}
         onDone={() => setDone(true)}
         onClose={() => setInvoice(false)}
@@ -377,16 +360,16 @@ export function PlanPage() {
 
       {/* Chop etish uchun: faqat yig'ish ro'yxati */}
       <div className="print-only plan-print">
-        <h1>Uzumga jo'natish · {today}</h1>
+        <h1>{tr`Uzumga jo'natish · ${today}`}</h1>
         {shopGroups(ship).map(([shopId, list]) => (
           <table key={shopId || 'one'}>
             {byShop && <caption>{shopName.get(shopId)}</caption>}
             <thead>
               <tr>
                 <th>№</th>
-                <th>Artikul</th>
-                <th>Mahsulot</th>
-                <th>Soni</th>
+                <th>{tr`Artikul`}</th>
+                <th>{tr`Mahsulot`}</th>
+                <th>{tr`Soni`}</th>
                 <th>✓</th>
               </tr>
             </thead>
@@ -403,7 +386,7 @@ export function PlanPage() {
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={3}>Jami</td>
+                <td colSpan={3}>{tr`Jami`}</td>
                 <td>{list.reduce((s, r) => s + r.qty, 0)}</td>
                 <td />
               </tr>
@@ -443,11 +426,9 @@ function PlanLine({
           {label && <span className="plan-line__name">{label}</span>}
           <span className={`plan-fact${tone ? ` is-${tone}` : ''}`}>{stockFact(r)}</span>
         </div>
-        <button type="button" className="plan-why" aria-expanded={open} aria-controls={whyId} aria-label={`${fullLabel(r)}: nega ${num(r.suggested)} ta`} onClick={onToggle}>
-          Nega?
-        </button>
+        <button type="button" className="plan-why" aria-expanded={open} aria-controls={whyId} aria-label={tr`${fullLabel(r)}: nega ${num(r.suggested)} ta`} onClick={onToggle}>{tr`Nega?`}</button>
         <div className="plan-stepper">
-          <button type="button" className="plan-step" aria-label={`${fullLabel(r)}: bitta kamaytirish`} disabled={r.qty <= 0} onClick={() => onQty(r.qty - 1)}>
+          <button type="button" className="plan-step" aria-label={tr`${fullLabel(r)}: bitta kamaytirish`} disabled={r.qty <= 0} onClick={() => onQty(r.qty - 1)}>
             <Icon name="minus" size={16} />
           </button>
           <input
@@ -457,7 +438,7 @@ function PlanLine({
             inputMode="numeric"
             autoComplete="off"
             enterKeyHint="done"
-            aria-label={`${fullLabel(r)}: nechta jo'natiladi`}
+            aria-label={tr`${fullLabel(r)}: nechta jo'natiladi`}
             value={blank ? '' : String(r.qty)}
             onFocus={(e) => {
               before.current = r.overridden || r.need === 0 ? r.qty : null;
@@ -480,7 +461,7 @@ function PlanLine({
               }
             }}
           />
-          <button type="button" className="plan-step" aria-label={`${fullLabel(r)}: bitta ko'paytirish`} onClick={() => onQty(r.qty + 1)}>
+          <button type="button" className="plan-step" aria-label={tr`${fullLabel(r)}: bitta ko'paytirish`} onClick={() => onQty(r.qty + 1)}>
             <Icon name="plus" size={16} />
           </button>
         </div>
@@ -492,9 +473,9 @@ function PlanLine({
       )}
       {r.overridden && (
         <div className="plan-edited">
-          <span>{r.qty === 0 ? "Bu safar jo'natilmaydi" : r.daysAfter !== null ? `Jo'natsangiz, ${daysFact(r.daysAfter)}` : ''}</span>
+          <span>{r.qty === 0 ? tr`Bu safar jo'natilmaydi` : r.daysAfter !== null ? tr`Jo'natsangiz, ${daysFact(r.daysAfter)}` : ''}</span>
           <button type="button" className="plan-link" onClick={() => onQty(null)}>
-            {r.need > 0 ? `${num(r.suggested)} taga qaytarish` : "Ro'yxatdan olish"}
+            {r.need > 0 ? tr`${num(r.suggested)} taga qaytarish` : tr`Ro'yxatdan olish`}
           </button>
         </div>
       )}

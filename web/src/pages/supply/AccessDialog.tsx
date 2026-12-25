@@ -1,4 +1,5 @@
 // Bir marta: Slotbox raqamini Uzum kabinetida xodim qilib qo'shish. Parol so'ralmaydi. Do'konda Slotbox allaqachon bo'lsa, bu oyna chiqmaydi.
+import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
@@ -16,7 +17,7 @@ export function AccessDialog({ shopId, shopName, phone, purpose, onReady, onClos
     try {
       const connected = purpose ? (await (purpose === 'reviews' ? api.reviews(true) : api.promos(true))).shops.find((s) => s.shopId === shopId)?.connected : (await api.supplyAccess(shopId, true)).connected;
       if (connected) return onReady();
-      setError(`Slotbox «${shopName}» do'konida hali ko'rinmayapti. Xodim saqlanganini tekshirib, bir daqiqadan keyin yana bosing.`);
+      setError(tr`Slotbox «${shopName}» do'konida hali ko'rinmayapti. Xodim saqlanganini tekshirib, bir daqiqadan keyin yana bosing.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -26,37 +27,37 @@ export function AccessDialog({ shopId, shopName, phone, purpose, onReady, onClos
   return (
     <dialog ref={ref} className="dialog access" onClose={onClose} aria-labelledby="access-title">
       <div className="dialog__header">
-        <h2 id="access-title" className="dialog__title">Slotbox'ga bir marta ruxsat bering</h2>
-        <button type="button" className="icon-btn" onClick={() => ref.current?.close()} aria-label="Yopish"><Icon name="close" size={20} /></button>
+        <h2 id="access-title" className="dialog__title">{tr`Slotbox'ga bir marta ruxsat bering`}</h2>
+        <button type="button" className="icon-btn" onClick={() => ref.current?.close()} aria-label={tr`Yopish`}><Icon name="close" size={20} /></button>
       </div>
-      <p className="access__lead">{purpose === 'reviews' ? 'Sharhlarga sizning nomingizdan javob yozish' : purpose === 'promos' ? "Tovarlaringizni keyingi aksiyaga o'tkazish" : 'Nakladnoyni sizning nomingizdan yaratish'} uchun Slotbox «{shopName}» do'konida xodim bo'lishi kerak. Parolingiz so'ralmaydi.</p>
+      <p className="access__lead">{tr`${purpose === 'reviews' ? tr`Sharhlarga sizning nomingizdan javob yozish` : purpose === 'promos' ? tr`Tovarlaringizni keyingi aksiyaga o'tkazish` : tr`Nakladnoyni sizning nomingizdan yaratish`} uchun Slotbox «${shopName}» do'konida xodim bo'lishi kerak. Parolingiz so'ralmaydi.`}</p>
       <ol className="invoice-steps">
         <li>
-          <strong>Raqamni nusxalang</strong>
+          <strong>{tr`Raqamni nusxalang`}</strong>
           {phone ? (
             <span className="access__phone">
               <b>{phone}</b>
               <button type="button" className="btn btn--secondary" onClick={() => void navigator.clipboard?.writeText(phone).then(() => setCopied(true), () => undefined)}>
-                <Icon name={copied ? 'check' : 'copy'} size={18} />{copied ? 'Nusxalandi' : 'Nusxalash'}
+                <Icon name={copied ? 'check' : 'copy'} size={18} />{copied ? tr`Nusxalandi` : tr`Nusxalash`}
               </button>
             </span>
           ) : (
-            <p>Raqam Slotbox botida: «Do'kon ulash» bo'limi.</p>
+            <p>{tr`Raqam Slotbox botida: «Do'kon ulash» bo'limi.`}</p>
           )}
         </li>
         <li>
-          <strong>Uzum kabinetida «Xodimlar», keyin «Xodimni qo'shish»ni bosing</strong>
-          <a href="https://seller.uzum.uz/seller/employees" target="_blank" rel="noopener noreferrer" className="text-link">Xodimlar sahifasini ochish</a>
+          <strong>{tr`Uzum kabinetida «Xodimlar», keyin «Xodimni qo'shish»ni bosing`}</strong>
+          <a href="https://seller.uzum.uz/seller/employees" target="_blank" rel="noopener noreferrer" className="text-link">{tr`Xodimlar sahifasini ochish`}</a>
         </li>
         <li>
-          <strong>Rol: {purpose ? '«Menejer»' : '«Tovarlarni tayyorlash markazi xodimi»'}</strong>
-          <p>{purpose === 'reviews' ? 'Uzum sharhga javob yozishni faqat shu rolga ochadi.' : purpose === 'promos' ? 'Aksiyalarni boshqarish shu rolda ochiladi.' : "Bu rol faqat nakladnoy bilan ishlaydi, pulingizni ko'rmaydi."} Istalgan payt o'chirib qo'yasiz.</p>
+          <strong>{tr`Rol: ${purpose ? tr`«Menejer»` : tr`«Tovarlarni tayyorlash markazi xodimi»`}`}</strong>
+          <p>{tr`${purpose === 'reviews' ? tr`Uzum sharhga javob yozishni faqat shu rolga ochadi.` : purpose === 'promos' ? tr`Aksiyalarni boshqarish shu rolda ochiladi.` : tr`Bu rol faqat nakladnoy bilan ishlaydi, pulingizni ko'rmaydi.`} Istalgan payt o'chirib qo'yasiz.`}</p>
         </li>
       </ol>
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="dialog__actions">
         <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void check()}>
-          {busy ? 'Tekshirilmoqda…' : "Qo'shdim, davom etish"}
+          {busy ? tr`Tekshirilmoqda…` : tr`Qo'shdim, davom etish`}
         </button>
       </div>
     </dialog>

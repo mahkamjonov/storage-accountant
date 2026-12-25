@@ -1,4 +1,5 @@
 // Nakladnoy sahifalarining umumiy bo'laklari: sana varag'i, rasmlar, QR nakleyka, dalolatnoma varag'i.
+import { tr } from '../../../../domain/i18n.ts';
 import qrcode from 'qrcode-generator';
 import { Icon, type IconName } from '../../components/Icon.tsx';
 import { uzumThumbUrl, type ProductWithStock, type SupplyLine } from '../../../../domain/index.ts';
@@ -96,7 +97,7 @@ export function Sheet({ number }: { number: string }) {
   return (
     <span className="act" aria-hidden="true">
       <span />
-      <span><b>Yuborish dalolatnomasi</b><small>№ {number}</small><i /><i /><i /><u>Imzo</u></span>
+      <span><b>{tr`Yuborish dalolatnomasi`}</b><small>№ {number}</small><i /><i /><i /><u>{tr`Imzo`}</u></span>
     </span>
   );
 }

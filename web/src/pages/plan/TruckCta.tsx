@@ -1,5 +1,6 @@
 // "Uzum kabinetiga kirmasdan nakladnoy yarating" — sahifaning bosh harakati: tovar ortilgan mashina Uzum omboriga ketyapti.
 // Har bir harakatlanuvchi bo'lak alohida kichik qatlam: faqat transform va opacity o'zgaradi, rasm qayta chizilmaydi.
+import { tr } from '../../../../domain/i18n.ts';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { num } from '../../format.ts';
 
@@ -23,14 +24,9 @@ export function TruckCta({ ref, units, paused, onClick }: { ref: Ref<HTMLButtonE
   return (
     <button ref={ref} type="button" className={`truck-cta${paused ? ' is-paused' : ''}`} onClick={onClick}>
       <span className="truck-cta__text">
-        <strong>
-          Uzum kabinetiga kirmasdan <br />
-          nakladnoy yarating
-        </strong>
-        <span>Nakladnoy Uzum kabinetida ham o'zi yaratiladi.</span>
-        <span className="truck-cta__go">
-          Nakladnoy yaratish
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <strong>{tr`Uzum kabinetiga kirmasdan `}<br />{tr`nakladnoy yarating`}</strong>
+        <span>{tr`Nakladnoy Uzum kabinetida ham o'zi yaratiladi.`}</span>
+        <span className="truck-cta__go">{tr`Nakladnoy yaratish`}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 12h15M13 5l7 7-7 7" />
           </svg>
         </span>
@@ -44,7 +40,7 @@ export function TruckCta({ ref, units, paused, onClick }: { ref: Ref<HTMLButtonE
           <path className="t-yellow" d="M388 92l78-44 78 44z" />
           <path className="t-white" d="M398 92h136v109H398z" />
           <rect className="t-violet" x="410" y="100" width="112" height="22" rx="6" />
-          <text className="truck__sign" x="466" y="111" dominantBaseline="central" textAnchor="middle">Uzum ombori</text>
+          <text className="truck__sign" x="466" y="111" dominantBaseline="central" textAnchor="middle">{tr`Uzum ombori`}</text>
           <path className="t-deep" d="M426 132h80v69h-80z" />
           <path className="t-shutter" d="M426 141h80M426 151h80" />
           <g className="t-box"><rect x="511" y="177" width="28" height="24" rx="3" /><rect x="515" y="155" width="22" height="22" rx="3" /></g>
@@ -67,7 +63,7 @@ export function TruckCta({ ref, units, paused, onClick }: { ref: Ref<HTMLButtonE
             <rect className="t-yellow" x="82" y="80" width="172" height="102" rx="12" />
             <path className="t-yellow-2" d="M82 164h172v18H82z" />
             <text className="truck__count" x="168" y="126" textAnchor="middle" fontSize={count.length > 6 ? 34 : 42}>{count}</text>
-            <text className="truck__unit" x="168" y="148" textAnchor="middle">dona tayyor</text>
+            <text className="truck__unit" x="168" y="148" textAnchor="middle">{tr`dona tayyor`}</text>
             <path className="t-white" d="M262 108h44c8 0 13 3 17 10l22 34v30h-83z" />
             <path className="t-deep" d="M275 119h30l20 31h-50z" />
             <path className="t-glint" d="M283 123l-6 23" />

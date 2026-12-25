@@ -1,5 +1,6 @@
 // "Yo'qolgan tovarlar": Uzumda izsiz yo'qolgan tovarlar va ular uchun tayyor ariza. FBO va FBS alohida, davr tanlanadi.
 // Sarlavha — javobning o'zi, ostida hisob: qabul qilingan, undan sotilgan, qaytgan, hozir Uzumda va topilmagani.
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDateLabel, todayIso, type LostReport, type LostScheme, type LostState } from '../../../domain/index.ts';
@@ -20,21 +21,21 @@ import { ReportCta } from './lost/ReportCta.tsx';
 import { SettledDialog } from './lost/SettledDialog.tsx';
 
 const TABS: { id: LostState; name: string; empty: string }[] = [
-  { id: 'open', name: 'Topilmagan', empty: "Hammasi bo'yicha da'vo yuborilgan yoki hal bo'lgan." },
-  { id: 'sent', name: "Da'vo yuborilgan", empty: "Hali da'vo yuborilmagan." },
-  { id: 'done', name: "Hal bo'lgan", empty: "Uzum to'lagan yoki topib bergan tovarlar shu yerda turadi." },
+  { id: 'open', name: tr`Topilmagan`, empty: tr`Hammasi bo'yicha da'vo yuborilgan yoki hal bo'lgan.` },
+  { id: 'sent', name: tr`Da'vo yuborilgan`, empty: tr`Hali da'vo yuborilmagan.` },
+  { id: 'done', name: tr`Hal bo'lgan`, empty: tr`Uzum to'lagan yoki topib bergan tovarlar shu yerda turadi.` },
 ];
 const SCHEMES: { id: LostScheme; name: string; where: string }[] = [
-  { id: 'fbo', name: 'FBO', where: 'Uzum ombori' },
-  { id: 'fbs', name: 'FBS', where: 'xaridor qaytargan' },
+  { id: 'fbo', name: 'FBO', where: tr`Uzum ombori` },
+  { id: 'fbs', name: 'FBS', where: tr`xaridor qaytargan` },
 ];
 type Period = 'all' | '3' | '6' | '12' | 'date';
 const PERIODS: { id: Period; name: string }[] = [
-  { id: 'all', name: 'Butun davr' },
-  { id: '3', name: 'Oxirgi 3 oy' },
-  { id: '6', name: 'Oxirgi 6 oy' },
-  { id: '12', name: 'Oxirgi 1 yil' },
-  { id: 'date', name: 'Sanadan boshlab…' },
+  { id: 'all', name: tr`Butun davr` },
+  { id: '3', name: tr`Oxirgi 3 oy` },
+  { id: '6', name: tr`Oxirgi 6 oy` },
+  { id: '12', name: tr`Oxirgi 1 yil` },
+  { id: 'date', name: tr`Sanadan boshlab…` },
 ];
 /** Oldingi da'volar haqidagi savolga "bo'lmagan" deb javob berilgan (shu brauzerda). */
 const NO_OLD_CLAIMS = 'slotbox.lost.noOldClaims';
@@ -47,7 +48,7 @@ const readFlag = () => {
 };
 /** Boshida shuncha kartochka, qolgani tugma bilan. */
 const FIRST = 5;
-const about = (n: number) => `≈ ${compactMoney(n)} so'm`;
+const about = (n: number) => tr`≈ ${compactMoney(n)} so'm`;
 
 export function LostPage() {
   const { allShops, setAllShops, shops } = useShop();
@@ -85,10 +86,10 @@ export function LostPage() {
         tone: 'ok',
         message,
         action: {
-          label: 'Qaytarish',
+          label: tr`Qaytarish`,
           run: async () => {
             await api.setLostClaims(before, { all: allShops });
-            return 'Avvalgi holatga qaytarildi';
+            return tr`Avvalgi holatga qaytarildi`;
           },
         },
       });
@@ -123,29 +124,29 @@ export function LostPage() {
       <header className="plan-header">
         <div className="plan-header__text">
           <h1 className="plan-header__title" aria-live="polite">
-            {!ready ? "Yo'qolgan tovarlar" : missing > 0 ? `${num(missing)} dona tovaringiz topilmadi` : "Yo'qolgan tovar yo'q"}
+            {!ready ? tr`Yo'qolgan tovarlar` : missing > 0 ? tr`${num(missing)} dona tovaringiz topilmadi` : tr`Yo'qolgan tovar yo'q`}
           </h1>
           {ready && (
             <p className="plan-header__sub">
               {missing > 0
                 ? scheme === 'fbs'
-                  ? "Xaridor ularni qaytargan, lekin Uzum sizga hali bermagan."
-                  : "Uzum ularni qabul qilgan. Lekin ular sotilmagan, sizga qaytmagan va Uzum omborida ham yo'q."
+                  ? tr`Xaridor ularni qaytargan, lekin Uzum sizga hali bermagan.`
+                  : tr`Uzum ularni qabul qilgan. Lekin ular sotilmagan, sizga qaytmagan va Uzum omborida ham yo'q.`
                 : skus.length > 0
-                  ? "Topilmagan tovarlarning hammasi hal bo'lgan."
+                  ? tr`Topilmagan tovarlarning hammasi hal bo'lgan.`
                   : from && whole.length > 0
-                    ? "Bu davrda yo'qolgani aniq tovar yo'q."
+                    ? tr`Bu davrda yo'qolgani aniq tovar yo'q.`
                     : scheme === 'fbs'
-                      ? 'Xaridorlar qaytargan FBS tovarlarning hammasi sizga berilgan.'
-                      : "Uzum qabul qilgan tovarlarning hammasi joyida: sotilgan, qaytgan yoki Uzum omborida turibdi."}
+                      ? tr`Xaridorlar qaytargan FBS tovarlarning hammasi sizga berilgan.`
+                      : tr`Uzum qabul qilgan tovarlarning hammasi joyida: sotilgan, qaytgan yoki Uzum omborida turibdi.`}
             </p>
           )}
           <div className="stock-meta">
             <ScopePicker />
             {report?.linked && ready && (
-              <button type="button" className="stock-sync" onClick={scan} disabled={scanning} title="Uzum hujjatlaridan qayta hisoblash">
+              <button type="button" className="stock-sync" onClick={scan} disabled={scanning} title={tr`Uzum hujjatlaridan qayta hisoblash`}>
                 <Icon name="sync" size={18} className={scanning ? 'spin' : undefined} />
-                <span>{scanning ? 'Hisoblanmoqda…' : `${timeAgo(report.at!)} hisoblandi`}</span>
+                <span>{scanning ? tr`Hisoblanmoqda…` : tr`${timeAgo(report.at!)} hisoblandi`}</span>
               </button>
             )}
           </div>
@@ -158,29 +159,23 @@ export function LostPage() {
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={5} />
       ) : !report.linked ? (
         <Empty
-          title="Bu do'kon Uzumga ulanmagan"
+          title={tr`Bu do'kon Uzumga ulanmagan`}
           action={
-            <Link to="/profil" className="btn btn--secondary btn--sm">
-              Uzumni ulash
-            </Link>
+            <Link to="/profil" className="btn btn--secondary btn--sm">{tr`Uzumni ulash`}</Link>
           }
-        >
-          Yo'qolgan tovarlar Uzumning o'z hujjatlaridan topiladi.
-        </Empty>
+        >{tr`Yo'qolgan tovarlar Uzumning o'z hujjatlaridan topiladi.`}</Empty>
       ) : !ready ? (
         scanError ? null : (
           <>
             <p className="lost-wait" role="status">
-              <span className="spinner" aria-hidden="true" />
-              Uzumdagi hamma nakladnoy, sotuv va qaytarishlar o'qilyapti. Birinchi marta bir necha daqiqa olishi mumkin.
-            </p>
+              <span className="spinner" aria-hidden="true" />{tr`Uzumdagi hamma nakladnoy, sotuv va qaytarishlar o'qilyapti. Birinchi marta bir necha daqiqa olishi mumkin.`}</p>
             <SkeletonList rows={4} />
           </>
         )
       ) : (
         <>
           <div className="lost-filter">
-            <div className="segmented" role="radiogroup" aria-label="Sotuv turi">
+            <div className="segmented" role="radiogroup" aria-label={tr`Sotuv turi`}>
               {SCHEMES.map((s) => (
                 <button
                   key={s.id}
@@ -202,7 +197,7 @@ export function LostPage() {
               ))}
             </div>
             <label className="lost-filter__period">
-              <span>Qachon yo'qolgan</span>
+              <span>{tr`Qachon yo'qolgan`}</span>
               <select
                 className="input"
                 value={period}
@@ -219,23 +214,18 @@ export function LostPage() {
                 ))}
               </select>
             </label>
-            {period === 'date' && <input type="date" className="input lost-filter__day" aria-label="Shu kundan boshlab" max={today} value={fromDay} onChange={(e) => setFromDay(e.target.value)} />}
+            {period === 'date' && <input type="date" className="input lost-filter__day" aria-label={tr`Shu kundan boshlab`} max={today} value={fromDay} onChange={(e) => setFromDay(e.target.value)} />}
           </div>
           {from && earlier > 0 && (
-            <p className="lost-note">
-              {formatDateLabel(from, today)} kunidan keyin yo'qolgani aniq bo'lganlari ko'rsatilyapti. Yana {num(earlier)} donasi undan oldin ham yo'qolgan bo'lishi mumkin: Uzum yo'qolgan kunni aytmaydi.
-            </p>
+            <p className="lost-note">{tr`${formatDateLabel(from, today)} kunidan keyin yo'qolgani aniq bo'lganlari ko'rsatilyapti. Yana ${num(earlier)} donasi undan oldin ham yo'qolgan bo'lishi mumkin: Uzum yo'qolgan kunni aytmaydi.`}</p>
           )}
 
           {askOld && (
             <div className="calc-todo">
               <p>
-                <strong>Oldin Uzumdan pul olganmisiz?</strong> Ko'rsatib qo'ysangiz, o'sha tovarlar qayta sanalmaydi.
-              </p>
+                <strong>{tr`Oldin Uzumdan pul olganmisiz?`}</strong>{tr` Ko'rsatib qo'ysangiz, o'sha tovarlar qayta sanalmaydi.`}</p>
               <div className="lost-ask">
-                <button type="button" className="btn btn--secondary" onClick={() => setSettling(true)}>
-                  Ha, ko'rsataman
-                </button>
+                <button type="button" className="btn btn--secondary" onClick={() => setSettling(true)}>{tr`Ha, ko'rsataman`}</button>
                 <button
                   type="button"
                   className="text-link"
@@ -247,9 +237,7 @@ export function LostPage() {
                       // Saqlanmasa — keyingi safar yana so'raladi.
                     }
                   }}
-                >
-                  Olmaganman
-                </button>
+                >{tr`Olmaganman`}</button>
               </div>
             </div>
           )}
@@ -259,9 +247,9 @@ export function LostPage() {
               <div className="calc-card__top">
                 <div>
                   <h2 id="lost-money" className="calc-card__title">
-                    {sums.open.units > 0 ? "Uzumdan so'rash mumkin, taxminan" : sums.sent.units > 0 ? "Da'vo yuborilgan, taxminan" : "Hal bo'lgan, taxminan"}
+                    {sums.open.units > 0 ? tr`Uzumdan so'rash mumkin, taxminan` : sums.sent.units > 0 ? tr`Da'vo yuborilgan, taxminan` : tr`Hal bo'lgan, taxminan`}
                   </h2>
-                  <strong className="calc-card__sum">{compactMoney((missing > 0 ? main : sums.done).money)} so'm</strong>
+                  <strong className="calc-card__sum">{tr`${compactMoney((missing > 0 ? main : sums.done).money)} so'm`}</strong>
                 </div>
               </div>
               {sums.open.units > 0 && <ReportCta lines={claimLines(skus)} onClick={() => setDialog(true)} />}
@@ -269,30 +257,28 @@ export function LostPage() {
               <Calc
                 rows={[
                   scheme === 'fbo'
-                    ? { name: 'Uzum qabul qilgan', value: num(total.accepted), note: `Shu ${num(whole.length)} ta SKU, dona` }
-                    : { name: 'Xaridor qaytargan', value: num(total.accepted), note: `Shu ${num(whole.length)} ta SKU, dona` },
-                  ...(scheme === 'fbo' ? [{ name: 'Sotilgan', value: num(total.sold), note: "Yo'ldagilar bilan" }] : []),
-                  { name: scheme === 'fbo' ? 'Sizga qaytgan' : 'Sizga berilgan', value: num(total.back), note: scheme === 'fbo' ? 'Brak bilan birga' : 'Qaytarish hujjatlarida' },
-                  ...(scheme === 'fbo' ? [{ name: 'Hozir Uzumda', value: num(total.active), note: 'Sotuvda turibdi' }] : []),
-                  ...(total.way > 0 ? [{ name: "Kelishi mumkin", value: num(total.way), note: 'Yaqinda qaytgan' }] : []),
+                    ? { name: tr`Uzum qabul qilgan`, value: num(total.accepted), note: tr`Shu ${num(whole.length)} ta SKU, dona` }
+                    : { name: tr`Xaridor qaytargan`, value: num(total.accepted), note: tr`Shu ${num(whole.length)} ta SKU, dona` },
+                  ...(scheme === 'fbo' ? [{ name: tr`Sotilgan`, value: num(total.sold), note: tr`Yo'ldagilar bilan` }] : []),
+                  { name: scheme === 'fbo' ? tr`Sizga qaytgan` : tr`Sizga berilgan`, value: num(total.back), note: scheme === 'fbo' ? tr`Brak bilan birga` : tr`Qaytarish hujjatlarida` },
+                  ...(scheme === 'fbo' ? [{ name: tr`Hozir Uzumda`, value: num(total.active), note: tr`Sotuvda turibdi` }] : []),
+                  ...(total.way > 0 ? [{ name: tr`Kelishi mumkin`, value: num(total.way), note: tr`Yaqinda qaytgan` }] : []),
                   {
-                    name: 'Topilmadi',
+                    name: tr`Topilmadi`,
                     value: num(total.lost),
-                    note: from ? `Shu davrda ${num(missing)} dona` : sums.done.units > 0 ? `${num(sums.done.units)} donasi hal bo'lgan` : "Qayerdaligi noma'lum",
+                    note: from ? tr`Shu davrda ${num(missing)} dona` : sums.done.units > 0 ? tr`${num(sums.done.units)} donasi hal bo'lgan` : tr`Qayerdaligi noma'lum`,
                     tone: 'danger' as const,
                   },
                 ]}
               />
-              <p className="calc-card__note">
-                Uzumning o'z sonlaridan hisoblandi. Yo'qolganini Uzum omborni tekshirib tasdiqlaydi.
-                {main.unpriced > 0 && ` ${num(main.unpriced)} donaning narxi noma'lum, summaga kirmagan.`}
+              <p className="calc-card__note">{tr`Uzumning o'z sonlaridan hisoblandi. Yo'qolganini Uzum omborni tekshirib tasdiqlaydi.`}{main.unpriced > 0 && tr` ${num(main.unpriced)} donaning narxi noma'lum, summaga kirmagan.`}
               </p>
             </section>
           )}
 
           {skus.length > 0 && (
             <>
-              <div className="lost-tiles" role="group" aria-label="Holati">
+              <div className="lost-tiles" role="group" aria-label={tr`Holati`}>
                 {TABS.map((t) => (
                   <button
                     key={t.id}
@@ -307,8 +293,7 @@ export function LostPage() {
                   >
                     <span className="stock-tile__name">{t.name}</span>
                     <span className="stock-tile__count">
-                      <strong>{num(sums[t.id].units)}</strong> dona
-                    </span>
+                      <strong>{num(sums[t.id].units)}</strong>{tr` dona`}</span>
                   </button>
                 ))}
               </div>
@@ -332,25 +317,19 @@ export function LostPage() {
                 </ul>
               )}
               {products.length > shown.length && (
-                <button type="button" className="btn btn--secondary lost-more" onClick={() => setAll(true)}>
-                  Yana {num(products.length - shown.length)} ta mahsulot
-                </button>
+                <button type="button" className="btn btn--secondary lost-more" onClick={() => setAll(true)}>{tr`Yana ${num(products.length - shown.length)} ta mahsulot`}</button>
               )}
             </>
           )}
 
           {whole.length > 0 && !askOld && scheme === 'fbo' && (
-            <button type="button" className="text-link lost-old" onClick={() => setSettling(true)}>
-              Oldin hal bo'lgan da'voni ko'rsatish
-            </button>
+            <button type="button" className="text-link lost-old" onClick={() => setSettling(true)}>{tr`Oldin hal bo'lgan da'voni ko'rsatish`}</button>
           )}
 
           {every.length === 0 && !allShops && shops.filter((s) => s.uzumShopId != null).length > 1 && (
             <div className="lost-empty">
-              <p>Bu faqat shu do'kon bo'yicha. Boshqa do'konlaringizni ham tekshiring.</p>
-              <button type="button" className="btn btn--secondary" onClick={() => setAllShops(true)}>
-                Barcha do'konlarni ko'rish
-              </button>
+              <p>{tr`Bu faqat shu do'kon bo'yicha. Boshqa do'konlaringizni ham tekshiring.`}</p>
+              <button type="button" className="btn btn--secondary" onClick={() => setAllShops(true)}>{tr`Barcha do'konlarni ko'rish`}</button>
             </div>
           )}
 
@@ -365,7 +344,7 @@ export function LostPage() {
         date={today}
         onClose={() => setDialog(false)}
         onSent={async () => {
-          await moveUnits(skus, 'open', 'sent', "Da'vo yuborilgan deb belgilandi");
+          await moveUnits(skus, 'open', 'sent', tr`Da'vo yuborilgan deb belgilandi`);
           setDialog(false);
           setTab('sent');
         }}
@@ -377,7 +356,7 @@ export function LostPage() {
         onClose={() => setSettling(false)}
         onSave={async (marks) => {
           const before = every.filter((s) => marks.some((m) => m.skuId === s.skuId && m.scheme === s.scheme)).map(markOf);
-          await mark(marks, before, "Hal bo'lgan tovarlar belgilandi");
+          await mark(marks, before, tr`Hal bo'lgan tovarlar belgilandi`);
           setSettling(false);
         }}
       />
@@ -412,11 +391,11 @@ function LostCard({
         <Thumb src={p.image} />
         <span className="stock-row__text">
           <span className="stock-row__name">{p.name}</span>
-          <span className="stock-row__meta">{[shopName, `${num(p.skus.length)} ta SKU`].filter(Boolean).join(' · ')}</span>
+          <span className="stock-row__meta">{[shopName, tr`${num(p.skus.length)} ta SKU`].filter(Boolean).join(' · ')}</span>
         </span>
         <span className="lost-row__sum">
-          <strong>{num(p.sum.units)} dona</strong>
-          <small>{p.sum.money > 0 ? about(p.sum.money) : "narxi noma'lum"}</small>
+          <strong>{tr`${num(p.sum.units)} dona`}</strong>
+          <small>{p.sum.money > 0 ? about(p.sum.money) : tr`narxi noma'lum`}</small>
         </span>
       </button>
       {open && (
@@ -425,33 +404,23 @@ function LostCard({
             <li key={s.skuId}>
               <div className="lost-sku">
                 <span className="lost-sku__name">{s.label}</span>
-                <button type="button" className="text-link" aria-expanded={why === s.skuId} aria-label={`${s.label}: nega topilmadi?`} onClick={() => setWhy(why === s.skuId ? null : s.skuId)}>
-                  Nega?
-                </button>
-                <strong className="lost-sku__units">{num(unitsIn(s, state))} dona</strong>
+                <button type="button" className="text-link" aria-expanded={why === s.skuId} aria-label={tr`${s.label}: nega topilmadi?`} onClick={() => setWhy(why === s.skuId ? null : s.skuId)}>{tr`Nega?`}</button>
+                <strong className="lost-sku__units">{tr`${num(unitsIn(s, state))} dona`}</strong>
               </div>
               {why === s.skuId && <Why sku={s} />}
               {why === s.skuId && p.skus.length > 1 && state !== 'done' && (
-                <button type="button" className="text-link" disabled={busy} onClick={() => onMove('done', "Hal bo'lganlarga o'tkazildi", [s])}>
-                  Faqat shu SKU hal bo'lgan
-                </button>
+                <button type="button" className="text-link" disabled={busy} onClick={() => onMove('done', tr`Hal bo'lganlarga o'tkazildi`, [s])}>{tr`Faqat shu SKU hal bo'lgan`}</button>
               )}
             </li>
           ))}
           <li className="lost-actions">
             {state === 'done' ? (
-              <button type="button" className="text-link" disabled={busy} onClick={() => onMove('open', "Topilmaganlarga qaytarildi")}>
-                Hali hal bo'lmagan
-              </button>
+              <button type="button" className="text-link" disabled={busy} onClick={() => onMove('open', tr`Topilmaganlarga qaytarildi`)}>{tr`Hali hal bo'lmagan`}</button>
             ) : (
-              <button type="button" className="text-link" disabled={busy} onClick={() => onMove('done', "Hal bo'lganlarga o'tkazildi")}>
-                Uzum to'ladi yoki topdi
-              </button>
+              <button type="button" className="text-link" disabled={busy} onClick={() => onMove('done', tr`Hal bo'lganlarga o'tkazildi`)}>{tr`Uzum to'ladi yoki topdi`}</button>
             )}
             {state === 'sent' && (
-              <button type="button" className="text-link" disabled={busy} onClick={() => onMove('open', "Topilmaganlarga qaytarildi")}>
-                Da'vo yuborilmagan
-              </button>
+              <button type="button" className="text-link" disabled={busy} onClick={() => onMove('open', tr`Topilmaganlarga qaytarildi`)}>{tr`Da'vo yuborilmagan`}</button>
             )}
           </li>
         </ul>
@@ -461,28 +430,28 @@ function LostCard({
 }
 
 const PRICE_FROM = {
-  '30': "oxirgi 30 kundagi o'rtacha sotuv narxi",
-  '90': "oxirgi 90 kundagi o'rtacha sotuv narxi",
-  last: 'oxirgi sotuv narxi',
-  current: 'Uzumdagi hozirgi narx',
+  '30': tr`oxirgi 30 kundagi o'rtacha sotuv narxi`,
+  '90': tr`oxirgi 90 kundagi o'rtacha sotuv narxi`,
+  last: tr`oxirgi sotuv narxi`,
+  current: tr`Uzumdagi hozirgi narx`,
 } as const;
 
 function Why({ sku: s }: { sku: LostView }) {
   const fbs = s.scheme === 'fbs';
   const last = s.since.at(-1);
   const lines: [string, number][] = [
-    ['Sotilgan', s.sold],
-    ["Yaqinda qaytgan, hali yetib kelmagan bo'lishi mumkin", s.way],
-    [fbs ? 'Sizga berilgan' : 'Sizga qaytgan', s.returned],
-    ["Shu mahsulotning boshqa SKU'siga yozilgan", s.mixed],
-    ['Brak', s.defected],
-    ['Hozir Uzumda', s.active],
+    [tr`Sotilgan`, s.sold],
+    [tr`Yaqinda qaytgan, hali yetib kelmagan bo'lishi mumkin`, s.way],
+    [fbs ? tr`Sizga berilgan` : tr`Sizga qaytgan`, s.returned],
+    [tr`Shu mahsulotning boshqa SKU'siga yozilgan`, s.mixed],
+    [tr`Brak`, s.defected],
+    [tr`Hozir Uzumda`, s.active],
   ];
   return (
     <div className="slip lost-why">
       <dl className="slip__lines">
         <div>
-          <dt>{fbs ? 'Xaridor qaytargan' : 'Uzum qabul qilgan'}</dt>
+          <dt>{fbs ? tr`Xaridor qaytargan` : tr`Uzum qabul qilgan`}</dt>
           <dd>{num(s.accepted)}</dd>
         </div>
         {lines
@@ -494,27 +463,23 @@ function Why({ sku: s }: { sku: LostView }) {
             </div>
           ))}
         <div className="slip__end">
-          <dt>Topilmadi</dt>
-          <dd>{num(s.full.lost)} dona</dd>
+          <dt>{tr`Topilmadi`}</dt>
+          <dd>{tr`${num(s.full.lost)} dona`}</dd>
         </div>
       </dl>
       <div className="slip__notes">
         {s.price ? (
           <p>
-            <strong>1 donasi uchun {money(s.price.unit)} so'm.</strong> Bu {PRICE_FROM[s.price.from]}, undan Uzum komissiyasi ayirilgan. Uzum shunday hisoblaydi.
-          </p>
+            <strong>{tr`1 donasi uchun ${money(s.price.unit)} so'm.`}</strong>{tr` Bu ${PRICE_FROM[s.price.from]}, undan Uzum komissiyasi ayirilgan. Uzum shunday hisoblaydi.`}</p>
         ) : (
-          <p>Narxi noma'lum: bu SKU sotilmagan va Uzumda narxi yo'q.</p>
+          <p>{tr`Narxi noma'lum: bu SKU sotilmagan va Uzumda narxi yo'q.`}</p>
         )}
         {last && (
-          <p>
-            {s.since.length === 1
-              ? `Yo'qolgan vaqti: ${formatDateLabel(last[0])} kunidan keyin.`
-              : `Yo'qolgan vaqti: birinchisi ${formatDateLabel(s.since[0]![0])} kunidan keyin, oxirgisi ${formatDateLabel(last[0])} kunidan keyin.`}{' '}
-            Aniq kunini Uzum aytmaydi.
-          </p>
+          <p>{tr`${s.since.length === 1
+              ? tr`Yo'qolgan vaqti: ${formatDateLabel(last[0])} kunidan keyin.`
+              : tr`Yo'qolgan vaqti: birinchisi ${formatDateLabel(s.since[0]![0])} kunidan keyin, oxirgisi ${formatDateLabel(last[0])} kunidan keyin.`} Aniq kunini Uzum aytmaydi.`}</p>
         )}
-        <p>SKU: {s.code}</p>
+        <p>{tr`SKU: ${s.code}`}</p>
       </div>
     </div>
   );
@@ -527,29 +492,23 @@ function ShortInvoices({ report, shopName }: { report: LostReport; shopName: Map
   return (
     <section className="calc-card lost-short" aria-labelledby="lost-short">
       <div>
-        <h2 id="lost-short" className="lost-short__title">
-          Uzum kam qabul qilgan nakladnoylar
-        </h2>
-        <p className="calc-card__note">Oxirgi 12 oyda {num(units)} dona. Bular yuqoridagi hisobga kirmagan: avval jo'natgan soningizni tekshiring.</p>
+        <h2 id="lost-short" className="lost-short__title">{tr`Uzum kam qabul qilgan nakladnoylar`}</h2>
+        <p className="calc-card__note">{tr`Oxirgi 12 oyda ${num(units)} dona. Bular yuqoridagi hisobga kirmagan: avval jo'natgan soningizni tekshiring.`}</p>
       </div>
       <ul role="list">
         {list.map((i) => (
           <li key={i.id}>
             <span className="lost-short__text">
               <strong>{formatDateLabel(i.date)}</strong>
-              <span>
-                {num(i.sent)} dona jo'natildi, {num(i.accepted)} dona qabul qilindi
-              </span>
+              <span>{tr`${num(i.sent)} dona jo'natildi, ${num(i.accepted)} dona qabul qilindi`}</span>
               <small>{[`№${i.number}`, shopName?.get(i.shopId)].filter(Boolean).join(' · ')}</small>
             </span>
-            <strong className="lost-short__diff">{num(i.sent - i.accepted)} dona kam</strong>
+            <strong className="lost-short__diff">{tr`${num(i.sent - i.accepted)} dona kam`}</strong>
           </li>
         ))}
       </ul>
       {report.short.length > list.length && (
-        <button type="button" className="text-link" onClick={() => setAll(true)}>
-          Yana {num(report.short.length - list.length)} ta nakladnoy
-        </button>
+        <button type="button" className="text-link" onClick={() => setAll(true)}>{tr`Yana ${num(report.short.length - list.length)} ta nakladnoy`}</button>
       )}
     </section>
   );

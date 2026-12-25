@@ -1,5 +1,6 @@
 // Sharhlar: avtojavobni yoqish, javobsiz sharhlarga qo'lda javob va tayyor javoblar. Hammasi Slotbox botidagi xizmatning o'zi:
 // sozlama, balans va narx botdagi bilan bitta.
+import { tr } from '../../../domain/i18n.ts';
 import { useRef, useState } from 'react';
 import { Stars } from '../components/Stars.tsx';
 import { formatDateLabel, MAX_REPLY, RATINGS, todayIso, type Rating, type ReplyLang, type ReviewsOverview, type ShopReviews, type WaitingReview } from '../../../domain/index.ts';
@@ -20,7 +21,7 @@ const day = (ms: number) => formatDateLabel(todayIso(new Date(ms)));
 export function ReviewsPage() {
   const { allShops, shop, shops } = useShop();
   const state = useAsync(() => api.reviews(), []);
-  const [tab, setTab] = useState<'voice' | 'waiting' | 'auto'>('voice');
+  const [tab, setTab] = useState<'auto' | 'waiting' | 'voice'>('auto');
   const nameOf = (id: string) => shops.find((s) => s.id === id)?.name ?? '';
   const list = (state.data?.shops ?? []).filter((s) => (allShops ? shops.some((x) => x.id === s.shopId) : s.shopId === shop?.id));
   const connected = list.filter((s) => s.connected);
@@ -30,20 +31,20 @@ export function ReviewsPage() {
     <div className="page reviews-page">
       <header className="plan-header">
         <div className="plan-header__text">
-          <h1 className="plan-header__title">Sharhlar</h1>
+          <h1 className="plan-header__title">{tr`Sharhlar`}</h1>
           <ScopePicker />
-          <p className="plan-header__sub">Xaridorlar nimadan norozi ekani va sharhlarga avtojavob.</p>
+          <p className="plan-header__sub">{tr`Sharhlarga avtojavob va xaridorlar nimadan norozi ekani.`}</p>
         </div>
       </header>
       {!state.data ? (
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={4} />
       ) : list.length === 0 ? (
-        <Empty title="Uzumga ulangan do'kon yo'q">Sharhlar Uzumdan olinadi. Avval Uzum API kalitini ulang.</Empty>
+        <Empty title={tr`Uzumga ulangan do'kon yo'q`}>{tr`Sharhlar Uzumdan olinadi. Avval Uzum API kalitini ulang.`}</Empty>
       ) : (
         <>
           {connected.length > 0 && (
-            <div className="segmented reviews-tabs" role="tablist" aria-label="Sharhlar">
-              {([['voice', 'Xulosa'], ['waiting', 'Javobsiz'], ['auto', 'Avtojavob']] as const).map(([id, label]) => (
+            <div className="segmented reviews-tabs" role="tablist" aria-label={tr`Sharhlar`}>
+              {([['auto', tr`Avtojavob`], ['waiting', tr`Javobsiz`], ['voice', tr`Xulosa`]] as const).map(([id, label]) => (
                 <button key={id} type="button" role="tab" aria-selected={tab === id} className={`segmented__option${tab === id ? ' is-active' : ''}`} onClick={() => setTab(id)}>
                   {label}
                 </button>
@@ -81,7 +82,7 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
 
   async function set(on: boolean, price: number) {
     await api.switchReviews([s.shopId], on, price);
-    toast.show({ tone: 'ok', message: on ? `${name}: avtojavob yoqildi` : `${name}: avtojavob o'chirildi` });
+    toast.show({ tone: 'ok', message: on ? tr`${name}: avtojavob yoqildi` : tr`${name}: avtojavob o'chirildi` });
     onChange();
   }
 
@@ -97,10 +98,10 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
     setBusy(false);
   }
 
-  const paid = s.paidUntil ? `${day(s.paidUntil).split(',')[0]}gacha to'langan` : all.price ? `oyiga ${money(all.price)} so'm` : 'bepul';
+  const paid = s.paidUntil ? tr`${day(s.paidUntil).split(',')[0]!}gacha to'langan` : all.price ? tr`oyiga ${money(all.price)} so'm` : tr`bepul`;
   const meta = s.connected
-    ? [s.enabled ? 'Avtojavob yoqilgan' : "Avtojavob o'chiq", owner && paid, s.replied > 0 && `${num(s.replied)} ta javob yozilgan`].filter(Boolean).join(', ')
-    : "Slotbox bu do'konda hali xodim emas";
+    ? [s.enabled ? tr`Avtojavob yoqilgan` : tr`Avtojavob o'chiq`, owner && paid, s.replied > 0 && tr`${num(s.replied)} ta javob yozilgan`].filter(Boolean).join(', ')
+    : tr`Slotbox bu do'konda hali xodim emas`;
 
   return (
     <div className="reviews-shop">
@@ -110,12 +111,10 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
           <span className="integration__meta">{meta}</span>
         </span>
         {!s.connected ? (
-          <button type="button" className="btn btn--secondary btn--sm" onClick={() => setAccess(true)}>
-            Ruxsat berish
-          </button>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={() => setAccess(true)}>{tr`Ruxsat berish`}</button>
         ) : (
           owner && (
-            <button type="button" role="switch" aria-checked={s.enabled} aria-label={`${name}: avtojavob`} className="switch" disabled={busy} onClick={() => void flip()}>
+            <button type="button" role="switch" aria-checked={s.enabled} aria-label={tr`${name}: avtojavob`} className="switch" disabled={busy} onClick={() => void flip()}>
               <span className="switch__thumb" />
             </button>
           )
@@ -123,9 +122,7 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
       </div>
       {s.connected && s.forbidden && (
         <p className="panel__alert" role="alert">
-          <span>
-            Uzum javob yozishga ruxsat bermadi. Uzum kabinetida <a href="https://seller.uzum.uz/seller/employees" target="_blank" rel="noopener noreferrer">«Xodimlar»</a> bo'limida Slotbox raqamining rolini «Menejer»ga o'zgartiring.
-          </span>
+          <span>{tr`Uzum javob yozishga ruxsat bermadi. Uzum kabinetida `}<a href="https://seller.uzum.uz/seller/employees" target="_blank" rel="noopener noreferrer">{tr`«Xodimlar»`}</a>{tr` bo'limida Slotbox raqamining rolini «Menejer»ga o'zgartiring.`}</span>
         </p>
       )}
       {access && (
@@ -143,16 +140,16 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
       )}
       <ConfirmDialog
         open={paying && short === 0}
-        title="Avtojavobni yoqasizmi?"
-        confirmLabel={`${money(cost)} so'mga yoqish`}
+        title={tr`Avtojavobni yoqasizmi?`}
+        confirmLabel={tr`${money(cost)} so'mga yoqish`}
         onClose={() => setPaying(false)}
         onConfirm={async () => {
           await set(true, cost);
           setPaying(false);
         }}
       >
-        <p>«{name}» uchun bir oyga {money(cost)} so'm Slotbox balansingizdan yechiladi. Balansda {money(all.balance)} so'm bor.</p>
-        <p>Balansda pul yetsa, har oy o'zi uzayadi. Istalgan payt o'chirasiz.</p>
+        <p>{tr`«${name}» uchun bir oyga ${money(cost)} so'm Slotbox balansingizdan yechiladi. Balansda ${money(all.balance)} so'm bor.`}</p>
+        <p>{tr`Balansda pul yetsa, har oy o'zi uzayadi. Istalgan payt o'chirasiz.`}</p>
       </ConfirmDialog>
       {paying && short > 0 && <ShortDialog cost={cost} balance={all.balance} short={short} topUpUrl={all.topUpUrl} onClose={() => setPaying(false)} />}
     </div>
@@ -162,17 +159,15 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
 function ShortDialog({ cost, balance, short, topUpUrl, onClose }: { cost: number; balance: number; short: number; topUpUrl: string | null; onClose: () => void }) {
   return (
     <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="dialog" onClose={onClose} aria-labelledby="short-title">
-      <h2 id="short-title" className="dialog__title">Balansda {money(short)} so'm yetmayapti</h2>
+      <h2 id="short-title" className="dialog__title">{tr`Balansda ${money(short)} so'm yetmayapti`}</h2>
       <div className="dialog__body">
-        <p>Avtojavob oyiga {money(cost)} so'm, balansingizda {money(balance)} so'm bor. Balans Slotbox botida to'ldiriladi, keyin shu yerga qaytib yoqasiz.</p>
+        <p>{tr`Avtojavob oyiga ${money(cost)} so'm, balansingizda ${money(balance)} so'm bor. Balans Slotbox botida to'ldiriladi, keyin shu yerga qaytib yoqasiz.`}</p>
       </div>
       <div className="dialog__actions">
-        <button type="button" className="btn btn--secondary" onClick={onClose}>Yopish</button>
+        <button type="button" className="btn btn--secondary" onClick={onClose}>{tr`Yopish`}</button>
         {topUpUrl && (
           <a href={topUpUrl} target="_blank" rel="noopener noreferrer" className="btn btn--primary">
-            <Icon name="telegram" size={18} />
-            Balansni to'ldirish
-          </a>
+            <Icon name="telegram" size={18} />{tr`Balansni to'ldirish`}</a>
         )}
       </div>
     </dialog>
@@ -195,7 +190,7 @@ function Waiting({ shops, nameOf }: { shops: ShopReviews[]; nameOf?: (id: string
 
   if (!state.data) return state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={3} />;
   const rows = state.data.rows.filter((r) => !sent.has(r.id));
-  if (!rows.length) return <Empty title="Javobsiz sharh yo'q">Yangi sharh kelsa, shu yerda chiqadi.</Empty>;
+  if (!rows.length) return <Empty title={tr`Javobsiz sharh yo'q`}>{tr`Yangi sharh kelsa, shu yerda chiqadi.`}</Empty>;
   return (
     <>
       <ul className="review-list" role="list">
@@ -214,7 +209,7 @@ function Waiting({ shops, nameOf }: { shops: ShopReviews[]; nameOf?: (id: string
           />
         ))}
       </ul>
-      {state.data.more && <p className="field-hint">Eng yangilari ko'rsatilgan. Javob yozilgach, qolganlari chiqadi.</p>}
+      {state.data.more && <p className="field-hint">{tr`Eng yangilari ko'rsatilgan. Javob yozilgach, qolganlari chiqadi.`}</p>}
     </>
   );
 }
@@ -234,7 +229,7 @@ function ReviewCard({ r, shop, draft, open, onOpen, onSent }: { r: Row; shop?: s
     setError(null);
     try {
       await api.replyReview(r.shopId, r.id, value.trim());
-      toast.show({ tone: 'ok', message: 'Javob Uzumga yuborildi' });
+      toast.show({ tone: 'ok', message: tr`Javob Uzumga yuborildi` });
       onSent();
     } catch (e) {
       setError(errorText(e));
@@ -250,7 +245,7 @@ function ReviewCard({ r, shop, draft, open, onOpen, onSent }: { r: Row; shop?: s
           <Stars rating={r.rating} />
           <span className="review__meta">{[r.created && day(r.created), shop].filter(Boolean).join(', ')}</span>
         </div>
-        <p className={`review__text${r.text.trim() ? '' : ' is-empty'}`}>{r.text.trim() || 'Izohsiz, faqat baho qo\'yilgan'}</p>
+        <p className={`review__text${r.text.trim() ? '' : ' is-empty'}`}>{r.text.trim() || tr`Izohsiz, faqat baho qo'yilgan`}</p>
         {r.product && <p className="review__meta clamp-2">{r.product}</p>}
         {open ? (
           <form
@@ -261,18 +256,18 @@ function ReviewCard({ r, shop, draft, open, onOpen, onSent }: { r: Row; shop?: s
             }}
           >
             <label className="field">
-              <span className="field-label">Javobingiz</span>
+              <span className="field-label">{tr`Javobingiz`}</span>
               <textarea className="input reply-text" rows={4} maxLength={max} value={value} autoFocus onChange={(e) => setText(e.target.value)} />
-              <span className="field-hint">Uzumda hamma xaridorga ko'rinadi, keyin o'zgartirib bo'lmaydi.</span>
+              <span className="field-hint">{tr`Uzumda hamma xaridorga ko'rinadi, keyin o'zgartirib bo'lmaydi.`}</span>
             </label>
             {error && <p className="notice notice--error" role="alert">{error}</p>}
             <div className="review__actions">
-              <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !value.trim()}>{busy ? 'Yuborilmoqda…' : 'Javobni yuborish'}</button>
-              <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => onOpen(false)}>Bekor qilish</button>
+              <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !value.trim()}>{busy ? tr`Yuborilmoqda…` : tr`Javobni yuborish`}</button>
+              <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => onOpen(false)}>{tr`Bekor qilish`}</button>
             </div>
           </form>
         ) : (
-          <button type="button" className="btn btn--secondary btn--sm review__open" onClick={() => onOpen(true)}>Javob yozish</button>
+          <button type="button" className="btn btn--secondary btn--sm review__open" onClick={() => onOpen(true)}>{tr`Javob yozish`}</button>
         )}
       </div>
     </li>
@@ -288,10 +283,8 @@ function Texts({ shops, onSaved }: { shops: ShopReviews[]; onSaved: () => void }
   const differ = known.some((s) => JSON.stringify(s.ratings) !== JSON.stringify(known[0]!.ratings));
   return (
     <>
-      <h2 className="voice__subtitle">Tayyor javoblar</h2>
-      <p className="reviews-hint">
-        Slotbox xaridor tiliga qarab o'zbekcha yoki ruscha javobni tanlaydi. {differ ? "Do'konlaringizda javoblar har xil: bu yerda saqlasangiz, hammasiga bir xil yoziladi." : known.length > 1 ? "O'zgarish hamma do'konga yoziladi." : ''}
-      </p>
+      <h2 className="voice__subtitle">{tr`Tayyor javoblar`}</h2>
+      <p className="reviews-hint">{tr`Slotbox xaridor tiliga qarab o'zbekcha yoki ruscha javobni tanlaydi. ${differ ? tr`Do'konlaringizda javoblar har xil: bu yerda saqlasangiz, hammasiga bir xil yoziladi.` : known.length > 1 ? tr`O'zgarish hamma do'konga yoziladi.` : ''}`}</p>
       <ul className="panel reply-list" role="list">
         {RATINGS.map((rating) => <ReplyRow key={rating} rating={rating} shops={known} open={open === rating} onOpen={(v) => setOpen(v ? rating : null)} onSaved={onSaved} />)}
       </ul>
@@ -299,7 +292,7 @@ function Texts({ shops, onSaved }: { shops: ShopReviews[]; onSaved: () => void }
   );
 }
 
-const LANG_NAME: Record<ReplyLang, string> = { uz: "O'zbekcha", ru: 'Ruscha' };
+const LANG_NAME: Record<ReplyLang, string> = { uz: tr`O'zbekcha`, ru: tr`Ruscha` };
 
 function ReplyRow({ rating, shops, open, onOpen, onSaved }: { rating: Rating; shops: ShopReviews[]; open: boolean; onOpen: (open: boolean) => void; onSaved: () => void }) {
   const toast = useToast();
@@ -350,10 +343,10 @@ function ReplyRow({ rating, shops, open, onOpen, onSaved }: { rating: Rating; sh
           }}
         >
           <Stars rating={rating} />
-          <span className="reply-row__text">{saved.enabled ? saved.texts.uz : 'Bu bahoga javob yozilmaydi'}</span>
+          <span className="reply-row__text">{saved.enabled ? saved.texts.uz : tr`Bu bahoga javob yozilmaydi`}</span>
           <Icon name="expand" size={18} className={open ? 'is-open' : undefined} />
         </button>
-        <button type="button" role="switch" aria-checked={saved.enabled} aria-label={`${rating} bahoga javob yozish`} className="switch" disabled={busy} onClick={() => void save({ enabled: !saved.enabled }, saved.enabled ? `${rating} bahoga javob yozilmaydi` : `${rating} bahoga javob yoziladi`)}>
+        <button type="button" role="switch" aria-checked={saved.enabled} aria-label={tr`${rating} bahoga javob yozish`} className="switch" disabled={busy} onClick={() => void save({ enabled: !saved.enabled }, saved.enabled ? tr`${rating} bahoga javob yozilmaydi` : tr`${rating} bahoga javob yoziladi`)}>
           <span className="switch__thumb" />
         </button>
       </div>
@@ -362,24 +355,22 @@ function ReplyRow({ rating, shops, open, onOpen, onSaved }: { rating: Rating; sh
           className="reply-row__form"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await save({ uz: texts.uz.trim(), ru: texts.ru.trim() }, 'Javob saqlandi')) close();
+            if (await save({ uz: texts.uz.trim(), ru: texts.ru.trim() }, tr`Javob saqlandi`)) close();
           }}
         >
           {(['uz', 'ru'] as const).map((lang) => (
             <label key={lang} className="field">
               <span className="field-label">{LANG_NAME[lang]}</span>
               <textarea className="input reply-text" rows={4} lang={lang} maxLength={MAX_REPLY} value={texts[lang]} onChange={(e) => setTexts({ ...texts, [lang]: e.target.value })} />
-              {texts[lang].length > MAX_REPLY - 100 && <span className="field-hint">{num(texts[lang].length)} / {MAX_REPLY} belgi</span>}
+              {texts[lang].length > MAX_REPLY - 100 && <span className="field-hint">{tr`${num(texts[lang].length)} / ${MAX_REPLY} belgi`}</span>}
             </label>
           ))}
           {error && <p className="notice notice--error" role="alert">{error}</p>}
           <div className="review__actions">
-            <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !texts.uz.trim() || !texts.ru.trim()}>{busy ? 'Saqlanmoqda…' : 'Saqlash'}</button>
-            <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={close}>Bekor qilish</button>
+            <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !texts.uz.trim() || !texts.ru.trim()}>{busy ? tr`Saqlanmoqda…` : tr`Saqlash`}</button>
+            <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={close}>{tr`Bekor qilish`}</button>
             {custom && (
-              <button type="button" className="text-link reply-row__reset" disabled={busy} onClick={async () => { if (await save({ uz: null, ru: null }, 'Dastlabki javob qaytarildi')) close(); }}>
-                Dastlabki matnni qaytarish
-              </button>
+              <button type="button" className="text-link reply-row__reset" disabled={busy} onClick={async () => { if (await save({ uz: null, ru: null }, tr`Dastlabki javob qaytarildi`)) close(); }}>{tr`Dastlabki matnni qaytarish`}</button>
             )}
           </div>
         </form>

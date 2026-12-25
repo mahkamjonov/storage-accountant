@@ -121,7 +121,7 @@ export function createApp(deps: AppDeps) {
   app.get('/health', async (c) => {
     try {
       await repo.getSetting('schema.version');
-      return c.json({ ok: true, db: 'ok' });
+      return c.json({ ok: true, db: 'ok', reports: deps.notifications?.available ?? false });
     } catch (err) {
       console.error(err);
       return c.json({ ok: false, db: databaseProblem(err) ?? (err instanceof Error ? err.message : String(err)) }, 503);
@@ -379,7 +379,6 @@ export function createApp(deps: AppDeps) {
   app.post('/uzum/sync', async (c) => {
     const userId = ownerId(c);
     const report = await uzum.sync(userId, { budgetMs: deps.syncBudgetMs });
-    await deps.promos?.refreshCosts(userId, () => actor(c));
     return c.json({ report, status: await uzum.status(userId, c.get('shop')) });
   });
 

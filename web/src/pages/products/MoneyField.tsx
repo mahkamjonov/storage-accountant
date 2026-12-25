@@ -1,4 +1,5 @@
 // Joyida yoziladigan so'm: yozilgani o'zi saqlanadi (yozish to'xtagach yoki maydondan chiqilganda), "Saqlash" tugmasi yo'q.
+import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon.tsx';
 import { money } from '../../format.ts';
@@ -8,7 +9,7 @@ const digits = (s: string) => s.replace(/\D/g, '');
 
 export function MoneyField({
   value,
-  placeholder = 'Kiriting',
+  placeholder = tr`Kiriting`,
   mixed = false,
   label,
   onStart,

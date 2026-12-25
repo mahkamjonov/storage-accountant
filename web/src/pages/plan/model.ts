@@ -9,6 +9,7 @@
 // Uzumdagi sonlar Uzumning o'zidan (sotuvda — uzumReported, yo'lda — qabul qilinmagan nakladnoylar): ilovadagi hisob
 // omborimda qoldiq bo'lmasa nakladnoyni kutib turadi, va reja o'sha tovarni ikkinchi marta jo'nattirib qo'yardi.
 // Kunlik sotuv — oxirgi 30 kunlik "Sotildi" yozuvlari (domain/forecast.ts).
+import { tr } from '../../../../domain/i18n.ts';
 import type { ProductWithStock, VariantWithStock } from '../../../../domain/index.ts';
 import { num, variantName } from '../../format.ts';
 
@@ -22,10 +23,10 @@ export interface PlanSettings {
 export const DEFAULT_SETTINGS: PlanSettings = { cover: 30, lead: 5 };
 export const MAX_LEAD = 30;
 export const COVER_OPTIONS = [
-  { days: 14, label: '2 hafta' },
-  { days: 30, label: '1 oy' },
-  { days: 45, label: '1,5 oy' },
-  { days: 60, label: '2 oy' },
+  { days: 14, label: tr`2 hafta` },
+  { days: 30, label: tr`1 oy` },
+  { days: 45, label: tr`1,5 oy` },
+  { days: 60, label: tr`2 oy` },
 ] as const;
 
 /** Shuncha kunga yetsa — qizil / sariq. */
@@ -139,16 +140,16 @@ export function buildPlan(products: ProductWithStock[], s: PlanSettings, overrid
 
 /** "3 ta qoldi, 5 kunga yetadi" — bitta tushunarli gap. */
 export function stockFact(r: PlanRow): string {
-  const parts = [r.onSale > 0 ? `${num(r.onSale)} ta qoldi` : 'Uzumda tugagan'];
-  if (r.transit > 0) parts.push(`${num(r.transit)} ta yo'lda`);
-  if (r.daysNow === null) parts.push('oxirgi 30 kunda sotilmagan');
+  const parts = [r.onSale > 0 ? tr`${num(r.onSale)} ta qoldi` : tr`Uzumda tugagan`];
+  if (r.transit > 0) parts.push(tr`${num(r.transit)} ta yo'lda`);
+  if (r.daysNow === null) parts.push(tr`oxirgi 30 kunda sotilmagan`);
   else if (r.onSale + r.transit > 0) parts.push(daysFact(r.daysNow));
   return parts.join(', ');
 }
 
 export function daysFact(days: number): string {
-  if (days < 1) return 'bugun tugaydi';
-  return days >= 365 ? "1 yildan ko'pga yetadi" : `${num(days)} kunga yetadi`;
+  if (days < 1) return tr`bugun tugaydi`;
+  return days >= 365 ? tr`1 yildan ko'pga yetadi` : tr`${num(days)} kunga yetadi`;
 }
 
 export function stockTone(r: PlanRow): 'danger' | 'warn' | null {
@@ -159,23 +160,23 @@ export function stockTone(r: PlanRow): 'danger' | 'warn' | null {
 /** "Nega?" — son qayerdan chiqqani. */
 export function explain(r: PlanRow, s: PlanSettings): string {
   const { sold, days } = r.variant.forecast;
-  if (r.perDay <= 0) return "Oxirgi 30 kunda sotilmagan, shuning uchun tavsiya yo'q. Bu tovarni o'zingiz qo'shdingiz.";
+  if (r.perDay <= 0) return tr`Oxirgi 30 kunda sotilmagan, shuning uchun tavsiya yo'q. Bu tovarni o'zingiz qo'shdingiz.`;
   const rate = Math.round(r.perDay * 10) / 10;
   const text = [
-    `Oxirgi ${num(days)} kunda ${num(sold)} ta sotilgan${rate >= 0.1 ? `, kuniga ${String(rate).replace('.', ',')} ta` : ''}.`,
-    `${num(s.lead + s.cover)} kunga (${num(s.lead)} kun yo'l, ${num(s.cover)} kun savdo) ${num(r.goal)} ta kerak.`,
+    tr`Oxirgi ${num(days)} kunda ${num(sold)} ta sotilgan${rate >= 0.1 ? tr`, kuniga ${String(rate).replace('.', ',')} ta` : ''}.`,
+    tr`${num(s.lead + s.cover)} kunga (${num(s.lead)} kun yo'l, ${num(s.cover)} kun savdo) ${num(r.goal)} ta kerak.`,
   ];
-  const have = [r.onSale > 0 && `Uzumda ${num(r.onSale)} ta bor`, r.transit > 0 && `${num(r.transit)} ta yo'lda`].filter(Boolean).join(', ');
-  text.push(have ? `${have}, demak ${r.need > 0 ? `yana ${num(r.need)} ta kerak` : 'hozircha yetarli'}.` : "Uzumda hozir yo'q.");
-  if (r.own > 0 && r.own < r.need) text.push(`Omboringizda ${num(r.own)} ta bor.`);
+  const have = [r.onSale > 0 && tr`Uzumda ${num(r.onSale)} ta bor`, r.transit > 0 && tr`${num(r.transit)} ta yo'lda`].filter(Boolean).join(', ');
+  text.push(have ? tr`${have}, demak ${r.need > 0 ? tr`yana ${num(r.need)} ta kerak` : tr`hozircha yetarli`}.` : tr`Uzumda hozir yo'q.`);
+  if (r.own > 0 && r.own < r.need) text.push(tr`Omboringizda ${num(r.own)} ta bor.`);
   return text.join(' ');
 }
 
 /** Omborimda yetishmasa — ogohlantirish. `quietZero`: ko'pchiligida qoldiq kiritilmagan, har qatorda takrorlanmaydi. */
 export function ownWarning(r: PlanRow, quietZero: boolean): string | null {
-  if (r.own === 0) return quietZero || r.qty === 0 ? null : "Omboringizda yo'q. Avval sotib oling yoki kelgan bo'lsa kiriting.";
-  if (r.qty > r.own) return `Omboringizda faqat ${num(r.own)} ta bor.`;
-  if (r.own < r.need) return `Omboringizda faqat ${num(r.own)} ta bor, yana ${num(r.need - r.own)} ta kerak.`;
+  if (r.own === 0) return quietZero || r.qty === 0 ? null : tr`Omboringizda yo'q. Avval sotib oling yoki kelgan bo'lsa kiriting.`;
+  if (r.qty > r.own) return tr`Omboringizda faqat ${num(r.own)} ta bor.`;
+  if (r.own < r.need) return tr`Omboringizda faqat ${num(r.own)} ta bor, yana ${num(r.need - r.own)} ta kerak.`;
   return null;
 }
 

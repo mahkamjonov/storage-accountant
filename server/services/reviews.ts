@@ -1,6 +1,6 @@
 // Sharhlarga avtojavob. Hammasi Slotbox botida: sozlamalar, oylik to'lov va javob yozish. Sayt faqat ko'rsatadi va o'zgartiradi,
 // shuning uchun botda va saytda sozlama doim bitta.
-import { MAX_REPLY, RATINGS, type Rating, type RatingReply, type RecentReview, type ReviewsOverview, type WaitingReview } from '../../domain/index.ts';
+import { MAX_REPLY, RATINGS, uzumThumbUrl, type Rating, type RatingReply, type RecentReview, type ReviewsOverview, type WaitingReview } from '../../domain/index.ts';
 import { SlotboxBotError, type SlotboxBot } from '../integrations/slotbox/bot.ts';
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
 import type { Repository } from '../storage/repository.ts';
@@ -104,7 +104,7 @@ export class ReviewsService {
     const [id] = await this.ids(actor, [shopId]);
     const images = this.repo.listUzumSkus({ uzumShopIds: [id!] });
     const r = await this.ask<{ reviews: { id: number; rating: Rating; text: string; created: number | null; product_id: number | null; product: string | null }[]; more: boolean }>(actor, 'reviews_waiting', { shop_id: id });
-    const image = new Map((await images).map((s) => [s.productId, s.image]));
+    const image = new Map((await images).map((s) => [s.productId, uzumThumbUrl(s.image)]));
     return { reviews: r.reviews.map(({ product_id, ...x }) => ({ ...x, image: (product_id !== null && image.get(product_id)) || null })), more: r.more };
   }
 
@@ -113,7 +113,7 @@ export class ReviewsService {
     const [id] = await this.ids(actor, [shopId]);
     const images = this.repo.listUzumSkus({ uzumShopIds: [id!] });
     const r = await this.ask<{ reviews: (Omit<RecentReview, 'productId' | 'image'> & { product_id: number | null })[]; more: boolean }>(actor, 'reviews_recent', { shop_id: id });
-    const image = new Map((await images).map((s) => [s.productId, s.image]));
+    const image = new Map((await images).map((s) => [s.productId, uzumThumbUrl(s.image)]));
     return { reviews: r.reviews.map(({ product_id, ...x }) => ({ ...x, productId: product_id, image: (product_id !== null && image.get(product_id)) || null })), more: r.more };
   }
 

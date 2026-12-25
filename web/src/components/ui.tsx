@@ -1,7 +1,8 @@
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon.tsx';
 
-export function Loading({ label = 'Yuklanmoqda…' }: { label?: string }) {
+export function Loading({ label = tr`Yuklanmoqda…` }: { label?: string }) {
   return (
     <div className="state state--loading" role="status">
       <span className="spinner" aria-hidden="true" />
@@ -13,7 +14,7 @@ export function Loading({ label = 'Yuklanmoqda…' }: { label?: string }) {
 /** Ro'yxat yuklanayotganda ko'rinadigan kulrang qatorlar. */
 export function SkeletonList({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="skeleton-list" role="status" aria-label="Yuklanmoqda">
+    <div className="skeleton-list" role="status" aria-label={tr`Yuklanmoqda`}>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="skeleton-row" />
       ))}
@@ -26,9 +27,7 @@ export function ErrorBox({ error, onRetry }: { error: Error; onRetry?: () => voi
     <div className="state state--error" role="alert">
       <p>{error.message}</p>
       {onRetry && (
-        <button type="button" className="btn btn--secondary btn--sm" onClick={onRetry}>
-          Qaytadan urinish
-        </button>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={onRetry}>{tr`Qaytadan urinish`}</button>
       )}
     </div>
   );
@@ -116,16 +115,12 @@ export function ConfirmDialog({
       <div className="dialog__actions">
         {error ? (
           // Amal bajarib bo'lmasa, qayta urinish tugmasini ko'rsatmaymiz — sabab yuqorida yozilgan.
-          <button type="button" className="btn btn--secondary" onClick={onClose}>
-            Tushunarli
-          </button>
+          <button type="button" className="btn btn--secondary" onClick={onClose}>{tr`Tushunarli`}</button>
         ) : (
           <>
-            <button type="button" className="btn btn--secondary" onClick={onClose} disabled={busy}>
-              Yo'q, qaytish
-            </button>
+            <button type="button" className="btn btn--secondary" onClick={onClose} disabled={busy}>{tr`Yo'q, qaytish`}</button>
             <button type="button" className={`btn ${danger ? 'btn--danger' : 'btn--primary'}`} onClick={confirm} disabled={busy}>
-              {busy ? 'Kuting…' : confirmLabel}
+              {busy ? tr`Kuting…` : confirmLabel}
             </button>
           </>
         )}
@@ -148,7 +143,7 @@ export function SearchInput({
   return (
     <label className="search">
       <Icon name="search" size={20} className="search__icon" />
-      <span className="visually-hidden">Qidirish</span>
+      <span className="visually-hidden">{tr`Qidirish`}</span>
       <input
         type="search"
         value={value}
@@ -159,7 +154,7 @@ export function SearchInput({
         enterKeyHint="search"
       />
       {value && (
-        <button type="button" className="search__clear" onClick={() => onChange('')} aria-label="Tozalash">
+        <button type="button" className="search__clear" onClick={() => onChange('')} aria-label={tr`Tozalash`}>
           <Icon name="close" size={18} />
         </button>
       )}

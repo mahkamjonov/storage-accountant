@@ -1,4 +1,5 @@
 // Narxni o'zgartirish: bitta SKU, bitta katta son. Surilsa yoki yozilsa, bitta sotuvdan qoladigan pul darrov o'zgaradi.
+import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { breakEvenPrice, unitMoney, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
@@ -47,8 +48,8 @@ export function PriceDialog({ product: p, variant: v, variants, taxRate, onClose
     onClose();
     toast.show({
       tone: 'ok',
-      message: targets.length > 1 ? `${num(targets.length)} ta SKU narxi Uzumda ${money(price)} so'm bo'ldi` : `Uzumdagi narx endi ${money(price)} so'm`,
-      action: { label: 'Qaytarish', run: async () => { await api.setUzumPrices(before); return 'Avvalgi narx qaytarildi'; } },
+      message: targets.length > 1 ? tr`${num(targets.length)} ta SKU narxi Uzumda ${money(price)} so'm bo'ldi` : tr`Uzumdagi narx endi ${money(price)} so'm`,
+      action: { label: tr`Qaytarish`, run: async () => { await api.setUzumPrices(before); return tr`Avvalgi narx qaytarildi`; } },
     });
   }
 
@@ -60,52 +61,51 @@ export function PriceDialog({ product: p, variant: v, variants, taxRate, onClose
           <h2 id="price-title">{variants.length > 1 ? variantName(v) : p.name}</h2>
           {variants.length > 1 && <p className="clamp-2">{p.name}</p>}
         </div>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Yopish"><Icon name="close" size={20} /></button>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={tr`Yopish`}><Icon name="close" size={20} /></button>
       </div>
 
         <form onSubmit={(e) => { e.preventDefault(); if (price !== old && price >= STEP) void save(); }}>
           <div className="price__big">
-            <button type="button" className="price__step" aria-label="1 000 so'm kamaytirish" onClick={() => move(price - STEP)}><Icon name="minus" size={24} /></button>
+            <button type="button" className="price__step" aria-label={tr`1 000 so'm kamaytirish`} onClick={() => move(price - STEP)}><Icon name="minus" size={24} /></button>
             <label>
-              <span className="sr-only">Yangi narx, so'm</span>
+              <span className="sr-only">{tr`Yangi narx, so'm`}</span>
               <input type="text" inputMode="numeric" autoComplete="off" value={price ? money(price) : ''} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setPrice(Number(e.target.value.replace(/\D/g, '').slice(0, 8)))} />
             </label>
-            <button type="button" className="price__step" aria-label="1 000 so'm ko'paytirish" onClick={() => move(price + STEP)}><Icon name="plus" size={24} /></button>
+            <button type="button" className="price__step" aria-label={tr`1 000 so'm ko'paytirish`} onClick={() => move(price + STEP)}><Icon name="plus" size={24} /></button>
           </div>
 
           <div className="price__scale" style={{ '--even': even ? at(even) : '0%', '--old': at(old) } as React.CSSProperties}>
-            <input type="range" min={min} max={max} step={STEP} value={Math.max(min, Math.min(max, price))} aria-label="Narxni surib tanlash" onChange={(e) => setPrice(Number(e.target.value))} />
+            <input type="range" min={min} max={max} step={STEP} value={Math.max(min, Math.min(max, price))} aria-label={tr`Narxni surib tanlash`} onChange={(e) => setPrice(Number(e.target.value))} />
             <div className="price__marks">
-              {even !== null && <button type="button" style={{ left: 'var(--even)', transform: shift(even <= old) }} onClick={() => setPrice(even)}><b>{money(even)}</b>zararsiz</button>}
-              <button type="button" style={{ left: 'var(--old)', transform: shift(even !== null && old < even) }} onClick={() => setPrice(old)}><b>{money(old)}</b>hozirgi</button>
+              {even !== null && <button type="button" style={{ left: 'var(--even)', transform: shift(even <= old) }} onClick={() => setPrice(even)}><b>{money(even)}</b>{tr`zararsiz`}</button>}
+              <button type="button" style={{ left: 'var(--old)', transform: shift(even !== null && old < even) }} onClick={() => setPrice(old)}><b>{money(old)}</b>{tr`hozirgi`}</button>
             </div>
           </div>
 
           {m && (
             <div className={`price__result ${m.profit < 0 ? 'is-danger' : 'is-good'}`} aria-live="polite">
-              <span>{m.profit < 0 ? 'Har sotuvda yo\'qotasiz' : 'Har sotuvdan sizga qoladi'}</span>
-              <strong>{money(Math.abs(m.profit))} so'm</strong>
-              <small>{diff === 0 ? 'Hozirgi narxda' : `Hozirgidan ${money(Math.abs(diff))} so'm ${diff > 0 ? "ko'p" : 'kam'}`}</small>
+              <span>{m.profit < 0 ? tr`Har sotuvda yo'qotasiz` : tr`Har sotuvdan sizga qoladi`}</span>
+              <strong>{tr`${money(Math.abs(m.profit))} so'm`}</strong>
+              <small>{diff === 0 ? tr`Hozirgi narxda` : diff > 0 ? tr`Hozirgidan ${money(diff)} so'm ko'p` : tr`Hozirgidan ${money(-diff)} so'm kam`}</small>
             </div>
           )}
           {m && (
-            <p className="price__why">
-              Uzum oladi {money(m.commission + m.logistics)}, tannarx {money(m.cost)}{m.tax > 0 && <>, soliq {money(m.tax)}</>}.
+            <p className="price__why">{tr`Uzum oladi ${money(m.commission + m.logistics)}, tannarx ${money(m.cost)}`}{m.tax > 0 && <>{tr`, soliq ${money(m.tax)}`}</>}.
             </p>
           )}
 
           <div className="price__opts">
             {open.length > 1 && (
-              <label><input type="checkbox" checked={every} onChange={(e) => setEvery(e.target.checked)} /><span>Shu mahsulotning {open.length === variants.length ? `hamma ${num(open.length)} ta` : `yana ${num(open.length - 1)} ta`} SKU'siga ham</span></label>
+              <label><input type="checkbox" checked={every} onChange={(e) => setEvery(e.target.checked)} /><span>{open.length === variants.length ? tr`Shu mahsulotning hamma ${num(open.length)} ta SKU'siga ham` : tr`Shu mahsulotning yana ${num(open.length - 1)} ta SKU'siga ham`}</span></label>
             )}
             {price < old && price > 0 && (
-              <label><input type="checkbox" checked={strike} onChange={(e) => setStrike(e.target.checked)} /><span>Xaridorga chegirma bo'lib ko'rinsin<small><s>{money(old)}</s> {money(price)} so'm</small></span></label>
+              <label><input type="checkbox" checked={strike} onChange={(e) => setStrike(e.target.checked)} /><span>{tr`Xaridorga chegirma bo'lib ko'rinsin`}<small><s>{money(old)}</s>{tr` ${money(price)} so'm`}</small></span></label>
             )}
           </div>
 
           {error && <p ref={(el) => el?.parentElement?.lastElementChild?.scrollIntoView({ block: 'end' })} className="notice notice--error" role="alert">{error}</p>}
           <button type="submit" className="btn btn--primary price__save" disabled={busy || price === old || price < STEP}>
-            {busy ? 'Uzumga yuborilmoqda…' : price === old ? 'Yangi narxni tanlang' : `Uzumda ${money(price)} so'm qilish`}
+            {busy ? tr`Uzumga yuborilmoqda…` : price === old ? tr`Yangi narxni tanlang` : tr`Uzumda ${money(price)} so'm qilish`}
           </button>
         </form>
     </dialog>

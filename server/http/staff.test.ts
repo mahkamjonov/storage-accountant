@@ -28,7 +28,7 @@ class FakeBot implements SlotboxBot {
     if (action === 'reviews') return { shops: { 7: { connected: true, enabled: true, forbidden: false, paid_until: 1, replied: 3, ratings: {} } }, phone: '+998', price: 25_000, balance: 5_000, every: 60 } as T;
     if (action === 'reviews_waiting') return { reviews: [{ id: 1, rating: 2, text: 'yomon', created: null, product_id: 70, product: 'Parda' }], more: false } as T;
     if (action === 'reviews_recent') return { reviews: [{ id: 1, rating: 2, text: 'kichik', cons: '', created: 5, product_id: 70, product: 'Parda', answered: true }], more: false } as T;
-    if (action === 'promos') return { phone: '+998', shops: { 7: { connected: true, problem: null, enabled: true, max_discount: 15, forbidden: false, checked: 9, sales: [{ id: 2, title: 'B', start: 20, finish: 30, involved: 0, suitable: 4 }, { id: 1, title: 'A', start: 1, finish: 10, involved: 1, suitable: 0 }], products: [{ id: 70, title: 'Parda', auto: true, state: 'in', reason: null, detail: null, sale: 'A', finish: 10 }], moves: [{ id: 3, product_id: 70, title: 'Parda', sale: 'A', price: 90, at: 4 }] }, 8: { connected: false } } } as T;
+    if (action === 'promos') return { phone: '+998', shops: { 7: { connected: true, problem: null, enabled: true, forbidden: false, checked: 9, sales: [{ id: 2, title: 'B', start: 20, finish: 30, involved: 0, suitable: 4 }, { id: 1, title: 'A', start: 1, finish: 10, involved: 1, suitable: 0 }], products: [{ id: 70, title: 'Parda', auto: true, state: 'in', reason: null, detail: null, sale: 'A', finish: 10 }], moves: [{ id: 3, product_id: 70, title: 'Parda', sale: 'A', price: 90, at: 4 }] }, 8: { connected: false } } } as T;
     if (action.startsWith('contacts')) return { contacts: { telegram: 'slotbox', phone: 'javascript:x' }, admin: telegramId === OWNER } as T;
     return {} as T;
   }
@@ -222,30 +222,18 @@ describe('Sharhlar', () => {
 describe('Aksiyalar', () => {
   it("do'konlar bo'yicha, boshlanishi tartibida; ulanmagan do'kon ham ko'rinadi", async () => {
     const { json } = await t.owner('GET', '/promos');
-    expect(json.shops[0]).toMatchObject({ shopId: t.mira.id, enabled: true, maxDiscount: 15, sales: [{ id: 1 }, { id: 2 }], products: [{ id: 70, image: null }], moves: [{ productId: 70, price: 90 }] });
+    expect(json.shops[0]).toMatchObject({ shopId: t.mira.id, enabled: true, sales: [{ id: 1 }, { id: 2 }], products: [{ id: 70, image: null }], moves: [{ productId: 70, price: 90 }] });
     expect(json.shops[1]).toMatchObject({ shopId: t.lola.id, connected: false, enabled: false, products: [] });
   });
 
-  it("yoqishdan oldin tannarx yuboriladi; keyin Uzum yangilanganda ham, o'chirilgach esa yo'q", async () => {
-    expect((await t.owner('PUT', `/promos/${t.mira.id}`, { on: true, maxDiscount: 20 })).status).toBe(200);
-    expect(t.bot.calls.slice(-2)).toMatchObject([{ action: 'promo_costs', body: { shop_id: 7 } }, { action: 'promo_save', body: { shop_id: 7, on: true, max_discount: 20 } }]);
-    const service = new PromosService(t.repo, { ownedShopIds: async () => [7, 8] }, t.bot);
-    const actor = { id: t.ownerId, telegramId: OWNER, shops: [t.mira, t.lola] } as never;
-    const sent = () => t.bot.calls.filter((c) => c.action === 'promo_costs').length;
-    await service.refreshCosts(t.ownerId, async () => actor);
-    expect(sent()).toBe(2);
-    t.bot.fail = new SlotboxBotError('timeout');
-    await service.refreshCosts(t.ownerId, async () => actor); // xatosi yangilashni to'xtatmaydi
-    t.bot.fail = null;
-    await t.owner('PUT', `/promos/${t.mira.id}`, { on: false });
-    const before = sent();
-    await service.refreshCosts(t.ownerId, async () => actor);
-    expect(sent()).toBe(before);
+  it("yoqish: faqat on ketadi, narx chegarasi yo'q", async () => {
+    expect((await t.owner('PUT', `/promos/${t.mira.id}`, { on: true })).status).toBe(200);
+    expect(t.bot.calls.at(-1)).toMatchObject({ action: 'promo_save', body: { shop_id: 7, on: true } });
   });
 
   it("noto'g'ri so'rov va begona do'kon botga yetmaydi", async () => {
     const before = t.bot.calls.length;
-    for (const bad of [{}, { on: 1 }, { maxDiscount: 0 }, { maxDiscount: 91 }, { maxDiscount: 5.5 }]) expect((await t.owner('PUT', `/promos/${t.mira.id}`, bad)).status).toBe(400);
+    for (const bad of [{}, { on: 1 }, { on: 'ha' }]) expect((await t.owner('PUT', `/promos/${t.mira.id}`, bad)).status).toBe(400);
     expect((await t.stranger('PUT', `/promos/${t.mira.id}`, { on: true })).status).not.toBe(200);
     expect((await t.owner('PUT', `/promos/${t.mira.id}/products/x`, { on: true })).status).toBe(404);
     expect((await t.owner('PUT', `/promos/${t.mira.id}/products/70`, {})).status).toBe(400);

@@ -1,5 +1,6 @@
 // Oldin hal bo'lgan da'volar. Uzum to'langan da'volarni API orqali bermaydi, shuning uchun sotuvchi bir marta aytadi:
 // eski da'vo faylini tashlaydi yoki sanasini yozadi. Saqlashdan oldin nechta dona belgilanishi ko'rsatiladi.
+import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { LostSku } from '../../../../domain/index.ts';
 import { Icon } from '../../components/Icon.tsx';
@@ -61,19 +62,17 @@ export function SettledDialog({ open, skus, today, onSave, onClose }: { open: bo
   return (
     <dialog ref={ref} className="dialog dialog--settled" onClose={onClose} onCancel={onClose} aria-labelledby={`${id}-title`}>
       <div className="dialog__header">
-        <h2 id={`${id}-title`} className="dialog__title">
-          Oldin hal bo'lgan da'volar
-        </h2>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Yopish">
+        <h2 id={`${id}-title`} className="dialog__title">{tr`Oldin hal bo'lgan da'volar`}</h2>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={tr`Yopish`}>
           <Icon name="close" size={20} />
         </button>
       </div>
       <div className="settled">
-        <p>Uzum to'lagan yoki topib bergan tovarlar qayta sanalmaydi. Uzum bu ro'yxatni saytlarga bermaydi, shuning uchun bir marta ko'rsatib qo'ying.</p>
-        <div className="segmented segmented--fill" role="radiogroup" aria-label="Qanday ko'rsatasiz">
+        <p>{tr`Uzum to'lagan yoki topib bergan tovarlar qayta sanalmaydi. Uzum bu ro'yxatni saytlarga bermaydi, shuning uchun bir marta ko'rsatib qo'ying.`}</p>
+        <div className="segmented segmented--fill" role="radiogroup" aria-label={tr`Qanday ko'rsatasiz`}>
           {(['file', 'date'] as const).map((w) => (
             <button key={w} type="button" role="radio" aria-checked={way === w} className={`segmented__option${way === w ? ' is-active' : ''}`} onClick={() => setWay(w)}>
-              {w === 'file' ? "Da'vo fayli bilan" : 'Sana bilan'}
+              {w === 'file' ? tr`Da'vo fayli bilan` : tr`Sana bilan`}
             </button>
           ))}
         </div>
@@ -81,7 +80,7 @@ export function SettledDialog({ open, skus, today, onSave, onClose }: { open: bo
           <div className="field">
             <label className="btn btn--secondary settled__file">
               <Icon name={file ? 'check' : 'upload'} size={18} />
-              <span>{file ? file.name : "Eski da'vo faylini tanlash"}</span>
+              <span>{file ? file.name : tr`Eski da'vo faylini tanlash`}</span>
               <input
                 type="file"
                 className="visually-hidden"
@@ -92,23 +91,21 @@ export function SettledDialog({ open, skus, today, onSave, onClose }: { open: bo
                 }}
               />
             </label>
-            <span className="field-hint">Uzumga yuborgan Word (.docx) faylingiz. Shtrix-kod va sonlar undan olinadi, fayl hech qayerga yuborilmaydi.</span>
+            <span className="field-hint">{tr`Uzumga yuborgan Word (.docx) faylingiz. Shtrix-kod va sonlar undan olinadi, fayl hech qayerga yuborilmaydi.`}</span>
           </div>
         ) : (
           <div className="field">
-            <label className="field-label" htmlFor={`${id}-day`}>
-              Oxirgi hal bo'lgan da'voni qachon yuborgansiz?
-            </label>
+            <label className="field-label" htmlFor={`${id}-day`}>{tr`Oxirgi hal bo'lgan da'voni qachon yuborgansiz?`}</label>
             <input id={`${id}-day`} type="date" className="input input--short settled__day" max={today} value={day} onChange={(e) => setDay(e.target.value)} />
-            <span className="field-hint">Shu kungacha yo'qolgan bo'lishi mumkin bo'lgan hamma tovar hal bo'lgan deb belgilanadi. Fayl bo'lsa, u aniqroq.</span>
+            <span className="field-hint">{tr`Shu kungacha yo'qolgan bo'lishi mumkin bo'lgan hamma tovar hal bo'lgan deb belgilanadi. Fayl bo'lsa, u aniqroq.`}</span>
           </div>
         )}
         {chosen && (
           <div className="settled__result" role="status">
-            <strong>{units > 0 ? `${num(units)} dona hal bo'lgan deb belgilanadi` : "Belgilanadigan tovar yo'q"}</strong>
-            <span>Topilmagan bo'lib {num(open_ - units)} dona qoladi.</span>
-            {way === 'file' && byFile && byFile.unknown > 0 && <span>{num(byFile.unknown)} ta shtrix-kod yo'qolganlar ro'yxatida yo'q, o'tkazib yuborildi.</span>}
-            {way === 'file' && byFile && byFile.over > 0 && <span>Faylda {num(byFile.over)} dona ortiqcha: Uzum sonlarida buncha yo'qolgan tovar yo'q.</span>}
+            <strong>{units > 0 ? tr`${num(units)} dona hal bo'lgan deb belgilanadi` : tr`Belgilanadigan tovar yo'q`}</strong>
+            <span>{tr`Topilmagan bo'lib ${num(open_ - units)} dona qoladi.`}</span>
+            {way === 'file' && byFile && byFile.unknown > 0 && <span>{tr`${num(byFile.unknown)} ta shtrix-kod yo'qolganlar ro'yxatida yo'q, o'tkazib yuborildi.`}</span>}
+            {way === 'file' && byFile && byFile.over > 0 && <span>{tr`Faylda ${num(byFile.over)} dona ortiqcha: Uzum sonlarida buncha yo'qolgan tovar yo'q.`}</span>}
           </div>
         )}
         {error && (
@@ -117,7 +114,7 @@ export function SettledDialog({ open, skus, today, onSave, onClose }: { open: bo
           </p>
         )}
         <button type="button" className="btn btn--primary" disabled={busy || units === 0} onClick={() => void save()}>
-          {busy ? 'Saqlanmoqda…' : "Hal bo'lgan deb belgilash"}
+          {busy ? tr`Saqlanmoqda…` : tr`Hal bo'lgan deb belgilash`}
         </button>
       </div>
     </dialog>

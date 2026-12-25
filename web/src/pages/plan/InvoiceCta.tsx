@@ -1,4 +1,5 @@
 // "Nakladnoy tayyor" — bot serveri ulanmagan bo'lsa (Excel fayl). Ulangan bo'lsa — TruckCta. O'ngda Uzumga yuklanadigan faylning haqiqiy qatorlari ko'rinib turadi.
+import { tr } from '../../../../domain/i18n.ts';
 import type { Ref } from 'react';
 import { Icon } from '../../components/Icon.tsx';
 import { num } from '../../format.ts';
@@ -9,14 +10,10 @@ export function InvoiceCta({ ref, ship, onClick }: { ref: Ref<HTMLButtonElement>
   return (
     <button ref={ref} type="button" className="report-cta report-cta--invoice" onClick={onClick}>
       <span className="report-cta__text">
-        <strong>Nakladnoyingiz tayyor</strong>
-        <span>
-          {num(ship.length)} ta SKU, {num(units)} dona Uzum shabloniga yozib qo'yilgan. Faylni kabinetga yuklaysiz, nakladnoy o'zi to'ladi.
-        </span>
+        <strong>{tr`Nakladnoyingiz tayyor`}</strong>
+        <span>{tr`${num(ship.length)} ta SKU, ${num(units)} dona Uzum shabloniga yozib qo'yilgan. Faylni kabinetga yuklaysiz, nakladnoy o'zi to'ladi.`}</span>
         <span className="report-cta__go">
-          <Icon name="download" size={20} />
-          Nakladnoyni olish
-        </span>
+          <Icon name="download" size={20} />{tr`Nakladnoyni olish`}</span>
       </span>
       <span className="report-cta__paper" aria-hidden="true">
         <span className="report-cta__line report-cta__line--head">

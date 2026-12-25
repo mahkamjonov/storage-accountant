@@ -1,20 +1,21 @@
 // Biz bilan bog'lanish va takliflar. Kontaktlarni admin kiritadi, takliflar Telegramda adminlarga boradi.
 
+import { tr } from './i18n.ts';
 export const CONTACT_FIELDS = ['telegram', 'phone', 'email', 'instagram', 'hours', 'address'] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
 export type Contacts = Record<ContactField, string | null>;
 
-export const SUGGESTION_KINDS = { idea: 'Taklif', bug: 'Xato', question: 'Savol' } as const;
+export const SUGGESTION_KINDS = { idea: tr`Taklif`, bug: tr`Xato`, question: tr`Savol` } as const;
 export type SuggestionKind = keyof typeof SUGGESTION_KINDS;
 export const MAX_SUGGESTION = 2000;
 
 const RULES: Record<ContactField, { clean: (v: string) => string; ok: RegExp; error: string }> = {
-  telegram: { clean: (v) => v.replace(/^(https?:\/\/)?(t\.me|telegram\.me)\//i, '').replace(/^@/, '').replace(/\/$/, ''), ok: /^[A-Za-z][A-Za-z0-9_]{3,31}$/, error: "Telegram nomini to'g'ri yozing. Masalan: slotbox_yordam" },
-  phone: { clean: cleanPhone, ok: /^\+[0-9]{9,15}$/, error: "Telefon raqamini to'liq yozing. Masalan: +998 90 123 45 67" },
-  email: { clean: (v) => v, ok: /^[^@\s<>]{1,64}@[^@\s<>]{1,120}\.[A-Za-z]{2,24}$/, error: "Email manzilini to'g'ri yozing. Masalan: yordam@slotbox.uz" },
-  instagram: { clean: (v) => v.replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, ''), ok: /^[A-Za-z0-9._]{1,30}$/, error: "Instagram nomini to'g'ri yozing. Masalan: slotbox.uz" },
-  hours: { clean: (v) => v.replace(/\s+/g, ' '), ok: /^[^<>\n]{1,120}$/, error: 'Ish vaqtini 120 belgidan qisqa yozing.' },
-  address: { clean: (v) => v.replace(/\s+/g, ' '), ok: /^[^<>\n]{1,200}$/, error: 'Manzilni 200 belgidan qisqa yozing.' },
+  telegram: { clean: (v) => v.replace(/^(https?:\/\/)?(t\.me|telegram\.me)\//i, '').replace(/^@/, '').replace(/\/$/, ''), ok: /^[A-Za-z][A-Za-z0-9_]{3,31}$/, error: tr`Telegram nomini to'g'ri yozing. Masalan: slotbox_yordam` },
+  phone: { clean: cleanPhone, ok: /^\+[0-9]{9,15}$/, error: tr`Telefon raqamini to'liq yozing. Masalan: +998 90 123 45 67` },
+  email: { clean: (v) => v, ok: /^[^@\s<>]{1,64}@[^@\s<>]{1,120}\.[A-Za-z]{2,24}$/, error: tr`Email manzilini to'g'ri yozing. Masalan: yordam@slotbox.uz` },
+  instagram: { clean: (v) => v.replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, ''), ok: /^[A-Za-z0-9._]{1,30}$/, error: tr`Instagram nomini to'g'ri yozing. Masalan: slotbox.uz` },
+  hours: { clean: (v) => v.replace(/\s+/g, ' '), ok: /^[^<>\n]{1,120}$/, error: tr`Ish vaqtini 120 belgidan qisqa yozing.` },
+  address: { clean: (v) => v.replace(/\s+/g, ' '), ok: /^[^<>\n]{1,200}$/, error: tr`Manzilni 200 belgidan qisqa yozing.` },
 };
 
 function cleanPhone(v: string): string {

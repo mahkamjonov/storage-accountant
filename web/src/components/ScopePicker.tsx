@@ -1,5 +1,6 @@
 // Ombor va Hisobotlar qaysi do'kon(lar)dan: bitta do'kon yoki barchasi.
 // Yuqorida marketplace logolari (gorizontal); bosilganda o'sha marketplace'dagi do'konlar chiqadi.
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { ShopWithStats } from '../../../domain/index.ts';
 import { useShop } from '../shop.tsx';
@@ -56,21 +57,19 @@ export function ScopePicker() {
     <>
       <button type="button" className="scope-btn" onClick={() => setOpen(true)} aria-haspopup="dialog">
         {!allShops && logo ? <img src={logo} alt="" className="scope-btn__logo" /> : <Icon name="store" size={16} />}
-        <span className="scope-btn__name">{allShops ? "Barcha do'konlar" : shop.name}</span>
+        <span className="scope-btn__name">{allShops ? tr`Barcha do'konlar` : shop.name}</span>
         <Icon name="expand" size={14} className="scope-btn__chevron" />
       </button>
 
       <dialog ref={ref} className="dialog shop-dialog" onClose={() => setOpen(false)} onCancel={() => setOpen(false)} aria-labelledby="scope-title">
         <div className="dialog__header">
-          <h2 id="scope-title" className="dialog__title">
-            Do'konni tanlang
-          </h2>
-          <button type="button" className="icon-btn" aria-label="Yopish" onClick={() => setOpen(false)}>
+          <h2 id="scope-title" className="dialog__title">{tr`Do'konni tanlang`}</h2>
+          <button type="button" className="icon-btn" aria-label={tr`Yopish`} onClick={() => setOpen(false)}>
             <Icon name="close" />
           </button>
         </div>
 
-        <div className="markets" role="tablist" aria-label="Marketplace">
+        <div className="markets" role="tablist" aria-label={tr`Marketplace`}>
           {MARKETPLACES.map((m) => {
             const count = m.shopsOf(shops)?.length ?? 0;
             return (
@@ -84,7 +83,7 @@ export function ScopePicker() {
               >
                 <img src={m.logo} alt="" className="market__logo" />
                 <span className="market__name">{m.short}</span>
-                <span className="market__meta">{count ? `${count} ta do'kon` : 'Tez orada'}</span>
+                <span className="market__meta">{count ? tr`${count} ta do'kon` : tr`Tez orada`}</span>
               </button>
             );
           })}
@@ -94,7 +93,7 @@ export function ScopePicker() {
           <ul className="list scope-list" role="list">
             {list.length > 1 && (
               <li>
-                <ScopeOption title="Barcha do'konlar" current={allShops} onClick={() => choose(null)} />
+                <ScopeOption title={tr`Barcha do'konlar`} current={allShops} onClick={() => choose(null)} />
               </li>
             )}
             {list.map((s) => (
@@ -104,7 +103,7 @@ export function ScopePicker() {
             ))}
           </ul>
         ) : (
-          <p className="scope-empty">{current.name} hali ulanmagan. Tez orada qo'shiladi.</p>
+          <p className="scope-empty">{tr`${current.name} hali ulanmagan. Tez orada qo'shiladi.`}</p>
         )}
       </dialog>
     </>

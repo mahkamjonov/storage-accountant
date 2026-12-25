@@ -1,4 +1,5 @@
 // "Narxni sinash" — 1 dona foydasi qanday chiqqani va narx boshqacha bo'lsa nima bo'lishi. Hech narsa saqlanmaydi.
+import { tr } from '../../../../domain/i18n.ts';
 import { useId, useState } from 'react';
 import { breakEvenPrice, unitMoney, type UnitMoney, type VariantWithStock } from '../../../../domain/index.ts';
 import { money, num } from '../../format.ts';
@@ -7,18 +8,18 @@ import { taxText } from '../../tax.ts';
 /** Komissiya va logistika qayerdan olingani — ochiq aytiladi. */
 function source(v: VariantWithStock): string {
   const { commission, logistics, logisticsFrom, recent } = v.pricing;
-  if (v.uzumSkuId === null) return "Bu SKU Uzumga ulanmagan, shuning uchun Uzum haqlari ayirilmagan.";
-  const fee = commission === null ? ' Uzum komissiyasi ham noma\'lum, u ayirilmagan.' : '';
-  if (logistics === null) return `Bu SKU hali sotilmagan, logistika haqi noma'lum va foydadan ayirilmagan. Birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
-  if (logisticsFrom === 'recent') return `Komissiya va logistika taxmin emas: oxirgi 30 kunda sotilgan ${num(recent?.units ?? 0)} donadan Uzum haqiqatan ushlagan summaning o'rtachasi.`;
-  if (logisticsFrom === 'earlier') return "Oxirgi 30 kunda sotilmagan. Logistika undan oldingi sotuvda Uzum ushlagan summadan olindi.";
-  return `Bu SKU hali sotilmagan. Logistika shu mahsulotning boshqa SKU'lari sotuvidan olindi, birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
+  if (v.uzumSkuId === null) return tr`Bu SKU Uzumga ulanmagan, shuning uchun Uzum haqlari ayirilmagan.`;
+  const fee = commission === null ? tr` Uzum komissiyasi ham noma'lum, u ayirilmagan.` : '';
+  if (logistics === null) return tr`Bu SKU hali sotilmagan, logistika haqi noma'lum va foydadan ayirilmagan. Birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
+  if (logisticsFrom === 'recent') return tr`Komissiya va logistika taxmin emas: oxirgi 30 kunda sotilgan ${num(recent?.units ?? 0)} donadan Uzum haqiqatan ushlagan summaning o'rtachasi.`;
+  if (logisticsFrom === 'earlier') return tr`Oxirgi 30 kunda sotilmagan. Logistika undan oldingi sotuvda Uzum ushlagan summadan olindi.`;
+  return tr`Bu SKU hali sotilmagan. Logistika shu mahsulotning boshqa SKU'lari sotuvidan olindi, birinchi sotuvdan keyin aniq son chiqadi.${fee}`;
 }
 
 /** Sinovda juda past narx yozilsa foiz ma'nosiz (1 000%) — ko'rsatilmaydi. */
 const percentText = (m: UnitMoney) => {
   const n = Math.abs(Math.round((m.profit / m.price) * 100));
-  return n <= 100 ? `narxga nisbatan ${num(n)}%` : '';
+  return n <= 100 ? tr`narxga nisbatan ${num(n)}%` : '';
 };
 
 export function ProfitSlip({ id, variant: v, taxRate }: { id: string; variant: VariantWithStock; taxRate: number | null }) {
@@ -39,8 +40,8 @@ export function ProfitSlip({ id, variant: v, taxRate }: { id: string; variant: V
       <dl className="slip__lines">
         <div className="slip__try">
           <dt>
-            <label htmlFor={field}>{uzum ? 'Uzumdagi narx' : 'Sotuv narxi'}</label>
-            <small id={`${field}-hint`}>Boshqa narx yozib ko'ring</small>
+            <label htmlFor={field}>{uzum ? tr`Uzumdagi narx` : tr`Sotuv narxi`}</label>
+            <small id={`${field}-hint`}>{tr`Boshqa narx yozib ko'ring`}</small>
           </dt>
           <dd>
             <input
@@ -64,58 +65,46 @@ export function ProfitSlip({ id, variant: v, taxRate }: { id: string; variant: V
         {uzum && (
           <>
             <div>
-              <dt>Uzum komissiyasi{commission !== null && `, ${taxText(commission)}`}</dt>
-              <dd>{commission === null ? "noma'lum" : minus(m.commission)}</dd>
+              <dt>{tr`Uzum komissiyasi`}{commission !== null && `, ${taxText(commission)}`}</dt>
+              <dd>{commission === null ? tr`noma'lum` : minus(m.commission)}</dd>
             </div>
             <div>
-              <dt>Logistika (Uzum oladi)</dt>
-              <dd>{logistics === null ? "noma'lum" : minus(m.logistics)}</dd>
+              <dt>{tr`Logistika (Uzum oladi)`}</dt>
+              <dd>{logistics === null ? tr`noma'lum` : minus(m.logistics)}</dd>
             </div>
           </>
         )}
         {!!taxRate && (
           <div>
-            <dt>Soliq, {taxText(taxRate)}</dt>
+            <dt>{tr`Soliq, ${taxText(taxRate)}`}</dt>
             <dd>{minus(m.tax)}</dd>
           </div>
         )}
         <div>
-          <dt>Tovar tannarxi</dt>
+          <dt>{tr`Tovar tannarxi`}</dt>
           <dd>{minus(m.cost)}</dd>
         </div>
         <div className={`slip__end ${m.profit < 0 ? 'is-danger' : 'is-good'}`} aria-live="polite">
-          <dt>{m.profit < 0 ? 'Bitta sotuvda zarar' : 'Sizga qoladi'}</dt>
-          <dd>
-            {money(Math.abs(m.profit))} so'm
-            <small>{percentText(m)}</small>
+          <dt>{m.profit < 0 ? tr`Bitta sotuvda zarar` : tr`Sizga qoladi`}</dt>
+          <dd>{tr`${money(Math.abs(m.profit))} so'm`}<small>{percentText(m)}</small>
           </dd>
         </div>
       </dl>
       <div className="slip__notes">
         {trying ? (
           <>
-            <strong>
-              Bu narxda har donadan {money(Math.abs(m.profit - now.profit))} so'm {m.profit >= now.profit ? "ko'p" : 'kam'} qoladi.
-            </strong>
-            <p>
-              Bu faqat hisob, hech narsa o'zgarmadi. {uzum ? 'Narxni Uzum kabinetida o\'zgartirasiz.' : ''}{' '}
-              <button type="button" className="text-link" onClick={() => setText(null)}>
-                Hozirgi narxga qaytish
-              </button>
+            <strong>{m.profit >= now.profit ? tr`Bu narxda har donadan ${money(m.profit - now.profit)} so'm ko'p qoladi.` : tr`Bu narxda har donadan ${money(now.profit - m.profit)} so'm kam qoladi.`}</strong>
+            <p>{tr`Bu faqat hisob, hech narsa o'zgarmadi. ${uzum ? tr`Narxni Uzum kabinetida o'zgartirasiz.` : ''} `}<button type="button" className="text-link" onClick={() => setText(null)}>{tr`Hozirgi narxga qaytish`}</button>
             </p>
           </>
         ) : (
           average !== null &&
           Math.abs(average - now.price) > now.price * 0.02 && (
-            <p>
-              Oxirgi 30 kunda aslida o'rtacha <b>{money(average)} so'mdan</b> sotilgan: aksiya yoki narx o'zgargan.{' '}
-              <button type="button" className="text-link" onClick={() => setText(money(average))}>
-                Shu narxda hisoblash
-              </button>
+            <p>{tr`Oxirgi 30 kunda aslida o'rtacha `}<b>{tr`${money(average)} so'mdan`}</b>{tr` sotilgan: aksiya yoki narx o'zgargan. `}<button type="button" className="text-link" onClick={() => setText(money(average))}>{tr`Shu narxda hisoblash`}</button>
             </p>
           )
         )}
-        {even !== null && <strong>Zararsiz sotish uchun narx kamida {money(even)} so'm bo'lsin.</strong>}
+        {even !== null && <strong>{tr`Zararsiz sotish uchun narx kamida ${money(even)} so'm bo'lsin.`}</strong>}
         <p>{source(v)}</p>
       </div>
     </div>

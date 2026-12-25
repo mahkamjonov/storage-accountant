@@ -1,4 +1,5 @@
 // Hisobotlar: tanlangan muddatda qancha foyda qoldi, pul nimaga ketdi, qaysi SKU yaxshi va qaysi biri yomon. Hisob — domain/report.ts.
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { addDays, chartBars, formatDateLabel, MONTHS, periodProfit, returnRate, salesProfit, todayIso, type ReportSkuRow, type SalesReport } from '../../../domain/index.ts';
@@ -64,50 +65,50 @@ export function ReportsPage() {
     downloadBlob(
       writeXlsx([
         {
-          name: 'Davr',
-          columns: [{ header: `${report.from} – ${report.to}`, width: 38 }, { header: 'Qiymat', width: 18 }],
+          name: tr`Davr`,
+          columns: [{ header: `${report.from} – ${report.to}`, width: 38 }, { header: tr`Qiymat`, width: 18 }],
           rows: [
-            ['Sotildi, dona', report.units],
-            ["Sotuv summasi, so'm", report.pricedUnits > 0 ? report.revenue : null],
-            ["Komissiya va logistikadan keyin, so'm", report.pricedUnits > 0 ? report.payout : null],
-            ["Summasi ma'lum dona", report.pricedUnits],
-            ['Xaridorga berildi, dona', report.known > 0 ? report.issued : null],
-            ['Qaytdi, dona', report.known > 0 ? report.returned : null],
-            ['Qaytarishlar, %', rate === null ? null : Math.round(rate * 10) / 10],
-            ...causeRows(report.causes).map(({ id, n }): [string, number] => [`Qaytish sababi: ${CAUSE[id].label}, dona`, n]),
-            ["FOYDA (tannarxi bor SKU'lar)", null],
-            ['Hisobga kirgan dona', m.units],
-            ["Sotuv, so'm", profit ? m.revenue : null],
-            ["Tovar tannarxi, so'm", profit ? m.cost : null],
-            ["Uzum komissiyasi va logistika, so'm", profit ? m.fees : null],
-            ["Saqlash, so'm", m.expenses?.storage ?? null],
-            ["Reklama, so'm", m.expenses?.ads ?? null],
-            ["Boshqa Uzum xizmatlari, so'm", m.expenses?.other ?? null],
-            [`Soliq${tax.rate === null ? ' (kiritilmagan)' : ''}, so'm`, profit && tax.rate !== null ? m.tax : null],
-            ["Sizga qoladi, so'm", profit ? m.net : null],
-            ["Tannarxi yo'q, hisobga kirmagan SKU", m.noCostSkus],
+            [tr`Sotildi, dona`, report.units],
+            [tr`Sotuv summasi, so'm`, report.pricedUnits > 0 ? report.revenue : null],
+            [tr`Komissiya va logistikadan keyin, so'm`, report.pricedUnits > 0 ? report.payout : null],
+            [tr`Summasi ma'lum dona`, report.pricedUnits],
+            [tr`Xaridorga berildi, dona`, report.known > 0 ? report.issued : null],
+            [tr`Qaytdi, dona`, report.known > 0 ? report.returned : null],
+            [tr`Qaytarishlar, %`, rate === null ? null : Math.round(rate * 10) / 10],
+            ...causeRows(report.causes).map(({ id, n }): [string, number] => [tr`Qaytish sababi: ${CAUSE[id].label}, dona`, n]),
+            [tr`FOYDA (tannarxi bor SKU'lar)`, null],
+            [tr`Hisobga kirgan dona`, m.units],
+            [tr`Sotuv, so'm`, profit ? m.revenue : null],
+            [tr`Tovar tannarxi, so'm`, profit ? m.cost : null],
+            [tr`Uzum komissiyasi va logistika, so'm`, profit ? m.fees : null],
+            [tr`Saqlash, so'm`, m.expenses?.storage ?? null],
+            [tr`Reklama, so'm`, m.expenses?.ads ?? null],
+            [tr`Boshqa Uzum xizmatlari, so'm`, m.expenses?.other ?? null],
+            [tr`Soliq${tax.rate === null ? tr` (kiritilmagan)` : ''}, so'm`, profit && tax.rate !== null ? m.tax : null],
+            [tr`Sizga qoladi, so'm`, profit ? m.net : null],
+            [tr`Tannarxi yo'q, hisobga kirmagan SKU`, m.noCostSkus],
           ],
         },
         {
-          name: 'Kunlar',
-          columns: [{ header: 'Sana', width: 14 }, { header: 'Sotildi, dona', width: 14 }],
+          name: tr`Kunlar`,
+          columns: [{ header: tr`Sana`, width: 14 }, { header: tr`Sotildi, dona`, width: 14 }],
           rows: report.days.map((n, i) => [addDays(report.from, i), n]),
         },
         {
-          name: "SKU'lar",
+          name: tr`SKU'lar`,
           columns: [
-            { header: 'Mahsulot', width: 48 },
+            { header: tr`Mahsulot`, width: 48 },
             { header: 'SKU', width: 28 },
-            { header: 'Artikul', width: 28 },
-            { header: 'Sotildi, dona', width: 14 },
-            { header: "Summa, so'm", width: 16 },
-            { header: "Komissiya va logistikadan keyin, so'm", width: 34 },
-            { header: 'Hozirgi tannarx (1 dona)', width: 24 },
-            { header: "Foyda, so'm", width: 14 },
-            { header: 'Xaridorga berildi', width: 18 },
-            { header: 'Qaytdi', width: 10 },
-            { header: 'Qaytarish, %', width: 14 },
-            { header: 'Hozir Uzumda', width: 14 },
+            { header: tr`Artikul`, width: 28 },
+            { header: tr`Sotildi, dona`, width: 14 },
+            { header: tr`Summa, so'm`, width: 16 },
+            { header: tr`Komissiya va logistikadan keyin, so'm`, width: 34 },
+            { header: tr`Hozirgi tannarx (1 dona)`, width: 24 },
+            { header: tr`Foyda, so'm`, width: 14 },
+            { header: tr`Xaridorga berildi`, width: 18 },
+            { header: tr`Qaytdi`, width: 10 },
+            { header: tr`Qaytarish, %`, width: 14 },
+            { header: tr`Hozir Uzumda`, width: 14 },
           ],
           rows: skus.map((s) => {
             const r = returnRate(s);
@@ -119,7 +120,7 @@ export function ReportsPage() {
       ]),
       `slotbox-hisobot-${report.from}-${report.to}.xlsx`,
     );
-    toast.show({ tone: 'ok', message: "Hisobot yuklab olindi: jami, kunlar va hamma SKU'lar." });
+    toast.show({ tone: 'ok', message: tr`Hisobot yuklab olindi: jami, kunlar va hamma SKU'lar.` });
   }
 
   const hasSales = !!report && (report.units > 0 || report.issued > 0);
@@ -129,13 +130,11 @@ export function ReportsPage() {
   return (
     <div className="page report-page">
       <div className="report-controls">
-        <h1 className="report-page__name">Hisobotlar</h1>
+        <h1 className="report-page__name">{tr`Hisobotlar`}</h1>
         <ScopePicker />
         {hasSales && (
           <button type="button" className="btn btn--secondary report-controls__export" onClick={exportExcel} disabled={!fresh}>
-            <Icon name="download" size={18} />
-            Excelga yuklab olish
-          </button>
+            <Icon name="download" size={18} />{tr`Excelga yuklab olish`}</button>
         )}
       </div>
       <PeriodPicker choice={choice} firstDate={report?.firstDate ?? null} today={today} onChange={choose} />
@@ -149,8 +148,8 @@ export function ReportsPage() {
             <p className="lost-wait" role="status">
               <span className="spinner" aria-hidden="true" />
               {collecting === 'expenses' || past.percent === 100
-                ? "Eski saqlash va reklama xarajatlari Uzumdan olinyapti. Foyda biroz o'zgarishi mumkin."
-                : `Eski sotuvlar Uzumdan olinyapti${past.percent > 0 ? `: ${past.percent}%` : ''}. Sonlar o'zi ko'payadi.`}
+                ? tr`Eski saqlash va reklama xarajatlari Uzumdan olinyapti. Foyda biroz o'zgarishi mumkin.`
+                : tr`Eski sotuvlar Uzumdan olinyapti${past.percent > 0 ? `: ${past.percent}%` : ''}. Sonlar o'zi ko'payadi.`}
             </p>
           ) : (
             past.error && collecting && <ErrorBox error={past.error} onRetry={() => void scan()} />
@@ -160,16 +159,14 @@ export function ReportsPage() {
               <SkeletonList rows={4} />
             ) : !hasSales ? (
               <Empty
-                title={report.firstDate ? "Bu davrda sotuv yo'q" : "Hali sotuv ma'lumoti yo'q"}
+                title={report.firstDate ? tr`Bu davrda sotuv yo'q` : tr`Hali sotuv ma'lumoti yo'q`}
                 action={
                   report.firstDate ? undefined : (
-                    <Link to="/profil" className="btn btn--secondary btn--sm">
-                      Uzum ulanishini tekshirish
-                    </Link>
+                    <Link to="/profil" className="btn btn--secondary btn--sm">{tr`Uzum ulanishini tekshirish`}</Link>
                   )
                 }
               >
-                {report.firstDate ? `Birinchi sotuv: ${formatDateLabel(report.firstDate, today)}. Boshqa muddatni tanlang.` : 'Birinchi sotuvdan keyin hisobot shu yerda chiqadi.'}
+                {report.firstDate ? tr`Birinchi sotuv: ${formatDateLabel(report.firstDate, today)}. Boshqa muddatni tanlang.` : tr`Birinchi sotuvdan keyin hisobot shu yerda chiqadi.`}
               </Empty>
             ) : (
               <>
@@ -193,40 +190,43 @@ function Answer({ report: r, tax, label, today }: { report: SalesReport; tax: Ta
   const known = m.units > 0;
   const loss = m.net < 0;
   const prev = r.previous;
-  const prevLabel = prev && rangeLabel(prev.from, prev.to, today);
+  const prevLabel = prev ? rangeLabel(prev.from, prev.to, today) : '';
   const before = known ? previousProfit(r, tax.rate) : null;
   const priced = r.pricedUnits > 0;
   const share = m.revenue > 0 ? Math.round((m.net / m.revenue) * 1000) / 10 : 0;
-  const than = (now: number, was: number, show: (n: number) => string) => (now === was ? 'teng' : `${show(Math.abs(now - was))} ${now > was ? "ko'p" : 'kam'}`);
+  const than = (now: number, was: number, show: (n: number) => string) => {
+    const gap = show(Math.abs(now - was));
+    return now === was ? tr`teng` : now > was ? tr`${gap} ko'p` : tr`${gap} kam`;
+  };
 
   const rows: CalcRow[] = [
-    { name: 'Sotildi', value: `${num(r.units)} dona`, note: prev ? `${prevLabel}: ${num(prev.units)} dona` : 'Bekor qilingan va qaytganlarsiz' },
+    { name: tr`Sotildi`, value: tr`${num(r.units)} dona`, note: prev ? tr`${prevLabel}: ${num(prev.units)} dona` : tr`Bekor qilingan va qaytganlarsiz` },
     {
-      name: 'Sotuv summasi',
-      value: priced ? `${money(r.revenue)} so'm` : "noma'lum",
-      note: !priced ? "Uzumdan hali yig'ilmagan" : r.pricedUnits < r.units ? `${num(r.units - r.pricedUnits)} dona summasi noma'lum` : prev && prev.pricedUnits === prev.units ? `${prevLabel}: ${compactMoney(prev.revenue)} so'm` : `O'rtacha ${money(r.revenue / r.pricedUnits)} so'mdan`,
+      name: tr`Sotuv summasi`,
+      value: priced ? tr`${money(r.revenue)} so'm` : tr`noma'lum`,
+      note: !priced ? tr`Uzumdan hali yig'ilmagan` : r.pricedUnits < r.units ? tr`${num(r.units - r.pricedUnits)} dona summasi noma'lum` : prev && prev.pricedUnits === prev.units ? tr`${prevLabel}: ${compactMoney(prev.revenue)} so'm` : tr`O'rtacha ${money(r.revenue / r.pricedUnits)} so'mdan`,
     },
   ];
-  if (known) rows.push({ name: loss ? 'Zarar ulushi' : 'Foyda ulushi', value: percent(Math.abs(share)), note: `Har 100 so'mlik sotuvdan ${num(Math.abs(Math.round(share)))} so'm` });
+  if (known) rows.push({ name: loss ? tr`Zarar ulushi` : tr`Foyda ulushi`, value: percent(Math.abs(share)), note: tr`Har 100 so'mlik sotuvdan ${num(Math.abs(Math.round(share)))} so'm` });
 
   return (
     <section className="calc-card report-card--wide" aria-labelledby="report-answer">
       <div>
         <h2 id="report-answer" className="calc-card__title">
-          {label[0]!.toUpperCase() + label.slice(1)}: {known ? (loss ? 'zarar' : 'sizga qoldi') : 'sotildi'}
+          {label[0]!.toUpperCase() + label.slice(1)}: {known ? (loss ? tr`zarar` : tr`sizga qoldi`) : tr`sotildi`}
         </h2>
         <strong className={`calc-card__sum report-answer__sum ${known ? (loss ? 'is-danger' : 'is-good') : ''}`} aria-live="polite">
-          {known ? `${money(Math.abs(m.net))} so'm` : `${num(r.units)} dona`}
+          {known ? tr`${money(Math.abs(m.net))} so'm` : tr`${num(r.units)} dona`}
         </strong>
         <p className="report-card__sub">
           {before !== null
-            ? `Oldingi davrda (${prevLabel}) ${before < 0 ? 'zarar ' : ''}${money(Math.abs(before))} so'm edi, hozir ${than(m.net, before, (n) => `${compactMoney(n)} so'm`)}.`
+            ? tr`Oldingi davrda (${prevLabel}) ${before < 0 ? tr`zarar ` : ''}${money(Math.abs(before))} so'm edi, hozir ${than(m.net, before, (n) => tr`${compactMoney(n)} so'm`)}.`
             : prev
-              ? `Oldingi davrda (${prevLabel}) ${num(prev.units)} dona sotilgan, hozir ${than(r.units, prev.units, (n) => `${num(n)} dona`)}.`
+              ? tr`Oldingi davrda (${prevLabel}) ${num(prev.units)} dona sotilgan, hozir ${than(r.units, prev.units, (n) => tr`${num(n)} dona`)}.`
               : r.previousPartial
-                ? "Oldingi davr ma'lumoti to'liq emas, shuning uchun solishtirilmadi."
+                ? tr`Oldingi davr ma'lumoti to'liq emas, shuning uchun solishtirilmadi.`
                 : null}
-          {r.late && r.collecting !== 'sales' && ` Birinchi sotuv: ${formatDateLabel(r.firstDate!, today)}, hisob shundan boshlanadi.`}
+          {r.late && r.collecting !== 'sales' && tr` Birinchi sotuv: ${formatDateLabel(r.firstDate!, today)}, hisob shundan boshlanadi.`}
         </p>
       </div>
       <Calc rows={rows} />
@@ -237,23 +237,21 @@ function Answer({ report: r, tax, label, today }: { report: SalesReport; tax: Ta
 function SalesChart({ report: r, today, picked, onPick }: { report: SalesReport; today: string; picked: number | null; onPick: (bar: number | null) => void }) {
   const bars = chartBars(r.from, r.days);
   if (bars.length < 2) return null;
-  const step = bars.length === r.days.length ? 'Kunlar' : r.days.length <= 124 ? 'Haftalar' : 'Oylar';
+  const step = bars.length === r.days.length ? 'day' : r.days.length <= 124 ? 'week' : 'month';
   const max = Math.max(1, ...bars.map((b) => b.units));
   const peak = bars.findIndex((b) => b.units === Math.max(...bars.map((x) => x.units)));
   const shown = picked !== null && picked < bars.length ? picked : peak;
   const name = (i: number) => rangeLabel(bars[i]!.from, bars[i]!.to, today);
-  const short = (i: number) => (step === 'Oylar' ? MONTHS[Number(bars[i]!.from.slice(5, 7)) - 1]!.slice(0, 3) : `${Number(bars[i]!.from.slice(8, 10))}.${bars[i]!.from.slice(5, 7)}`);
+  const short = (i: number) => (step === 'month' ? MONTHS[Number(bars[i]!.from.slice(5, 7)) - 1]!.slice(0, 3) : `${Number(bars[i]!.from.slice(8, 10))}.${bars[i]!.from.slice(5, 7)}`);
   // O'q ostida ko'pi bilan 6 ta yozuv: birinchisi va teng oraliqda.
   const every = Math.ceil(bars.length / 6);
   return (
     <section className="report-card report-card--wide" aria-labelledby="report-days">
       <div className="report-card__head">
         <h2 className="report-card__title" id="report-days">
-          {step} bo'yicha sotuv
+          {step === 'day' ? tr`Kunlar bo'yicha sotuv` : step === 'week' ? tr`Haftalar bo'yicha sotuv` : tr`Oylar bo'yicha sotuv`}
         </h2>
-        <span className="report-card__sub">
-          Eng ko'p: {name(peak)}, {num(bars[peak]!.units)} dona
-        </span>
+        <span className="report-card__sub">{tr`Eng ko'p: ${name(peak)}, ${num(bars[peak]!.units)} dona`}</span>
       </div>
       <div className="report-chart">
         <div className="report-chart__plot" onMouseLeave={() => onPick(null)} onBlur={() => onPick(null)}>
@@ -262,7 +260,7 @@ function SalesChart({ report: r, today, picked, onPick }: { report: SalesReport;
               key={b.from}
               type="button"
               className={`report-chart__day${picked === i ? ' is-picked' : ''}`}
-              aria-label={`${name(i)}, ${num(b.units)} dona`}
+              aria-label={tr`${name(i)}, ${num(b.units)} dona`}
               tabIndex={i === shown ? 0 : -1}
               onMouseEnter={() => onPick(i)}
               onFocus={() => onPick(i)}
@@ -284,7 +282,7 @@ function SalesChart({ report: r, today, picked, onPick }: { report: SalesReport;
               aria-hidden="true"
               style={{ '--x': `${((picked + 0.5) / bars.length) * 100}%`, bottom: `calc(${(bars[picked]!.units / max) * 100}% + 6px)` } as CSSProperties}
             >
-              {name(picked)}: <b>{num(bars[picked]!.units)} dona</b>
+              {name(picked)}: <b>{tr`${num(bars[picked]!.units)} dona`}</b>
             </span>
           )}
         </div>

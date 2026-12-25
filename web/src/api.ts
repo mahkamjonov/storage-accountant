@@ -1,7 +1,9 @@
 // Server bilan aloqa. Interfeys faqat shu funksiyalardan foydalanadi.
+import { tr, translate } from '../../domain/i18n.ts';
 import type {
   Attribute,
   Contacts,
+  Lang,
   PromosOverview,
   RecentReview,
   SuggestionKind,
@@ -120,7 +122,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       body: body === undefined ? (method === 'GET' ? undefined : '{}') : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, 'OFFLINE', "Internet aloqasi yo'q. Aloqani tekshirib, qaytadan urinib ko'ring.");
+    throw new ApiError(0, 'OFFLINE', tr`Internet aloqasi yo'q. Aloqani tekshirib, qaytadan urinib ko'ring.`);
   }
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
   if (!res.ok) {
@@ -129,7 +131,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(
       res.status,
       data?.error?.code ?? 'UNKNOWN',
-      data?.error?.message ?? `Server javob bermadi (${res.status}). Bir ozdan keyin qaytadan urinib ko'ring.`,
+      data?.error?.message ? translate(data.error.message) : tr`Server javob bermadi (${res.status}). Bir ozdan keyin qaytadan urinib ko'ring.`,
     );
   }
   if (method !== 'GET' && !path.startsWith('/auth/') && path !== '/reports/collect' && !QUIET.test(path)) dataChanged.dispatchEvent(new Event('change'));
@@ -211,7 +213,7 @@ export type UzumShopStatus = UzumStatus & { shopLinked: boolean };
 
 /** Telegram bildirishnomalari sozlamasi (server/services/notifications.ts). */
 export interface NotifyStatus {
-  enabled: boolean;
+  lang: Lang;
   /** Toshkent vaqti bo'yicha soat. */
   hour: number;
   /** Shuncha kun ichida tugaydiganlar haqida. */
@@ -273,7 +275,7 @@ export const api = {
   waitingReviews: (shopId: string) => request<{ reviews: WaitingReview[]; more: boolean }>('GET', `/reviews/${id(shopId)}/waiting`),
   recentReviews: (shopId: string) => request<{ reviews: RecentReview[]; more: boolean }>('GET', `/reviews/${id(shopId)}/recent`),
   promos: (fresh = false) => request<PromosOverview>('GET', `/promos${fresh ? '?fresh=1' : ''}`),
-  savePromos: (shopId: string, patch: { on?: boolean; maxDiscount?: number }) => request<{ ok: true }>('PUT', `/promos/${id(shopId)}`, patch),
+  savePromos: (shopId: string, patch: { on: boolean }) => request<{ ok: true }>('PUT', `/promos/${id(shopId)}`, patch),
   setPromoProduct: (shopId: string, productId: number, on: boolean) => request<{ ok: true }>('PUT', `/promos/${id(shopId)}/products/${productId}`, { on }),
   contacts: () => request<ContactsView>('GET', '/contacts'),
   saveContacts: (contacts: Contacts) => request<ContactsView>('PUT', '/contacts', contacts),
@@ -355,7 +357,7 @@ export const api = {
   uzumConnect: (apiKey: string) => request<{ shops: Shop[]; status: UzumShopStatus }>('PUT', '/uzum/key', { apiKey }),
   uzumDisconnect: () => request<{ ok: true }>('DELETE', '/uzum/key'),
   notifications: () => request<NotifyStatus>('GET', '/notifications'),
-  saveNotifications: (patch: Partial<Pick<NotifyStatus, 'enabled' | 'hour' | 'days'>>) => request<NotifyStatus>('PUT', '/notifications', patch),
+  saveNotifications: (patch: Partial<Pick<NotifyStatus, 'lang' | 'hour' | 'days'>>) => request<NotifyStatus>('PUT', '/notifications', patch),
   testNotification: () => request<NotifyStatus>('POST', '/notifications/test'),
   uzumEvents: (statuses?: UzumEventStatus[], limit?: number) =>
     request<{ events: UzumEvent[] }>(

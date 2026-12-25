@@ -1,6 +1,7 @@
 // Omborga qo'shish — Ombor sahifasi ustidagi oyna. Bitta ro'yxat: tovarni topasiz, sonini yozasiz, saqlaysiz.
 // Yozilganlar brauzerda saqlanadi (./draft.ts): oyna yopilsa ham yo'qolmaydi.
 // Klaviatura: qidiruvda Enter — qo'shish, sonda Enter — yana qidiruvga.
+import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { formatDateLabel, todayIso, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
@@ -98,9 +99,9 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
     if (tab === 'picked') setTab('all');
     setNotice({
       tone: 'ok',
-      text: 'Tozalandi.',
+      text: tr`Tozalandi.`,
       action: {
-        label: 'Qaytarish',
+        label: tr`Qaytarish`,
         run: () => {
           setDraft(() => before);
           setNotice(null);
@@ -127,13 +128,13 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
       onClose();
       toast.show({
         tone: 'ok',
-        message: `Omborga qo'shildi: ${num(units)} dona, ${num(filled.length)} ta SKU`,
+        message: tr`Omborga qo'shildi: ${num(units)} dona, ${num(filled.length)} ta SKU`,
         action: {
-          label: 'Qaytarish',
+          label: tr`Qaytarish`,
           run: async () => {
             await api.voidBatch(ids);
             if (oldCosts.length) await api.updatePrices(oldCosts);
-            return 'Avvalgi holatga qaytarildi';
+            return tr`Avvalgi holatga qaytarildi`;
           },
         },
       });
@@ -162,7 +163,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
       }
       setNotice({
         tone: added && !skipped.length ? 'ok' : 'warn',
-        text: added ? `Fayldan ${num(added)} ta SKU olindi${skipped.length ? `, ${num(skipped.length)} ta qator tanilmadi` : ''}.` : "Faylda soni yozilgan qator topilmadi. «Soni» ustunini to'ldiring.",
+        text: added ? tr`Fayldan ${num(added)} ta SKU olindi${skipped.length ? tr`, ${num(skipped.length)} ta qator tanilmadi` : ''}.` : tr`Faylda soni yozilgan qator topilmadi. «Soni» ustunini to'ldiring.`,
         details: skipped.length ? skipped : undefined,
       });
     } catch (e) {
@@ -173,15 +174,15 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
   function template() {
     const rows = products.flatMap((p) => activeVariants(p).map((v) => [p.name, v.attributes.length ? variantName(v) : null, v.code, v.barcode, v.stock.own, null, ...(cost ? [v.pricing.cost] : [])]));
     const columns = [
-      ['Mahsulot', 48],
+      [tr`Mahsulot`, 48],
       ['SKU', 28],
-      ['Artikul', 26],
-      ['Shtrix-kod', 16],
-      ['Omborimda', 12],
-      ['Soni', 10],
-      ...(cost ? [['Tannarx', 12] as const] : []),
+      [tr`Artikul`, 26],
+      [tr`Shtrix-kod`, 16],
+      [tr`Omborimda`, 12],
+      [tr`Soni`, 10],
+      ...(cost ? [[tr`Tannarx`, 12] as const] : []),
     ] as const;
-    downloadBlob(writeXlsx([{ name: 'Kirim', columns: columns.map(([header, width]) => ({ header, width })), rows }]), 'slotbox-kirim-namuna.xlsx');
+    downloadBlob(writeXlsx([{ name: tr`Kirim`, columns: columns.map(([header, width]) => ({ header, width })), rows }]), 'slotbox-kirim-namuna.xlsx');
   }
 
   const row = (p: ProductWithStock, v: VariantWithStock, single: boolean) => (
@@ -199,21 +200,19 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
     >
       <div className="receive-dialog__top">
         <div className="dialog__header">
-          <h2 id="receive-title" className="dialog__title">
-            Omborga qo'shish
-          </h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Yopish">
+          <h2 id="receive-title" className="dialog__title">{tr`Omborga qo'shish`}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={tr`Yopish`}>
             <Icon name="close" size={20} />
           </button>
         </div>
         <label className="search">
           <Icon name="search" size={20} className="search__icon" />
-          <span className="visually-hidden">Qidirish</span>
+          <span className="visually-hidden">{tr`Qidirish`}</span>
           <input
             ref={search}
             type="search"
             value={query}
-            placeholder="Kelgan tovar nomi, rangi yoki artikuli"
+            placeholder={tr`Kelgan tovar nomi, rangi yoki artikuli`}
             autoComplete="off"
             enterKeyHint="search"
             onChange={(e) => {
@@ -230,12 +229,12 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
             }}
           />
         </label>
-        <div className="period__modes receive-tabs" role="radiogroup" aria-label="Qaysi tovarlar">
+        <div className="period__modes receive-tabs" role="radiogroup" aria-label={tr`Qaysi tovarlar`}>
           {(
             [
-              ['all', 'Hammasi', null],
-              ['low', 'Tugayapti', lowCount],
-              ['picked', 'Tanlangan', lines.length],
+              ['all', tr`Hammasi`, null],
+              ['low', tr`Tugayapti`, lowCount],
+              ['picked', tr`Tanlangan`, lines.length],
             ] as const
           ).map(([id, label, n]) => (
             <button key={id} type="button" role="radio" aria-checked={tab === id} className="period__mode" onClick={() => setTab(id)}>
@@ -256,7 +255,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
             </span>
             {notice.details && (
               <details>
-                <summary>Qaysilari</summary>
+                <summary>{tr`Qaysilari`}</summary>
                 <ul>
                   {notice.details.slice(0, 30).map((d) => (
                     <li key={d}>{d}</li>
@@ -264,7 +263,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
                 </ul>
               </details>
             )}
-            <button type="button" className="icon-btn" onClick={() => setNotice(null)} aria-label="Xabarni yopish">
+            <button type="button" className="icon-btn" onClick={() => setNotice(null)} aria-label={tr`Xabarni yopish`}>
               <Icon name="close" size={16} />
             </button>
           </div>
@@ -273,8 +272,8 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
 
       <div className="receive-dialog__list">
         {groups.length === 0 ? (
-          <Empty title={searching ? `"${query}" topilmadi` : tab === 'picked' ? 'Hali tovar tanlanmagan' : "Bunday tovar yo'q"}>
-            {searching ? "Nomning bir qismini yoki artikulni yozib ko'ring." : tab === 'picked' ? "Kelgan tovar yonidagi + tugmasini bosing." : undefined}
+          <Empty title={searching ? tr`"${query}" topilmadi` : tab === 'picked' ? tr`Hali tovar tanlanmagan` : tr`Bunday tovar yo'q`}>
+            {searching ? tr`Nomning bir qismini yoki artikulni yozib ko'ring.` : tab === 'picked' ? tr`Kelgan tovar yonidagi + tugmasini bosing.` : undefined}
           </Empty>
         ) : (
           <ul className="receive-list" role="list">
@@ -301,7 +300,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
                     <Thumb src={p.image} />
                     <span className="receive-row__text">
                       <span className="receive-row__name clamp-2">{p.name}</span>
-                      <span className="receive-row__meta">{[shopName?.(p.shopId), `${num(all.length)} ta SKU`].filter(Boolean).join(' · ')}</span>
+                      <span className="receive-row__meta">{[shopName?.(p.shopId), tr`${num(all.length)} ta SKU`].filter(Boolean).join(' · ')}</span>
                     </span>
                     {sum > 0 && <b className="receive-row__sum">+{num(sum)}</b>}
                     <span className={`stock-row__chevron${isOpen ? ' is-open' : ''}`} aria-hidden="true">
@@ -319,26 +318,16 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
       <div className="receive-dialog__foot">
         {lines.length > 0 ? (
           <div className="receive-foot__info">
-            <label className="receive-date">
-              Kelgan kuni
-              <span>
+            <label className="receive-date">{tr`Kelgan kuni`}<span>
                 <input type="date" value={date} max={todayIso()} onChange={(e) => e.target.value && e.target.value <= todayIso() && setDraftDate(e.target.value === todayIso() ? null : e.target.value)} />
-                <span aria-hidden="true">{date === todayIso() ? 'Bugun' : formatDateLabel(date, todayIso())}</span>
+                <span aria-hidden="true">{date === todayIso() ? tr`Bugun` : formatDateLabel(date, todayIso())}</span>
               </span>
             </label>
-            <button type="button" className="text-link" onClick={clear} disabled={saving}>
-              Tozalash
-            </button>
+            <button type="button" className="text-link" onClick={clear} disabled={saving}>{tr`Tozalash`}</button>
           </div>
         ) : (
-          <p className="receive-foot__file">
-            Ro'yxat Excel'da bo'lsa:{' '}
-            <button type="button" className="text-link" onClick={() => file.current?.click()}>
-              faylni tanlash
-            </button>
-            <button type="button" className="text-link" onClick={template}>
-              namuna olish
-            </button>
+          <p className="receive-foot__file">{tr`Ro'yxat Excel'da bo'lsa: `}<button type="button" className="text-link" onClick={() => file.current?.click()}>{tr`faylni tanlash`}</button>
+            <button type="button" className="text-link" onClick={template}>{tr`namuna olish`}</button>
           </p>
         )}
         <input
@@ -353,7 +342,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
           }}
         />
         <button type="button" className="btn btn--primary receive-save" onClick={save} disabled={!filled.length || saving}>
-          {saving ? 'Saqlanmoqda…' : filled.length ? `${num(units)} donani qo'shish` : "Qo'shish"}
+          {saving ? tr`Saqlanmoqda…` : filled.length ? tr`${num(units)} donani qo'shish` : tr`Qo'shish`}
         </button>
       </div>
     </dialog>
@@ -372,17 +361,16 @@ function Row({ name, image, shop, v, line, sku, onAdd, onEnter }: { name: string
         <span className="receive-row__meta">
           {shop && `${shop} · `}
           {n > 0 ? (
-            <>
-              Omborda {num(v.stock.own)}, bo'ladi <b>{num(v.stock.own + n)}</b>
+            <>{tr`Omborda ${num(v.stock.own)}, bo'ladi `}<b>{num(v.stock.own + n)}</b>
             </>
           ) : (
-            `Omborda ${num(v.stock.own)}`
+            tr`Omborda ${num(v.stock.own)}`
           )}
         </span>
       </span>
       {line ? (
         <span className="stepper">
-          <button type="button" className="stepper__btn" onClick={() => (n <= 1 ? removeLine(v.id) : updateLine(v.id, { qty: String(n - 1) }))} aria-label={n <= 1 ? `${name}: olib tashlash` : `${name}: bitta kamaytirish`}>
+          <button type="button" className="stepper__btn" onClick={() => (n <= 1 ? removeLine(v.id) : updateLine(v.id, { qty: String(n - 1) }))} aria-label={n <= 1 ? tr`${name}: olib tashlash` : tr`${name}: bitta kamaytirish`}>
             <Icon name={n <= 1 ? 'trash' : 'minus'} size={16} />
           </button>
           <input
@@ -392,32 +380,30 @@ function Row({ name, image, shop, v, line, sku, onAdd, onEnter }: { name: string
             inputMode="numeric"
             autoComplete="off"
             enterKeyHint="next"
-            aria-label={`${name}: nechta keldi`}
+            aria-label={tr`${name}: nechta keldi`}
             value={line.qty}
             onFocus={(e) => e.currentTarget.select()}
             onKeyDown={onEnter}
             onBlur={() => n === 0 && removeLine(v.id)}
             onChange={(e) => updateLine(v.id, { qty: digits(e.target.value, 6) })}
           />
-          <button type="button" className="stepper__btn" onClick={() => updateLine(v.id, { qty: String(n + 1) })} aria-label={`${name}: bitta ko'paytirish`}>
+          <button type="button" className="stepper__btn" onClick={() => updateLine(v.id, { qty: String(n + 1) })} aria-label={tr`${name}: bitta ko'paytirish`}>
             <Icon name="plus" size={16} />
           </button>
         </span>
       ) : (
-        <button type="button" className="receive-add" onClick={onAdd} aria-label={`${name}: qo'shish`}>
+        <button type="button" className="receive-add" onClick={onAdd} aria-label={tr`${name}: qo'shish`}>
           <Icon name="plus" size={20} />
         </button>
       )}
       {line && cost && (
-        <label className="receive-cost">
-          Tannarxi, 1 dona
-          <input
+        <label className="receive-cost">{tr`Tannarxi, 1 dona`}<input
             className="stock-input"
             type="text"
             inputMode="numeric"
             autoComplete="off"
             enterKeyHint="next"
-            placeholder={v.pricing.cost !== null ? money(v.pricing.cost) : "so'm"}
+            placeholder={v.pricing.cost !== null ? money(v.pricing.cost) : tr`so'm`}
             value={line.cost ? money(Number(line.cost)) : ''}
             onKeyDown={onEnter}
             onChange={(e) => updateLine(v.id, { cost: digits(e.target.value, 9) })}

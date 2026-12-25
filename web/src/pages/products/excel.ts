@@ -1,5 +1,6 @@
 // Mahsulotlar jadvali ↔ Excel. Eksport — barcha faol SKU'lar; import — fayldagi qatorlar SKU'larga ID, artikul yoki
 // shtrix-kod bo'yicha moslanadi. Sarlavhalar o'zbekcha, ruscha yoki inglizcha bo'lishi mumkin.
+import { tr } from '../../../../domain/i18n.ts';
 import type { ProductWithStock, VariantWithStock } from '../../../../domain/index.ts';
 import { variantName } from '../../format.ts';
 import { cellNumber, findColumns, writeXlsx, type Cell } from '../../xlsx.ts';
@@ -9,22 +10,22 @@ export const FIELDS = {
   id: ['id', 'slotboxid'],
   code: ['artikul', 'artikulsku', 'sku', 'skukodi', 'sellerskucode', 'артикул', 'артикулsku', 'артикулпродавца', 'kod', 'код'],
   barcode: ['shtrixkod', 'shtrixkodi', 'штрихкод', 'barcode', 'ean'],
-  own: ['omborimda', 'omborda', 'ombordagison', 'ombordagiqoldiq', 'qoldiq', 'остаток', 'остатокнаскладе'],
-  qty: ['keldi', 'soni', 'miqdori', 'miqdor', 'количество', 'колво', 'qty', 'quantity', 'jonatish'],
-  cost: ['tannarx', 'tannarxsom', 'tannarxi', 'себестоимость', 'закупочнаяцена', 'purchaseprice', 'cost'],
-  price: ['narx', 'narxsom', 'sotuvnarxi', 'narxi', 'цена', 'ценапродажи', 'price'],
+  own: ['omborimda', 'омборимда', 'мойсклад', 'omborda', 'ombordagison', 'ombordagiqoldiq', 'qoldiq', 'остаток', 'остатокнаскладе'],
+  qty: ['keldi', 'soni', 'сони', 'miqdori', 'miqdor', 'количество', 'колво', 'qty', 'quantity', 'jonatish'],
+  cost: ['tannarx', 'таннарх', 'tannarxsom', 'tannarxi', 'себестоимость', 'закупочнаяцена', 'purchaseprice', 'cost'],
+  price: ['narx', 'нарх', 'narxsom', 'sotuvnarxi', 'narxi', 'цена', 'ценапродажи', 'price'],
 } satisfies Record<string, string[]>;
 
 export type Field = keyof typeof FIELDS;
 
 export const FIELD_LABEL: Record<Field, string> = {
   id: 'ID',
-  code: 'Artikul',
-  barcode: 'Shtrix-kod',
-  own: 'Omborimda',
-  qty: 'Soni',
-  cost: 'Tannarx',
-  price: 'Narx',
+  code: tr`Artikul`,
+  barcode: tr`Shtrix-kod`,
+  own: tr`Omborimda`,
+  qty: tr`Soni`,
+  cost: tr`Tannarx`,
+  price: tr`Narx`,
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -59,23 +60,23 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
   }
   const blob = writeXlsx([
     {
-      name: 'Mahsulotlar',
+      name: tr`Mahsulotlar`,
       columns: [
-        ...(withShop ? [{ header: "Do'kon", width: 18 }] : []),
-        { header: 'Mahsulot', width: 48 },
+        ...(withShop ? [{ header: tr`Do'kon`, width: 18 }] : []),
+        { header: tr`Mahsulot`, width: 48 },
         { header: 'SKU', width: 28 },
-        { header: 'Artikul', width: 26 },
-        { header: 'Shtrix-kod', width: 16 },
-        { header: 'Omborimda', width: 12 },
-        { header: "Uzumga yo'lda", width: 14 },
-        { header: 'Uzumda sotuvda', width: 15 },
-        { header: 'Tannarx', width: 12 },
-        { header: 'Narx', width: 12 },
-        { header: 'Komissiya, %', width: 13 },
-        { header: 'Logistika (1 dona)', width: 18 },
-        { header: 'Foyda (1 dona)', width: 14 },
-        { header: 'Qoldiq qiymati', width: 15 },
-        { header: 'Sotildi (30 kun)', width: 15 },
+        { header: tr`Artikul`, width: 26 },
+        { header: tr`Shtrix-kod`, width: 16 },
+        { header: tr`Omborimda`, width: 12 },
+        { header: tr`Uzumga yo'lda`, width: 14 },
+        { header: tr`Uzumda sotuvda`, width: 15 },
+        { header: tr`Tannarx`, width: 12 },
+        { header: tr`Narx`, width: 12 },
+        { header: tr`Komissiya, %`, width: 13 },
+        { header: tr`Logistika (1 dona)`, width: 18 },
+        { header: tr`Foyda (1 dona)`, width: 14 },
+        { header: tr`Qoldiq qiymati`, width: 15 },
+        { header: tr`Sotildi (30 kun)`, width: 15 },
         { header: 'ID', width: 38 },
       ],
       rows,
@@ -114,10 +115,10 @@ export function parseImport(rows: Cell[][], products: ProductWithStock[], want: 
   const found = findColumns(rows, FIELDS);
   const cols = found?.columns ?? {};
   if (!found || (cols.id === undefined && cols.code === undefined && cols.barcode === undefined)) {
-    throw new ImportError("Faylda «Artikul» (yoki «ID», «Shtrix-kod») ustuni topilmadi. Birinchi qatorda ustun nomlari bo'lsin.");
+    throw new ImportError(tr`Faylda «Artikul» (yoki «ID», «Shtrix-kod») ustuni topilmadi. Birinchi qatorda ustun nomlari bo'lsin.`);
   }
   if (!want.some((f) => cols[f] !== undefined)) {
-    throw new ImportError(`Faylda ${want.map((f) => `«${FIELD_LABEL[f]}»`).join(', ')} ustunlaridan birortasi topilmadi.`);
+    throw new ImportError(tr`Faylda ${want.map((f) => `«${FIELD_LABEL[f]}»`).join(', ')} ustunlaridan birortasi topilmadi.`);
   }
   const byId = new Map<string, [ProductWithStock, VariantWithStock]>();
   const byCode = new Map<string, [ProductWithStock, VariantWithStock]>();
@@ -141,7 +142,7 @@ export function parseImport(rows: Cell[][], products: ProductWithStock[], want: 
     const hit =
       byId.get(String(get('id') ?? '').trim()) ?? byCode.get(norm(get('code'))) ?? byBarcode.get(norm(get('barcode')));
     if (!hit) {
-      unmatched.push(`${r + 1}-qator: ${String(get('code') ?? get('barcode') ?? get('id'))}`);
+      unmatched.push(tr`${r + 1}-qator: ${String(get('code') ?? get('barcode') ?? get('id'))}`);
       continue;
     }
     const values: ImportRow['values'] = {};
@@ -151,7 +152,7 @@ export function parseImport(rows: Cell[][], products: ProductWithStock[], want: 
       if (cell === null || String(cell).trim() === '') continue;
       const n = cellNumber(cell);
       if (n === null || n < 0 || !Number.isInteger(n)) {
-        invalid.push(`${r + 1}-qator, ${FIELD_LABEL[f]}: «${String(cell)}»`);
+        invalid.push(tr`${r + 1}-qator, ${FIELD_LABEL[f]}: «${String(cell)}»`);
         continue;
       }
       values[f] = n;

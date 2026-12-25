@@ -258,7 +258,7 @@ fieldset {
 
 /* Sarlavha va uning yonidagi tugmalar Profil tugmasi ostiga kirmasin */
 @media (max-width: 959.98px) {
-  .shell:not(.shell--focus) :is(.plan-header__title, .report-controls, .stock-page .page-header, .settings .page-header__title) {
+  .shell:not(.shell--focus) :is(.plan-header__title, .report-controls, .stock-page .page-header, .profile .page-header__title) {
     padding-right: calc(var(--tap) + var(--space-xs));
   }
 
@@ -339,16 +339,15 @@ fieldset {
     min-height: var(--tap);
     gap: var(--space-sm);
     padding: 0 var(--space-sm);
-    font-family: var(--font-title);
+    color: var(--color-ink);
     font-size: 1rem;
-    font-weight: 500;
-    letter-spacing: 0.002em;
+    font-weight: 400;
   }
 
   .sidebar__link svg {
     width: 20px;
     height: 20px;
-    color: var(--color-ink-3);
+    color: var(--color-ink-2);
   }
 
   .sidebar__link:hover,
@@ -361,7 +360,6 @@ fieldset {
   .sidebar__account.active {
     background: var(--color-sunken);
     color: var(--color-ink);
-    font-weight: 600;
   }
 
   .sidebar__link.active svg {
@@ -5621,61 +5619,6 @@ button.tax-option:hover {
 
   .plan-print tfoot td {
     font-weight: 700;
-  }
-}
-
-/* ========== Profil (sozlamalar) ========== */
-.settings {
-  max-width: 1040px;
-  gap: var(--space-lg);
-}
-
-.settings-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.settings-section + .settings-section {
-  padding-top: var(--space-lg);
-  border-top: 1px solid var(--color-rule);
-}
-
-.settings-section__head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-}
-
-.settings-section__title {
-  font-size: var(--text-base);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.settings-section__desc {
-  max-width: 48ch;
-  font-size: var(--text-sm);
-  color: var(--color-ink-3);
-}
-
-.settings-section__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-
-/* Kompyuter: chapda nomi va izohi, o'ngda karta */
-@media (min-width: 900px) {
-  .settings-section {
-    display: grid;
-    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
-    gap: var(--space-xl);
-  }
-
-  .settings-section__head {
-    padding-top: var(--space-2xs);
   }
 }
 

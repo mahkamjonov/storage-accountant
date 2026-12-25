@@ -7,7 +7,8 @@ Uzum Market sotuvchisi uchun ombor hisobi. Har bir harakat alohida yozuv bo'lib 
 
 - **Sotuvchi faqat "Omborga qo'shish"ni bosadi.** Kartochkani tanlaydi va uning barcha rang/o'lchamlari uchun sonlarni bitta ekranda yozadi. Ombordagi sonni to'g'rilash — har bir qator oxiridagi "⋮" menyusida **Sonini tahrirlash**: son shu joyning o'zida maydonga aylanadi, Enter yoki "Saqlash" bilan yoziladi.
 - **Asosiy sahifa — Ombor**: har bir mahsulot va SKU'dan nechta borligi (Omborimda / Uzumda / Yo'lda) yoki narxi va foydasi. Tepadagi katta tugmalar ham son, ham filtr: Hammasi, Uzumda tugagan, Tez tugaydi, Uzumga yo'lda (narx ko'rinishida — Tannarxi yo'q). Kartochka bosilsa SKU'lari ochiladi; qalamchali son shu yerning o'zida o'zgartiriladi. Sarlavha ostida do'kon tanlanadi: yuqorida marketplace logolari (Uzum; Ozon va Wildberries — tez orada), ostida o'sha marketplace do'konlari yoki "Barcha do'konlar". Marketplace'ga ulanmagan do'konlar (masalan, "Mening do'konim") ro'yxatda ko'rinmaydi, ma'lumoti o'chmaydi.
-- **Ko'rinish**: Profilda Avto / Yorug' / Qorong'i. Dizayn — Slotbox brendi: binafsha va sariq, sahifa va menyu nomlari Outfit, qolgan hamma matn Inter shriftida. Ranglar va o'lchamlar `web/src/tokens.css` da, qoidalar — `design.md` da. Ilova ikonkalari `web/public/icon.svg` dan `node scripts/make-icons.mjs` bilan yasaladi.
+- **Ko'rinish**: Profilda Avto / Yorug' / Qorong'i. Dizayn — Slotbox brendi: binafsha va sariq, sahifa nomlari Outfit, qolgan hamma matn Inter shriftida. Ranglar va o'lchamlar `web/src/tokens.css` da, qoidalar — `design.md` da. Ilova ikonkalari `web/public/icon.svg` dan `node scripts/make-icons.mjs` bilan yasaladi.
+- **Tillar**: o'zbekcha (lotin va kirill) va ruscha, kirishda yoki Profilda tanlanadi. Qanday ishlashi — pastda, "Tillar".
 - **Qulaylik**: Ombor ro'yxati surilganda qidiruv tepada qoladi. Kompyuterda chapda menyu, pastida hisob (Profil); telefonda pastki tablar, Profil yuqori o'ng burchakda.
 - **Yo'lda**: Uzumda ta'minlash yaratilib nakladnoy yozilganda, undagi sonlar Uzum nakladnoyni qabul qilguncha "Yo'lda" turadi; qabul qilingach "Uzumda"ga o'tadi. Ombor sahifasida ko'rinadi.
 - **Qolganini Uzum o'zi beradi**: Uzumga jo'natish (nakladnoy), sotuvlar (FBO — Uzum omboridan, **FBS — omborimdan**) va qaytarishlar avtomatik yoziladi.
@@ -58,7 +59,7 @@ cp .env.example .env
 | `TELEGRAM_BOT_USERNAME` | Kirishni tasdiqlaydigan bot | `slotboxuz_bot` |
 | `SLOTBOX_LINK_SECRET` | Bot bilan umumiy maxfiy kalit (bot tasdig'ining imzosi) | — |
 | `SLOTBOX_BOT_URL` | Bot serverining https manzili: saytda nakladnoy yaratish va taymslot qidirish. Bo'sh — nakladnoy Excel fayl orqali | — |
-| `TELEGRAM_BOT_TOKEN` | Kunlik Telegram hisoboti uchun o'sha Slotbox botining tokeni. Ilova faqat xabar yuboradi (`sendMessage`), botning o'z dasturiga xalaqit bermaydi | — (bildirishnomalar o'chiq) |
+| `TELEGRAM_BOT_TOKEN` | Kunlik Telegram hisoboti uchun o'sha Slotbox botining tokeni. Ilova faqat xabar yuboradi (`sendMessage`), botning o'z dasturiga xalaqit bermaydi | — (xabarni bot yuboradi) |
 | `APP_URL` | Xabardagi "Slotbox'da ochish" havolasi uchun sayt manzili | Netlify'da — `URL` |
 | `SESSION_SECRET`, `ENCRYPTION_KEY` | Sessiya imzosi va Uzum kalitlarini shifrlash kaliti | lokal: `DATA_DIR` ichida o'zi yaratiladi |
 | `APP_PORT` | Server porti | `8787` |
@@ -114,7 +115,7 @@ Netlify'da ilova shunday ishlaydi:
 | `OWNER_TELEGRAM_ID` | Egasining Telegram ID'si (faqat raqam). Bazadagi eski do'konlar birinchi ishga tushishda shu odamga biriktiriladi |
 | `TELEGRAM_BOT_USERNAME` | `slotboxuz_bot` (berilmasa ham shu) |
 | `UZUM_API_KEY` | Ixtiyoriy, eski: berilgan bo'lsa, bir marta egasining kaliti sifatida shifrlab saqlanadi. Keyin o'chirib qo'ysa bo'ladi |
-| `TELEGRAM_BOT_TOKEN` | Ixtiyoriy: kunlik Telegram hisoboti uchun Slotbox botining tokeni (@BotFather → bot → API Token). Berilmasa, Profildagi "Bildirishnomalar" o'chiq turadi. Hisobot har soatda `netlify/functions/notify.mts` orqali tekshiriladi — har kim o'zi tanlagan soatda, kuniga bir marta oladi |
+| `TELEGRAM_BOT_TOKEN` | Ixtiyoriy: kunlik Telegram hisoboti uchun Slotbox botining tokeni (@BotFather → bot → API Token). Berilmasa, xabarni bot serverining o'zi yuboradi (`SLOTBOX_BOT_URL`, `report` amali). Hisobot Uzum kaliti bor har kimga o'zi boradi, har soatda `netlify/functions/notify.mts` orqali tekshiriladi — har kim o'zi tanlagan soatda, kuniga bir marta oladi |
 
 Birinchi beshtasi (`DATABASE_URL` … `OWNER_TELEGRAM_ID`) bo'lmasa, API ishga tushmaydi va qaysi biri yetishmayotganini aytadi — ularni **yangi versiyani joylashdan oldin** kiriting.
 
@@ -308,7 +309,13 @@ Slotbox balansi botda turadi, sayt uni faqat ko'rsatadi (`GET /api/balance`, faq
 
 ### Aksiyalar
 
-`/aksiyalar` — aksiya tugagach tovarlarni keyingisiga bot o'tkazadi (`timeslot_bot/monitor/promos.py`, har soatda). Faqat yoqilgan do'konda, faqat aksiyada bo'lgan tovarlar, egasi qo'ygan chegirma chegarasidan va tannarxdan pastga tushmasdan. Tannarxni sayt yuboradi: yoqilganda va har Uzum yangilanishida (`server/services/promos.ts`). Saytning o'z bazasida yangi jadval yo'q.
+`/aksiyalar` — aksiya tugagach tovarlarni keyingisiga bot o'tkazadi (`timeslot_bot/monitor/promos.py`, har soatda). Faqat yoqilgan do'konda, faqat aksiyada bo'lgan tovarlar, har SKU oldingi aksiyadagi narxi bilan. Uzum bundan arzon narx so'rasa yoki eski narx noma'lum bo'lsa, tovar o'tkazilmaydi va sababi ko'rsatiladi (`server/services/promos.ts`). Saytning o'z bazasida yangi jadval yo'q.
+
+### Tillar
+
+Kodda matn o'zbekcha yoziladi: tr`${n} dona sotildi` (`domain/i18n.ts`). Kirillchasi avtomatik o'giriladi (`domain/cyrillic.ts`), ruschasi — `domain/ru.ts` lug'atida, kalit o'zbekcha matnning o'zi: `"{0} dona sotildi": "Продано {0} шт."`. Yangi matn qo'shilib, tarjimasi yozilmasa, `i18n.test.ts` yiqiladi.
+
+Til brauzerda (`ombor.lang`) saqlanadi, almashtirilganda sahifa qayta ochiladi. Server doim o'zbekcha javob beradi, xatolarni brauzer o'giradi (`translate`). Telegram hisoboti uchun til sozlamalarda ham turadi.
 
 ### Taklif qoldirish va Bog'lanish
 

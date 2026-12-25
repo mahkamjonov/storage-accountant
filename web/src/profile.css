@@ -1,0 +1,58 @@
+/* Hallmark · component: profil sozlamalari · design-system: design.md
+ * states: default · hover · focus · active · disabled · loading · error · success (umumiy .btn, .input, .segmented dan)
+ */
+.profile__grid { display: grid; gap: var(--space-xl); }
+.profile__side, .profile__main { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; }
+.profile__section { display: flex; flex-direction: column; gap: var(--space-xs); scroll-margin-top: var(--space-md); }
+.profile__title { font-size: var(--text-base); font-weight: 600; }
+
+.profile-card { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-md); }
+.profile-card__text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.profile-card__name { font-size: var(--text-lg); font-weight: 600; overflow-wrap: anywhere; }
+.profile-card__meta { display: flex; align-items: center; gap: var(--space-2xs); color: var(--color-ink-3); font-size: var(--text-sm); }
+.profile-card .icon-btn { flex: none; color: var(--color-ink-3); }
+
+.profile-lead { padding: var(--space-md); color: var(--color-ink-2); text-wrap: pretty; }
+.profile-rows { margin: 0; }
+.profile-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); min-height: 60px; padding: var(--space-sm) var(--space-md); border-top: 1px solid var(--color-rule); }
+.profile-row dt { flex: 1 1 180px; min-width: 0; }
+.profile-row dt small { display: block; margin-top: 2px; color: var(--color-ink-3); font-size: var(--text-sm); text-wrap: pretty; }
+.profile-row dd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); margin: 0; font-variant-numeric: tabular-nums; }
+
+.lang-picker .segmented__option { min-height: var(--tap); font-size: var(--text-md); }
+.lang-picker--compact .segmented__option { min-height: 36px; padding-inline: var(--space-sm); }
+
+.login__lang { display: flex; justify-content: flex-end; }
+
+@media (min-width: 960px) {
+  .profile { max-width: 1040px; }
+  .profile__grid { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+  .profile__grid--single { grid-template-columns: minmax(0, 480px); }
+  .profile__side { grid-column: 2; grid-row: 1; }
+  .profile__grid--single .profile__side { grid-column: 1; }
+}
+
+/* Kirill harflari Outfit shriftida yo'q: sarlavhalar Inter bilan chiqadi */
+:root[lang='ru'], :root[lang='uz-Cyrl'] { --font-title: var(--font-body); --sidebar-w: 256px; }
+:root[lang='ru'] .plan-cover { grid-template-columns: 1fr 1fr; }
+
+/* Rus va krill matni uzunroq: tor telefonda hech narsa chiqib ketmasin */
+.stock-sort { max-width: 100%; min-width: 0; }
+.stock-sort select { flex: 0 1 auto; max-width: 100%; text-overflow: ellipsis; }
+.returns-sku__meta, .returns-sku__alert, .stock-tile__name { overflow-wrap: anywhere; }
+
+@media (max-width: 599.98px) {
+  :root[lang='ru'] .plan-line__row { grid-template-columns: minmax(0, 1fr) auto; }
+  :root[lang='ru'] .plan-line__row .plan-fact { grid-column: 1 / -1; }
+  :root[lang='ru'] .plan-line__row .plan-why { justify-self: start; }
+  :root[lang='ru'] .board__tabs .period__mode:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 389.98px) {
+  :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-nums { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xs); }
+  :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-nums--money .stock-num small { display: flex; align-items: flex-end; min-height: 2.8em; }
+  :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-num small { font-size: var(--text-xs); white-space: normal; }
+  :root:is([lang='ru'], [lang='uz-Cyrl']) .segmented__option { padding-inline: var(--space-xs); }
+  :root:is([lang='ru'], [lang='uz-Cyrl']) .period__mode { gap: var(--space-3xs); padding-inline: 0; font-size: var(--text-xs); }
+  :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-tile { padding-inline: var(--space-xs); }
+}

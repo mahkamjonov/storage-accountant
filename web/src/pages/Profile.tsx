@@ -1,10 +1,12 @@
-// Profil — sozlamalar sahifasi: hisob, Uzum Market ulanishi (holat, do'konlar, hisob sanasi, kalit), Telegram bildirishnomalari va ko'rinish.
-// Kompyuterda har bir bo'lim: chapda nomi va izohi, o'ngda karta. Telefonda — ustma-ust.
+// Profil: kim ekani, til, ko'rinish, Uzum ulanishi va Telegram hisoboti. Kompyuterda ikki ustun (chapda ish sozlamalari,
+// o'ngda shaxsiylari), telefonda bitta: avval shaxsiylari.
+import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AUTH_TEXT, formatDateLabel, UZUM_KEY_TEXT, USER_TEXT } from '../../../domain/index.ts';
+import { AUTH_TEXT, formatDateLabel, translate, UZUM_KEY_TEXT, USER_TEXT } from '../../../domain/index.ts';
 import { api, type NotifyStatus, type UzumShopStatus } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
+import { LangPicker } from '../components/LangPicker.tsx';
 import { initialOf, PageHeader } from '../components/Layout.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { ConfirmDialog, ErrorBox, SkeletonList } from '../components/ui.tsx';
@@ -27,52 +29,43 @@ export function ProfilePage() {
     return () => window.clearTimeout(t);
   }, [hash]);
   return (
-    <div className="page settings">
-      <PageHeader title="Profil" subtitle={owner ? "Hisob, Uzum Market ulanishi, bildirishnomalar va ko'rinish" : "Hisob va ko'rinish"} />
-      <Section id="account" title="Hisob" description="Telegram orqali kirasiz — parol kerak emas.">
-        <AccountCard />
-      </Section>
-      {accounts.length > 0 && (
-        <Section id="work" title="Qaysi hisobda ishlayapsiz" description="Do'kon egasi sizni xodim qilib qo'shgan. O'z hisobingizga ham o'tishingiz mumkin.">
-          <AccountPicker />
-        </Section>
-      )}
-      {owner && (
-      <>
-      <Section
-        id="uzum"
-        title={UZUM_KEY_TEXT.sectionTitle}
-        description="Nakladnoy, sotuv va qaytarishlar Uzumdan o'zi yoziladi. Kalit shifrlangan holda saqlanadi."
-      >
-        <UzumConnection />
-      </Section>
-      <Section
-        id="notify"
-        title="Bildirishnomalar"
-        description="Har kuni Slotbox botidan qisqa hisobot: nima tugadi, nima tez orada tugaydi va nimani Uzumga jo'natish vaqti keldi."
-      >
-        <Notifications />
-      </Section>
-      </>
-      )}
-      <Section id="theme" title="Ko'rinish" description="«Avto» — telefon yoki kompyuter sozlamasiga qarab.">
-        <ThemePicker />
-      </Section>
+    <div className="page profile">
+      <PageHeader title={tr`Profil`} />
+      <div className={`profile__grid${owner ? '' : ' profile__grid--single'}`}>
+        <div className="profile__side">
+          <AccountCard />
+          {accounts.length > 0 && (
+            <Section id="work" title={tr`Qaysi hisobda ishlayapsiz`}>
+              <AccountPicker />
+            </Section>
+          )}
+          <Section id="til" title={tr`Til`}>
+            <LangPicker before={owner ? (next) => api.saveNotifications({ lang: next }) : undefined} />
+          </Section>
+          <Section id="theme" title={tr`Ko'rinish`}>
+            <ThemePicker />
+          </Section>
+        </div>
+        {owner && (
+          <div className="profile__main">
+            <Section id="uzum" title="Uzum Market">
+              <UzumConnection />
+            </Section>
+            <Section id="notify" title={tr`Telegram hisoboti`}>
+              <DailyReport />
+            </Section>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-/** Bo'lim: kompyuterda chapda nomi va izohi, o'ngda mazmuni. */
-function Section({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="settings-section" aria-labelledby={`${id}-title`}>
-      <header className="settings-section__head">
-        <h2 id={`${id}-title`} className="settings-section__title">
-          {title}
-        </h2>
-        <p className="settings-section__desc">{description}</p>
-      </header>
-      <div className="settings-section__body">{children}</div>
+    <section id={id} className="profile__section" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className="profile__title">{title}</h2>
+      {children}
     </section>
   );
 }
@@ -84,30 +77,27 @@ function AccountCard() {
   const navigate = useNavigate();
   const name = user?.displayName || USER_TEXT.fallbackName;
   return (
-    <div className="panel">
-      <div className="account">
-        <span className="avatar avatar--lg" aria-hidden="true">
-          {initialOf(name)}
+    <div className="panel profile-card">
+      <span className="avatar avatar--lg" aria-hidden="true">{initialOf(name)}</span>
+      <span className="profile-card__text">
+        <strong className="profile-card__name">{name}</strong>
+        <span className="profile-card__meta">
+          <Icon name="telegram" size={14} />
+          {user?.username ? `@${user.username}` : USER_TEXT.viaTelegram}
         </span>
-        <span className="account__text">
-          <span className="account__name">{name}</span>
-          <span className="account__meta">
-            <Icon name="telegram" size={14} />
-            {user?.username ? `@${user.username}` : USER_TEXT.viaTelegram}
-          </span>
-        </span>
-        <button
-          type="button"
-          className="btn btn--secondary btn--sm account__logout"
-          onClick={async () => {
-            await logout();
-            navigate('/kirish');
-          }}
-        >
-          <Icon name="logout" size={16} />
-          {USER_TEXT.logout}
-        </button>
-      </div>
+      </span>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label={USER_TEXT.logout}
+        title={USER_TEXT.logout}
+        onClick={async () => {
+          await logout();
+          navigate('/kirish');
+        }}
+      >
+        <Icon name="logout" size={20} />
+      </button>
     </div>
   );
 }
@@ -121,7 +111,7 @@ function AccountPicker() {
         <button key={a.id} type="button" className="row row--button" aria-current={a.id === account} onClick={() => a.id !== account && openAccount(a.id)}>
           <span className="row__main">
             <span className="row__title">{a.name}</span>
-            <span className="row__meta">{a.mine ? "O'z do'konlaringiz" : 'Xodim sifatida'}</span>
+            <span className="row__meta">{a.mine ? tr`O'z do'konlaringiz` : tr`Xodim sifatida`}</span>
           </span>
           {a.id === account && <Icon name="check" size={20} />}
         </button>
@@ -133,16 +123,15 @@ function AccountPicker() {
 // ---------- Ko'rinish ----------
 
 const THEMES: { id: Theme; label: string; icon: IconName }[] = [
-  { id: 'system', label: 'Avto', icon: 'sync' },
-  { id: 'light', label: "Yorug'", icon: 'sun' },
-  { id: 'dark', label: "Qorong'i", icon: 'moon' },
+  { id: 'system', label: tr`Avto`, icon: 'sync' },
+  { id: 'light', label: tr`Yorug'`, icon: 'sun' },
+  { id: 'dark', label: tr`Qorong'i`, icon: 'moon' },
 ];
 
 function ThemePicker() {
   const [theme, setTheme] = useState<Theme>(() => readTheme());
   return (
-    <div className="panel panel--pad">
-      <div className="segmented segmented--fill" role="radiogroup" aria-label="Ko'rinish">
+      <div className="segmented segmented--fill" role="radiogroup" aria-label={tr`Ko'rinish`}>
         {THEMES.map((t) => (
           <button
             key={t.id}
@@ -160,17 +149,17 @@ function ThemePicker() {
           </button>
         ))}
       </div>
-    </div>
   );
 }
 
-// ---------- Telegram bildirishnomalari ----------
+// ---------- Telegram hisoboti ----------
 
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 6);
 const DAY_OPTIONS = [7, 14, 21, 30];
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
-function Notifications() {
+/** Hisobot hammaga o'zi boradi: bu yerda faqat vaqti va necha kun oldin ogohlantirishi. */
+function DailyReport() {
   const toast = useToast();
   const state = useAsync(() => api.notifications(), []);
   const [saved, setSaved] = useState<NotifyStatus | null>(null);
@@ -181,13 +170,13 @@ function Notifications() {
   if (state.loading && !s) return <SkeletonList rows={2} />;
   if (state.error && !s) return <ErrorBox error={state.error} onRetry={state.reload} />;
   if (!s) return null;
+  if (!s.available) return <p className="panel panel--pad notice--muted">{tr`Telegram hisoboti hozircha mavjud emas.`}</p>;
 
-  async function save(patch: Partial<Pick<NotifyStatus, 'enabled' | 'hour' | 'days'>>) {
+  async function save(patch: Partial<Pick<NotifyStatus, 'hour' | 'days'>>) {
     setBusy(true);
     try {
-      const next = await api.saveNotifications(patch);
-      setSaved(next);
-      if (patch.enabled === true) toast.show({ tone: 'ok', message: `Yoqildi: har kuni ${hh(next.hour)} da` });
+      setSaved(await api.saveNotifications(patch));
+      toast.show({ tone: 'ok', message: tr`Saqlandi` });
     } catch (err) {
       toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -199,7 +188,7 @@ function Notifications() {
     setTesting(true);
     try {
       setSaved(await api.testNotification());
-      toast.show({ tone: 'ok', message: "Hisobot Telegram'ga yuborildi" });
+      toast.show({ tone: 'ok', message: tr`Hisobot Telegram'ga yuborildi` });
     } catch (err) {
       toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
       state.reload();
@@ -209,91 +198,44 @@ function Notifications() {
     }
   }
 
-  const off = !s.available;
   return (
     <div className="panel">
-      <div className="integration">
-        <span className="integration__icon" aria-hidden="true">
-          <Icon name="telegram" size={20} />
-        </span>
-        <span className="integration__text">
-          <span className="integration__name">Kunlik hisobot</span>
-          <span className="integration__meta">
-            {off ? 'Hozircha mavjud emas' : s.enabled ? `Har kuni ${hh(s.hour)} da, Slotbox botidan` : "O'chiq"}
-          </span>
-        </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={s.enabled}
-          aria-label="Kunlik hisobot"
-          className="switch"
-          disabled={off || busy}
-          onClick={() => save({ enabled: !s.enabled })}
-        >
-          <span className="switch__thumb" />
-        </button>
-      </div>
-      {off && <p className="panel__note">Telegram bildirishnomalari serverda hali yoqilmagan (bot tokeni kerak).</p>}
-      {!off && s.lastError && (
+      <p className="profile-lead">{tr`Har kuni ${hh(s.hour)} da Slotbox botidan o'zi keladi: kechagi savdo va foyda, tugayotgan va zararga sotilayotgan tovarlar.`}</p>
+      {s.lastError && (
         <p className="panel__alert" role="alert">
           <Icon name="close" size={14} />
-          {s.lastError}
+          <span>{translate(s.lastError)}</span>
         </p>
       )}
-      {!off && (
-        <dl className="setting-list">
-          <div className="setting">
-            <dt className="setting__label">Yuborish vaqti</dt>
-            <dd className="setting__value">
-              <select
-                className="input input--short"
-                value={s.hour}
-                disabled={busy}
-                aria-label="Yuborish vaqti"
-                onChange={(e) => save({ hour: Number(e.target.value) })}
-              >
-                {HOURS.map((h) => (
-                  <option key={h} value={h}>
-                    {hh(h)}
-                  </option>
-                ))}
-              </select>
-              <span className="setting__hint">Toshkent vaqti. Kechagi sotuv va foyda, zararga sotilayotgan, tugayotgan va yo'qolgan tovarlar keladi.</span>
-            </dd>
-          </div>
-          <div className="setting">
-            <dt className="setting__label">Ogohlantirish</dt>
-            <dd className="setting__value">
-              <select
-                className="input input--short"
-                value={s.days}
-                disabled={busy}
-                aria-label="Necha kun ichida tugaydiganlar"
-                onChange={(e) => save({ days: Number(e.target.value) })}
-              >
-                {DAY_OPTIONS.map((d) => (
-                  <option key={d} value={d}>
-                    {d} kun
-                  </option>
-                ))}
-              </select>
-              <span className="setting__hint">Shuncha kun ichida tugaydigan mahsulotlar haqida. Oxirgi 30 kunlik sotuv bo'yicha.</span>
-            </dd>
-          </div>
-        </dl>
-      )}
-      {!off && (
-        <div className="panel__footer">
-          <span className="panel__footer-text">
-            {s.lastSentAt ? `Oxirgi hisobot: ${timeAgo(s.lastSentAt)}` : 'Hali yuborilmagan'}
-          </span>
-          <button type="button" className="btn btn--secondary btn--sm" onClick={test} disabled={testing}>
-            <Icon name="telegram" size={16} />
-            {testing ? 'Yuborilmoqda…' : 'Hozir yuborish'}
-          </button>
+      <dl className="profile-rows">
+        <div className="profile-row">
+          <dt>{tr`Kelish vaqti`}</dt>
+          <dd>
+            <select className="input input--short" value={s.hour} disabled={busy} aria-label={tr`Kelish vaqti`} onChange={(e) => save({ hour: Number(e.target.value) })}>
+              {HOURS.map((h) => (
+                <option key={h} value={h}>{hh(h)}</option>
+              ))}
+            </select>
+          </dd>
         </div>
-      )}
+        <div className="profile-row">
+          <dt>{tr`Necha kun oldin ogohlantirsin`}</dt>
+          <dd>
+            <select className="input input--short" value={s.days} disabled={busy} aria-label={tr`Necha kun oldin ogohlantirsin`} onChange={(e) => save({ days: Number(e.target.value) })}>
+              {DAY_OPTIONS.map((d) => (
+                <option key={d} value={d}>{tr`${d} kun`}</option>
+              ))}
+            </select>
+          </dd>
+        </div>
+        <div className="profile-row">
+          <dt>{tr`Oxirgi hisobot`}<small>{s.lastSentAt ? timeAgo(s.lastSentAt) : tr`Hali yuborilmagan`}</small>
+          </dt>
+          <dd>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={test} disabled={testing}>{testing ? tr`Yuborilmoqda…` : tr`Hozir yuborish`}</button>
+          </dd>
+        </div>
+      </dl>
     </div>
   );
 }
@@ -332,6 +274,7 @@ function UzumConnection() {
   }
 
   const busy = syncing || s.running;
+  const waiting = s.counts.pending + s.counts.unmatched;
   return (
     <>
       <div className="panel">
@@ -339,38 +282,36 @@ function UzumConnection() {
         {s.lastError && (
           <p className="panel__alert" role="alert">
             <Icon name="close" size={14} />
-            {s.lastError}
+            <span>{translate(s.lastError)}</span>
           </p>
         )}
-        <UzumStats status={s} />
         <LinkedShops status={s} />
-        <dl className="setting-list">
+        <dl className="profile-rows">
+          {waiting > 0 && (
+            <div className="profile-row">
+              <dt>{tr`Kutayotgan hujjatlar`}<small>{tr`Mahsuloti topilsa yoki qoldig'i yetsa, o'zi yoziladi`}</small>
+              </dt>
+              <dd>{tr`${num(waiting)} ta`}</dd>
+            </div>
+          )}
           <SyncFrom value={s.syncFrom} onSaved={status.reload} />
-          <div className="setting">
-            <dt className="setting__label">API kaliti</dt>
-            <dd className="setting__value">
-              <span className="setting__mono" aria-label="Kalit yashirilgan">
-                ••••••••••••
-              </span>
-              <span className="setting__hint">{UZUM_KEY_TEXT.keySafe}</span>
+          <div className="profile-row">
+            <dt>{tr`API kaliti`}<small>{UZUM_KEY_TEXT.keySafe}</small>
+            </dt>
+            <dd>
+              <button type="button" className="btn btn--secondary btn--sm" onClick={() => setReplacing(true)}>{tr`Almashtirish`}</button>
             </dd>
-            <dd className="setting__action">
-              <button type="button" className="btn btn--secondary btn--sm" onClick={() => setReplacing(true)}>
-                Almashtirish
-              </button>
+          </div>
+          <div className="profile-row">
+            <dt>
+              {UZUM_KEY_TEXT.disconnect}
+              <small>{tr`Do'konlar ro'yxatdan yo'qoladi, ma'lumotlar o'chmaydi`}</small>
+            </dt>
+            <dd>
+              <button type="button" className="btn btn--danger-outline btn--sm" onClick={() => setConfirmDisconnect(true)}>{tr`Uzish`}</button>
             </dd>
           </div>
         </dl>
-      </div>
-
-      <div className="danger-zone">
-        <span className="danger-zone__text">
-          <span className="danger-zone__title">{UZUM_KEY_TEXT.disconnect}</span>
-          <span className="danger-zone__hint">Do'konlar ro'yxatdan yo'qoladi, ma'lumotlar o'chmaydi.</span>
-        </span>
-        <button type="button" className="btn btn--danger-outline btn--sm" onClick={() => setConfirmDisconnect(true)}>
-          Uzish
-        </button>
       </div>
 
       <ConfirmDialog
@@ -398,41 +339,18 @@ function UzumHeader({ status: s, busy, onSync }: { status: UzumShopStatus; busy:
     <div className="integration">
       <img src={UZUM_LOGO} alt="" className="integration__logo" />
       <span className="integration__text">
-        <span className="integration__name">
-          Uzum Market
-          <span className={`status status--${tone === 'ok' ? 'connected' : 'danger'}`}>
-            {s.lastError ? "Bog'lanishda muammo" : 'Ulangan'}
+        <span className="integration__name">{tr`Uzum Market`}<span className={`status status--${tone === 'ok' ? 'connected' : 'danger'}`}>
+            {s.lastError ? tr`Bog'lanishda muammo` : tr`Ulangan`}
           </span>
         </span>
         <span className="integration__meta">
-          {busy ? 'Yangilanmoqda…' : s.lastSyncAt ? `Oxirgi yangilanish: ${timeAgo(s.lastSyncAt)}` : 'Hali yangilanmagan'}
+          {busy ? tr`Yangilanmoqda…` : s.lastSyncAt ? tr`Oxirgi yangilanish: ${timeAgo(s.lastSyncAt)}` : tr`Hali yangilanmagan`}
         </span>
       </span>
-      <button type="button" className="btn btn--secondary btn--sm integration__action" onClick={onSync} disabled={busy} aria-label="Uzum'dan yangilash">
+      <button type="button" className="btn btn--secondary btn--sm integration__action" onClick={onSync} disabled={busy} aria-label={tr`Uzum'dan yangilash`}>
         <Icon name="sync" size={16} className={busy ? 'spin' : undefined} />
-        <span className="btn__label">Yangilash</span>
+        <span className="btn__label">{tr`Yangilash`}</span>
       </button>
-    </div>
-  );
-}
-
-/** Uzumdan kelgan hujjatlar: nechtasi yozildi, nechtasi kutmoqda. */
-function UzumStats({ status: s }: { status: UzumShopStatus }) {
-  const waiting = s.counts.pending + s.counts.unmatched;
-  return (
-    <div className="stat-row">
-      <div className="stat">
-        <span className="stat__value">{num(s.shopIds.length)}</span>
-        <span className="stat__label">Do'konlar</span>
-      </div>
-      <div className="stat">
-        <span className="stat__value">{num(s.counts.applied)}</span>
-        <span className="stat__label">Yozilgan hujjatlar</span>
-      </div>
-      <div className="stat">
-        <span className={`stat__value${waiting ? ' is-warn' : ''}`}>{num(waiting)}</span>
-        <span className="stat__label">Kutilmoqda</span>
-      </div>
     </div>
   );
 }
@@ -444,8 +362,7 @@ function LinkedShops({ status: s }: { status: UzumShopStatus }) {
   if (!linked.length) return <p className="panel__note">{UZUM_KEY_TEXT.shopNotLinked}</p>;
   return (
     <div className="shop-list">
-      <p className="shop-list__title">Do'konlar</p>
-      <ul role="list">
+      <ul role="list" aria-label={tr`Do'konlar`}>
         {linked.map((x) => {
           const current = !allShops && x.id === shop?.id;
           return (
@@ -453,8 +370,8 @@ function LinkedShops({ status: s }: { status: UzumShopStatus }) {
               <button type="button" className={`shop-list__item${current ? ' is-current' : ''}`} onClick={() => select(x.id)} aria-current={current}>
                 <Icon name="store" size={16} />
                 <span className="shop-list__name">{x.name}</span>
-                <span className="shop-list__count">{x.productCount ? `${num(x.productCount)} ta mahsulot` : "Mahsulot yo'q"}</span>
-                {current && <span className="shop-list__badge">Tanlangan</span>}
+                <span className="shop-list__count">{x.productCount ? tr`${num(x.productCount)} ta mahsulot` : tr`Mahsulot yo'q`}</span>
+                {current && <span className="shop-list__badge">{tr`Tanlangan`}</span>}
               </button>
             </li>
           );
@@ -474,7 +391,7 @@ function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => voi
     setSaving(true);
     try {
       await api.uzumSetSyncFrom(date);
-      toast.show({ tone: 'ok', message: 'Sana saqlandi' });
+      toast.show({ tone: 'ok', message: tr`Sana saqlandi` });
       setEditing(false);
       onSaved();
     } catch (err) {
@@ -485,29 +402,19 @@ function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => voi
   }
 
   return (
-    <div className={`setting${editing ? ' is-editing' : ''}`}>
-      <dt className="setting__label">Hisob boshlangan sana</dt>
-      <dd className="setting__value">
+    <div className="profile-row">
+      <dt>{tr`Hisob boshlangan sana`}<small>
+          {editing
+            ? tr`Shu sanadan oldingi hujjatlar qoldiqqa yozilmaydi, sotuvlari hisobotda baribir chiqadi. Oldinga surish yozilganlarni o'chirmaydi; orqaga surish eski hujjatlarni ham yozadi.`
+            : value ? formatDateLabel(value) : tr`Belgilanmagan`}
+        </small>
+      </dt>
+      <dd>
         {editing ? (
           <>
-            <input type="date" className="input input--short" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Hisob boshlangan sana" />
-            <span className="setting__hint">
-              Shu sanadan oldingi hujjatlar qoldiqqa yozilmaydi, sotuvlari hisobotda baribir chiqadi. Oldinga surish yozilganlarni o'chirmaydi; orqaga surish eski hujjatlarni ham yozadi.
-            </span>
-          </>
-        ) : (
-          <span>{value ? formatDateLabel(value) : 'Belgilanmagan'}</span>
-        )}
-      </dd>
-      <dd className="setting__action">
-        {editing ? (
-          <>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(false)} disabled={saving}>
-              Bekor
-            </button>
-            <button type="button" className="btn btn--primary btn--sm" onClick={save} disabled={saving || !date}>
-              {saving ? 'Saqlanmoqda…' : 'Saqlash'}
-            </button>
+            <input type="date" className="input input--short" value={date} onChange={(e) => setDate(e.target.value)} aria-label={tr`Hisob boshlangan sana`} />
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(false)} disabled={saving}>{tr`Bekor`}</button>
+            <button type="button" className="btn btn--primary btn--sm" onClick={save} disabled={saving || !date}>{saving ? tr`Saqlanmoqda…` : tr`Saqlash`}</button>
           </>
         ) : (
           <button
@@ -517,9 +424,7 @@ function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => voi
               setDate(value ?? '');
               setEditing(true);
             }}
-          >
-            O'zgartirish
-          </button>
+          >{tr`O'zgartirish`}</button>
         )}
       </dd>
     </div>

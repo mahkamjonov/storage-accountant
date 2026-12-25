@@ -1,7 +1,6 @@
 // Aksiyalar: tugagan aksiyadagi tovarlar keyingisiga o'zi o'tadi. Ishni Slotbox boti qiladi (timeslot_bot/monitor/promos.py).
 
-export const DEFAULT_MAX_DISCOUNT = 10;
-
+import { tr } from './i18n.ts';
 export interface Promo {
   id: number;
   title: string;
@@ -15,7 +14,7 @@ export interface Promo {
 }
 
 /** Kutayotgan tovar nega o'tmadi. */
-export type PromoReason = 'cheap' | 'loss' | 'limit' | 'refused' | 'later';
+export type PromoReason = 'cheap' | 'price' | 'limit' | 'refused' | 'later';
 
 export interface PromoProduct {
   id: number;
@@ -26,7 +25,7 @@ export interface PromoProduct {
   /** Aksiyada · keyingisini kutyapti · sotuvchi o'zi aksiyadan olgan. */
   state: 'in' | 'waiting' | 'left';
   reason: PromoReason | null;
-  /** `cheap` — so'ralgan chegirma (%), `loss` — bir donada yetmaydigan so'm, `refused` — Uzumning gapi. */
+  /** `cheap` — "Uzum so'ragan/hozirgi" narx, `refused` — Uzumning gapi. */
   detail: string | null;
   /** Oxirgi (yoki hozirgi) aksiyasi. */
   sale: string;
@@ -48,8 +47,6 @@ export interface ShopPromos {
   /** Uzumdagi aksiyalar o'qilmadi: rol yetmaydi yoki aloqa yo'q. */
   problem: 'forbidden' | 'unavailable' | null;
   enabled: boolean;
-  /** Tovar joriy narxidan ko'pi bilan shuncha foiz arzonlashadi. */
-  maxDiscount: number;
   /** Oxirgi tekshiruv (ms); null — hali tekshirilmagan. */
   checked: number | null;
   sales: Promo[];
@@ -63,20 +60,22 @@ export interface PromosOverview {
 }
 
 /** Tovar holati bir gap bilan. */
-export function promoStatus(p: PromoProduct, maxDiscount: number, day: (ms: number) => string, sum: (n: number) => string): { text: string; problem: boolean } {
-  if (!p.auto) return { text: "O'zingiz ko'chirasiz", problem: false };
-  if (p.state === 'in') return { text: `«${p.sale}» aksiyasida, ${day(p.finish)}gacha`, problem: false };
-  if (p.state === 'left') return { text: "Uzumda aksiyadan olingan, shuning uchun o'tkazilmaydi", problem: false };
+export function promoStatus(p: PromoProduct, day: (ms: number) => string, sum: (n: number) => string): { text: string; problem: boolean } {
+  if (!p.auto) return { text: tr`O'zingiz ko'chirasiz`, problem: false };
+  if (p.state === 'in') return { text: tr`«${p.sale}» aksiyasida, ${day(p.finish)}gacha`, problem: false };
+  if (p.state === 'left') return { text: tr`Uzumda aksiyadan olingan, shuning uchun o'tkazilmaydi`, problem: false };
   switch (p.reason) {
-    case 'cheap':
-      return { text: `Aksiya ${p.detail}% chegirma so'radi, chegarangiz ${maxDiscount}%`, problem: true };
-    case 'loss':
-      return { text: `Aksiya narxida bir donada tannarxdan ${sum(Number(p.detail))} so'm kam qoladi`, problem: true };
+    case 'cheap': {
+      const [asked = 0, now = 0] = (p.detail ?? '').split('/').map(Number);
+      return { text: tr`Uzum ${sum(asked)} so'm so'radi, narxingiz ${sum(now)} so'm. Narxni o'zimiz tushirmadik`, problem: true };
+    }
+    case 'price':
+      return { text: tr`Oldingi aksiya narxi topilmadi. Bir marta Uzumda o'zingiz qo'shing, keyin o'zi o'tadi`, problem: true };
     case 'limit':
-      return { text: "Aksiyada do'koningiz uchun joy qolmagan", problem: true };
+      return { text: tr`Aksiyada do'koningiz uchun joy qolmagan`, problem: true };
     case 'refused':
-      return { text: `Uzum qabul qilmadi${p.detail ? `: ${p.detail}` : ''}`, problem: true };
+      return { text: tr`Uzum qabul qilmadi${p.detail ? `: ${p.detail}` : ''}`, problem: true };
     default:
-      return { text: 'Mos aksiya kutilmoqda', problem: false };
+      return { text: tr`Mos aksiya kutilmoqda`, problem: false };
   }
 }

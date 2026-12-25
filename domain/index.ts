@@ -17,3 +17,4 @@ export * from './reviews.ts';
 export * from './promos.ts';
 export * from './contacts.ts';
 export * from './voice.ts';
+export * from './i18n.ts';

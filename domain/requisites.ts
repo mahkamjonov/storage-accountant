@@ -1,5 +1,6 @@
 // Ariza (da'vo) uchun sotuvchi ma'lumotlari: ism, INN/PINFL, hisob raqami va MFO. Uzum API ularni bermaydi — bir marta kiritiladi.
 
+import { tr } from './i18n.ts';
 export interface Requisites {
   /** F.I.Sh. */
   fullName: string;
@@ -26,10 +27,10 @@ export function cleanRequisites(r: Requisites): Requisites {
 export function requisiteErrors(raw: Requisites): Partial<Record<keyof Requisites, string>> {
   const r = cleanRequisites(raw);
   const e: Partial<Record<keyof Requisites, string>> = {};
-  if (r.fullName.length < 3 || r.fullName.length > 120) e.fullName = 'Familiya, ism va sharifingizni yozing';
-  if (r.company.length < 2 || r.company.length > 160) e.company = 'YaTT yoki MCHJ nomini yozing';
-  if (!/^(\d{9}|\d{14})$/.test(r.tin)) e.tin = "INN 9 ta, PINFL 14 ta raqam bo'ladi";
-  if (!/^\d{20}$/.test(r.account)) e.account = "Hisob raqami 20 ta raqam bo'ladi";
-  if (!/^\d{5}$/.test(r.mfo)) e.mfo = "MFO 5 ta raqam bo'ladi";
+  if (r.fullName.length < 3 || r.fullName.length > 120) e.fullName = tr`Familiya, ism va sharifingizni yozing`;
+  if (r.company.length < 2 || r.company.length > 160) e.company = tr`YaTT yoki MCHJ nomini yozing`;
+  if (!/^(\d{9}|\d{14})$/.test(r.tin)) e.tin = tr`INN 9 ta, PINFL 14 ta raqam bo'ladi`;
+  if (!/^\d{20}$/.test(r.account)) e.account = tr`Hisob raqami 20 ta raqam bo'ladi`;
+  if (!/^\d{5}$/.test(r.mfo)) e.mfo = tr`MFO 5 ta raqam bo'ladi`;
   return e;
 }

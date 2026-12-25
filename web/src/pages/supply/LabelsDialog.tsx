@@ -1,4 +1,5 @@
 // QR nakleykalarni chop etish: o'lchamlar Uzumniki, tanlangani eslab qolinadi, soni nakladnoydan olinadi, nakleyka oldindan ko'rinadi.
+import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { LabelType } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
@@ -34,7 +35,7 @@ export function LabelsDialog({ shopId, number, goods, onPrinted, onClose }: { sh
   const type = list.find((t) => t.id === picked) ?? list.find((t) => t.thermal) ?? list[0];
   const total = Object.values(count).reduce((a, b) => a + b, 0);
   const set = (id: string, n: number) => setCount((c) => ({ ...c, [id]: Math.max(0, Math.min(9999, n || 0)) }));
-  const groups = [['Termoprinter', list.filter((t) => t.thermal)], ['Oddiy printer, A4', list.filter((t) => !t.thermal)]] as const;
+  const groups = [[tr`Termoprinter`, list.filter((t) => t.thermal)], [tr`Oddiy printer, A4`, list.filter((t) => !t.thermal)]] as const;
 
   async function print() {
     if (!type) return;
@@ -59,12 +60,12 @@ export function LabelsDialog({ shopId, number, goods, onPrinted, onClose }: { sh
     <dialog ref={ref} className="dialog labels" onClose={onClose} aria-labelledby="labels-title">
       <div className="labels__view">
         <Label code={shown.code} barcode={shown.barcode} length={type?.length ?? 0} width={type?.width ?? 0} />
-        {type && <span>{sizeText(type)} mm</span>}
+        {type && <span>{tr`${sizeText(type)} mm`}</span>}
       </div>
       <div className="labels__body">
         <div className="dialog__header">
-          <h2 id="labels-title" className="dialog__title">QR nakleykalar</h2>
-          <button type="button" className="icon-btn" onClick={() => ref.current?.close()} aria-label="Yopish"><Icon name="close" size={20} /></button>
+          <h2 id="labels-title" className="dialog__title">{tr`QR nakleykalar`}</h2>
+          <button type="button" className="icon-btn" onClick={() => ref.current?.close()} aria-label={tr`Yopish`}><Icon name="close" size={20} /></button>
         </div>
         {types.error ? (
           <ErrorBox error={types.error} onRetry={types.reload} />
@@ -100,9 +101,9 @@ export function LabelsDialog({ shopId, number, goods, onPrinted, onClose }: { sh
               <Pic src={i.image} />
               <span>{i.name}</span>
               <span className="labels__count">
-                <button type="button" aria-label={`${i.name}: bitta kam`} onClick={() => set(i.id, count[i.id]! - 1)}><Icon name="minus" size={16} /></button>
-                <input inputMode="numeric" aria-label={`${i.name}: nechta nakleyka`} value={count[i.id]} onChange={(e) => set(i.id, Number(e.target.value.replace(/\D/g, '')))} />
-                <button type="button" aria-label={`${i.name}: bitta ko'p`} onClick={() => set(i.id, count[i.id]! + 1)}><Icon name="plus" size={16} /></button>
+                <button type="button" aria-label={tr`${i.name}: bitta kam`} onClick={() => set(i.id, count[i.id]! - 1)}><Icon name="minus" size={16} /></button>
+                <input inputMode="numeric" aria-label={tr`${i.name}: nechta nakleyka`} value={count[i.id]} onChange={(e) => set(i.id, Number(e.target.value.replace(/\D/g, '')))} />
+                <button type="button" aria-label={tr`${i.name}: bitta ko'p`} onClick={() => set(i.id, count[i.id]! + 1)}><Icon name="plus" size={16} /></button>
               </span>
             </li>
           ))}
@@ -110,7 +111,7 @@ export function LabelsDialog({ shopId, number, goods, onPrinted, onClose }: { sh
         {error && <p className="notice notice--error" role="alert">{error}</p>}
         <button type="button" className="btn btn--primary labels__print" disabled={!total || !type || busy} onClick={() => void print()}>
           <Icon name={canPrint() ? 'print' : 'download'} size={20} />
-          {busy ? 'Tayyorlanmoqda…' : `${num(total)} ta nakleyka ${canPrint() ? 'chop etish' : 'yuklab olish'}`}
+          {busy ? tr`Tayyorlanmoqda…` : canPrint() ? tr`${num(total)} ta nakleyka chop etish` : tr`${num(total)} ta nakleyka yuklab olish`}
         </button>
       </div>
     </dialog>

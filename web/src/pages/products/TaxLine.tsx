@@ -1,11 +1,12 @@
 // Soliq foizi: birinchi marta — savol, keyin — bitta qator va "O'zgartirish".
+import { tr } from '../../../../domain/i18n.ts';
 import { useState } from 'react';
 import { MAX_TAX } from '../../../../domain/index.ts';
 import { useToast } from '../../components/Toast.tsx';
 import { taxText, type Tax } from '../../tax.ts';
 
 const OPTIONS = [
-  { rate: 0, label: "To'lamayman" },
+  { rate: 0, label: tr`To'lamayman` },
   { rate: 1, label: '1%' },
   { rate: 4, label: '4%' },
 ];
@@ -20,7 +21,7 @@ export function TaxLine({ tax }: { tax: Tax }) {
   if (tax.rate !== null && !asking) {
     return (
       <p className="tax-line">
-        {tax.rate > 0 ? `Soliq: sotuvdan ${taxText(tax.rate)}.` : "Soliq to'lamaysiz."}
+        {tax.rate > 0 ? tr`Soliq: sotuvdan ${taxText(tax.rate)}.` : tr`Soliq to'lamaysiz.`}
         <button
           type="button"
           className="text-link"
@@ -28,9 +29,7 @@ export function TaxLine({ tax }: { tax: Tax }) {
             setOther(OPTIONS.some((o) => o.rate === tax.rate) ? '' : String(tax.rate).replace('.', ','));
             setAsking(true);
           }}
-        >
-          O'zgartirish
-        </button>
+        >{tr`O'zgartirish`}</button>
       </p>
     );
   }
@@ -50,7 +49,7 @@ export function TaxLine({ tax }: { tax: Tax }) {
   function saveOther() {
     const rate = Number(other.replace(',', '.'));
     if (other === '' || !Number.isFinite(rate) || rate > MAX_TAX) {
-      toast.show({ tone: 'error', message: `Soliq foizini 0 dan ${MAX_TAX} gacha yozing.` });
+      toast.show({ tone: 'error', message: tr`Soliq foizini 0 dan ${MAX_TAX} gacha yozing.` });
       return;
     }
     void save(rate);
@@ -58,7 +57,7 @@ export function TaxLine({ tax }: { tax: Tax }) {
 
   return (
     <div className="calc-todo">
-      <p id="tax-title">Sotuvdan necha foiz soliq to'laysiz? Shuni ham ayiramiz.</p>
+      <p id="tax-title">{tr`Sotuvdan necha foiz soliq to'laysiz? Shuni ham ayiramiz.`}</p>
       <div className="tax-options" role="group" aria-labelledby="tax-title">
         {OPTIONS.map((o) => (
           <button key={o.rate} type="button" className="tax-option" aria-pressed={tax.rate === o.rate} disabled={saving} onClick={() => save(o.rate)}>
@@ -66,13 +65,11 @@ export function TaxLine({ tax }: { tax: Tax }) {
           </button>
         ))}
         <span className="tax-options__other">
-          <label className="tax-option">
-            Boshqa
-            <input
+          <label className="tax-option">{tr`Boshqa`}<input
               type="text"
               inputMode="decimal"
               autoComplete="off"
-              aria-label="Boshqa soliq foizi"
+              aria-label={tr`Boshqa soliq foizi`}
               value={other}
               disabled={saving}
               onChange={(e) => setOther(e.target.value.replace(/[^\d,.]/g, '').slice(0, 4))}
@@ -81,9 +78,7 @@ export function TaxLine({ tax }: { tax: Tax }) {
             %
           </label>
           {other !== '' && (
-            <button type="button" className="btn btn--primary" disabled={saving} onClick={saveOther}>
-              Saqlash
-            </button>
+            <button type="button" className="btn btn--primary" disabled={saving} onClick={saveOther}>{tr`Saqlash`}</button>
           )}
         </span>
       </div>

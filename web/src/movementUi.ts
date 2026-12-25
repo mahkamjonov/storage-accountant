@@ -1,4 +1,5 @@
 // Harakat turlari bo'yicha interfeys matnlari va manzillari.
+import { tr } from '../../domain/i18n.ts';
 import { MOVEMENT_TYPES, type MovementType } from '../../domain/index.ts';
 
 /** URL'dagi qisqa nomlar: /kiritish/keldi */
@@ -32,13 +33,13 @@ export const EXTRA_TYPES: MovementType[] = ['adjustment'];
 
 /** Tugma va sahifa sarlavhalari: "nima qilaman" shaklida. Tarixdagi yozuv nomi esa TYPE_LABEL. */
 export const ACTION_LABEL: Record<MovementType, string> = {
-  received: "Omborga qo'shish",
-  to_uzum: "Uzumga jo'natdim",
-  sold: 'Sotildi',
-  returned: 'Qaytdi',
-  written_off: "Brak / yo'qolgan",
-  adjustment: 'Sanab tuzatish',
-  transfer: "Ko'chirish",
+  received: tr`Omborga qo'shish`,
+  to_uzum: tr`Uzumga jo'natdim`,
+  sold: tr`Sotildi`,
+  returned: tr`Qaytdi`,
+  written_off: tr`Brak / yo'qolgan`,
+  adjustment: tr`Sanab tuzatish`,
+  transfer: tr`Ko'chirish`,
 };
 /** Faqat Uzumga bog'lanmagan do'konda qo'lda kiritiladi. */
 export const MANUAL_UZUM_TYPES: MovementType[] = ['to_uzum', 'sold', 'returned'];

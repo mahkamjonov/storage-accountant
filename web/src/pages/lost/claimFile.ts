@@ -1,5 +1,6 @@
 // Da'vo fayli: Uzumning o'z "Претензия" shabloni (web/public/davo-shabloni.docx) to'ldiriladi. Shakli o'zgarmaydi: faqat
 // ism, INN, hisob raqami, jadval qatorlari va yakuniy summa yoziladi.
+import { tr } from '../../../../domain/i18n.ts';
 import type { LostSku, Requisites } from '../../../../domain/index.ts';
 import { money } from '../../format.ts';
 import { unzip, zipStore } from '../../xlsx.ts';
@@ -93,9 +94,9 @@ export async function claimFile(skus: LostSku[], date: string, who: Requisites |
 export async function readOldClaim(file: Blob): Promise<OldClaimRow[]> {
   const files = await unzip(new Uint8Array(await file.arrayBuffer())).catch(() => null);
   const doc = files?.get(DOCUMENT);
-  if (!doc) throw new Error("Bu Word (.docx) fayl emas. Uzumga yuborgan da'vo faylingizni tanlang.");
+  if (!doc) throw new Error(tr`Bu Word (.docx) fayl emas. Uzumga yuborgan da'vo faylingizni tanlang.`);
   const rows = oldClaimRows(new TextDecoder().decode(doc));
-  if (rows.length === 0) throw new Error("Faylda shtrix-kod va soni yozilgan jadval topilmadi.");
+  if (rows.length === 0) throw new Error(tr`Faylda shtrix-kod va soni yozilgan jadval topilmadi.`);
   return rows;
 }
 

@@ -1,4 +1,5 @@
 // "Omborimda nechta" ni tuzatish qatori: qaysi SKU bosilsa, o'sha SKU ostida ochiladi. Tannarx va narx — MoneyField.tsx.
+import { tr } from '../../../../domain/i18n.ts';
 import { useId } from 'react';
 import { Icon } from '../../components/Icon.tsx';
 
@@ -27,8 +28,8 @@ export function QuickEdit({ edit, name, saving, onChange, onSave, onClose }: { e
       }}
     >
       <div className="quick__text">
-        <label htmlFor={id}>Omborimda nechta</label>
-        <span>Haqiqiy sonni yozing</span>
+        <label htmlFor={id}>{tr`Omborimda nechta`}</label>
+        <span>{tr`Haqiqiy sonni yozing`}</span>
       </div>
       <div className="quick__row">
         <input
@@ -48,11 +49,11 @@ export function QuickEdit({ edit, name, saving, onChange, onSave, onClose }: { e
           }}
         />
         <button type="submit" className="btn btn--primary" disabled={saving}>
-          {saving ? 'Saqlanmoqda…' : 'Saqlash'}
+          {saving ? tr`Saqlanmoqda…` : tr`Saqlash`}
         </button>
-        <button type="button" className="btn btn--secondary" onClick={onClose} disabled={saving} aria-label="Bekor qilish">
+        <button type="button" className="btn btn--secondary" onClick={onClose} disabled={saving} aria-label={tr`Bekor qilish`}>
           <Icon name="close" size={18} />
-          <span className="btn__label">Bekor qilish</span>
+          <span className="btn__label">{tr`Bekor qilish`}</span>
         </button>
       </div>
     </form>

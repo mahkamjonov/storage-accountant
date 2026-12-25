@@ -1,6 +1,7 @@
 // Excel'dan yuklash (Ombor sahifasi): tannarx, narx va omborimdagi son.
 // 1) fayl tanlanadi (yoki sudrab tashlanadi) → 2) nima o'zgarishi ko'rsatiladi → 3) "Qo'llash". Hech narsa so'roqsiz yozilmaydi.
 // Omborimdagi son "sanab tuzatish" sifatida yoziladi (tarixda ko'rinadi, bekor qilsa bo'ladi).
+import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { ProductWithStock } from '../../../../domain/index.ts';
 import { api, type PriceItem } from '../../api.ts';
@@ -35,9 +36,9 @@ export function FileDrop({ onFile, busy, hint }: { onFile: (f: File) => void; bu
     >
       <Icon name="upload" size={24} className="file-drop__icon" />
       <button type="button" className="btn btn--secondary" onClick={() => input.current?.click()} disabled={busy}>
-        {busy ? "O'qilmoqda…" : 'Faylni tanlash'}
+        {busy ? tr`O'qilmoqda…` : tr`Faylni tanlash`}
       </button>
-      <span className="file-drop__hint">yoki shu yerga sudrab tashlang · .xlsx, .csv</span>
+      <span className="file-drop__hint">{tr`yoki shu yerga sudrab tashlang · .xlsx, .csv`}</span>
       <p className="file-drop__note">{hint}</p>
       <input
         ref={input}
@@ -137,31 +138,31 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
           const r = await api.recordBatch({
             type: 'adjustment',
             location: 'own',
-            note: file ? `Excel: ${file}` : 'Excel',
+            note: file ? tr`Excel: ${file}` : 'Excel',
             items: counts.map((c) => ({ variantId: c.row.variant.id, counted: c.own!.to })),
           });
           movementIds = r.movements.map((m) => m.id);
         } catch (e) {
           // Narxlar yozildi, sonlar yozilmadi — buni aniq aytamiz.
           if (prices.length) {
-            throw new Error(`Narxlar yangilandi, lekin sonlar yozilmadi: ${e instanceof Error ? e.message : String(e)}`);
+            throw new Error(tr`Narxlar yangilandi, lekin sonlar yozilmadi: ${e instanceof Error ? e.message : String(e)}`);
           }
           throw e;
         }
       }
       const parts = [
-        prices.length ? `${num(prices.length)} ta SKU narxi` : '',
-        counts.length ? `${num(counts.length)} ta SKU soni` : '',
+        prices.length ? tr`${num(prices.length)} ta SKU narxi` : '',
+        counts.length ? tr`${num(counts.length)} ta SKU soni` : '',
       ].filter(Boolean);
       toast.show({
         tone: 'ok',
-        message: `Yangilandi: ${parts.join(', ')}`,
+        message: tr`Yangilandi: ${parts.join(', ')}`,
         action: {
-          label: 'Bekor qilish',
+          label: tr`Bekor qilish`,
           run: async () => {
             if (movementIds.length) await api.voidBatch(movementIds);
             if (undoPrices.length) await api.updatePrices(undoPrices);
-            return 'Bekor qilindi';
+            return tr`Bekor qilindi`;
           },
         },
       });
@@ -175,10 +176,8 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
   return (
     <dialog ref={ref} className="dialog dialog--wide" onClose={onClose} onCancel={onClose} aria-labelledby="import-title">
       <div className="dialog__header">
-        <h2 id="import-title" className="dialog__title">
-          Excel'dan yuklash
-        </h2>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Yopish">
+        <h2 id="import-title" className="dialog__title">{tr`Excel'dan yuklash`}</h2>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={tr`Yopish`}>
           <Icon name="close" size={20} />
         </button>
       </div>
@@ -186,16 +185,15 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
       {!parsed ? (
         <>
           <ol className="steps">
-            <li>«Excel'ga yuklab olish» bilan jadvalni oling.</li>
+            <li>{tr`«Excel'ga yuklab olish» bilan jadvalni oling.`}</li>
             <li>
-              {cost ? <><b>Tannarx</b>, <b>Narx</b> yoki <b>Omborimda</b> ustunlarini</> : <><b>Omborimda</b> ustunini</>} o'zgartiring.
-            </li>
-            <li>Faylni shu yerga yuklang — nima o'zgarishini ko'rib, keyin tasdiqlaysiz.</li>
+              {cost ? <><b>{tr`Tannarx`}</b>, <b>{tr`Narx`}</b>{tr` yoki `}<b>{tr`Omborimda`}</b>{tr` ustunlarini o'zgartiring.`}</> : <><b>{tr`Omborimda`}</b>{tr` ustunini o'zgartiring.`}</>}</li>
+            <li>{tr`Faylni shu yerga yuklang — nima o'zgarishini ko'rib, keyin tasdiqlaysiz.`}</li>
           </ol>
           <FileDrop
             onFile={load}
             busy={reading}
-            hint="Boshqa fayl ham bo'ladi: «Artikul» (yoki «Shtrix-kod») va kerakli ustunlar bo'lsa yetarli."
+            hint={tr`Boshqa fayl ham bo'ladi: «Artikul» (yoki «Shtrix-kod») va kerakli ustunlar bo'lsa yetarli.`}
           />
           {error && (
             <p className="notice notice--error" role="alert">
@@ -206,38 +204,35 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
       ) : (
         <>
           <p className="dialog__lead">
-            <Icon name="check" size={16} /> {file} · {num(parsed.rows.length)} ta SKU topildi
-          </p>
+            <Icon name="check" size={16} />{tr` ${file ?? ''} · ${num(parsed.rows.length)} ta SKU topildi`}</p>
 
           {changes.length === 0 ? (
-            <p className="notice notice--muted">Fayldagi qiymatlar hozirgisi bilan bir xil — o'zgaradigan narsa yo'q.</p>
+            <p className="notice notice--muted">{tr`Fayldagi qiymatlar hozirgisi bilan bir xil — o'zgaradigan narsa yo'q.`}</p>
           ) : (
             <>
               <div className="import-summary">
-                {costN > 0 && <span className="chip">Tannarx: {num(costN)} ta</span>}
-                {priceN > 0 && <span className="chip">Narx: {num(priceN)} ta</span>}
+                {costN > 0 && <span className="chip">{tr`Tannarx: ${num(costN)} ta`}</span>}
+                {priceN > 0 && <span className="chip">{tr`Narx: ${num(priceN)} ta`}</span>}
                 {ownN > 0 && (
                   <label className={`chip chip--check${withCounts ? ' is-on' : ''}`}>
-                    <input type="checkbox" checked={withCounts} onChange={(e) => setWithCounts(e.target.checked)} />
-                    Omborimdagi son: {num(ownN)} ta
-                  </label>
+                    <input type="checkbox" checked={withCounts} onChange={(e) => setWithCounts(e.target.checked)} />{tr`Omborimdagi son: ${num(ownN)} ta`}</label>
                 )}
               </div>
               {ownN > 0 && withCounts && (
-                <p className="import-note">Son «sanab tuzatish» sifatida yoziladi — tarixda ko'rinadi, kerak bo'lsa bekor qilasiz.</p>
+                <p className="import-note">{tr`Son «sanab tuzatish» sifatida yoziladi — tarixda ko'rinadi, kerak bo'lsa bekor qilasiz.`}</p>
               )}
               {recostN > 0 && (
                 <label className="stock-save__all">
                   <input type="checkbox" checked={forAll} onChange={(e) => setForAll(e.target.checked)} />
-                  <span>Oldingi sotuvlar ham yangi tannarxda hisoblansin (xatoni tuzatayotgan bo'lsangiz). Belgilanmasa, bugundan boshlab.</span>
+                  <span>{tr`Oldingi sotuvlar ham yangi tannarxda hisoblansin (xatoni tuzatayotgan bo'lsangiz). Belgilanmasa, bugundan boshlab.`}</span>
                 </label>
               )}
-              <div className="import-table" role="table" aria-label="O'zgarishlar">
+              <div className="import-table" role="table" aria-label={tr`O'zgarishlar`}>
                 <div className="import-table__row import-table__row--head" role="row">
                   <span role="columnheader">SKU</span>
-                  <span role="columnheader">Tannarx</span>
-                  <span role="columnheader">Narx</span>
-                  <span role="columnheader">Omborimda</span>
+                  <span role="columnheader">{tr`Tannarx`}</span>
+                  <span role="columnheader">{tr`Narx`}</span>
+                  <span role="columnheader">{tr`Omborimda`}</span>
                 </div>
                 {changes.slice(0, 300).map((c) => (
                   <div key={c.row.variant.id} className="import-table__row" role="row">
@@ -247,28 +242,25 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
                         {[c.row.variant.attributes.length ? variantName(c.row.variant) : '', c.row.variant.code].filter(Boolean).join(' · ')}
                       </span>
                     </span>
-                    <Diff role="cell" from={c.cost?.from} to={c.cost?.to} label="Tannarx" />
-                    <Diff role="cell" from={c.price?.from} to={c.price?.to} label="Narx" />
-                    <Diff role="cell" from={c.own?.from} to={withCounts ? c.own?.to : undefined} label="Omborimda" count />
+                    <Diff role="cell" from={c.cost?.from} to={c.cost?.to} label={tr`Tannarx`} />
+                    <Diff role="cell" from={c.price?.from} to={c.price?.to} label={tr`Narx`} />
+                    <Diff role="cell" from={c.own?.from} to={withCounts ? c.own?.to : undefined} label={tr`Omborimda`} count />
                   </div>
                 ))}
               </div>
             </>
           )}
 
-          {fromUzum > 0 && <p className="import-note">{num(fromUzum)} ta SKU'da fayldagi narx yozilmaydi: ular Uzumdagi narxda hisoblanadi. Narxni Uzum kabinetida o'zgartiring.</p>}
+          {fromUzum > 0 && <p className="import-note">{tr`${num(fromUzum)} ta SKU'da fayldagi narx yozilmaydi: ular Uzumdagi narxda hisoblanadi. Narxni Uzum kabinetida o'zgartiring.`}</p>}
 
           {(parsed.unmatched.length > 0 || parsed.invalid.length > 0) && (
             <details className="import-warn">
-              <summary>
-                {[
-                  parsed.unmatched.length ? `${num(parsed.unmatched.length)} ta qator SKU'ga mos kelmadi` : '',
-                  parsed.invalid.length ? `${num(parsed.invalid.length)} ta qiymat noto'g'ri` : '',
+              <summary>{tr`${[
+                  parsed.unmatched.length ? tr`${num(parsed.unmatched.length)} ta qator SKU'ga mos kelmadi` : '',
+                  parsed.invalid.length ? tr`${num(parsed.invalid.length)} ta qiymat noto'g'ri` : '',
                 ]
                   .filter(Boolean)
-                  .join(' · ')}{' '}
-                — o'tkazib yuboriladi
-              </summary>
+                  .join(' · ')} — o'tkazib yuboriladi`}</summary>
               <ul>
                 {[...parsed.invalid, ...parsed.unmatched].slice(0, 50).map((t) => (
                   <li key={t}>{t}</li>
@@ -283,11 +275,9 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
             </p>
           )}
           <div className="dialog__actions">
-            <button type="button" className="btn btn--secondary" onClick={() => setParsed(null)} disabled={saving}>
-              Boshqa fayl
-            </button>
+            <button type="button" className="btn btn--secondary" onClick={() => setParsed(null)} disabled={saving}>{tr`Boshqa fayl`}</button>
             <button type="button" className="btn btn--primary" onClick={apply} disabled={!applied.length || saving}>
-              {saving ? 'Yozilmoqda…' : applied.length ? `Qo'llash · ${num(applied.length)} ta SKU` : "Qo'llash"}
+              {saving ? tr`Yozilmoqda…` : applied.length ? tr`Qo'llash · ${num(applied.length)} ta SKU` : tr`Qo'llash`}
             </button>
           </div>
         </>
@@ -297,7 +287,7 @@ export function ImportDialog({ open, products, onClose }: { open: boolean; produ
 }
 
 function Diff({ from, to, label, count, role }: { from?: number | null; to?: number; label: string; count?: boolean; role: string }) {
-  if (to === undefined) return <span role={role} className="import-table__same" aria-label={`${label}: o'zgarmaydi`} />;
+  if (to === undefined) return <span role={role} className="import-table__same" aria-label={tr`${label}: o'zgarmaydi`} />;
   const f = (n: number | null | undefined) => (n === undefined ? '' : count ? num(n ?? 0) : fmt(n));
   return (
     <span role={role} className="import-table__diff" aria-label={`${label}: ${f(from)} → ${f(to)}`}>

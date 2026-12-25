@@ -6,6 +6,7 @@ export * from './dates.ts';
 export * from './variants.ts';
 export * from './uzum.ts';
 export * from './forecast.ts';
+export * from './payouts.ts';
 export * from './plan.ts';
 export * from './pricing.ts';
 export * from './report.ts';

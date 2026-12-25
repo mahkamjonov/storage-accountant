@@ -266,6 +266,14 @@ Avval sinab ko'rilgan "bir nechta ombor" olib tashlandi: Uzumga jo'natilganda yo
 
 Ombor → **Excel**: barcha SKU'lar (do'kon, mahsulot, SKU, artikul, shtrix-kod, omborimda, Uzumga yo'lda, Uzumda sotuvda, tannarx, narx, foyda, qoldiq qiymati, 30 kunlik sotuv, ID) `.xlsx` faylga. Shu faylda Tannarx, Narx yoki Omborimda ustunini o'zgartirib qayta yuklasa — oldindan ko'rsatiladi, keyin yoziladi (son — "sanab tuzatish" sifatida, bekor qilish mumkin). SKU ID, artikul yoki shtrix-kod bo'yicha taniladi; .xlsx va .csv o'qiladi (eski .xls — yo'q). Kutubxonasiz: `web/src/xlsx.ts`.
 
+### To'lovlar kalendari
+
+`/tolovlar` — Uzum sotuv pulini qaysi kuni va taxminan qancha o'tkazadi. Hisob: `domain/payouts.ts`, API: `GET/PUT /api/reports/payouts`. Asosi — xaridor tovarni olgan kun (`uzum_events.issued_on`, oddiy yangilashda o'zi to'ladi), Uzumga qo'shimcha so'rov ketmaydi. Jadval (har kuni, har hafta, 2 haftada, har oy) yechish haqidan aniqlanadi yoki sotuvchi tanlaydi. Haftalik jadvalda o'tgan to'lov yechish haqidan aniq chiqadi (haq — summaning 1%), keyingilari taxminiy: sotuv − oxirgi to'lovdan beri yozilgan saqlash, reklama va boshqa haqlar − yechish haqi.
+
+### Birinchi ochilish tezligi
+
+`web/index.html` dagi skript dastur yuklanishini kutmay `GET /api/boot?p=…` bilan birinchi ekran ma'lumotini bitta so'rovda oladi (faqat `BOOT` ro'yxatidagi o'qishlar, har biri o'z ruxsat tekshiruvidan o'tadi), `web/src/boot.ts` javobni egasiga beradi. Sahifalar alohida fayllarda (`web/src/pages.ts`), dastur va shriftlar oldindan so'raladi (`vite.config.ts`). Service worker saqlangan qobiqni darrov ochadi, orqada yangisini oladi va versiya o'zgargan bo'lsa sahifani bir marta yangilaydi.
+
 ### Hisobotlar
 
 `/hisobotlar` — istalgan muddatdagi foyda va sotuv: 7/30 kun, oy, 3 oy, yil, hammasi yoki ikki sana orasi. Hisob: `domain/report.ts`, API: `GET /api/reports/sales?to=YYYY-MM-DD[&from=YYYY-MM-DD][&all=1]` (`from` berilmasa — birinchi sotuvdan). Slotbox ulanishidan oldingi sotuv va xarajatlar ham Uzumdan yig'iladi (`integrations/uzum/past.ts`): oddiy yangilashda va sahifa ochilganda o'zi (`POST /api/reports/collect`). Ular faqat hisobot, komissiya va prognoz uchun — qoldiq va harakatlarga tegmaydi.

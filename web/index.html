@@ -19,6 +19,26 @@
         var t = localStorage.getItem('ombor.theme');
         if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
       } catch (e) {}
+      // Birinchi ekran ma'lumoti dastur yuklanishini kutmaydi (web/src/boot.ts).
+      try {
+        if (localStorage.getItem('ombor.in')) {
+          var shop = localStorage.getItem('ombor.shop'), account = localStorage.getItem('ombor.account');
+          var paths = ['/auth/me', '/shops', '/accounts'];
+          if (/^\/(mahsulotlar|narx)?$/.test(location.pathname)) paths.push('/settings/tax', localStorage.getItem('ombor.allShops') === '1' ? '/products?all=1' : '/products');
+          if (location.pathname === '/tolovlar') paths.push('/reports/payouts');
+          var headers = { 'content-type': 'application/json' };
+          if (shop) headers['x-shop-id'] = shop;
+          if (account) headers['x-account'] = account;
+          window.__boot = {
+            shop: shop,
+            account: account,
+            paths: paths.slice(),
+            parts: fetch('/api/boot?' + paths.map(function (p) { return 'p=' + encodeURIComponent(p); }).join('&'), { headers: headers, credentials: 'same-origin' })
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .catch(function () { return null; }),
+          };
+        }
+      } catch (e) {}
     </script>
   </head>
   <body>

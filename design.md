@@ -161,6 +161,11 @@ Bitta savol: **qancha topdim va nega?**
 - 960 gacha: pastda to'rtta tab va "Yana" (qolgan bo'limlar pastdan chiqadigan oynada). Odamga ochiq bo'lim beshtadan oshmasa, hammasi tabda. Profil — yuqori o'ng burchakdagi dumaloq tugma; sarlavha unga joy qoldiradi.
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
 
+## To'lovlar kalendari
+- Ikki ustun (960+): chapda tanlangan to'lov (sana, summa, nimadan yig'ilgani), o'ngda oy va jadval tanlovi. Telefonda ustma-ust, kun bosilsa tafsilot ko'rinadigan joyga suriladi.
+- Kelayotgan to'lov kuni binafsha och fonda, o'tgani kulrang, tanlangani to'liq binafsha. Bugun — ingichka hoshiya. 480 px dan torda "11,8" va "mln" ikki qatorda.
+- Taxminiy summa doim "taxminan" so'zi bilan; aniq summa — "Hisobingizga o'tkazilgan".
+
 ## Profil sahifasi
 - Ikki ustun (960+): chapda ish — Uzum Market va Telegram hisoboti; o'ngda shaxsiy — hisob kartasi, Til, Ko'rinish. Telefonda ustma-ust.
 - Uzum Market: holat, oxirgi yangilanish, do'konlar ro'yxati, hisob sanasi, API kaliti. Uzish — tasdiqlash oynasi bilan.

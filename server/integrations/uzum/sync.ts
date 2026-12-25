@@ -250,7 +250,7 @@ function catalogSku(d: Pick<UzumEventDraft, 'uzumSkuId' | 'uzumShopId' | 'seller
 
 const sameSale = (a: UzumEvent['sale'], b: UzumEvent['sale']) => saleKey(a) === saleKey(b);
 const saleKey = (s: UzumEvent['sale']) =>
-  s ? JSON.stringify([s.net, s.issued, s.returned, s.revenue, s.payout, s.commission, s.logistics, Object.entries(s.causes ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))]) : '';
+  s ? JSON.stringify([s.net, s.issued, s.returned, s.revenue, s.payout, s.commission, s.logistics, s.issuedOn ?? null, Object.entries(s.causes ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))]) : '';
 
 /** Uzumdan kelgan hujjat qatori bazada qanday saqlanadi (holatidan tashqari). */
 function eventBase(d: UzumEventDraft, existing: UzumEvent | null | undefined, sku: UzumSku | undefined) {
@@ -849,7 +849,10 @@ export class UzumSyncService {
           const { ready, tail } = splitOrders([...state.tail, ...orderItems], last);
           await this.saveOrderCosts(orderItems, catalog);
           const isFbs = (o: RawOrderItem) => fbsOrderIds.has(o.orderId ?? o.id);
-          track(await this.processDrafts(financeOrderEvents(ready.filter((o) => !isFbs(o))).filter((d) => d.date >= syncFrom), catalog));
+          const sold = financeOrderEvents(ready.filter((o) => !isFbs(o)));
+          track(await this.processDrafts(sold.filter((d) => d.date >= syncFrom), catalog));
+          // Ulanishdan oldingi sotuv qoldiqqa yozilmaydi, lekin xaridor keyin olgan bo'lsa, puli endi keladi.
+          await this.saveSaleStats(sold.filter((d) => d.date < syncFrom));
           // FBS buyurtmalar qoldiqqa oldingi bosqichda yozilgan — bu yerdan faqat narx va qaytarish olinadi.
           const fbs = ready.filter(isFbs);
           await this.saveSaleStats(financeOrderEvents(fbs));

@@ -2,6 +2,7 @@
 import { tr } from '../../domain/i18n.ts';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError, setUnauthorizedHandler, type User } from './api.ts';
+import { markSigned } from './boot.ts';
 import { readLang } from './lang.ts';
 
 interface SessionValue {
@@ -28,16 +29,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setFailed(null);
     api
       .me()
-      .then((r) => setUser(r.user))
+      .then((r) => {
+        markSigned(true);
+        setUser(r.user);
+      })
       .catch((err: unknown) => {
-        if (err instanceof ApiError && err.status === 401) setUser(null);
+        if (err instanceof ApiError && err.status === 401) {
+          markSigned(false);
+          setUser(null);
+        }
         else setFailed(err instanceof Error ? err : new Error(String(err)));
       })
       .finally(() => setChecking(false));
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => setUser(null));
+    setUnauthorizedHandler(() => {
+      markSigned(false);
+      setUser(null);
+    });
     check();
   }, [check]);
 
@@ -50,6 +60,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signedIn = useCallback((u: User) => {
     setFailed(null);
+    markSigned(true);
     setUser(u);
     // Til kirish sahifasida tanlangan bo'lsa, Telegram hisoboti ham shu tilda boradi.
     if (readLang() !== 'uz') void api.saveNotifications({ lang: readLang() }).catch(() => undefined);
@@ -57,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
+    markSigned(false);
     setUser(null);
   }, []);
 

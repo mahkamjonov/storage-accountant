@@ -15,6 +15,7 @@ import {
   type VariantInput,
 } from './inventory.ts';
 import { lostReport, setLostClaims } from './lost.ts';
+import { readPayouts, savePayoutSchedule } from './payouts.ts';
 
 const NOT_FOUND: Record<OwnedKind | 'shop', () => AppError> = {
   shop: () => new AppError(404, 'SHOP_NOT_FOUND', "Do'kon topilmadi."),
@@ -136,6 +137,16 @@ export class UserInventory {
     const linked = all.filter((s) => s.uzumShopId != null);
     const ids = shopId !== null ? [shopId] : (linked.length ? linked : all).map((s) => s.id);
     return this.inventory.salesReport(ids, period, { wholeAccount: !this.partial && (shopId === null || linked.length <= 1) });
+  }
+
+  /** To'lovlar kalendari: Uzum balansi hisobning hammasiga bitta, shuning uchun do'konlar ajratilmaydi. */
+  async payouts() {
+    const ids = (await this.myShops()).map((s) => s.uzumShopId).filter((x): x is number => x !== null);
+    return readPayouts(this.repo, this.userId, ids, !this.partial);
+  }
+
+  setPayoutSchedule(value: unknown) {
+    return savePayoutSchedule(this.repo, this.userId, value);
   }
 
   /** Uzumda yo'qolgan tovarlar: bitta do'kon yoki (`shopId` null) barcha do'konlar. */

@@ -1,5 +1,6 @@
 // Server bilan aloqa. Interfeys faqat shu funksiyalardan foydalanadi.
 import { tr, translate } from '../../domain/i18n.ts';
+import { takeBoot } from './boot.ts';
 import type {
   Attribute,
   Contacts,
@@ -26,6 +27,8 @@ import type {
   MovementType,
   ProductWithStock,
   CostHistory,
+  PayoutPlan,
+  PayoutSchedule,
   Period,
   PlanSettings,
   SalesReport,
@@ -123,7 +126,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   let res: Response;
   const account = currentAccount;
   try {
-    res = await fetch(`/api${path}`, {
+    res = (method === 'GET' && (await takeBoot(path, currentShopId, account))) || await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', ...(currentShopId ? { 'x-shop-id': currentShopId } : {}), ...(account ? { 'x-account': account } : {}) },
@@ -310,6 +313,8 @@ export const api = {
   salesReport: (q: Period & { all?: boolean }) =>
     request<{ report: SalesReport }>('GET', `/reports/sales?to=${id(q.to)}${q.from ? `&from=${id(q.from)}` : ''}${q.by ? `&by=${q.by}` : ''}${q.all ? '&all=1' : ''}`),
   /** Ulanishdan oldingi sotuvlarni yig'ish; `done: false` — davom ettirish uchun yana chaqiriladi. */
+  payouts: () => request<{ plan: PayoutPlan }>('GET', '/reports/payouts'),
+  savePayoutSchedule: (schedule: PayoutSchedule) => request<{ plan: PayoutPlan }>('PUT', '/reports/payouts', { schedule }),
   collectPast: () => request<{ done: boolean; percent: number }>('POST', '/reports/collect'),
   lost: (opts: { all: boolean }) => request<{ report: LostReport }>('GET', `/lost${opts.all ? '?all=1' : ''}`),
   /** Uzum hujjatlarini o'qish; `done: false` — davom ettirish uchun yana chaqiriladi. */

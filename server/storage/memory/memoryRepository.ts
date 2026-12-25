@@ -28,6 +28,7 @@ import type {
   ProductPatch,
   Repository,
   SaleFilter,
+  PayoutRow,
   SaleRow,
   ShopMembership,
   StockSummary,
@@ -410,6 +411,19 @@ export class MemoryRepository implements Repository {
     const counts: Partial<Record<UzumEventStatus, number>> = {};
     for (const e of this.s.uzumEvents.values()) if (e.uzumShopId === uzumShopId) counts[e.status] = (counts[e.status] ?? 0) + 1;
     return counts;
+  }
+
+  async payoutDays(uzumShopIds: number[], from: string, recent: string): Promise<PayoutRow[]> {
+    const rows = new Map<string, PayoutRow>();
+    for (const e of this.s.uzumEvents.values()) {
+      if (e.kind !== 'sold' || e.uzumShopId === null || !uzumShopIds.includes(e.uzumShopId) || !e.sale || e.sale.net <= 0) continue;
+      const day = e.sale.issuedOn ?? null;
+      if (e.date < from || (day === null && e.date < recent)) continue;
+      const taken = e.sale.issued > 0;
+      const row = rows.get(`${taken}${day}`) ?? { taken, day, sum: 0, units: 0 };
+      rows.set(`${taken}${day}`, { ...row, sum: row.sum + (e.sale.payout ?? 0), units: row.units + e.sale.net });
+    }
+    return [...rows.values()];
   }
 
   async firstSaleDate(uzumShopIds: number[]): Promise<string | null> {

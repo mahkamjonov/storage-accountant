@@ -173,6 +173,27 @@ describe.each(adapters)("Saqlash: foydalanuvchilar va a'zolik (%s)", (_name, mak
     expect((await repo.getUzumEvent('b'))!.sale).toBeNull();
   });
 
+  it("To'lovlar kalendari: xaridor olgan kun bo'yicha yig'iladi, olinmagani alohida", async () => {
+    repo = await makeRepo();
+    const add = (externalRef: string, uzumShopId: number, date: string, sale: { net: number; issued: number; payout: number; issuedOn?: string }) =>
+      repo.saveUzumEvent({
+        externalRef, uzumShopId, date, kind: 'sold', location: null, uzumSkuId: null, skuTitle: null, sellerSkuCode: null, productTitle: null, quantity: 1, label: 'Buyurtma', status: 'unmatched', reason: null, variantId: null, movementId: null,
+        sale: { returned: 0, revenue: 1, commission: null, logistics: null, causes: null, ...sale },
+      });
+    await add('a', 7, '2026-12-01', { net: 1, issued: 1, payout: 100, issuedOn: '2026-12-05' });
+    await add('b', 8, '2026-12-02', { net: 2, issued: 2, payout: 50, issuedOn: '2026-12-05' });
+    await add('c', 7, '2026-12-03', { net: 1, issued: 0, payout: 30 });
+    await add('eskisi', 7, '2026-10-20', { net: 1, issued: 1, payout: 9 });
+    await add('qaytgan', 7, '2026-12-03', { net: 0, issued: 1, payout: 0, issuedOn: '2026-12-04' });
+    await add('begona', 9, '2026-12-03', { net: 1, issued: 1, payout: 1, issuedOn: '2026-12-05' });
+    expect((await repo.getUzumEvent('a'))!.sale!.issuedOn).toBe('2026-12-05');
+    const days = async (ids: number[], recent = '2026-11-15') => (await repo.payoutDays(ids, '2026-09-01', recent)).sort((x, y) => x.sum - y.sum);
+    const waiting = { taken: false, day: null, sum: 30, units: 1 };
+    expect(await days([7, 8])).toEqual([waiting, { taken: true, day: '2026-12-05', sum: 150, units: 3 }]);
+    expect(await days([7], '2026-10-01')).toEqual([{ taken: true, day: null, sum: 9, units: 1 }, waiting, { taken: true, day: '2026-12-05', sum: 100, units: 1 }]);
+    expect(await days([])).toEqual([]);
+  });
+
   it("Uzum xarajatlari: qayta yozilganda takrorlanmaydi, umumiy xarajat faqat o'sha sotuvchida ko'rinadi", async () => {
     repo = await makeRepo();
     const e = (id: number, uzumShopId: number | null, amount: number, sellerId = 1, date = '2026-11-10') => ({ id, sellerId, uzumShopId, date, kind: 'storage' as const, amount });

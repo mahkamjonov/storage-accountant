@@ -208,6 +208,14 @@ export interface UzumExpenseFilter {
   to: string;
 }
 
+/** Bir kunda olingan (yoki hali olinmagan) sotuvlar yig'indisi. `taken` bo'lib `day` yo'q — sanasi hali yig'ilmagan. */
+export interface PayoutRow {
+  taken: boolean;
+  day: string | null;
+  sum: number;
+  units: number;
+}
+
 /** Tranzaksiya qulflari nomlari — faqat shu yerda. */
 export const lockOf = {
   /** Do'kon ichidagi hamma narsa: kartochka, SKU, harakat, Uzum hodisalari, tannarx tarixi. */
@@ -287,6 +295,8 @@ export interface Repository {
   savePastSales(list: UzumEventInput[]): Promise<void>;
   /** Holatlar bo'yicha hodisalar soni. */
   countUzumEvents(uzumShopId: number): Promise<Partial<Record<UzumEventStatus, number>>>;
+  /** Sotuvchiga tegadigan pul, xaridor olgan kun bo'yicha. `from`dan keyingi buyurtmalar; sanasi yo'qlari — faqat `recent`dan. */
+  payoutDays(uzumShopIds: number[], from: string, recent: string): Promise<PayoutRow[]>;
   /** Shu do'konlarda birinchi haqiqiy sotuv kuni. */
   firstSaleDate(uzumShopIds: number[]): Promise<string | null>;
 

@@ -248,6 +248,7 @@ function saleStats(o: RawOrderItem): SaleStats {
     revenue,
     payout,
     ...split,
+    ...(issued ? { issuedOn: parseUzumDate(o.dateIssued) } : {}),
     causes: returned > 0 ? { [str(o.returnCause)?.slice(0, 120) ?? '']: returned } : null,
   };
 }
@@ -270,6 +271,7 @@ function sumStats(a: SaleStats, b: SaleStats): SaleStats {
     commission: plus(a.commission, b.commission),
     logistics: plus(a.logistics, b.logistics),
     causes: sumCauses(a.causes, b.causes),
+    ...(a.issuedOn || b.issuedOn ? { issuedOn: [a.issuedOn ?? '', b.issuedOn ?? ''].sort()[1]! } : {}),
   };
 }
 

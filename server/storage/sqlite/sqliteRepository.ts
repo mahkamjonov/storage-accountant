@@ -31,6 +31,7 @@ import type {
   ProductPatch,
   Repository,
   SaleFilter,
+  PayoutRow,
   SaleRow,
   ShopMembership,
   StockSummary,
@@ -339,6 +340,11 @@ const MIGRATIONS: Migration[] = [
   CREATE INDEX IF NOT EXISTS uzum_expenses_shop ON uzum_expenses(uzum_shop_id, date);
   CREATE INDEX IF NOT EXISTS login_requests_expires ON login_requests(expires_at);
   `,
+  // 11 — xaridor olgan kun (to'lovlar kalendari). Faqat yangi, bo'sh ustun.
+  (db) => {
+    const have = new Set((db.prepare('PRAGMA table_info(uzum_events)').all() as Row[]).map((r) => String(r.name)));
+    if (!have.has('issued_on')) db.exec('ALTER TABLE uzum_events ADD COLUMN issued_on TEXT');
+  },
 ];
 
 const nullableString = (v: SQLInputValue | undefined) => (v === null || v === undefined ? null : String(v));
@@ -472,6 +478,7 @@ function toSale(r: Row): UzumEvent['sale'] {
     commission: nullableNumber(r.commission),
     logistics: nullableNumber(r.logistics),
     causes: r.return_causes ? (JSON.parse(String(r.return_causes)) as Record<string, number>) : null,
+    ...(r.issued_on ? { issuedOn: String(r.issued_on) } : {}),
   };
 }
 
@@ -992,8 +999,8 @@ export class SqliteRepository implements Repository {
     const now = this.now();
     this.db
       .prepare(
-        `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout, commission, logistics, return_causes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout, commission, logistics, return_causes, issued_on)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(external_ref) DO UPDATE SET
            kind = excluded.kind, uzum_shop_id = excluded.uzum_shop_id, location = excluded.location,
            uzum_sku_id = excluded.uzum_sku_id, sku_title = excluded.sku_title,
@@ -1002,7 +1009,7 @@ export class SqliteRepository implements Repository {
            reason = excluded.reason, variant_id = excluded.variant_id, movement_id = excluded.movement_id,
            updated_at = excluded.updated_at, net_quantity = excluded.net_quantity, issued_quantity = excluded.issued_quantity,
            returned_quantity = excluded.returned_quantity, revenue = excluded.revenue, payout = excluded.payout,
-           commission = excluded.commission, logistics = excluded.logistics, return_causes = excluded.return_causes`,
+           commission = excluded.commission, logistics = excluded.logistics, return_causes = excluded.return_causes, issued_on = excluded.issued_on`,
       )
       .run(
         randomUUID(),
@@ -1031,6 +1038,7 @@ export class SqliteRepository implements Repository {
         input.sale?.commission ?? null,
         input.sale?.logistics ?? null,
         input.sale?.causes ? JSON.stringify(input.sale.causes) : null,
+        input.sale?.issuedOn ?? null,
       );
     return (await this.getUzumEvent(input.externalRef))!;
   }
@@ -1038,22 +1046,32 @@ export class SqliteRepository implements Repository {
   async savePastSales(list: UzumEventInput[]): Promise<void> {
     const now = this.now();
     const stmt = this.db.prepare(
-      `INSERT INTO uzum_events AS x (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout, commission, logistics, return_causes)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `INSERT INTO uzum_events AS x (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout, commission, logistics, return_causes, issued_on)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT(external_ref) DO UPDATE SET
            date = excluded.date, updated_at = excluded.updated_at,
            quantity = CASE WHEN x.status = 'ignored' THEN excluded.quantity ELSE x.quantity END,
            variant_id = COALESCE(x.variant_id, excluded.variant_id),
            net_quantity = excluded.net_quantity, issued_quantity = excluded.issued_quantity, returned_quantity = excluded.returned_quantity,
-           revenue = excluded.revenue, payout = excluded.payout, commission = excluded.commission, logistics = excluded.logistics, return_causes = excluded.return_causes
+           revenue = excluded.revenue, payout = excluded.payout, commission = excluded.commission, logistics = excluded.logistics, return_causes = excluded.return_causes, issued_on = excluded.issued_on
          WHERE x.kind = 'sold'`,
     );
-    for (const e of list) stmt.run(randomUUID(), e.externalRef, e.kind, e.uzumShopId, e.location, e.uzumSkuId, e.skuTitle, e.sellerSkuCode, e.productTitle, e.quantity, e.date, e.label, e.status, e.reason, e.variantId, e.movementId, now, now, e.sale?.net ?? null, e.sale?.issued ?? null, e.sale?.returned ?? null, e.sale?.revenue ?? null, e.sale?.payout ?? null, e.sale?.commission ?? null, e.sale?.logistics ?? null, e.sale?.causes ? JSON.stringify(e.sale.causes) : null);
+    for (const e of list) stmt.run(randomUUID(), e.externalRef, e.kind, e.uzumShopId, e.location, e.uzumSkuId, e.skuTitle, e.sellerSkuCode, e.productTitle, e.quantity, e.date, e.label, e.status, e.reason, e.variantId, e.movementId, now, now, e.sale?.net ?? null, e.sale?.issued ?? null, e.sale?.returned ?? null, e.sale?.revenue ?? null, e.sale?.payout ?? null, e.sale?.commission ?? null, e.sale?.logistics ?? null, e.sale?.causes ? JSON.stringify(e.sale.causes) : null, e.sale?.issuedOn ?? null);
   }
 
   async countUzumEvents(uzumShopId: number): Promise<Partial<Record<UzumEventStatus, number>>> {
     const rows = this.db.prepare('SELECT status, COUNT(*) AS n FROM uzum_events WHERE uzum_shop_id = ? GROUP BY status').all(uzumShopId);
     return Object.fromEntries(rows.map((r) => [String(r.status), Number(r.n)]));
+  }
+
+  async payoutDays(uzumShopIds: number[], from: string, recent: string): Promise<PayoutRow[]> {
+    if (uzumShopIds.length === 0) return [];
+    const rows = this.db
+      .prepare(`SELECT CASE WHEN issued_quantity > 0 THEN 1 ELSE 0 END AS taken, issued_on, SUM(payout) AS total, SUM(net_quantity) AS units
+       FROM uzum_events WHERE uzum_shop_id IN (${placeholders(uzumShopIds.length)}) AND kind = 'sold' AND net_quantity > 0 AND date >= ? AND (issued_on IS NOT NULL OR date >= ?)
+       GROUP BY 1, 2`)
+      .all(...uzumShopIds, from, recent) as Row[];
+    return rows.map((r) => ({ taken: Number(r.taken) === 1, day: nullableString(r.issued_on), sum: Number(r.total ?? 0), units: Number(r.units) }));
   }
 
   async firstSaleDate(uzumShopIds: number[]): Promise<string | null> {

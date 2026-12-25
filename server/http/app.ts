@@ -70,6 +70,8 @@ const MAX_BODY = 1024 * 1024;
 
 /** Bitta foydalanuvchi, bir daqiqada. Odatdagi ishlatishda bunga yaqin ham kelinmaydi. */
 const PER_USER = 300;
+/** `/boot` orqali so'rasa bo'ladigan o'qishlar: faqat bazadan, tez javob beradiganlari. */
+const BOOT = new Set(['/auth/me', '/shops', '/accounts', '/settings/tax', '/products', '/products?all=1', '/reports/payouts']);
 /** Uzum yoki botga boradigan og'ir amallar. */
 const HEAVY: [RegExp, number][] = [
   [/^\/notifications\/test$/, 5],
@@ -158,6 +160,19 @@ export function createApp(deps: AppDeps) {
   app.use('*', async (_c, next) => {
     await deps.ready?.();
     await next();
+  });
+
+  // Birinchi ekran: bir nechta o'qish bitta so'rovda. Har biri o'z yo'lidan to'liq o'tadi (kirish, ruxsat, cheklov) — bu yerda huquq yo'q.
+  app.get('/boot', async (c) => {
+    const paths = c.req.queries('p') ?? [];
+    if (paths.length === 0 || paths.length > BOOT.size || new Set(paths).size !== paths.length || paths.some((p) => !BOOT.has(p))) throw new AppError(400, 'INVALID_BOOT', "So'rov noto'g'ri yuborildi.");
+    const parts = await Promise.all(
+      paths.map(async (path) => {
+        const res = await app.fetch(new Request(new URL(`/api${path}`, c.req.url), { headers: c.req.raw.headers }));
+        return [path, res.status, await res.json()] as const;
+      }),
+    );
+    return c.json({ parts });
   });
 
   // Bot tasdig'i (Slotbox boti chaqiradi). Javoblar bot bilan kelishilgan ko'rinishda: {"ok":...}.
@@ -304,6 +319,12 @@ export function createApp(deps: AppDeps) {
       throw new AppError(400, 'INVALID_PERIOD', "Sanalar noto'g'ri. Sahifani yangilab, qaytadan tanlang.");
     }
     return c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, { from, to, by: PERIOD_STEPS.find((s) => s === c.req.query('by')) }) });
+  });
+
+  app.get('/reports/payouts', async (c) => c.json({ plan: await c.get('inv').payouts() }));
+  app.put('/reports/payouts', async (c) => {
+    await c.get('inv').setPayoutSchedule((await readJson(c)).schedule);
+    return c.json({ plan: await c.get('inv').payouts() });
   });
 
   /** Ulanishdan oldingi sotuvlarni yig'ish. `done: false` — davom ettirish uchun yana chaqiriladi. */

@@ -26,6 +26,8 @@ export interface SaleStats {
   logistics: number | null;
   /** Qaytish sabablari Uzum yozganicha: matn → dona ('' — sabab aytilmagan). null yoki yo'q — yig'ilmagan yoki qaytmagan. */
   causes?: Record<string, number> | null;
+  /** Xaridor olgan kun (oxirgi donasi). Yo'q — hali olmagan yoki yig'ilmagan. To'lovlar kalendari uchun. */
+  issuedOn?: string | null;
 }
 
 /** Qaytish sababi. `none` — xaridor sababini aytmagan, `other` — bizga notanish sabab. */

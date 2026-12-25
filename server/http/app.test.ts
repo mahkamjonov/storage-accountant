@@ -477,6 +477,33 @@ describe('HTTP API', () => {
   });
 });
 
+describe('Birinchi ekran bitta so‘rovda', () => {
+  it("har bir qism o'z javobi bilan keladi, kirmaganga hech narsa ochilmaydi", async () => {
+    const env = makeEnv();
+    const out = await browser(env).call('GET', '/boot?p=%2Fauth%2Fme&p=%2Fshops');
+    expect(out.json.parts.map((p: unknown[]) => p[1])).toEqual([401, 401]);
+    const b = await login(env, 1001);
+    const r = await b.call('GET', '/boot?p=%2Fauth%2Fme&p=%2Fshops&p=%2Fproducts%3Fall%3D1&p=%2Fsettings%2Ftax');
+    expect(r.status).toBe(200);
+    for (const [path, status, body] of r.json.parts) {
+      const alone = await b.call('GET', path);
+      expect([path, status, body]).toEqual([path, alone.status, alone.json]);
+      expect(status).toBe(200);
+    }
+  });
+  it("ro'yxatda yo'q yo'l so'ralmaydi", async () => {
+    const b = await login(makeEnv(), 1001);
+    for (const q of ['', '?p=%2Fboot', '?p=%2Fbalance', '?p=%2Fshops&p=%2Fshops']) expect((await b.call('GET', `/boot${q}`)).status).toBe(400);
+  });
+  it("to'lov jadvali saqlanadi, noto'g'risi qabul qilinmaydi", async () => {
+    const b = await login(makeEnv(), 1001);
+    expect((await b.call('GET', '/reports/payouts')).json.plan).toMatchObject({ schedule: 'half', source: 'default' });
+    expect((await b.call('PUT', '/reports/payouts', { schedule: 'week' })).json.plan).toMatchObject({ schedule: 'week', source: 'chosen' });
+    expect((await b.call('GET', '/reports/payouts')).json.plan.schedule).toBe('week');
+    expect((await b.call('PUT', '/reports/payouts', { schedule: 'yil' })).status).toBe(400);
+  });
+});
+
 describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olmaydi", () => {
   async function twoUsers() {
     const env = makeEnv();

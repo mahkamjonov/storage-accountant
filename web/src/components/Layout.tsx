@@ -1,7 +1,8 @@
 import { tr } from '../../../domain/i18n.ts';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { USER_TEXT, type StaffSection } from '../../../domain/index.ts';
+import { SkeletonList } from './ui.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { useSession } from '../session.tsx';
 import { useShop } from '../shop.tsx';
@@ -32,6 +33,7 @@ const GROUPS: NavItem[][] = [
     { to: '/aksiyalar', label: tr`Aksiyalar`, icon: 'percent', need: 'owner' },
     { to: '/sharhlar', label: tr`Sharhlar`, icon: 'chat', need: 'sharhlar' },
     { to: '/hisobotlar', label: tr`Hisobotlar`, icon: 'chart', need: 'hisobotlar' },
+    { to: '/tolovlar', label: tr`To'lovlar kalendari`, short: tr`To'lovlar`, icon: 'calendar', need: 'hisobotlar' },
   ],
   [
     { to: '/xodimlar', label: tr`Xodimlar`, icon: 'team', need: 'owner' },
@@ -120,7 +122,9 @@ export function Layout() {
           </NavLink>
         )}
         <ErrorBoundary resetKey={pathname}>
-          <Outlet />
+          <Suspense fallback={<SkeletonList rows={5} />}>
+            <Outlet />
+          </Suspense>
         </ErrorBoundary>
       </main>
 

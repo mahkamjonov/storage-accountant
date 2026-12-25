@@ -8,6 +8,7 @@ import './wallet.css';
 import './voice.css';
 import './promos.css';
 import './profile.css';
+import './payouts.css';
 import { tr } from '../../domain/i18n.ts';
 import { loadLang } from './lang.ts';
 
@@ -32,6 +33,16 @@ void loadLang()
 
 // PWA: faqat qurilgan versiyada (ishlab chiqishda kesh xalaqit beradi).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // Sayt keshdan darrov ochiladi; ayni shu payt yangi versiya chiqqan bo'lsa, odam hali hech narsa bosmagan bo'lsa almashtiriladi.
+  let touched = false;
+  for (const e of ['pointerdown', 'keydown'] as const) window.addEventListener(e, () => (touched = true), { once: true, capture: true });
+  navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
+    if (e.data !== 'new-version' || touched || performance.now() > 10_000) return;
+    // Bir daqiqada bir marta: kesh yozilmay qolsa ham sahifa aylanib qayta ochilavermasin.
+    if (Date.now() - Number(sessionStorage.getItem('ombor.updated') ?? 0) < 60_000) return;
+    sessionStorage.setItem('ombor.updated', String(Date.now()));
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   });

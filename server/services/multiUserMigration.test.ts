@@ -190,7 +190,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(1);
       const owner = (await c.findUserByTelegramId(OWNER))!;
       expect(await c.listShops({ userId: owner.id })).toHaveLength(2);
-      expect(await c.getSetting('schema.version')).toBe('8');
+      expect(await c.getSetting('schema.version')).toBe('9');
     } finally {
       await driver.close?.();
     }
@@ -212,7 +212,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
         'ALTER TABLE uzum_skus DROP COLUMN price',
         'ALTER TABLE uzum_skus DROP COLUMN purchase_price',
         'ALTER TABLE uzum_skus DROP COLUMN commission',
-        ...['net_quantity', 'issued_quantity', 'returned_quantity', 'revenue', 'payout', 'return_causes'].map((c) => `ALTER TABLE uzum_events DROP COLUMN ${c}`),
+        ...['net_quantity', 'issued_quantity', 'returned_quantity', 'revenue', 'payout', 'return_causes', 'issued_on'].map((c) => `ALTER TABLE uzum_events DROP COLUMN ${c}`),
         "INSERT INTO uzum_events (id, external_ref, kind, quantity, date, label, status, created_at, updated_at) VALUES ('e1', 'order:1:A', 'sold', 3, '2026-11-01', 'Buyurtma', 'applied', 'x', 'x')",
       ]) await driver.query(sql);
       await a.setSetting('schema.version', '2');
@@ -229,7 +229,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       const sale = { net: 0, issued: 1, returned: 1, revenue: 0, payout: 0, commission: 0, logistics: 0, causes: { 'Брак': 1 } };
       await b.saveUzumEvent({ externalRef: 'order:9:X', kind: 'sold', uzumShopId: 7, location: null, uzumSkuId: null, skuTitle: 'X', sellerSkuCode: 'X', productTitle: 'X', quantity: 0, date: '2026-12-01', label: 'x', status: 'cancelled', reason: null, variantId: null, movementId: null, sale });
       expect((await b.getUzumEvent('order:9:X'))!.sale).toEqual(sale);
-      expect(await b.getSetting('schema.version')).toBe('8');
+      expect(await b.getSetting('schema.version')).toBe('9');
     } finally {
       await driver.close?.();
     }

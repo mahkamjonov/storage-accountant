@@ -1,0 +1,38 @@
+/* Hallmark · component: payout calendar · theme: design.md (Slotbox) · kalendar asosi — supply.css dagi .cal/.month/.day
+ * states: default · hover · focus · active · disabled · loading · error · success */
+.payouts__grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-md); }
+.pay { scroll-margin-block: var(--space-md); display: flex; flex-direction: column; min-width: 0; padding: var(--space-md); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-xs); }
+.pay__date { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-sm); font-size: var(--text-lg); font-weight: 600; }
+.pay__date span { color: var(--color-ink-2); font-size: var(--text-base); font-weight: 400; }
+.pay__sum { margin-top: var(--space-2xs); font-size: var(--text-lg); }
+.pay__sum strong { font-size: var(--text-3xl); font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pay__hint, .pay__note, .pay-plan p { color: var(--color-ink-2); font-size: var(--text-md); text-wrap: pretty; }
+.pay__rows { display: flex; flex-direction: column; gap: var(--space-xs); margin: var(--space-sm) 0 0; padding-top: var(--space-sm); border-top: 1px solid var(--color-rule); }
+.pay__rows > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-sm); }
+.pay__rows dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pay__rows small { display: block; color: var(--color-ink-2); font-size: var(--text-sm); }
+.pay__note, .pay .notice { margin-top: var(--space-sm); }
+
+.pay-cal { --cell: 46px; min-width: 0; }
+.pay-day { align-content: center; font-weight: 400; line-height: 1.15; }
+.pay-day small { max-width: 100%; font-size: var(--text-2xs); font-weight: 500; white-space: nowrap; }
+.pay-day.is-today { box-shadow: inset 0 0 0 1px var(--color-rule-strong); }
+.pay-day.is-pay { background: var(--color-accent-day); color: var(--color-accent-ink); font-weight: 600; }
+.pay-day.is-pay.is-past { background: var(--color-sunken); color: var(--color-ink); }
+.pay-day.is-pay:hover { box-shadow: inset 0 0 0 2px var(--color-accent); }
+.pay-day.is-pay[aria-pressed='true'] { background: var(--color-accent); color: var(--color-on-primary); }
+.pay-plan { display: flex; flex-direction: column; gap: var(--space-xs); margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+.pay-plan h2 { font-size: var(--text-base); font-weight: 600; }
+
+@media (min-width: 960px) {
+  .payouts__grid { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); }
+  .pay { padding: var(--space-lg); }
+  .pay-cal { --cell: 58px; }
+  .pay-day small { font-size: var(--text-xs); }
+}
+
+/* Tor katakka "11,8 mln" sig'maydi: son va birlik ikki qatorda */
+@media (max-width: 479.98px) {
+  .pay-cal { --cell: 58px; }
+  .pay-day small { width: min-content; line-height: 1.1; white-space: normal; text-align: center; }
+}

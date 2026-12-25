@@ -1,24 +1,10 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import type { StaffSection } from '../../domain/index.ts';
 import { Layout, useNav } from './components/Layout.tsx';
 import { ErrorBox, Loading } from './components/ui.tsx';
-import { LoginPage } from './pages/Login.tsx';
-import { PlanPage } from './pages/Plan.tsx';
-import { LostPage } from './pages/Lost.tsx';
-import { NewProductPage } from './pages/ProductForm.tsx';
 import { ProductsPage } from './pages/Products.tsx';
-import { ProfilePage } from './pages/Profile.tsx';
-import { ReportsPage } from './pages/Reports.tsx';
-import { SupplyPage } from './pages/supply/Supply.tsx';
-import { TimePage } from './pages/supply/Time.tsx';
-import { InvitePage } from './pages/Invite.tsx';
-import { ContactsPage } from './pages/Contacts.tsx';
-import { PromosPage } from './pages/Promos.tsx';
-import { SuggestPage } from './pages/Suggest.tsx';
-import { ReviewsPage } from './pages/Reviews.tsx';
-import { SlotsPage } from './pages/Slots.tsx';
-import { StaffPage } from './pages/Staff.tsx';
+import { ContactsPage, InvitePage, LoginPage, LostPage, NewProductPage, PayoutsPage, PlanPage, ProfilePage, PromosPage, ReportsPage, ReviewsPage, SlotsPage, StaffPage, SuggestPage, SupplyPage, TimePage } from './pages.ts';
 import { useSession } from './session.tsx';
 import { useShop } from './shop.tsx';
 
@@ -56,6 +42,7 @@ function RequireLogin({ children }: { children: ReactNode }) {
 
 export function App() {
   return (
+    <Suspense fallback={<div className="boot"><Loading /></div>}>
     <Routes>
       <Route path="/kirish" element={<LoginPage />} />
       <Route path="/taklif/:token" element={<RequireLogin><InvitePage /></RequireLogin>} />
@@ -78,10 +65,12 @@ export function App() {
         <Route path="xodimlar" element={<Need section="owner"><StaffPage /></Need>} />
         <Route path="yoqolgan" element={<Need section="yoqolgan"><LostPage /></Need>} />
         <Route path="hisobotlar" element={<Need section="hisobotlar"><ReportsPage /></Need>} />
+        <Route path="tolovlar" element={<Need section="hisobotlar"><PayoutsPage /></Need>} />
         <Route path="profil" element={<ProfilePage />} />
         <Route path="uzum" element={<Navigate to="/profil" replace />} />
         <Route path="*" element={<Home />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }

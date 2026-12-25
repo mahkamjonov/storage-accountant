@@ -22,6 +22,7 @@ const RULES: Rule[] = [
   ['GET POST PUT', /^\/lost(\/.*)?$/, ['yoqolgan']],
   ['GET PUT', /^\/settings\/requisites$/, ['yoqolgan']],
   ['GET POST', /^\/reports\/.+$/, ['hisobotlar']],
+  // To'lov jadvalini (PUT /reports/payouts) faqat egasi o'zgartiradi: yuqoridagi qoidada PUT yo'q.
   // Yoqish va o'chirish (/reviews/switch) faqat egasida: pul yechiladi.
   ['GET', /^\/reviews(\/[^/]+\/(waiting|recent))?$/, ['sharhlar']],
   ['PUT', /^\/reviews$/, ['sharhlar']],

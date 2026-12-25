@@ -117,10 +117,12 @@ Bitta savol: **qancha topdim va nega?**
 - **Avtojavob**: botdagi xizmatning o'zi, sozlama, narx va balans bitta. Har do'kon alohida qator, `.switch` bilan yoqiladi; yechiladigan summa tasdiqlash oynasida va tugmada. Ostida tayyor javoblar. Yulduz rangi `--color-star`, faqat Sharhlarda.
 
 ## Aksiyalar (`/aksiyalar`)
-- Faqat egasiga. Aksiya tugagach tovar keyingisiga o'zi o'tadi, ishni bot har soatda qiladi. Yoqishdan oldin tasdiqlash oynasi nima bo'lishini aytadi.
-- Narx sozlamasi yo'q: har SKU hozirgi aksiyadagi narxi bilan o'tadi. Uzum arzonroq so'rasa, tovar o'tkazilmaydi va ikkala narx yoziladi.
-- Aksiyalar vaqt chizig'ida: to'la binafsha — hozirgi, och binafsha — keyingi, qora chiziq — bugun.
-- O'tmagan tovarlar tepada, sababi bir gap bilan. Bir nechta do'kon bo'lsa, tafsiloti yig'iq turadi.
+- Faqat egasiga. Bitta do'kon ko'rinadi; bir nechta bo'lsa, tepada do'kon nomlari (`.promo-shops`).
+- **Avtomatik o'tish tepada** (`.promo-auto`): o'chiq bo'lsa och binafsha blok, haqiqiy aksiyalar va tovar rasmlari bilan "bundan bunga o'tadi" yo'li va bitta tugma. Yoqilgach oq qatorga kichrayadi, ichida "N ta tovar o'tmadi" va "Avtomatik o'tganlari". Har aksiya ichida ham tugagach nima bo'lishi bir gap bilan yozilgan.
+- Chapda aksiyalar (Hozirgi, Keyingi), o'ngda tanlangani: Aksiyada · Qo'shish mumkin. Telefonda ro'yxat, bosilsa aksiyaning o'zi ochiladi (`?aksiya=`). Vaqt chizig'i yo'q, muddat so'z bilan.
+- Tovar qatori: aksiya narxi, chizilgan odatdagi narx, foiz va bitta sotuvdan qoladigan pul; "Narx" va "Olib tashlash".
+- **Narx oynasi** (`pages/promos/PriceDialog.tsx`): qo'shish ham, o'zgartirish ham shu. Bitta SKU'da katta son, ko'pida ro'yxat va "Hamma SKU'ga bir xil narx". Uzum ruxsat bergan eng yuqori narx yozilgan, chegaradan chiqsa yuborilmaydi. O'zgartirishda "Qaytarish", olib tashlashda tasdiqlash oynasi.
+- Avtomatik o'tganda narx o'zgarmaydi. Uzum arzonroq so'rasa, tovar o'tkazilmaydi, sababi va "Narx qo'yish" chiqadi.
 
 ## Taklif qoldirish va Bog'lanish
 - Hammaga (xodimga ham) ochiq; menyuda pastda, telefonda "Yana"da, kichikroq. Asosiy bo'lim emas.

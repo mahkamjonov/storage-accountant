@@ -488,6 +488,23 @@ export function createApp(deps: AppDeps) {
     await promos().setProduct(await actor(c), shopOf(c), id, (await readJson(c)).on);
     return c.json({ ok: true });
   });
+  const uzumId = (c: Context<Env>, name: 'sale' | 'product') => {
+    const id = Number(c.req.param(name));
+    if (!Number.isSafeInteger(id) || id <= 0) throw new AppError(404, 'NOT_FOUND', name === 'sale' ? 'Aksiya topilmadi.' : 'Tovar topilmadi.');
+    return id;
+  };
+  app.get('/promos/:shopId/sales/:sale', async (c) =>
+    c.json(await promos().sale(await actor(c), shopOf(c), uzumId(c, 'sale'), { suitable: c.req.query('suitable') === '1', page: Number(c.req.query('page') ?? 0), search: c.req.query('q') })),
+  );
+  app.get('/promos/:shopId/sales/:sale/products/:product', async (c) => c.json({ skus: await promos().skus(await actor(c), shopOf(c), uzumId(c, 'sale'), uzumId(c, 'product')) }));
+  app.put('/promos/:shopId/sales/:sale/products/:product', async (c) => {
+    await promos().put(await actor(c), shopOf(c), uzumId(c, 'sale'), uzumId(c, 'product'), await readJson(c));
+    return c.json({ ok: true });
+  });
+  app.delete('/promos/:shopId/sales/:sale/products/:product', async (c) => {
+    await promos().remove(await actor(c), shopOf(c), uzumId(c, 'sale'), uzumId(c, 'product'));
+    return c.json({ ok: true });
+  });
 
   // ---------- Taklif va bog'lanish (har kim o'z nomidan, xodim ham) ----------
 

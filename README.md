@@ -309,7 +309,7 @@ Slotbox balansi botda turadi, sayt uni faqat ko'rsatadi (`GET /api/balance`, faq
 
 ### Aksiyalar
 
-`/aksiyalar` — aksiya tugagach tovarlarni keyingisiga bot o'tkazadi (`timeslot_bot/monitor/promos.py`, har soatda). Faqat yoqilgan do'konda, faqat aksiyada bo'lgan tovarlar, har SKU oldingi aksiyadagi narxi bilan. Uzum bundan arzon narx so'rasa yoki eski narx noma'lum bo'lsa, tovar o'tkazilmaydi va sababi ko'rsatiladi (`server/services/promos.ts`). Saytning o'z bazasida yangi jadval yo'q.
+`/aksiyalar` — aksiya tugagach tovarlarni keyingisiga bot o'tkazadi (`timeslot_bot/monitor/promos.py`, har soatda). Faqat yoqilgan do'konda, faqat aksiyada bo'lgan tovarlar, har SKU oldingi aksiyadagi narxi bilan. Uzum bundan arzon narx so'rasa yoki eski narx noma'lum bo'lsa, tovar o'tkazilmaydi va sababi ko'rsatiladi (`server/services/promos.ts`). Tovarni qo'shish, aksiyadagi narxini o'zgartirish va olib tashlash ham shu sahifada: sayt bot orqali Uzumga yuboradi (`promo_sale`, `promo_skus`, `promo_put`, `promo_out`), narx chegarasini bot yuborishdan oldin Uzumdan qayta tekshiradi. Saytning o'z bazasida yangi jadval yo'q.
 
 ### Tillar
 

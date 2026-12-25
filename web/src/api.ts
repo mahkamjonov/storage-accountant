@@ -5,6 +5,8 @@ import type {
   Contacts,
   Lang,
   PromosOverview,
+  PromoSale,
+  PromoSku,
   RecentReview,
   SuggestionKind,
   Location,
@@ -276,6 +278,12 @@ export const api = {
   recentReviews: (shopId: string) => request<{ reviews: RecentReview[]; more: boolean }>('GET', `/reviews/${id(shopId)}/recent`),
   promos: (fresh = false) => request<PromosOverview>('GET', `/promos${fresh ? '?fresh=1' : ''}`),
   savePromos: (shopId: string, patch: { on: boolean }) => request<{ ok: true }>('PUT', `/promos/${id(shopId)}`, patch),
+  promoSale: (shopId: string, saleId: number, opts: { suitable?: boolean; page?: number; q?: string } = {}) =>
+    request<PromoSale>('GET', `/promos/${id(shopId)}/sales/${saleId}?${new URLSearchParams({ ...(opts.suitable ? { suitable: '1' } : {}), ...(opts.page ? { page: String(opts.page) } : {}), ...(opts.q ? { q: opts.q } : {}) })}`),
+  promoSkus: (shopId: string, saleId: number, productId: number) => request<{ skus: PromoSku[] }>('GET', `/promos/${id(shopId)}/sales/${saleId}/products/${productId}`),
+  putPromo: (shopId: string, saleId: number, productId: number, body: { prices: { skuId: number; price: number }[]; title: string; change: boolean }) =>
+    request<{ ok: true }>('PUT', `/promos/${id(shopId)}/sales/${saleId}/products/${productId}`, body),
+  removePromo: (shopId: string, saleId: number, productId: number) => request<{ ok: true }>('DELETE', `/promos/${id(shopId)}/sales/${saleId}/products/${productId}`),
   setPromoProduct: (shopId: string, productId: number, on: boolean) => request<{ ok: true }>('PUT', `/promos/${id(shopId)}/products/${productId}`, { on }),
   contacts: () => request<ContactsView>('GET', '/contacts'),
   saveContacts: (contacts: Contacts) => request<ContactsView>('PUT', '/contacts', contacts),

@@ -29,6 +29,8 @@ class FakeBot implements SlotboxBot {
     if (action === 'reviews_waiting') return { reviews: [{ id: 1, rating: 2, text: 'yomon', created: null, product_id: 70, product: 'Parda' }], more: false } as T;
     if (action === 'reviews_recent') return { reviews: [{ id: 1, rating: 2, text: 'kichik', cons: '', created: 5, product_id: 70, product: 'Parda', answered: true }], more: false } as T;
     if (action === 'promos') return { phone: '+998', shops: { 7: { connected: true, problem: null, enabled: true, forbidden: false, checked: 9, sales: [{ id: 2, title: 'B', start: 20, finish: 30, involved: 0, suitable: 4 }, { id: 1, title: 'A', start: 1, finish: 10, involved: 1, suitable: 0 }], products: [{ id: 70, title: 'Parda', auto: true, state: 'in', reason: null, detail: null, sale: 'A', finish: 10 }], moves: [{ id: 3, product_id: 70, title: 'Parda', sale: 'A', price: 90, at: 4 }] }, 8: { connected: false } } } as T;
+    if (action === 'promo_sale') return { sale: { id: 1, title: 'A', start: 1, finish: 10, involved: 1, suitable: 0, min_price: 10, max_products: 50, editable: true }, products: [{ id: 70, title: 'Parda', skus: [{ id: 701, price: 100, sale_price: 90, max: 95 }] }], more: false } as T;
+    if (action === 'promo_skus') return { skus: [{ id: 701, price: 100, max: 95, kept: null }] } as T;
     if (action.startsWith('contacts')) return { contacts: { telegram: 'slotbox', phone: 'javascript:x' }, admin: telegramId === OWNER } as T;
     return {} as T;
   }
@@ -240,6 +242,49 @@ describe('Aksiyalar', () => {
     expect(t.bot.calls).toHaveLength(before);
     expect((await t.owner('PUT', `/promos/${t.mira.id}/products/70`, { on: false })).status).toBe(200);
     expect(t.bot.calls.at(-1)).toMatchObject({ action: 'promo_product', body: { shop_id: 7, product_id: 70, on: false } });
+  });
+});
+
+describe('Aksiya ichidagi tovarlar', () => {
+  const at = (rest = '') => `/promos/${t.mira.id}/sales/1${rest}`;
+  const prices = [{ skuId: 701, price: 80 }];
+
+  it("ro'yxat, qidiruv va SKU'lar", async () => {
+    expect((await t.owner('GET', at())).json).toMatchObject({ minPrice: 10, maxProducts: 50, editable: true, products: [{ id: 70, image: null, skus: [{ id: 701, salePrice: 90, max: 95, kept: null }] }] });
+    await t.owner('GET', at('?suitable=1&page=2&q=%20oq%20'));
+    expect(t.bot.calls.at(-1)!.body).toEqual({ shop_id: 7, sale_id: 1, suitable: true, page: 2, search: 'oq' });
+    expect((await t.owner('GET', at('/products/70'))).json).toEqual({ skus: [{ id: 701, name: '', image: null, price: 100, salePrice: null, max: 95, kept: null }] });
+  });
+
+  it("qo'shish, narx va olib tashlash aynan so'ralgani bilan ketadi", async () => {
+    expect((await t.owner('PUT', at('/products/70'), { prices, title: 'Parda', change: true })).status).toBe(200);
+    expect(t.bot.calls.at(-1)).toMatchObject({ action: 'promo_put', body: { shop_id: 7, sale_id: 1, product_id: 70, prices: [{ sku: 701, price: 80 }], title: 'Parda', change: true } });
+    expect((await t.owner('DELETE', at('/products/70'))).status).toBe(200);
+    expect(t.bot.calls.at(-1)).toMatchObject({ action: 'promo_out', body: { shop_id: 7, sale_id: 1, product_id: 70 } });
+  });
+
+  it("noto'g'ri narx, begona do'kon va xodim botga yetmaydi", async () => {
+    await t.hire(['narx', 'ombor']);
+    const before = t.bot.calls.length;
+    for (const bad of [{}, { prices: [] }, { prices: [{ skuId: 701, price: 0 }] }, { prices: [{ skuId: 701, price: 80.5 }] }, { prices: [null] }]) expect((await t.owner('PUT', at('/products/70'), bad)).status).toBe(400);
+    expect((await t.owner('DELETE', at('/products/0'))).status).toBe(404);
+    for (const who of [t.stranger, t.worker]) {
+      expect((await who('PUT', at('/products/70'), { prices })).status).not.toBe(200);
+      expect((await who('DELETE', at('/products/70'))).status).not.toBe(200);
+      expect((await who('GET', at())).status).not.toBe(200);
+    }
+    expect(t.bot.calls).toHaveLength(before);
+  });
+
+  it("javob kelmasa, saqlangan bo'lishi mumkinligi aytiladi", async () => {
+    for (const [code, status, text] of [['timeout', 503, "bo'lishi mumkin"], ['bad_price', 409, 'chegaradan'], ['sale_closed', 409, 'ruxsat'], ['sale_full', 409, 'joy'], ['skus_changed', 409, 'yangilang']] as const) {
+      t.bot.fail = new SlotboxBotError(code);
+      const r = await t.owner('PUT', at('/products/70'), { prices });
+      expect([code, r.status]).toEqual([code, status]);
+      expect(r.json.error.message).toContain(text);
+    }
+    t.bot.fail = new SlotboxBotError('refused', 'Скидка мала');
+    expect((await t.owner('DELETE', at('/products/70'))).json.error.message).toBe('Uzum qabul qilmadi: Скидка мала');
   });
 });
 

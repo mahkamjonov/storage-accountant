@@ -97,7 +97,7 @@ describe('Davr hisoboti', () => {
       }
       expect(sum(r.days)).toBe(r.units);
       expect(sum(chartBars(r.from, r.days).map((b) => b.units))).toBe(r.units);
-      const skus = r.skus.map((s) => ({ ...s, shopId: '', name: '', attributes: [], code: null, now: 0, image: null, cost: 1 }));
+      const skus = r.skus.map((s) => ({ ...s, shopId: '', name: '', attributes: [], code: null, now: 0, image: null, cost: 1, uzumCost: false }));
       const m = periodProfit({ skus, expenses: { storage: 700, ads: 300, other: -50, shared: 0 } }, 4);
       expect(m.units).toBe(r.pricedUnits);
       expect(m.net).toBe(m.revenue - m.cost - m.fees - m.tax - 950);

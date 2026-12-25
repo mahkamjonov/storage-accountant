@@ -773,6 +773,48 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     expect((await stock())['HOODIE-QORA']!.own).toBe(99);
   });
 
+  it("tannarx: sotuvchi kiritguncha Uzum hujjatlaridagi eng oxirgisi, keyin faqat sotuvchiniki", async () => {
+    const { fake, uzum, user, shop, inventory, sync } = await setup();
+    const day = 86_400_000;
+    for (const s of fake.cards[0]!.skuList!) s.quantitySold = 0; // haqiqiy katalogda doim bor
+    const inv = (id: number, date: string, prices: [number, number][]): RawInvoice => {
+      const x = invoice(id, prices.map(([skuId]) => ({ skuId, qty: 1 })), 'ACCEPTED', date);
+      prices.forEach(([, purchasePrice], i) => (x.productForInvoiceDto![0]!.skuForInvoiceDtoList![i]!.purchasePrice = purchasePrice));
+      return x;
+    };
+    const sale = (id: number, ago: number, purchasePrice: number, skuTitle = 'HOODIE-QORA') =>
+      fbsSale({ id, orderId: id, amount: 1, skuTitle, sellPrice: 1000, commission: 150, sellerProfit: 800, purchasePrice, date: NOW.getTime() - ago * day, dateIssued: NOW.getTime() - ago * day });
+    // Yangidan eskiga: eng yangisida tannarx yozilmagan (0), undan oldingisi 300, eskisi 250.
+    fake.orders = [sale(1, 1, 0), sale(2, 2, 300), sale(3, 9, 250), sale(4, 1, 999, 'NOMALUM')];
+    // Eski nakladnoy yangi sotuvdagini almashtirmaydi; hech sotilmagan SKU'niki faqat nakladnoyda bor.
+    fake.invoices = [inv(1, '2024-01-01T09:00:00', [[11, 100], [12, 70]])];
+    const pricing = async () => Object.fromEntries((await inventory.listProducts(shop.id)).flatMap((p) => p.variants).map((v) => [v.code, { own: v.costPrice, ...v.pricing }]));
+    for (let i = 0; i < 30 && !(await uzum.scanLost(user.id, { budgetMs: 0 })).done; i++);
+    await sync();
+    let p = await pricing();
+    expect(p['HOODIE-QORA']).toMatchObject({ own: null, cost: 300, costSource: 'uzum' });
+    expect(p['hoodie-oq']).toMatchObject({ own: null, cost: 70, costSource: 'uzum' });
+    // Katalog har safar tannarxsiz keladi — topilgani yo'qolmaydi.
+    fake.orders = [];
+    await sync();
+    p = await pricing();
+    expect(p['HOODIE-QORA']!.cost).toBe(300);
+    const report = async () => (await inventory.salesReport([shop.id], { from: '2026-09-01', to: '2026-10-01' })).skus.find((s) => s.code === 'HOODIE-QORA')!;
+    expect(await report()).toMatchObject({ units: 3, costSum: 900, uzumCost: true });
+
+    // Sotuvchi kiritdi: hamma sotuvga (oldingilariga ham) shu, Uzumniki aralashmaydi.
+    const id = (await inventory.listProducts(shop.id)).flatMap((x) => x.variants).find((v) => v.code === 'HOODIE-QORA')!.id;
+    await inventory.updatePrices([{ variantId: id, costPrice: 400 }]);
+    fake.orders = [sale(9, 0, 555)];
+    await sync();
+    expect((await pricing())['HOODIE-QORA']).toMatchObject({ own: 400, cost: 400, costSource: 'own' });
+    expect(await report()).toMatchObject({ units: 4, costSum: 1600, uzumCost: false });
+    // O'chirsa — yana Uzumdagi oxirgisi.
+    await inventory.updatePrices([{ variantId: id, costPrice: null }]);
+    await sync();
+    expect((await pricing())['HOODIE-QORA']).toMatchObject({ own: null, cost: 555, costSource: 'uzum' });
+  });
+
   it("yo'qolgan tovarlar: butun tarixdan, bo'lib-bo'lib o'qilsa ham bir xil; belgilar saqlanadi, qoldiqqa tegmaydi", async () => {
     const { fake, uzum, user, shop, stock } = await setup();
     const day = 86_400_000;

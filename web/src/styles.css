@@ -1959,6 +1959,12 @@ button.tax-option:hover {
 }
 
 /* "Nega?" — 1 dona foydasi qatorma-qator */
+/* Tannarx sotuvchidan emas, Uzumdan: vaqtinchalik ekani maydon ostida yoziladi. */
+.stock-num .stock-num__from {
+  color: var(--color-warn);
+  font-weight: 500;
+}
+
 .stock-why {
   align-self: flex-start;
   min-height: 32px;

@@ -86,6 +86,7 @@ export function ReportsPage() {
             [tr`Boshqa Uzum xizmatlari, so'm`, m.expenses?.other ?? null],
             [tr`Soliq${tax.rate === null ? tr` (kiritilmagan)` : ''}, so'm`, profit && tax.rate !== null ? m.tax : null],
             [tr`Sizga qoladi, so'm`, profit ? m.net : null],
+            [tr`Tannarxi Uzumdan olingan, dona`, m.uzumCostUnits],
             [tr`Tannarxi yo'q, hisobga kirmagan SKU`, m.noCostSkus],
           ],
         },

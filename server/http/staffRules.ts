@@ -34,5 +34,5 @@ export function staffMay(sections: readonly StaffSection[], method: string, path
 
 /** Tannarx ko'rinmaydigan xodimga beriladigan kartochka. */
 export function hideCost(p: ProductWithStock): ProductWithStock {
-  return { ...p, variants: p.variants.map((v) => ({ ...v, costPrice: null, pricing: { ...v.pricing, cost: null } })) };
+  return { ...p, variants: p.variants.map((v) => ({ ...v, costPrice: null, pricing: { ...v.pricing, cost: null, costSource: null } })) };
 }

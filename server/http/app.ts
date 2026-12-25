@@ -283,7 +283,7 @@ export function createApp(deps: AppDeps) {
     const shop = c.get('shop');
     const inv = c.get('inv');
     const [overview, uzumToday] = await Promise.all([inv.overview(shop.id), inv.uzumToday(shop.id)]);
-    const low = seesCost(c.get('account').sections) ? overview.low : overview.low.map((x) => ({ ...x, variant: { ...x.variant, costPrice: null, pricing: { ...x.variant.pricing, cost: null } } }));
+    const low = seesCost(c.get('account').sections) ? overview.low : overview.low.map((x) => ({ ...x, variant: { ...x.variant, costPrice: null, pricing: { ...x.variant.pricing, cost: null, costSource: null } } }));
     return c.json({ ...overview, low, uzumToday });
   });
 

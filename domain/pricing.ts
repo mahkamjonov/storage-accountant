@@ -79,7 +79,7 @@ export function saleFees(sales: readonly { date: string; sale: SaleStats | null;
 const percent = (part: number, whole: number) => Math.round((part / whole) * 10_000) / 100;
 
 /**
- * Bitta SKU narxlari. Tannarx: qo'lda kiritilgani ustun. Sotuv narxi: Uzumdagisi ustun (xaridor shuni to'laydi),
+ * Bitta SKU narxlari. Tannarx: qo'lda kiritilgani ustun, kiritilguncha — Uzumdagisi. Sotuv narxi: Uzumdagisi ustun (xaridor shuni to'laydi),
  * qo'lda kiritilgani faqat Uzumda narx bo'lmasa. Komissiya — oxirgi 30 kunlik sotuvlarda haqiqatda
  * ushlangani; sotuv bo'lmasa — Uzum katalogidagi foiz. `uzum` null — SKU Uzumga ulanmagan: Uzum haqlari yo'q.
  */
@@ -89,13 +89,15 @@ export function pricingOf(
   fees: SaleFees | null = null,
   siblingLogistics: number | null = null,
 ): Pricing {
-  const cost = v.costPrice ?? (uzum?.purchasePrice && uzum.purchasePrice > 0 ? uzum.purchasePrice : null);
+  const uzumCost = uzum?.purchasePrice && uzum.purchasePrice > 0 ? uzum.purchasePrice : null;
+  const cost = v.costPrice ?? uzumCost;
   const uzumPrice = uzum?.price && uzum.price > 0 ? uzum.price : null;
   const price = uzumPrice ?? v.salePrice;
   const priceSource = uzumPrice !== null ? 'uzum' : v.salePrice !== null ? 'manual' : null;
   const listed = uzum?.commission !== null && uzum?.commission !== undefined && uzum.commission >= 0 && uzum.commission < 100 ? uzum.commission : null;
   return {
     cost,
+    costSource: v.costPrice !== null ? 'own' : uzumCost !== null ? 'uzum' : null,
     price,
     priceSource,
     commission: (fees?.from === 'recent' ? fees.commission : null) ?? listed ?? fees?.commission ?? null,

@@ -81,11 +81,13 @@ export interface PeriodProfit {
   /** Sotilgan, lekin tannarxi yo'q SKU'lar va ularning sotilgan donasi — hisobga kirmagan. */
   noCostSkus: number;
   noCostUnits: number;
+  /** Hisobga kirgan, lekin tannarxi sotuvchidan emas, Uzumdan olingan dona. */
+  uzumCostUnits: number;
 }
 
 /** Davrdagi foyda. Tannarxi va summasi ma'lum birorta sotuv bo'lmasa — `units` 0. */
 export function periodProfit(r: Pick<SalesReport, 'skus' | 'expenses'>, taxRate: number | null): PeriodProfit {
-  const m: PeriodProfit = { units: 0, revenue: 0, cost: 0, fees: 0, split: { commission: 0, logistics: 0 }, expenses: r.expenses, tax: 0, net: 0, noCostSkus: 0, noCostUnits: 0 };
+  const m: PeriodProfit = { units: 0, revenue: 0, cost: 0, fees: 0, split: { commission: 0, logistics: 0 }, expenses: r.expenses, tax: 0, net: 0, noCostSkus: 0, noCostUnits: 0, uzumCostUnits: 0 };
   for (const s of r.skus) {
     if (s.cost === null) {
       if (s.units > 0) {
@@ -96,6 +98,7 @@ export function periodProfit(r: Pick<SalesReport, 'skus' | 'expenses'>, taxRate:
     }
     if (s.pricedUnits <= 0) continue;
     m.units += s.pricedUnits;
+    if (s.uzumCost) m.uzumCostUnits += s.pricedUnits;
     m.revenue += s.revenue;
     m.cost += s.costSum;
     m.fees += s.revenue - s.payout;

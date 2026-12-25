@@ -180,7 +180,7 @@ describe('NotificationService', () => {
 
   it("summasi noma'lum sotuv 0 so'm deb aytilmaydi, ayirilmagan narsa ochiq yoziladi", () => {
     const empty = { out: [], soon: [], restock: [], loss: [] };
-    const profit = { units: 2, revenue: 200, cost: 100, fees: 40, split: null, expenses: null, tax: 0, net: 60, noCostSkus: 0, noCostUnits: 0 };
+    const profit = { units: 2, revenue: 200, cost: 100, fees: 40, split: null, expenses: null, tax: 0, net: 60, noCostSkus: 0, noCostUnits: 0, uzumCostUnits: 0 };
     const text = (day: Partial<Parameters<typeof formatDigest>[1]['day'] & object>) => formatDigest(empty, { days: 14, appUrl: null, multiShop: false, day: { units: 5, pricedUnits: 2, revenue: 200, profit, taxed: false, ...day } });
     expect(text({})).toContain('Kecha 5 dona sotildi, 200');
     expect(text({})).toContain("3 dona summasi hali noma'lum");

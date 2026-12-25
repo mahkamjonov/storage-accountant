@@ -46,6 +46,7 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
         v.incoming,
         onSale(v),
         pr.cost,
+        pr.costSource === 'uzum' ? tr`Uzumdan` : pr.costSource === 'own' ? tr`o'zingizniki` : null,
         pr.price,
         v.uzumSkuId !== null ? pr.commission : null,
         v.uzumSkuId !== null ? pr.logistics : null,
@@ -69,6 +70,7 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
         { header: tr`Uzumga yo'lda`, width: 14 },
         { header: tr`Uzumda sotuvda`, width: 15 },
         { header: tr`Tannarx`, width: 12 },
+        { header: tr`Qayerdan olingan`, width: 17 },
         { header: tr`Narx`, width: 12 },
         { header: tr`Komissiya, %`, width: 13 },
         { header: tr`Logistika (1 dona)`, width: 18 },
@@ -186,7 +188,8 @@ export function diffImport(parsed: ParsedImport): Change[] {
     const c: Change = { row };
     const { own, cost, price } = row.values;
     if (own != null && own !== v.stock.own) c.own = { from: v.stock.own, to: own };
-    if (cost != null && cost !== v.costPrice) c.cost = { from: v.costPrice, to: cost };
+    // Yuklab olingan faylda Uzumdan olingan tannarx ham bor: o'zgartirilmagan bo'lsa, u sotuvchiniki bo'lib yozilib qolmasin.
+    if (cost != null && cost !== v.costPrice && !(v.pricing.costSource === 'uzum' && cost === v.pricing.cost)) c.cost = { from: v.costPrice, to: cost };
     // Uzumda narxi bor SKU'da narx Uzumdan olinadi — fayldagisi yozilmaydi (qancha ekani oynada aytiladi).
     if (price != null && v.pricing.priceSource !== 'uzum' && price !== v.salePrice) c.price = { from: v.salePrice, to: price };
     if (c.own || c.cost || c.price) out.push(c);

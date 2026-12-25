@@ -9,6 +9,7 @@ const digits = (s: string) => s.replace(/\D/g, '');
 
 export function MoneyField({
   value,
+  own = value,
   placeholder = tr`Kiriting`,
   mixed = false,
   label,
@@ -18,6 +19,8 @@ export function MoneyField({
   onEnd,
 }: {
   value: number | null;
+  /** Saqlangani. Ko'rinib turgani boshqa joydan (Uzumdan) olingan bo'lsa — null: xuddi shu son yozilsa ham saqlanadi. */
+  own?: number | null;
   placeholder?: string;
   /** SKU'lar tannarxi har xil: maydon bo'sh, o'rnida oraliq ko'rinadi. */
   mixed?: boolean;
@@ -33,7 +36,7 @@ export function MoneyField({
   /** null — maydonda yozilmayapti, ro'yxatdagi son ko'rinadi. */
   const [text, setText] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const s = useRef({ on: false, focused: false, dirty: false, busy: false, start: value, saved: value, want: value, timer: 0 });
+  const s = useRef({ on: false, focused: false, dirty: false, busy: false, start: own, saved: own, want: own, timer: 0 });
   const cb = useRef({ onType, onSave, onEnd });
   cb.current = { onType, onSave, onEnd };
 
@@ -91,14 +94,14 @@ export function MoneyField({
         enterKeyHint="next"
         aria-label={label}
         aria-invalid={state === 'error' || undefined}
-        data-empty={(value === null && !mixed) || undefined}
+        data-empty={(own === null && !mixed) || undefined}
         placeholder={placeholder}
         value={text ?? (value === null ? '' : money(value))}
         onFocus={(e) => {
           const c = s.current;
           c.focused = true;
           if (!c.on) {
-            Object.assign(c, { on: true, dirty: false, start: value, saved: value, want: value });
+            Object.assign(c, { on: true, dirty: false, start: own, saved: own, want: own });
             onStart();
           }
           setText(e.currentTarget.value);

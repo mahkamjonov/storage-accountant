@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptySales, type ReportSkuRow, type SalesReport } from '../../../../domain/index.ts';
 import { boardRows, previousProfit } from './model.ts';
 
-const row = (sku: string, p: Partial<ReportSkuRow>): ReportSkuRow => ({ sku, shopId: 's', name: sku, attributes: [], code: null, now: 0, image: null, cost: 10, ...emptySales(), ...p });
+const row = (sku: string, p: Partial<ReportSkuRow>): ReportSkuRow => ({ sku, shopId: 's', name: sku, attributes: [], code: null, now: 0, image: null, cost: 10, uzumCost: false, ...emptySales(), ...p });
 const sold = (sku: string, units: number, payout: number, p: Partial<ReportSkuRow> = {}) => row(sku, { units, pricedUnits: units, revenue: payout, payout, costSum: units * 10, ...p });
 
 describe("Hisobotlar: SKU ro'yxati", () => {

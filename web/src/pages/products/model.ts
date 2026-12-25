@@ -47,7 +47,7 @@ export function inGroup(v: VariantWithStock, group: Group, uzum: boolean, taxRat
     case 'loss':
       return (profitOf(v, taxRate) ?? 0) < 0;
     case 'nocost':
-      return v.pricing.cost === null;
+      return v.pricing.costSource !== 'own';
   }
 }
 
@@ -57,7 +57,7 @@ export function groupsFor(view: View, uzum: boolean): { id: Group; label: string
     return [
       { id: 'all', label: tr`Hammasi` },
       { id: 'loss', label: tr`Zararga sotilyapti` },
-      { id: 'nocost', label: tr`Tannarxi yo'q` },
+      { id: 'nocost', label: tr`Tannarxi kiritilmagan` },
     ];
   }
   const list: { id: Group; label: string }[] = [
@@ -68,6 +68,9 @@ export function groupsFor(view: View, uzum: boolean): { id: Group; label: string
   if (uzum) list.push({ id: 'transit', label: tr`Uzumga yo'lda` });
   return list;
 }
+
+/** Tannarxi hozircha Uzumdan olingan SKU'lar soni. */
+export const uzumCosts = (list: VariantWithStock[]) => list.filter((v) => v.pricing.costSource === 'uzum').length;
 
 export function activeVariants(p: ProductWithStock): VariantWithStock[] {
   return p.variants.filter((v) => !v.archived);

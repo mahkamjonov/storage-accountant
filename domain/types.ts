@@ -121,8 +121,10 @@ export type MovementEffectInput = Pick<Movement, 'type' | 'quantity' | 'location
 
 /** Narx va foyda (bitta dona uchun, so'm). */
 export interface Pricing {
-  /** Tannarx. */
+  /** Tannarx: sotuvchi kiritgani, bo'lmasa — Uzumdagisi. */
   cost: number | null;
+  /** Tannarx qayerdan: sotuvchi o'zi kiritgan yoki hozircha Uzumdan (xato bo'lishi mumkin). */
+  costSource: 'own' | 'uzum' | null;
   /** Sotuv narxi (qo'lda kiritilgan yoki Uzumdagi). */
   price: number | null;
   /** Narx qayerdan: qo'lda yoki Uzumdan. */

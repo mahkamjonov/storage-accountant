@@ -40,6 +40,7 @@ import {
   sortsFor,
   sortBy,
   statusOf,
+  uzumCosts,
   type Group,
   type Range,
   type SortId,
@@ -216,7 +217,7 @@ export function ProductsPage({ view }: { view: View }) {
 
           {visible.length === 0 ? (
             <Empty
-              title={searching ? tr`"${query}" bo'yicha hech narsa topilmadi` : group === 'nocost' ? tr`Hamma SKU'da tannarx bor` : group === 'loss' ? tr`Zararga sotilayotgan mahsulot yo'q` : tr`Bunday mahsulot yo'q`}
+              title={searching ? tr`"${query}" bo'yicha hech narsa topilmadi` : group === 'nocost' ? tr`Hamma SKU'ning tannarxini o'zingiz kiritgansiz` : group === 'loss' ? tr`Zararga sotilayotgan mahsulot yo'q` : tr`Bunday mahsulot yo'q`}
               action={
                 <button
                   type="button"
@@ -248,6 +249,9 @@ export function ProductsPage({ view }: { view: View }) {
                   </select>
                 </label>
               </div>
+              {view === 'money' && uzumCosts(visible.flatMap(activeVariants)) > 0 && (
+                <p className="notice notice--muted">{tr`"Uzumdan" deb yozilgan tannarx xato bo'lishi mumkin. Haqiqiysini yozing, foyda aniq chiqadi.`}</p>
+              )}
               <ul className="stock-list" role="list">
                 {visible.map((p) => {
                   const multi = activeVariants(p).length > 1;
@@ -360,7 +364,7 @@ function ProductCard({
   }, [p]);
   const live = (v: VariantWithStock): VariantWithStock => {
     const [cost, price] = [typed[`cost:${v.id}`], typed[`price:${v.id}`]];
-    return cost === undefined && price === undefined ? v : { ...v, pricing: { ...v.pricing, ...(cost === undefined ? {} : { cost }), ...(price === undefined ? {} : { price }) } };
+    return cost === undefined && price === undefined ? v : { ...v, pricing: { ...v.pricing, ...(cost === undefined ? {} : { cost, costSource: cost === null ? null : ('own' as const) }), ...(price === undefined ? {} : { price }) } };
   };
   const active = activeVariants(p).map(live);
   const single = active.length <= 1;
@@ -448,6 +452,7 @@ function ProductCard({
       <MoneyField
         key={key}
         value={mixed ? null : values[0]!}
+        own={f === 'cost' && of.some((v) => v.costPrice === null) ? null : mixed ? null : values[0]!}
         mixed={mixed}
         placeholder={mixed ? (known.length < values.length ? tr`${num(values.length - known.length)} ta yo'q` : moneyRange(Math.min(...known), Math.max(...known))) : undefined}
         label={whole ? tr`${p.name}: hamma ${num(of.length)} ta SKU ${FIELD_NAME[f]}` : `${single ? p.name : variantName(of[0]!)}, ${FIELD_NAME[f]}`}
@@ -541,6 +546,7 @@ function ProductCard({
   function numbers(of: VariantWithStock[], v: VariantWithStock | null) {
     const m = metricsOf(of, taxRate);
     const loss = !!m.profit && m.profit.min < 0;
+    const guess = uzumCosts(of);
     // Hech sotilmagan SKU'da logistika haqi noma'lum: foyda usiz hisoblangani yozib qo'yiladi.
     const partial = !!m.profit && of.some((x) => x.uzumSkuId !== null && x.pricing.logistics === null && profitOf(x, taxRate) !== null);
     return (
@@ -561,7 +567,7 @@ function ProductCard({
           </>
         ) : (
           <>
-            <Num label={!v && all ? tr`${num(of.length)} ta SKU'ga` : tr`Tannarxi`}>{moneyField('cost', of, !v)}</Num>
+            <Num label={!v && all ? tr`${num(of.length)} ta SKU'ga` : tr`Tannarxi`} after={guess > 0 && <small className="stock-num__from">{guess === of.length ? tr`Uzumdan` : tr`${num(guess)} tasi Uzumdan`}</small>}>{moneyField('cost', of, !v)}</Num>
             <Num label={tr`Sotuv narxi`} zero={!v && !m.price}>
               {!v ? rangeText(m.price) : v.pricing.priceSource === 'uzum' ? priceButton(v) : moneyField('price', [v])}
             </Num>

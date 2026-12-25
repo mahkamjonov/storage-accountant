@@ -93,7 +93,7 @@ export function PriceDialog({ product: p, variant: v, variants, taxRate, onClose
             </div>
           )}
           {m && (
-            <p className="price__why">{tr`Uzum oladi ${money(m.commission + m.logistics)}, tannarx ${money(m.cost)}`}{m.tax > 0 && <>{tr`, soliq ${money(m.tax)}`}</>}.
+            <p className="price__why">{tr`Uzum oladi ${money(m.commission + m.logistics)}, tannarx ${money(m.cost)}`}{v.pricing.costSource === 'uzum' && tr` (Uzumdan)`}{m.tax > 0 && <>{tr`, soliq ${money(m.tax)}`}</>}.
               {unknown && <><br />{unknown}</>}
             </p>
           )}

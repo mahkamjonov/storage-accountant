@@ -43,6 +43,7 @@ import { lockOf, type Repository, type StoredUzumKey, type UzumEventFilter, type
 import { collectPast, type PastProgress } from './past.ts';
 import { PAST_START } from '../../services/past.ts';
 import { readOpenInvoices, saveOpenInvoice, transitBySku } from './transit.ts';
+import { noteCost, noteInvoiceCosts, readUzumCosts, saveUzumCosts, type FoundCosts } from './costs.ts';
 import { collectLost, lostScanDue } from './lost.ts';
 import { FBS_STATUSES, UzumApiError, type RawInvoice, type RawInvoiceProduct, type RawOrderItem, type RawProductCard, type RawShop, type UzumApi } from './client.ts';
 import {
@@ -733,6 +734,9 @@ export class UzumSyncService {
             const quantities = invoiceSkuQuantities(products);
             const shopId = inv.shopId ?? catalog.byId.get(Number(Object.keys(quantities)[0]))?.shopId ?? shopIds[0]!;
             await saveOpenInvoice(this.repo, shopId, inv.id, invoiceInTransit(inv) ? quantities : null);
+            const costs: FoundCosts = {};
+            noteInvoiceCosts(costs, inv, products);
+            await saveUzumCosts(this.repo, shopId, costs);
             await this.repo.setSetting(GLOBAL.fingerprint('invoice', inv.id), fp);
             report.documents += 1;
           }
@@ -836,6 +840,7 @@ export class UzumSyncService {
           const { orderItems, totalElements } = await api.ordersPage({ shopIds, dateFrom: state.from, dateTo: state.to, page: state.page, size: ORDER_PAGE_SIZE });
           const last = orderItems.length < ORDER_PAGE_SIZE || (totalElements !== undefined && (state.page + 1) * ORDER_PAGE_SIZE >= totalElements) || state.page >= PAGE_LIMIT * 5;
           const { ready, tail } = splitOrders([...state.tail, ...orderItems], last);
+          await this.saveOrderCosts(orderItems, catalog);
           const isFbs = (o: RawOrderItem) => fbsOrderIds.has(o.orderId ?? o.id);
           track(await this.processDrafts(financeOrderEvents(ready.filter((o) => !isFbs(o))).filter((d) => d.date >= syncFrom), catalog));
           // FBS buyurtmalar qoldiqqa oldingi bosqichda yozilgan — bu yerdan faqat narx va qaytarish olinadi.
@@ -1071,6 +1076,19 @@ export class UzumSyncService {
     return false;
   }
 
+  /** Buyurtma qatorlaridagi tannarx: SKU'ga do'kon va artikul bo'yicha bog'lanadi. */
+  private async saveOrderCosts(items: RawOrderItem[], catalog: Catalog): Promise<void> {
+    const byShop = new Map<number, FoundCosts>();
+    for (const o of items) {
+      const sku = o.shopId === undefined ? undefined : catalog.byCode.get(codeKey(o.shopId, o.skuTitle));
+      if (!sku) continue;
+      const found = byShop.get(sku.shopId) ?? {};
+      byShop.set(sku.shopId, found);
+      noteCost(found, sku.skuId, o, Number(o.date));
+    }
+    for (const [shopId, found] of byShop) await saveUzumCosts(this.repo, shopId, found);
+  }
+
   /**
    * Bitta do'kon katalogini (SKU'lar va Uzumdagi son) o'qib, saqlaydi. Uzum hammasini bermagan bo'lsa (aytgan sonidan kam
    * kartochka keldi yoki bor do'kon birdan bo'sh qaytdi), kelgani yangilanadi, kelmagani o'chirilmaydi.
@@ -1085,7 +1103,8 @@ export class UzumSyncService {
       if (productList.length < PRODUCT_PAGE_SIZE) break;
       if (total !== undefined && (page + 1) * PRODUCT_PAGE_SIZE >= total) break;
     }
-    const skus = mapCatalog([...cards.values()], shopId, nowIso);
+    const costs = (await readUzumCosts(this.repo, shopId)) ?? {};
+    const skus = mapCatalog([...cards.values()], shopId, nowIso).map((s) => ({ ...s, purchasePrice: s.purchasePrice || (costs[s.skuId]?.[0] ?? null) }));
     const partial = total !== undefined ? cards.size < total : skus.length === 0;
     if (partial) {
       console.warn(`Uzum katalogi to'liq kelmadi (do'kon ${shopId}): ${cards.size} / ${total ?? '?'} kartochka.`);

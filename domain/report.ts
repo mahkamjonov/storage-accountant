@@ -120,6 +120,8 @@ export interface ReportSku {
   image: string | null;
   /** Hozirgi tannarx (1 dona), so'm; kiritilmagan bo'lsa — null. */
   cost: number | null;
+  /** Tannarx hozircha Uzumdan olingan, sotuvchi o'zi kiritmagan. */
+  uzumCost: boolean;
 }
 export type ReportSkuRow = ReportSku & SalesTotals;
 export type SalesReport = Omit<PeriodReport, 'skus'> & {

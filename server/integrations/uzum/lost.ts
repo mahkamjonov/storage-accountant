@@ -18,6 +18,7 @@ import {
   type PriceSums,
 } from '../../../domain/index.ts';
 import { lockOf, type Repository } from '../../storage/repository.ts';
+import { noteCost, noteInvoiceCosts, readUzumCosts, saveUzumCosts, type FoundCosts } from './costs.ts';
 import { FBS_STATUSES, UzumApiError, type RawProductCard, type UzumApi } from './client.ts';
 import { invoiceInTransit, invoiceStatus, parseUzumDate } from './mapping.ts';
 
@@ -99,6 +100,8 @@ interface ScanState {
   ordersTo: number;
   way: Counts;
   prices: Record<string, PriceSums>;
+  /** Hujjatlardagi tannarx (./costs.ts). */
+  costs?: FoundCosts;
 }
 
 export interface StoredLost {
@@ -135,7 +138,7 @@ export async function lostScanDue(repo: Settings, stateKey: string, shopIds: num
   if (await repo.getSetting(stateKey)) return true;
   for (const id of shopIds) {
     const stored = await readLost(repo, id);
-    if (!stored || now.getTime() - Date.parse(stored.at) > RESCAN_MS) return true;
+    if (!stored || now.getTime() - Date.parse(stored.at) > RESCAN_MS || !(await readUzumCosts(repo, id))) return true;
   }
   return false;
 }
@@ -185,6 +188,7 @@ export async function collectLost(
           v: 2, shops, startedAt: now, phase: 'invoices', page: 0, seen: [], accepted: {}, returned: {}, short: [],
           fbsStatus: 0, fbsIds: [], fbsSold: {}, fbsOrders: {}, fbsBack: {}, fbsGiven: {}, fbsWay: {}, fbsDays: {}, net: {}, first: {}, oldest: null, skus: [], snapshotAt: 0, ordersTo: 0, way: {}, prices: {},
         };
+  const costs = (state.costs ??= {});
   const mine = new Set(shopIds);
   const seen = new Set(state.seen);
   const fresh = (id: number) => !seen.has(id) && Boolean(seen.add(id));
@@ -202,6 +206,7 @@ export async function collectLost(
         const shop = inv.shopId ?? shopIds[0]!;
         const products = inv.productForInvoiceDto?.length ? inv.productForInvoiceDto : await api.invoiceProducts(shop, inv.id);
         const day = parseUzumDate(inv.dateAccepted) ?? parseUzumDate(inv.dateCreated) ?? todayIso(opts.now);
+        noteInvoiceCosts(costs, inv, products);
         for (const p of products) {
           for (const s of p.skuForInvoiceDtoList ?? []) {
             const n = num(s.quantityAccepted);
@@ -285,6 +290,7 @@ export async function collectLost(
         if (!state.oldest || day < state.oldest) state.oldest = day;
         const sku = o.shopId === undefined ? undefined : byCode.get(skuKey(o.shopId, o.skuTitle));
         if (!sku) continue;
+        noteCost(costs, sku.skuId, o, at);
         const amount = num(o.amount);
         // Narx FBO va FBS sotuvlaridan birga olinadi: bitta tovar, bitta narx.
         const price = Number(o.sellPrice);
@@ -362,6 +368,8 @@ async function finish(repo: Repository, state: ScanState, shopIds: number[], at:
         returned: state.fbsGiven[s.skuId] ?? 0, defected: 0, active: 0, mixed: 0,
       })),
     );
+    const costs = Object.fromEntries(mine.flatMap((s) => (state.costs?.[s.skuId] ? [[s.skuId, state.costs[s.skuId]!]] : []))) as FoundCosts;
+    await saveUzumCosts(repo, shopId, costs, true);
     const before = await readLost(repo, shopId);
     const row = (r: LostBalance & { skuId: number }, scheme: LostScheme) => {
       const lost = lostUnits(r);

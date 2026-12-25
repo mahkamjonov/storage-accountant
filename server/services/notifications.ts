@@ -228,6 +228,7 @@ function formatDay({ units, pricedUnits, revenue, profit: p, taxed }: DayResult)
     if (!p.expenses) lines.push(tr`Saqlash haqi va reklama hali ayirilmagan.`);
   }
   if (p.noCostUnits > 0) lines.push(p.units > 0 ? tr`${p.noCostUnits} dona hisobga kirmadi: tannarxi yozilmagan.` : tr`Foydani ko'rish uchun tannarxni yozing.`);
+  if (p.uzumCostUnits > 0) lines.push(tr`${p.uzumCostUnits} donaning tannarxi Uzumdan olindi. O'zingiznikini yozsangiz, foyda aniq chiqadi.`);
   return lines.join('\n');
 }
 

@@ -4,8 +4,8 @@ import { breakEvenPrice, periodProfit, salesProfit, unitMoney } from './profit.t
 import { emptySales, type ReportSkuRow, type SaleStats } from './report.ts';
 import type { Pricing } from './types.ts';
 
-const pricing = (p: Partial<Pricing>): Pricing => ({ cost: 100_000, price: 167_310, priceSource: 'uzum', commission: 22.5, logistics: 9_500, logisticsFrom: 'recent', recent: null, ...p });
-const row = (p: Partial<ReportSkuRow>): ReportSkuRow => ({ sku: 'a', shopId: 's', name: 'A', attributes: [], code: null, now: 0, image: null, cost: 100, ...emptySales(), ...p });
+const pricing = (p: Partial<Pricing>): Pricing => ({ cost: 100_000, costSource: 'own', price: 167_310, priceSource: 'uzum', commission: 22.5, logistics: 9_500, logisticsFrom: 'recent', recent: null, ...p });
+const row = (p: Partial<ReportSkuRow>): ReportSkuRow => ({ sku: 'a', shopId: 's', name: 'A', attributes: [], code: null, now: 0, image: null, cost: 100, uzumCost: false, ...emptySales(), ...p });
 
 describe('1 dona foydasi', () => {
   it("Uzumdagi haqiqiy sotuv bilan bir xil: 167 310 − 37 645 − 9 500", () => {
@@ -50,6 +50,8 @@ describe('Davr foydasi', () => {
     expect(m.cost + m.fees + m.tax + 65 + m.net).toBe(m.revenue);
     expect(salesProfit(sold, 4)).toBe(360);
     expect(salesProfit({ ...sold, cost: null }, 4)).toBeNull();
+    // Uzumdan olingan tannarx hisobga kiradi, lekin nechta donada ekani alohida aytiladi.
+    expect(periodProfit({ skus: [sold, { ...sold, sku: 'b', uzumCost: true }], expenses: null }, 4)).toMatchObject({ units: 6, uzumCostUnits: 3, noCostUnits: 0 });
     // Tannarx keyin o'zgarsa ham, sotilgan kundagisi olinadi
     expect(salesProfit({ ...sold, cost: 999 }, 4)).toBe(360);
   });

@@ -60,6 +60,9 @@ export function MoneyFlow({ report: r, tax }: { report: SalesReport; tax: Tax })
           <Note action={<Link {...toMoney('nocost')} className="text-link">{tr`Tannarxni kiritish`}</Link>}>{tr`${missing}, ular bu hisobga qo'shilmagan (${num(m.noCostUnits)} dona sotuv).`}{!!e && e.storage + e.ads + e.other > 0 && tr` Saqlash, reklama va boshqa xizmatlar esa butun do'kon uchun ayirilgan.`}
           </Note>
         )}
+        {m.uzumCostUnits > 0 && (
+          <Note action={!missing && <Link {...toMoney('nocost')} className="text-link">{tr`Tannarxni kiritish`}</Link>}>{tr`${num(m.uzumCostUnits)} dona sotuvning tannarxi Uzumdan olingan, xato bo'lishi mumkin.`}</Note>
+        )}
         {tax.rate === null && !tax.error && (
           <Note action={<Link {...toMoney()} className="text-link">{tr`Soliq foizini tanlash`}</Link>}>{tr`Soliq hali ayirilmagan.`}</Note>
         )}

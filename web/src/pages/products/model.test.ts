@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RecentSales, VariantWithStock } from '../../../../domain/index.ts';
 import { groupsFor, inGroup, lossStatus, metricsOf, sortBy, statusOf } from './model.ts';
 
-function sku(x: { own?: number; sale?: number; transit?: number; incoming?: number; sold?: number; cost?: number | null; price?: number | null; low?: boolean; recent?: RecentSales | null; reported?: number | null }): VariantWithStock {
+function sku(x: { own?: number; sale?: number; transit?: number; incoming?: number; sold?: number; cost?: number | null; price?: number | null; low?: boolean; recent?: RecentSales | null; reported?: number | null; source?: 'uzum' }): VariantWithStock {
   const { own = 0, sale = 0, transit = 0, sold = 0, cost = null, price = null, low = false, recent = null, reported = null } = x;
   const uzum = sale + transit;
   return {
@@ -13,7 +13,7 @@ function sku(x: { own?: number; sale?: number; transit?: number; incoming?: numb
     incoming: x.incoming ?? transit,
     stock: { own, uzum, total: own + uzum },
     forecast: { sold, days: 30, perDay: sold / 30 },
-    pricing: { cost, price, priceSource: null, commission: 20, logistics: 10, logisticsFrom: 'recent', recent },
+    pricing: { cost, costSource: x.source ?? (cost === null ? null : 'own'), price, priceSource: null, commission: 20, logistics: 10, logisticsFrom: 'recent', recent },
   } as unknown as VariantWithStock;
 }
 
@@ -87,6 +87,8 @@ describe('Ombor sahifasi: sonlar va tartib', () => {
     expect([inGroup(v, 'loss', true, 1), inGroup(v, 'loss', true, 4), inGroup(sku({ price: 200 }), 'loss', true, 4)]).toEqual([false, true, false]);
     expect(lossStatus([v, sku({ cost: 1, price: 200 })], 4)).toEqual({ tone: 'danger', label: '1 ta SKU zararga sotilyapti' });
     expect(groupsFor('money', true).map((g) => g.id)).toEqual(['all', 'loss', 'nocost']);
+    // Uzumdan olingani ham "kiritilmagan": haqiqiysini faqat sotuvchi biladi.
+    expect([sku({}), sku({ cost: 90, source: 'uzum' }), sku({ cost: 90 })].map((v) => inGroup(v, 'nocost', true))).toEqual([true, true, false]);
   });
 
   it("foyda bo'yicha tartib: kami tepada, foydasi noma'lumi doim oxirida", () => {

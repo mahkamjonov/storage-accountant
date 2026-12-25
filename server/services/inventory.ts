@@ -716,7 +716,7 @@ export class InventoryService {
     for (const p of products) {
       for (const v of p.variants) {
         const now = onSale(v);
-        info.set(v.id, { sku: v.id, shopId: p.shopId, name: p.name, attributes: v.attributes, code: v.code, now, image: v.image, cost: v.pricing.cost });
+        info.set(v.id, { sku: v.id, shopId: p.shopId, name: p.name, attributes: v.attributes, code: v.code, now, image: v.image, cost: v.pricing.cost, uzumCost: v.pricing.costSource === 'uzum' });
         if (p.archived || v.archived) hidden.add(v.id);
       }
     }
@@ -732,7 +732,7 @@ export class InventoryService {
       const code = e.sellerSkuCode ?? e.skuTitle;
       const sku = e.variantId ?? findSku(e) ?? `uzum:${e.uzumShopId}:${code ?? e.productTitle ?? ''}`;
       if (!info.has(sku)) {
-        info.set(sku, { sku, shopId: shopOf.get(e.uzumShopId) ?? '', name: e.productTitle ?? code ?? 'Nomsiz mahsulot', attributes: code ? [{ name: 'SKU', value: code }] : [], code, now: 0, image: null, cost: null });
+        info.set(sku, { sku, shopId: shopOf.get(e.uzumShopId) ?? '', name: e.productTitle ?? code ?? 'Nomsiz mahsulot', attributes: code ? [{ name: 'SKU', value: code }] : [], code, now: 0, image: null, cost: null, uzumCost: false });
       }
       lines.push({ date: e.date, sku, units: saleUnits(e), sale: e.sale, cost: costOn(sku, e.date), manual: false });
     }

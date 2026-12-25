@@ -44,7 +44,11 @@ export interface RawInvoiceSku {
   skuTitle?: string;
   quantityToStock?: number | null;
   quantityAccepted?: number | null;
+  purchasePrice?: number | null;
 }
+
+/** Sotuvchi Uzum kabinetida yozgan tannarx, so'm; yozilmagan bo'lsa — 0 yoki yo'q. */
+export type UzumSkuCost = Pick<RawInvoiceSku, 'purchasePrice'>;
 
 export interface RawInvoiceProduct {
   id: number;
@@ -115,6 +119,8 @@ export interface RawOrderItem {
   /** Uzum komissiyasi va yetkazish haqi, so'm — butun qator uchun. */
   commission?: number | null;
   logisticDeliveryFee?: number | null;
+  /** 1 dona tannarxi, sotuvchi Uzum kabinetida yozgani bo'yicha; yozilmagan bo'lsa — 0. */
+  purchasePrice?: number | null;
 }
 
 /** Uzum xarajati (saqlash, reklama, yetkazish...). Summa = paymentPrice × amount. */

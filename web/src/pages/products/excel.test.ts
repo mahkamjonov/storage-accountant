@@ -18,4 +18,13 @@ describe('Excel import: narx', () => {
     ]);
     expect(uzumPriced(p)).toBe(1);
   });
+
+  it("fayldagi Uzumdan olingan tannarx o'zgartirilmagan bo'lsa, sotuvchiniki bo'lib yozilmaydi", () => {
+    const uzum = (cost: number) => ({
+      variant: { id: 'v', costPrice: null, salePrice: null, stock: { own: 0 }, pricing: { cost: 120, costSource: 'uzum', price: 500, priceSource: 'uzum' } } as unknown as VariantWithStock,
+      values: { cost },
+    });
+    expect(diffImport(parsed(uzum(120)))).toEqual([]);
+    expect(diffImport(parsed(uzum(130)))[0]!.cost).toEqual({ from: null, to: 130 });
+  });
 });

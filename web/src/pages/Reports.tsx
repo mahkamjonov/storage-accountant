@@ -83,6 +83,7 @@ export function ReportsPage() {
             [tr`Uzum komissiyasi va logistika, so'm`, profit ? m.fees : null],
             [tr`Saqlash, so'm`, m.expenses?.storage ?? null],
             [tr`Reklama, so'm`, m.expenses?.ads ?? null],
+            [tr`Haftalik pul yechish haqi, so'm`, m.expenses?.withdrawal ?? null],
             [tr`Boshqa Uzum xizmatlari, so'm`, m.expenses?.other ?? null],
             [tr`Soliq${tax.rate === null ? tr` (kiritilmagan)` : ''}, so'm`, profit && tax.rate !== null ? m.tax : null],
             [tr`Sizga qoladi, so'm`, profit ? m.net : null],

@@ -27,6 +27,7 @@ import type {
   ProductWithStock,
   CostHistory,
   Period,
+  PlanSettings,
   SalesReport,
   Shop,
   ShopWithStats,
@@ -376,7 +377,7 @@ export const api = {
   uzumConnect: (apiKey: string) => request<{ shops: Shop[]; status: UzumShopStatus }>('PUT', '/uzum/key', { apiKey }),
   uzumDisconnect: () => request<{ ok: true }>('DELETE', '/uzum/key'),
   notifications: () => request<NotifyStatus>('GET', '/notifications'),
-  saveNotifications: (patch: Partial<Pick<NotifyStatus, 'lang' | 'hour' | 'days'>>) => request<NotifyStatus>('PUT', '/notifications', patch),
+  saveNotifications: (patch: Partial<Pick<NotifyStatus, 'lang' | 'hour' | 'days'> & PlanSettings>) => request<NotifyStatus>('PUT', '/notifications', patch),
   testNotification: () => request<NotifyStatus>('POST', '/notifications/test'),
   uzumEvents: (statuses?: UzumEventStatus[], limit?: number) =>
     request<{ events: UzumEvent[] }>(

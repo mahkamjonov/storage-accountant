@@ -314,6 +314,9 @@ export function orderEvents(
   return [...groups.values()].map((e) => ({ ...e, cancelled: opts.cancelled === true || e.quantity <= 0 }));
 }
 
+/** "Har hafta yechib olish xizmati uchun to'lov". Kunlik yoki shoshilinch yechish boshqa xizmat: u "haftalik" deb yozilmaydi. */
+const WEEKLY_WITHDRAWAL = /hafta.*yechi|yechi.*hafta|еженедельн.*(вывод|выплат)|(вывод|выплат).*(еженедельн|раз в неделю)/i;
+
 /**
  * Uzum xarajati. Buyurtmani yetkazish (va uning qaytarilishi) olinmaydi — o'sha pul sotuvning o'zida (`logisticDeliveryFee`)
  * hisoblangan, ikki marta ayirilmasin. Bekor qilingani 0 bilan saqlanadi (oldin yozilgan bo'lsa, tuzalishi uchun).
@@ -325,11 +328,14 @@ export function mapExpense(x: RawExpense): UzumExpense | null {
   if (typeof x.id !== 'number' || !date || !Number.isFinite(price)) return null;
   if (/logistics-volume/i.test(x.code ?? '')) return null;
   const source = x.source ?? '';
+  const name = x.name ?? '';
   const kind = /маркетинг|marketing|reklama/i.test(source)
     ? 'ads'
-    : /склад|warehouse|ombor/i.test(source) && !/jarima|farqlar|штраф|расхожд/i.test(x.name ?? '')
+    : /склад|warehouse|ombor/i.test(source) && !/jarima|farqlar|штраф|расхожд/i.test(name)
       ? 'storage'
-      : 'other';
+      : WEEKLY_WITHDRAWAL.test(name)
+        ? 'withdrawal'
+        : 'other';
   const sum = Math.round(price * (x.amount ?? 1));
   const delivery = /^(return-)?logistics-/i.test(x.code ?? '');
   const cancelled = delivery || x.status === 'CANCELED' || x.status === 'REFUNDED';

@@ -38,10 +38,11 @@ import {
   UZUM_KEY_TEXT,
 } from '../../../domain/index.ts';
 import type { SecretBox } from '../../auth/secretBox.ts';
-import { AppError, expensesFromKey, type InventoryService } from '../../services/inventory.ts';
+import { AppError, expenseNamesKey, expensesFromKey, type InventoryService } from '../../services/inventory.ts';
 import { lockOf, type Repository, type StoredUzumKey, type UzumEventFilter, type UzumEventInput } from '../../storage/repository.ts';
 import { collectPast, type PastProgress } from './past.ts';
 import { PAST_START } from '../../services/past.ts';
+import { invoiceChange, noteInvoice } from './invoiceNews.ts';
 import { readOpenInvoices, saveOpenInvoice, transitBySku } from './transit.ts';
 import { noteCost, noteInvoiceCosts, readUzumCosts, saveUzumCosts, type FoundCosts } from './costs.ts';
 import { collectLost, lostScanDue } from './lost.ts';
@@ -187,6 +188,8 @@ export interface SyncAllReport {
   /** Shu chaqiruvda aylanasi tugagan kalitlar. */
   synced: number;
   errors: number;
+  /** Aylanasi tugagan kalitlarning egalari: ma'lumoti yangi, tezkor xabar shularga tekshiriladi. */
+  users: string[];
   /** Hamma kalitlar aylanib chiqildimi (aks holda keyingi chaqiruv davom ettiradi). */
   done: boolean;
 }
@@ -499,7 +502,7 @@ export class UzumSyncService {
    * to'xtagan kalitdan (va uning to'xtagan bosqichidan) davom etadi. Bitta kalitdagi xato boshqalarini to'xtatmaydi.
    */
   async syncAll(opts: { budgetMs?: number; keyBudgetMs?: number; concurrency?: number } = {}): Promise<SyncAllReport> {
-    const report: SyncAllReport = { keys: 0, synced: 0, errors: 0, done: true };
+    const report: SyncAllReport = { keys: 0, synced: 0, errors: 0, users: [], done: true };
     if (!this.configured) return report;
     const keys = (await this.repo.listUzumKeys()).filter((k) => !k.invalidAt);
     report.keys = keys.length;
@@ -525,8 +528,10 @@ export class UzumSyncService {
             // `keyBudgetMs` — bitta kalit qulfni uzoq ushlamaydi; katta do'kon bir necha bo'lakda tugaydi.
             r = await this.syncKey(key, { budgetMs: Math.min(opts.keyBudgetMs ?? Infinity, budget - (Date.now() - started)) });
           } while (!r.done && opts.keyBudgetMs !== undefined && Date.now() - started < budget * 0.6);
-          if (r.done) report.synced += 1;
-          else {
+          if (r.done) {
+            report.synced += 1;
+            if (!report.users.includes(key.userId)) report.users.push(key.userId);
+          } else {
             unfinished = Math.min(unfinished, n); // keyingi safar to'xtagan bosqichidan davom etadi
             return;
           }
@@ -737,6 +742,8 @@ export class UzumSyncService {
             const costs: FoundCosts = {};
             noteInvoiceCosts(costs, inv, products);
             await saveUzumCosts(this.repo, shopId, costs);
+            const change = invoiceChange(before, inv);
+            if (change) await noteInvoice(this.repo, shopId, change, now.getTime());
             await this.repo.setSetting(GLOBAL.fingerprint('invoice', inv.id), fp);
             report.documents += 1;
           }
@@ -1054,8 +1061,9 @@ export class UzumSyncService {
       if (list.length) await this.repo.transaction((tx) => tx.saveUzumExpenses(list), shopIds.map(lockOf.uzumShop));
       return rows.length < EXPENSE_PAGE_SIZE;
     };
-    const marks = await Promise.all(shopIds.map((id) => this.repo.getSetting(expensesFromKey(id))));
-    if (marks.every((m) => m !== null && m <= PAST_START)) {
+    const marks = await this.repo.getSettings(shopIds.flatMap((id) => [expensesFromKey(id), expenseNamesKey(id)]));
+    // Turi eski qoida bilan yozilganlar bir marta qayta o'qiladi; hisobot shu paytda ham ishlayveradi.
+    if (shopIds.every((id) => (marks.get(expensesFromKey(id)) ?? '9999') <= PAST_START && marks.get(expenseNamesKey(id)))) {
       for (let page = 0; page < PAGE_LIMIT; page++) if (await read(page, { from: windowFrom, to })) break;
       return true;
     }
@@ -1066,7 +1074,10 @@ export class UzumSyncService {
     const state = saved?.from === PAST_START && saved.shops === shops ? saved : { from: PAST_START, to, page: 0, shops };
     do {
       if (await read(state.page, { from: dayStartMs(PAST_START), to: state.to })) {
-        for (const id of shopIds) await this.repo.setSetting(expensesFromKey(id), PAST_START);
+        for (const id of shopIds) {
+          await this.repo.setSetting(expensesFromKey(id), PAST_START);
+          await this.repo.setSetting(expenseNamesKey(id), '1');
+        }
         await this.repo.setSetting(run.s.expenses, null);
         return true;
       }
@@ -1267,7 +1278,11 @@ export class UzumSyncService {
           missed.push(id);
           continue;
         }
-        await this.recordInvoice({ id, uzumShopId: shopId, number: '', cancelled: true }, Object.entries(skus).map(([sku, quantity]) => ({ skuId: Number(sku), quantity })));
+        const label = (await this.repo.getUzumEvent(`invoice:${id}:sku:${Object.keys(skus)[0]}`))?.label ?? '';
+        const number = /\d+/.exec(label)?.[0] ?? key;
+        await this.recordInvoice({ id, uzumShopId: shopId, number, cancelled: true }, Object.entries(skus).map(([sku, quantity]) => ({ skuId: Number(sku), quantity })));
+        const units = Object.values(skus).reduce((n, q) => n + q, 0);
+        await noteInvoice(this.repo, shopId, { id, number, stage: 'cancelled', text: null, units, accepted: null }, this.now().getTime());
         // Ro'yxatda yana paydo bo'lsa, qaytadan o'qiladi.
         await this.repo.setSetting(GLOBAL.fingerprint('invoice', id), null);
       }

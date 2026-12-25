@@ -200,7 +200,7 @@ function DailyReport() {
 
   return (
     <div className="panel">
-      <p className="profile-lead">{tr`Har kuni ${hh(s.hour)} da Slotbox botidan o'zi keladi: kechagi savdo va foyda, tugayotgan va zararga sotilayotgan tovarlar.`}</p>
+      <p className="profile-lead">{tr`Har kuni ${hh(s.hour)} da Slotbox botidan o'zi keladi: kechagi savdo va foyda, tugayotgan va zararga sotilayotgan tovarlar.`} {tr`Tovar tugay boshlasa, zararga sotilsa yoki nakladnoy holati o'zgarsa, kutmasdan alohida yozamiz.`}</p>
       {s.lastError && (
         <p className="panel__alert" role="alert">
           <Icon name="close" size={14} />

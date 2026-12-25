@@ -5,13 +5,13 @@
 import type { SalesReport, SalesTotals } from './report.ts';
 import type { Pricing } from './types.ts';
 
-/** Uzum xarajatlari turi: saqlash, reklama, boshqa xizmatlar. Yetkazish bu yerda yo'q — u har bir sotuvning o'zida hisoblangan. */
-export type ExpenseKind = 'storage' | 'ads' | 'other';
+/** Uzum xarajatlari turi: saqlash, reklama, haftalik pul yechish haqi, boshqa xizmatlar. Yetkazish bu yerda yo'q — u har bir sotuvning o'zida hisoblangan. */
+export type ExpenseKind = 'storage' | 'ads' | 'withdrawal' | 'other';
 
 export interface UzumExpense {
   id: number;
   sellerId: number;
-  /** null — butun hisobga tegishli (masalan, pul yechib olish haqi). */
+  /** null — butun hisobga tegishli (masalan, haftalik pul yechish haqi). */
   uzumShopId: number | null;
   /** Uzum ushlagan kun, YYYY-MM-DD. */
   date: string;
@@ -23,10 +23,14 @@ export interface UzumExpense {
 export interface ExpenseTotals {
   storage: number;
   ads: number;
+  withdrawal: number;
   other: number;
   /** Bitta do'kon ko'rilganda qo'shilmagan, hamma do'kon uchun umumiy xarajat. */
   shared: number;
 }
+
+/** Foydadan ayiriladigan jami (umumiy, do'konga bo'linmagani kirmaydi). */
+export const expenseSum = (e: ExpenseTotals): number => e.storage + e.ads + e.withdrawal + e.other;
 
 /** Eng katta soliq foizi (kiritishdagi xatodan himoya). */
 export const MAX_TAX = 50;
@@ -110,6 +114,6 @@ export function periodProfit(r: Pick<SalesReport, 'skus' | 'expenses'>, taxRate:
     }
   }
   const e = r.expenses;
-  m.net = m.revenue - m.cost - m.fees - m.tax - (e ? e.storage + e.ads + e.other : 0);
+  m.net = m.revenue - m.cost - m.fees - m.tax - (e ? expenseSum(e) : 0);
   return m;
 }

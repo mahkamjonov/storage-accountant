@@ -2,8 +2,8 @@
 // Muddat va qo'lda o'zgartirilgan sonlar brauzerda saqlanadi. Hisob — plan/model.ts.
 import { tr } from '../../../domain/i18n.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { MAX_SUPPLY_SKUS, todayIso } from '../../../domain/index.ts';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { DEFAULT_PLAN, isLead, MAX_LEAD, MAX_SUPPLY_SKUS, readSupplyLink, todayIso, type PlanSettings } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
@@ -19,16 +19,13 @@ import {
   buildPlan,
   COVER_OPTIONS,
   daysFact,
-  DEFAULT_SETTINGS,
   explain,
-  MAX_LEAD,
   ownWarning,
   skuLabel,
   stockFact,
   stockTone,
   type Override,
   type PlanRow,
-  type PlanSettings,
 } from './plan/model.ts';
 
 import { groupBy } from './supply/bits.tsx';
@@ -37,6 +34,8 @@ import { SupplyList } from './supply/SupplyList.tsx';
 import type { SupplyGroup, TimeState } from './supply/Time.tsx';
 
 const KEY = 'slotbox.plan';
+/** Serverga yuborilgan oxirgi muddat: Telegram xabaridagi son ham shu muddat bilan hisoblanadi. */
+const SENT_KEY = 'slotbox.plan.sent';
 const MAX_QTY = 999_999;
 
 interface Stored extends PlanSettings {
@@ -52,23 +51,27 @@ function readStored(): Stored {
       if (o && typeof o === 'object' && Number.isInteger(o.qty) && o.qty >= 0 && typeof o.date === 'string') overrides[id] = o;
     }
     return {
-      cover: COVER_OPTIONS.find((c) => c.days === raw?.cover)?.days ?? DEFAULT_SETTINGS.cover,
-      lead: Number.isInteger(raw?.lead) && raw!.lead! >= 0 && raw!.lead! <= MAX_LEAD ? raw!.lead! : DEFAULT_SETTINGS.lead,
+      cover: COVER_OPTIONS.find((c) => c.days === raw?.cover)?.days ?? DEFAULT_PLAN.cover,
+      lead: isLead(raw?.lead) ? raw.lead : DEFAULT_PLAN.lead,
       overrides,
     };
   } catch {
-    return { ...DEFAULT_SETTINGS, overrides: {} };
+    return { ...DEFAULT_PLAN, overrides: {} };
   }
 }
 
 const fullLabel = (r: PlanRow) => [r.product.name, skuLabel(r)].filter(Boolean).join(', ');
 
 export function PlanPage() {
-  const { allShops, shops, supply, can } = useShop();
+  const { allShops, shops, supply, can, owner } = useShop();
   const navigate = useNavigate();
   const toast = useToast();
-  const state = useAsync(() => api.products({ all: allShops }), [allShops]);
-  const [stored, setStored] = useState<Stored>(readStored);
+  // "Tovar tugayapti" xabaridan kelgan: faqat o'sha tovarlar, o'sha muddat bilan — son xabardagidek chiqadi.
+  const [query, setQuery] = useSearchParams();
+  const pick = useMemo(() => readSupplyLink(query), [query]);
+  const wide = allShops || pick !== null;
+  const state = useAsync(() => api.products({ all: wide }), [wide]);
+  const [stored, setStored] = useState<Stored>(() => ({ ...readStored(), ...pick?.settings }));
   const [openWhy, setOpenWhy] = useState<string | null>(null);
   const [showRest, setShowRest] = useState(false);
   const [done, setDone] = useState(false);
@@ -87,12 +90,35 @@ export function PlanPage() {
   const [added, setAdded] = useState<string | null>(null);
   const today = todayIso();
   const products = useMemo(() => state.data?.products ?? [], [state.data]);
+  const picked = useMemo(
+    () => (pick ? products.map((p) => ({ ...p, variants: p.variants.filter((v) => pick.has(v.id)) })).filter((p) => p.variants.length > 0) : []),
+    [products, pick],
+  );
+  const focus = picked.length > 0;
   const shopName = useMemo(() => new Map(shops.map((s) => [s.id, s.name])), [shops]);
   const settings: PlanSettings = { cover: stored.cover, lead: stored.lead };
   const plan = useMemo(
-    () => buildPlan(products, { cover: stored.cover, lead: stored.lead }, stored.overrides, today),
-    [products, stored, today],
+    () => buildPlan(focus ? picked : products, { cover: stored.cover, lead: stored.lead }, stored.overrides, today),
+    [products, picked, focus, stored, today],
   );
+
+  useEffect(() => {
+    if (!owner) return;
+    const { cover, lead } = stored;
+    const now = `${cover}/${lead}`;
+    try {
+      if ((localStorage.getItem(SENT_KEY) ?? `${DEFAULT_PLAN.cover}/${DEFAULT_PLAN.lead}`) === now) return;
+    } catch {
+      return;
+    }
+    const timer = setTimeout(() => {
+      api.saveNotifications({ cover, lead }).then(
+        () => localStorage.setItem(SENT_KEY, now),
+        () => undefined, // keyingi safar yana yuboriladi
+      );
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [owner, stored]);
 
   function save(next: Partial<Stored>) {
     setDone(false);
@@ -125,7 +151,7 @@ export function PlanPage() {
   const listed = plan.groups.flatMap((g) => g.rows);
   const ship = listed.filter((r) => r.qty > 0);
   // Barcha do'konlar ko'rinishida nakladnoy do'kon bo'yicha alohida.
-  const byShop = allShops && new Set(products.map((p) => p.shopId)).size > 1;
+  const byShop = wide && new Set((focus ? picked : products).map((p) => p.shopId)).size > 1;
   // Yarmidan ko'pida omborimdagi son 0 — hisob yuritilmayapti: bitta umumiy izoh, har qatorda emas.
   const quietZero = plan.noOwn * 2 > listed.length;
   const cover = COVER_OPTIONS.find((c) => c.days === stored.cover)!.label;
@@ -147,7 +173,7 @@ export function PlanPage() {
         groups.push({ shopId, lines: list.slice(i, i + MAX_SUPPLY_SKUS).map((r) => ({ variantId: r.variant.id, quantity: r.qty })) });
       }
     }
-    navigate('/taminot/vaqt', { state: { groups, total: groups.length } satisfies TimeState });
+    navigate('/taminot/vaqt', { state: { groups, total: groups.length, query: focus ? `?${query}` : undefined } satisfies TimeState });
   }
   function next() {
     if (!supply) return setInvoice(true);
@@ -190,8 +216,13 @@ export function PlanPage() {
           <h1 className="plan-header__title" aria-live="polite">
             {title}
           </h1>
-          <ScopePicker />
-          {showPlan && (
+          {!pick && <ScopePicker />}
+          {focus ? (
+            <p className="plan-header__sub">
+              {listed.length ? tr`Telegram xabaridagi ${num(listed.length)} ta tovar. ` : tr`Xabardagi tovarlar yo'lda yoki yetarli. `}
+              <button type="button" className="text-link" onClick={() => setQuery({}, { replace: true })}>{tr`Hammasini ko'rish`}</button>
+            </p>
+          ) : showPlan && (
             <p className="plan-header__sub">
               {listed.length
                 ? tr`Uzumdagi tovaringiz ${cover}ga yetishi uchun. Eng tez tugaydiganlari tepada.`
@@ -293,7 +324,7 @@ export function PlanPage() {
               </section>
             ))}
 
-            {plan.rest.length > 0 && (
+            {!focus && plan.rest.length > 0 && (
               <div className="plan-rest">
                 <button type="button" className="plan-rest__toggle" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
                   <span>{tr`${num(plan.rest.length)} ta tovarni hozir jo'natish shart emas`}</span>

@@ -17,7 +17,7 @@ describe("Hisobotlar: SKU ro'yxati", () => {
 });
 
 describe('Hisobotlar: oldingi davr foydasi', () => {
-  const e = { storage: 5, ads: 3, other: 2, shared: 50 };
+  const e = { storage: 5, ads: 3, withdrawal: 0, other: 2, shared: 50 };
   const prev = { ...emptySales(), units: 4, pricedUnits: 4, from: '', to: '', costed: { units: 3, revenue: 1000, payout: 700, costSum: 300 }, expenses: e };
   const report = (p: object, r: object = {}) => ({ units: 1, pricedUnits: 1, expenses: e, previous: { ...prev, ...p }, ...r }) as unknown as SalesReport;
   it("bir xil qoida bilan, to'liq bo'lmasa — solishtirilmaydi", () => {

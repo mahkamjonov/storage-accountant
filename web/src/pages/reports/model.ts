@@ -1,5 +1,5 @@
 // Hisobotlar sahifasining hisob-kitobi (sof funksiyalar).
-import { salesProfit, type ReportSkuRow, type SalesReport } from '../../../../domain/index.ts';
+import { expenseSum, salesProfit, type ReportSkuRow, type SalesReport } from '../../../../domain/index.ts';
 
 export type Board = 'profit' | 'loss' | 'sold' | 'idle';
 
@@ -29,5 +29,5 @@ export function previousProfit(r: SalesReport, taxRate: number | null): number |
   if (!p || p.costed.units === 0 || p.pricedUnits < p.units || r.pricedUnits < r.units || (p.expenses === null) !== (r.expenses === null)) return null;
   const { revenue, payout, costSum } = p.costed;
   const e = p.expenses;
-  return payout - costSum - Math.round((revenue * (taxRate ?? 0)) / 100) - (e ? e.storage + e.ads + e.other : 0);
+  return payout - costSum - Math.round((revenue * (taxRate ?? 0)) / 100) - (e ? expenseSum(e) : 0);
 }

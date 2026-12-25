@@ -4,7 +4,7 @@
 // Uzumi ulangan har bir egaga o'zi boradi, yoqib-o'chirilmaydi. Kerak bo'lmasa, Telegram'da bot bildirishnomasi o'chiriladi.
 import { setLang, tr } from '../../domain/i18n.ts';
 import { RU } from '../../domain/ru.ts';
-import { addDays, daysFor, LANGS, needsRestock, onSale, periodProfit, SOON_DAYS, unitMoney, variantLabel, withLang, type Lang, type PeriodProfit, type ProductWithStock, type VariantWithStock } from '../../domain/index.ts';
+import { addDays, daysFor, DEFAULT_PLAN, isCover, isLead, LANGS, needsRestock, onSale, periodProfit, SOON_DAYS, unitMoney, variantLabel, withLang, type Lang, type PeriodProfit, type PlanSettings, type ProductWithStock, type VariantWithStock } from '../../domain/index.ts';
 import { TelegramError, type TelegramSender } from '../integrations/telegram/bot.ts';
 import { eachLimit } from '../concurrent.ts';
 import { lockOf, type Repository } from '../storage/repository.ts';
@@ -45,6 +45,9 @@ interface Stored extends NotifySettings {
   lastRunDate: string | null;
   lastSentAt: string | null;
   lastError: string | null;
+  /** Ta'minlashlarda tanlangan muddat: "tugayapti" xabaridagi son ham shu bilan hisoblanadi. */
+  cover?: number;
+  lead?: number;
   /** Oxirgi hisobotda aytilgan yo'qolgan donalar: ko'paysagina yana aytiladi. */
   lostSeen?: number;
   /** Hisobot hozir tayyorlanyapti (ms): shu vaqtgacha boshqa ishchi olmaydi. */
@@ -90,17 +93,17 @@ export interface DigestExtras {
   lost?: { total: number; added: number } | null;
 }
 
-function tashkent(now: Date): { date: string; hour: number } {
+export function tashkent(now: Date): { date: string; hour: number } {
   const t = new Date(now.getTime() + TZ_OFFSET_MS);
   return { date: t.toISOString().slice(0, 10), hour: t.getUTCHours() };
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 const nf = new Intl.NumberFormat('ru-RU');
-const sum = (n: number) => tr`${nf.format(Math.abs(Math.round(n))).replace(/\s/g, ' ')} so'm`;
+export const sum = (n: number) => tr`${nf.format(Math.abs(Math.round(n))).replace(/\s/g, ' ')} so'm`;
 
 function perDayText(n: number): string {
   if (n > 0 && n < 0.1) return tr`kuniga 0,1 tadan kam`;
@@ -113,13 +116,13 @@ function daysText(n: number): string {
   return tr`~${n} kun`;
 }
 
-function short(s: string, max: number): string {
+export function short(s: string, max: number): string {
   const t = s.trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 
 /** Xabarda qisqa: kartochka nomi 40 belgigacha, SKU xususiyatlari 40 belgigacha. */
-function label(p: ProductWithStock, v: VariantWithStock): string {
+export function label(p: ProductWithStock, v: VariantWithStock): string {
   const attrs = variantLabel(v.attributes);
   return p.variants.length > 1 && attrs ? `${short(p.name, 40)} — ${short(attrs, 40)}` : short(p.name, 60);
 }
@@ -232,6 +235,21 @@ function formatDay({ units, pricedUnits, revenue, profit: p, taxed }: DayResult)
   return lines.join('\n');
 }
 
+function parseStored(raw: string | null | undefined): Stored {
+  if (!raw) return { ...DEFAULTS };
+  try {
+    return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Stored>) };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
+/** Tezkor xabarlar uchun: til va Ta'minlashlarda tanlangan muddat. */
+export async function readNotify(repo: Pick<Repository, 'getSetting'>, userId: string): Promise<{ lang: Lang; plan: PlanSettings }> {
+  const s = parseStored(await repo.getSetting(userKey(userId)));
+  return { lang: s.lang, plan: isCover(s.cover) && isLead(s.lead) ? { cover: s.cover, lead: s.lead } : DEFAULT_PLAN };
+}
+
 export class NotificationService {
   constructor(
     private readonly repo: Repository,
@@ -248,23 +266,14 @@ export class NotificationService {
     return this.opts.now?.() ?? new Date();
   }
 
-  private parse(raw: string | null | undefined): Stored {
-    if (!raw) return { ...DEFAULTS };
-    try {
-      return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Stored>) };
-    } catch {
-      return { ...DEFAULTS };
-    }
-  }
-
   private async load(userId: string): Promise<Stored> {
-    return this.parse(await this.repo.getSetting(userKey(userId)));
+    return parseStored(await this.repo.getSetting(userKey(userId)));
   }
 
   /** Faqat berilgan maydonlar o'zgaradi: hisobot ketayotganda sotuvchi soatni o'zgartirsa, tanlovi yo'qolmaydi. `change` null bersa — yozilmaydi. */
   private async patch(userId: string, change: (s: Stored) => Partial<Stored> | null): Promise<Stored | null> {
     return this.repo.transaction(async (tx) => {
-      const s = this.parse(await tx.getSetting(userKey(userId)));
+      const s = parseStored(await tx.getSetting(userKey(userId)));
       const next = change(s);
       if (!next) return null;
       const merged = { ...s, ...next };
@@ -304,6 +313,11 @@ export class NotificationService {
         throw new AppError(400, 'INVALID_DAYS', tr`Kunlarni tanlang: ${NOTIFY_DAYS.join(', ')}.`);
       }
       s.days = input.days as number;
+    }
+    if (input.cover !== undefined || input.lead !== undefined) {
+      if (!isCover(input.cover) || !isLead(input.lead)) throw new AppError(400, 'INVALID', tr`Noto'g'ri qiymat.`);
+      s.cover = input.cover;
+      s.lead = input.lead;
     }
     return this.toStatus((await this.patch(userId, () => s))!);
   }
@@ -385,7 +399,7 @@ export class NotificationService {
     const users = await this.receivers();
     const stored = await this.repo.getSettings(users.map(userKey));
     const waiting = (s: Stored) => s.lastRunDate !== t.date && t.hour >= s.hour && (s.claimUntil ?? 0) <= this.now().getTime();
-    const due = users.filter((id) => waiting(this.parse(stored.get(userKey(id)))));
+    const due = users.filter((id) => waiting(parseStored(stored.get(userKey(id)))));
     const late = () => opts.budgetMs !== undefined && Date.now() - started > opts.budgetMs;
     await eachLimit(due, opts.concurrency ?? 1, async (userId) => {
       try {

@@ -11,6 +11,7 @@ import { UzumSyncService } from './integrations/uzum/sync.ts';
 import { InventoryService } from './services/inventory.ts';
 import { migrateToMultiUser } from './services/multiUserMigration.ts';
 import { DeskService } from './services/desk.ts';
+import { AlertService } from './services/alerts.ts';
 import { NotificationService } from './services/notifications.ts';
 import { PromosService } from './services/promos.ts';
 import { ReviewsService } from './services/reviews.ts';
@@ -65,6 +66,7 @@ export async function createContainer() {
 
   const uzum = new UzumSyncService(repo, inventory, { apiFor: (apiKey, limits) => new HttpUzumApi(apiKey, config.uzumApiUrl, undefined, undefined, limits?.maxWaitMs), box });
   const bot = config.slotboxBotUrl && config.slotboxLinkSecret ? new HttpSlotboxBot(config.slotboxBotUrl, config.slotboxLinkSecret, config.slotboxTimeoutMs) : null;
+  const sender = config.telegramBotToken ? new HttpTelegramBot(config.telegramBotToken, config.telegramApiUrl) : bot && new SlotboxSender(bot);
 
   return {
     repo,
@@ -77,9 +79,8 @@ export async function createContainer() {
     auth: new RepositoryAuthProvider(repo),
     sessions: new SessionSigner(config.sessionSecret),
     telegram: new TelegramLogin(repo, { botUsername: config.telegramBotUsername, linkSecret: config.slotboxLinkSecret }),
-    notifications: new NotificationService(repo, inventory, config.telegramBotToken ? new HttpTelegramBot(config.telegramBotToken, config.telegramApiUrl) : bot && new SlotboxSender(bot), {
-      appUrl: config.appUrl,
-    }),
+    notifications: new NotificationService(repo, inventory, sender, { appUrl: config.appUrl }),
+    alerts: new AlertService(repo, inventory, sender, { appUrl: config.appUrl }),
     requisites: new RequisitesService(repo, box),
     devLogin,
     ready,

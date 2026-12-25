@@ -1,4 +1,4 @@
-// Ta'minlashlar — hisob-kitob (sof funksiyalar).
+// Ta'minlashlar — hisob-kitob (sof funksiyalar). Bitta SKU hisobi domain/plan.ts da: Telegram xabari ham o'shandan oladi.
 //
 // Har bir SKU uchun:
 //   maqsad      = ⌈kunlik sotuv × (yetib borish + qancha kunga yetsin)⌉
@@ -10,24 +10,16 @@
 // omborimda qoldiq bo'lmasa nakladnoyni kutib turadi, va reja o'sha tovarni ikkinchi marta jo'nattirib qo'yardi.
 // Kunlik sotuv — oxirgi 30 kunlik "Sotildi" yozuvlari (domain/forecast.ts).
 import { tr } from '../../../../domain/i18n.ts';
-import { daysFor, onSale as shelfOf, SOON_DAYS, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
+import { type COVER_DAYS, daysFor, planNeed, SOON_DAYS, URGENT_DAYS, type PlanSettings, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 import { num, variantName } from '../../format.ts';
 
-export interface PlanSettings {
-  /** Jo'natilgandan keyin Uzumdagi qoldiq necha kunga yetsin. */
-  cover: number;
-  /** Tovar Uzum omboriga yetib borib, sotuvga chiqguncha necha kun. */
-  lead: number;
-}
-
-export const DEFAULT_SETTINGS: PlanSettings = { cover: 30, lead: 5 };
-export const MAX_LEAD = 30;
+// Muddatlar domain/plan.ts dagi COVER_DAYS bilan bir xil.
 export const COVER_OPTIONS = [
   { days: 14, label: tr`2 hafta` },
   { days: 30, label: tr`1 oy` },
   { days: 45, label: tr`1,5 oy` },
   { days: 60, label: tr`2 oy` },
-] as const;
+] as const satisfies readonly { days: (typeof COVER_DAYS)[number]; label: string }[];
 
 /**
  * Sotuvchi o'zgartirgan son. Faqat shu kungi va shu holatdagi reja uchun: ertaga yoki nakladnoy yaratilgach (yo'ldagi son
@@ -61,31 +53,24 @@ export interface PlanRow {
 }
 
 export function planRow(product: ProductWithStock, variant: VariantWithStock, s: PlanSettings, override?: Override, today?: string): PlanRow {
-  const { perDay, sold, days: window } = variant.forecast;
-  const transit = Math.max(0, variant.incoming);
-  const onSale = shelfOf(variant);
-  const own = Math.max(0, variant.stock.own);
-  const goal = Math.ceil((sold * (s.lead + s.cover)) / window);
-  const need = Math.max(0, goal - onSale - transit);
-  const suggested = own > 0 ? Math.min(need, own) : need;
+  const { onSale, transit, own, daysNow, goal, need, suggested } = planNeed(variant, s);
   const manual = override && override.date === today && override.transit === transit ? override.qty : undefined;
   const qty = manual ?? suggested;
-  const days = (n: number) => daysFor(n, variant.forecast);
   return {
     product,
     variant,
-    perDay,
+    perDay: variant.forecast.perDay,
     onSale,
     transit,
     own,
-    daysNow: days(onSale + transit),
+    daysNow,
     goal,
     need,
     suggested,
     qty,
     overridden: manual !== undefined && manual !== suggested,
     listed: need > 0 || manual !== undefined,
-    daysAfter: days(onSale + transit + qty),
+    daysAfter: daysFor(onSale + transit + qty, variant.forecast),
   };
 }
 

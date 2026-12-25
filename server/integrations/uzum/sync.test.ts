@@ -3,6 +3,7 @@ import { monthPeriod } from '../../../domain/index.ts';
 import { adapters, expectAppError, makeUser, testBox } from '../../testing.ts';
 import { InventoryService } from '../../services/inventory.ts';
 import type { Repository } from '../../storage/repository.ts';
+import { readInvoiceNews } from './invoiceNews.ts';
 import { UzumApiError, type RawExpense, type RawFbsOrder, type RawInvoice, type RawOrderItem, type RawProductCard, type RawReturn, type RawShop, type UzumApi } from './client.ts';
 import { invoiceEvents, mapCatalog, orderEvent, parseCharacteristics, parseUzumDate, returnEvents } from './mapping.ts';
 import { readClaims, readLost } from './lost.ts';
@@ -483,7 +484,8 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
       x(5, { source: 'Логистика', code: 'return-logistics-volume', type: 'INCOME', paymentPrice: 9000 }),
       x(10, { source: 'Логистика', code: 'logistics-medium-01', paymentPrice: 8000 }), // eski kod — o'sha yetkazish
       x(11, { source: 'Логистика', code: 'return-logistics-small-03', type: 'INCOME', paymentPrice: 6000 }),
-      x(6, { source: 'Uzum Market', shopId: 0, paymentPrice: 200 }),
+      x(6, { source: 'Uzum Market', name: 'Har hafta yechib olish xizmati uchun to‘lov', shopId: 0, paymentPrice: 200 }),
+      x(12, { source: 'Uzum Market', name: 'Shoshilinch yechib olish xizmati', paymentPrice: 30 }), // haftalik emas
       x(7, { paymentPrice: 400, status: 'CANCELED' }),
       x(8, { name: 'farqlar uchun jarima', paymentPrice: 50 }),
       x(9, { paymentPrice: 999, dateService: new Date('2026-08-30T10:00:00').getTime() }),
@@ -495,11 +497,18 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'))).expenses).toBeNull();
     for (let i = 0; i < 2; i++) {
       await sync();
-      expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'))).expenses).toEqual({ storage: 3350, ads: 700, other: 50, shared: 200 });
+      expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'))).expenses).toEqual({ storage: 3350, ads: 700, withdrawal: 0, other: 80, shared: 200 });
     }
-    expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'), { wholeAccount: true })).expenses).toEqual({ storage: 3350, ads: 700, other: 250, shared: 0 });
+    expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'), { wholeAccount: true })).expenses).toEqual({ storage: 3350, ads: 700, withdrawal: 200, other: 80, shared: 0 });
     // Ulanishdan oldingi oylar ham yig'iladi
     expect((await inventory.salesReport([shop.id], monthPeriod('2026-08'))).expenses).toMatchObject({ storage: 999 });
+    // Eski qoida bilan ("boshqa" deb) yozilganlar bir marta qayta o'qiladi, shu orada hisobot yo'qolmaydi
+    await repo.saveUzumExpenses([{ id: 6, sellerId: 1, uzumShopId: null, date: '2026-09-15', kind: 'other', amount: 200 }]);
+    await repo.setSetting('uzum.expenseNames.7', null);
+    await sync({ budgetMs: 0 });
+    expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'))).expenses).not.toBeNull();
+    for (let i = 0; i < 3; i++) await sync();
+    expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'), { wholeAccount: true })).expenses).toMatchObject({ withdrawal: 200, other: 80 });
     // Keyinroq bekor qilingan xarajat tuzatiladi
     fake.expenses[2] = x(3, { source: 'Маркетинг', paymentPrice: 700, status: 'REFUNDED' });
     await sync();
@@ -608,6 +617,27 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     v = (await parda()).variants[0]!;
     expect(v.transit).toBe(0);
     expect((await parda()).transit).toBe(0);
+  });
+
+  it("nakladnoy holati o'zgarsa — Telegram xabari uchun yoziladi: yangisi va o'zgarmagani yozilmaydi", async () => {
+    const { fake, sync } = await setup();
+    const news = async () => (await readInvoiceNews(repo, [7])).get(7)!.map(({ id, number, stage, text, units, accepted }) => [id, number, stage, text, units, accepted]);
+    fake.invoices = [invoice(9, [{ skuId: 11, qty: 4 }]), invoice(8, [{ skuId: 12, qty: 3 }])];
+    await sync();
+    await sync();
+    expect(await news()).toEqual([]);
+    fake.invoices = [{ ...invoice(9, [{ skuId: 11, qty: 4 }], 'ACCEPTED'), totalAccepted: 3 }, invoice(8, [{ skuId: 12, qty: 3 }])];
+    await sync();
+    await sync();
+    expect(await news()).toEqual([[9, '1009', 'accepted', null, 4, 3]]);
+    // Bekor qilingani ro'yxatdan yo'qoladi: ikki marta topilmagach aytiladi
+    fake.invoices = fake.invoices.slice(0, 1);
+    await sync();
+    expect(await news()).toHaveLength(1);
+    await sync();
+    await sync();
+    expect((await news())[1]).toEqual([8, '1008', 'cancelled', null, 3, null]);
+    expect(await news()).toHaveLength(2);
   });
 
   it("omborimda qoldiq yo'q, nakladnoy yaratilgan — to'liq son `incoming`da (reja uni qayta so'ramaydi)", async () => {

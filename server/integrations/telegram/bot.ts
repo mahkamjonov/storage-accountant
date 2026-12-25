@@ -2,8 +2,14 @@
 
 import { SlotboxBotError, type SlotboxBot } from '../slotbox/bot.ts';
 
+/** Xabar ostidagi tugma: saytning kerakli sahifasini ochadi. */
+export interface LinkButton {
+  text: string;
+  url: string;
+}
+
 export interface TelegramSender {
-  sendMessage(chatId: number, html: string): Promise<void>;
+  sendMessage(chatId: number, html: string, button?: LinkButton | null): Promise<void>;
 }
 
 /** Telegram rad etdi. `blocked` — foydalanuvchi botni to'xtatgan yoki hech qachon ishga tushirmagan. */
@@ -22,11 +28,11 @@ export class HttpTelegramBot implements TelegramSender {
     private readonly baseUrl = 'https://api.telegram.org',
   ) {}
 
-  async sendMessage(chatId: number, html: string): Promise<void> {
+  async sendMessage(chatId: number, html: string, button?: LinkButton | null): Promise<void> {
     const res = await fetch(`${this.baseUrl}/bot${this.token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }),
+      body: JSON.stringify({ chat_id: chatId, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(button ? { reply_markup: { inline_keyboard: [[button]] } } : {}) }),
       signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return;
@@ -46,9 +52,9 @@ export class HttpTelegramBot implements TelegramSender {
 export class SlotboxSender implements TelegramSender {
   constructor(private readonly bot: SlotboxBot) {}
 
-  async sendMessage(chatId: number, html: string): Promise<void> {
+  async sendMessage(chatId: number, html: string, button?: LinkButton | null): Promise<void> {
     try {
-      await this.bot.call('report', chatId, { html });
+      await this.bot.call('report', chatId, { html, ...(button ? { button } : {}) });
     } catch (err) {
       const code = err instanceof SlotboxBotError ? err.code : 'offline';
       throw new TelegramError(code, code === 'not_delivered');

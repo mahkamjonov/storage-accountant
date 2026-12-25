@@ -45,7 +45,7 @@ describe('Davr foydasi', () => {
   const sold = row({ units: 3, pricedUnits: 3, revenue: 1000, payout: 700, costSum: 300, commission: 200, logistics: 100 });
 
   it("qatorlar yig'indisi sotuvga teng, tannarxsiz SKU sanaladi", () => {
-    const m = periodProfit({ skus: [sold, row({ units: 2, pricedUnits: 2, revenue: 500, payout: 400, cost: null })], expenses: { storage: 50, ads: 20, other: -5, shared: 99 } }, 4);
+    const m = periodProfit({ skus: [sold, row({ units: 2, pricedUnits: 2, revenue: 500, payout: 400, cost: null })], expenses: { storage: 50, ads: 20, withdrawal: 0, other: -5, shared: 99 } }, 4);
     expect(m).toMatchObject({ units: 3, revenue: 1000, cost: 300, fees: 300, split: { commission: 200, logistics: 100 }, tax: 40, net: 295, noCostSkus: 1, noCostUnits: 2 });
     expect(m.cost + m.fees + m.tax + 65 + m.net).toBe(m.revenue);
     expect(salesProfit(sold, 4)).toBe(360);

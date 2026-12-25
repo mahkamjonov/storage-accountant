@@ -189,7 +189,7 @@ describe('NotificationService', () => {
     const none = text({ pricedUnits: 0, revenue: 0, profit: { ...profit, units: 0, net: 0 } });
     expect(none).toContain('Kecha 5 dona sotildi</b>');
     expect(none).not.toMatch(/ 0 so'm|Foyda/);
-    expect(text({ pricedUnits: 5, taxed: true, profit: { ...profit, expenses: { storage: 0, ads: 0, other: 0, shared: 0 } } })).not.toMatch(/ayirilmagan|noma'lum/);
+    expect(text({ pricedUnits: 5, taxed: true, profit: { ...profit, expenses: { storage: 0, ads: 0, withdrawal: 0, other: 0, shared: 0 } } })).not.toMatch(/ayirilmagan|noma'lum/);
   });
 
   it("noto'g'ri qiymatlar rad etiladi", async () => {

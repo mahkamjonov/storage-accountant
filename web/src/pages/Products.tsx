@@ -6,7 +6,7 @@
 // "Omborga qo'shish" — oyna (./receive/ReceiveDialog.tsx).
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { todayIso, type ProductWithStock, type VariantWithStock } from '../../../domain/index.ts';
 import { api, type PriceItem } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
@@ -51,11 +51,17 @@ import {
 // ---------- Sahifa ----------
 
 export function ProductsPage({ view }: { view: View }) {
-  const { shop, shops, uzumLinked, allShops, can, cost, owner } = useShop();
+  const { shop, shops, uzumLinked, allShops, setAllShops, can, cost, owner } = useShop();
   const [query, setQuery] = useState('');
   // Hisobotlardagi "Tannarxni kiritish" to'g'ri kerakli ro'yxatni ochadi.
   const from = useLocation().state as { group?: Group; receive?: boolean } | null;
-  const [picked, setPicked] = useState<Group>(from?.group ?? 'all');
+  // Telegramdagi "zararga sotilyapti" tugmasi: hamma do'konning zararga sotilayotganlari.
+  const [link] = useSearchParams();
+  const losses = view === 'money' && link.get('guruh') === 'zarar';
+  useEffect(() => {
+    if (losses) setAllShops(true);
+  }, [losses, setAllShops]);
+  const [picked, setPicked] = useState<Group>(from?.group ?? (losses ? 'loss' : 'all'));
   const tax = useTax();
   const [sort, setSort] = useState<SortId>(sortsFor(view)[0]!.id);
   // Foydalanuvchi o'zi bosgan kartochkalar (odatdagi holatdan teskarisi).

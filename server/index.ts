@@ -33,7 +33,8 @@ if (container.uzum.configured) {
   const run = () =>
     container.uzum
       .syncAll()
-      .then((r) => {
+      .then(async (r) => {
+        if (config.telegramBotToken) await container.alerts.run(r.users);
         if (r.keys > 0) console.log(`Uzum yangilandi: ${r.synced} ta kalit${r.errors ? `, ${r.errors} tasida xato` : ''}.`);
       })
       .catch((err: Error) => console.error(`Uzum yangilashda xato: ${err.message}`));

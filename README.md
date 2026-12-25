@@ -116,7 +116,7 @@ Netlify'da ilova shunday ishlaydi:
 | `OWNER_TELEGRAM_ID` | Egasining Telegram ID'si (faqat raqam). Bazadagi eski do'konlar birinchi ishga tushishda shu odamga biriktiriladi |
 | `TELEGRAM_BOT_USERNAME` | `slotboxuz_bot` (berilmasa ham shu) |
 | `UZUM_API_KEY` | Ixtiyoriy, eski: berilgan bo'lsa, bir marta egasining kaliti sifatida shifrlab saqlanadi. Keyin o'chirib qo'ysa bo'ladi |
-| `TELEGRAM_BOT_TOKEN` | Ixtiyoriy: kunlik Telegram hisoboti uchun Slotbox botining tokeni (@BotFather → bot → API Token). Berilmasa, xabarni bot serverining o'zi yuboradi (`SLOTBOX_BOT_URL`, `report` amali). Hisobot Uzum kaliti bor har kimga o'zi boradi, har soatda `netlify/functions/notify.mts` orqali tekshiriladi — har kim o'zi tanlagan soatda, kuniga bir marta oladi |
+| `TELEGRAM_BOT_TOKEN` | Ixtiyoriy: kunlik Telegram hisoboti uchun Slotbox botining tokeni (@BotFather → bot → API Token). Berilmasa, xabarni bot serverining o'zi yuboradi (`SLOTBOX_BOT_URL`, `report` amali). Hisobot Uzum kaliti bor har kimga o'zi boradi, har soatda `netlify/functions/notify.mts` orqali tekshiriladi — har kim o'zi tanlagan soatda, kuniga bir marta oladi. Tezkor xabarlar (tovar tugayapti, zararga sotilyapti, nakladnoy holati o'zgardi) Uzumdan yangilash tugagach yuboriladi, 8:00–22:00 (`server/services/alerts.ts`) |
 
 Birinchi beshtasi (`DATABASE_URL` … `OWNER_TELEGRAM_ID`) bo'lmasa, API ishga tushmaydi va qaysi biri yetishmayotganini aytadi — ularni **yangi versiyani joylashdan oldin** kiriting.
 

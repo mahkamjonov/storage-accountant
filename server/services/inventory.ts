@@ -220,6 +220,8 @@ function parsePrice(value: unknown, label: string): number | null {
 }
 
 /** Shu do'kon xarajatlari qaysi sanadan boshlab to'liq yig'ilgan (yo'q — hali yig'ilmagan). */
+/** O'tgan xarajatlar "Haftalik pul yechish haqi" alohida ajratilgandan keyin qayta o'qilgan. */
+export const expenseNamesKey = (uzumShopId: number) => `uzum.expenseNames.${uzumShopId}`;
 export const expensesFromKey = (uzumShopId: number) => `uzum.expensesFrom.${uzumShopId}`;
 /** Do'kondagi SKU'larning oldingi tannarxlari: variant id → tarix. */
 const costsKey = (shopId: string) => `costs.${shopId}`;
@@ -763,7 +765,7 @@ export class InventoryService {
    * Do'konga bo'linmagan xarajat (pul yechib olish haqi) faqat hamma do'kon birga ko'rilganda qo'shiladi.
    */
   private async expensesIn(uzumShopIds: number[], from: string, to: string, wholeAccount: boolean): Promise<ExpenseTotals | null> {
-    const t: ExpenseTotals = { storage: 0, ads: 0, other: 0, shared: 0 };
+    const t: ExpenseTotals = { storage: 0, ads: 0, withdrawal: 0, other: 0, shared: 0 };
     if (uzumShopIds.length === 0) return t;
     const marks = await Promise.all(uzumShopIds.map((id) => this.repo.getSetting(expensesFromKey(id))));
     if (marks.some((m) => m === null || m.slice(0, 7) > from.slice(0, 7))) return null;

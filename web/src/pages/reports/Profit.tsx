@@ -2,7 +2,7 @@
 import { tr } from '../../../../domain/i18n.ts';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { periodProfit, type SalesReport } from '../../../../domain/index.ts';
+import { expenseSum, periodProfit, type SalesReport } from '../../../../domain/index.ts';
 import { money, num } from '../../format.ts';
 import { taxText, type Tax } from '../../tax.ts';
 
@@ -38,6 +38,7 @@ export function MoneyFlow({ report: r, tax }: { report: SalesReport; tax: Tax })
       ? [
           { name: tr`Saqlash`, note: tr`Uzum ombori uchun`, value: e.storage },
           { name: tr`Reklama`, note: tr`Uzumdagi pullik ko'rsatish`, value: e.ads },
+          { name: tr`Haftalik pul yechish haqi`, value: e.withdrawal },
           { name: tr`Boshqa Uzum xizmatlari`, value: e.other },
         ].filter((l) => l.value !== 0)
       : []),
@@ -57,7 +58,7 @@ export function MoneyFlow({ report: r, tax }: { report: SalesReport; tax: Tax })
       </ul>
       <div className="profit__notes">
         {missing && (
-          <Note action={<Link {...toMoney('nocost')} className="text-link">{tr`Tannarxni kiritish`}</Link>}>{tr`${missing}, ular bu hisobga qo'shilmagan (${num(m.noCostUnits)} dona sotuv).`}{!!e && e.storage + e.ads + e.other > 0 && tr` Saqlash, reklama va boshqa xizmatlar esa butun do'kon uchun ayirilgan.`}
+          <Note action={<Link {...toMoney('nocost')} className="text-link">{tr`Tannarxni kiritish`}</Link>}>{tr`${missing}, ular bu hisobga qo'shilmagan (${num(m.noCostUnits)} dona sotuv).`}{!!e && expenseSum(e) > 0 && tr` Saqlash, reklama va boshqa xizmatlar esa butun do'kon uchun ayirilgan.`}
           </Note>
         )}
         {m.uzumCostUnits > 0 && (
@@ -68,7 +69,7 @@ export function MoneyFlow({ report: r, tax }: { report: SalesReport; tax: Tax })
         )}
         {!e && <Note>{tr`Saqlash haqi va reklama ayirilmagan: Uzumdan bu davr uchun to'liq olinmagan.`}</Note>}
         {!!e && e.shared !== 0 && (
-          <Note>{tr`Uzum hamma do'koningiz uchun birga ushlagan ${som(e.shared)} (masalan, pul yechib olish) bu yerda yo'q. U "Barcha do'konlar" hisobida ayiriladi.`}</Note>
+          <Note>{tr`Uzum hamma do'koningiz uchun birga ushlagan ${som(e.shared)} (masalan, haftalik pul yechish haqi) bu yerda yo'q. U "Barcha do'konlar" hisobida ayiriladi.`}</Note>
         )}
         {r.current && <Note>{tr`Oxirgi kunlar sotuvi hali o'zgarishi mumkin: xaridor bekor qilsa yoki qaytarsa, foyda ham kamayadi.`}</Note>}
       </div>

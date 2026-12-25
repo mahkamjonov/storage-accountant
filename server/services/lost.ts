@@ -12,7 +12,7 @@ import {
 } from '../../domain/index.ts';
 import { claimId, readClaims, readLost, saveClaims } from '../integrations/uzum/lost.ts';
 import { parseCharacteristics } from '../integrations/uzum/mapping.ts';
-import type { Repository } from '../storage/repository.ts';
+import { lockOf, type Repository } from '../storage/repository.ts';
 import { AppError } from './inventory.ts';
 
 type LinkedShop = Shop & { uzumShopId: number };
@@ -86,5 +86,5 @@ export async function setLostClaims(repo: Repository, shops: Shop[], input: unkn
       shop.changed = true;
     }
     for (const k of known) if (k.changed) await saveClaims(tx, k.id, k.claims);
-  });
+  }, linkedOf(shops).map((s) => lockOf.uzumShop(s.uzumShopId)));
 }

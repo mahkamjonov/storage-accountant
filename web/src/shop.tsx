@@ -3,6 +3,7 @@ import { tr } from '../../domain/i18n.ts';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { seesCost, type ShopWithStats, type StaffSection, type WorkAccount } from '../../domain/index.ts';
 import { api, ApiError, dataChanged, setAccountLostHandler, setCurrentAccount, setCurrentShopId } from './api.ts';
+import { ErrorBox } from './components/ui.tsx';
 import { useSession } from './session.tsx';
 
 const STORAGE_KEY = 'ombor.shop';
@@ -100,6 +101,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [shops, setShops] = useState<ShopWithStats[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(() => readStored());
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState<Error | null>(null);
   const [supply, setSupply] = useState(false);
   const [allShops, setAllShopsState] = useState(() => readAll());
   const [tick, setTick] = useState(0);
@@ -120,6 +122,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setCurrentAccount(readAccount());
       setAccount(null);
       setReady(false);
+      setFailed(null);
       return;
     }
     api.accounts().then((r) => setAccounts(r.accounts), () => undefined);
@@ -148,11 +151,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
           setCurrentId(valid);
           if (valid) writeStored(valid);
         }
+        setFailed(null);
         setReady(true);
       },
       (err: unknown) => {
         // Hisob yo'qolgan — sahifa hozir qayta yuklanadi.
-        if (alive && !(err instanceof ApiError && err.code === 'ACCOUNT_LOST')) setReady(true);
+        // Ro'yxat bir marta yuklangan bo'lsa — eskisi qoladi; yuklanmagan bo'lsa — "do'kon yo'q" emas, xato ko'rsatiladi.
+        if (alive && !(err instanceof ApiError && err.code === 'ACCOUNT_LOST')) setFailed(err instanceof Error ? err : new Error(String(err)));
       },
     );
     return () => {
@@ -201,7 +206,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     [shops, shop, select, allShops, setAllShops, supply, account, accounts],
   );
 
-  if (user && !ready) return null;
+  if (user && !ready) {
+    return failed ? (
+      <div className="boot">
+        <ErrorBox error={failed} onRetry={() => setTick((t) => t + 1)} />
+      </div>
+    ) : null;
+  }
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
 

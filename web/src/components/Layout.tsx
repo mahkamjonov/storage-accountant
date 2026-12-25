@@ -2,6 +2,7 @@ import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { USER_TEXT, type StaffSection } from '../../../domain/index.ts';
+import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { useSession } from '../session.tsx';
 import { useShop } from '../shop.tsx';
 import { Icon, type IconName } from './Icon.tsx';
@@ -118,7 +119,9 @@ export function Layout() {
             <Icon name={PROFILE.icon} />
           </NavLink>
         )}
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <nav className="tabbar" aria-label={tr`Asosiy menyu`}>

@@ -1,6 +1,7 @@
 // HTTP API. Servis va avtorizatsiya qatlamlariga tayanadi, bazani bilmaydi.
 // Kirgandan keyingi har bir yo'l faqat UserInventory orqali ishlaydi: foydalanuvchi faqat o'z do'konlarini ko'radi va o'zgartiradi.
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { AUTH_TEXT, isIsoDate, MOVEMENT_TYPES, seesCost, todayIso, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
@@ -17,6 +18,7 @@ import type { RequisitesService } from '../services/requisites.ts';
 import { StaffService, type Account } from '../services/staff.ts';
 import { UserInventory } from '../services/userInventory.ts';
 import type { Repository } from '../storage/repository.ts';
+import { RateLimiter } from './rateLimit.ts';
 import { hideCost, staffMay } from './staffRules.ts';
 
 const COOKIE = 'ombor_session';
@@ -63,16 +65,34 @@ async function readJson(c: Context): Promise<Record<string, unknown>> {
   }
 }
 
-/** Bazaga ulanish xatosi bo'lsa — qisqa sababi (parolsiz), aks holda null. */
+/** Eng katta so'rov (2000 qatorli ro'yxat) ham bundan ancha kichik. */
+const MAX_BODY = 1024 * 1024;
+
+/** Bitta foydalanuvchi, bir daqiqada. Odatdagi ishlatishda bunga yaqin ham kelinmaydi. */
+const PER_USER = 300;
+/** Uzum yoki botga boradigan og'ir amallar. */
+const HEAVY: [RegExp, number][] = [
+  [/^\/notifications\/test$/, 5],
+  [/^\/suggestions$/, 5],
+  [/^\/uzum\/key$/, 10],
+  [/^\/(uzum\/sync|reports\/collect|lost\/scan)$/, 90],
+];
+/** Kirishsiz, bitta manzildan: yangi kirish so'rovlari. */
+const LOGIN_STARTS = 60;
+
+const tooMany = () => new AppError(429, 'TOO_MANY', "Juda ko'p so'rov yuborildi. Bir daqiqadan keyin qaytadan urinib ko'ring.");
+
+/** Baza javob bermayotgan bo'lsa — foydalanuvchiga aytiladigan sabab, aks holda null. Texnik tafsilot faqat jurnalda. */
 function databaseProblem(err: unknown): string | null {
   const e = err as { code?: string; message?: string };
   if (/quota|exceeded/i.test(e?.message ?? '')) {
-    return "bazaning bepul oylik limiti tugagan (Neon). Limit yangi oy boshida tiklanadi yoki Neon'da rejani oshiring";
+    return "Ma'lumotlar bazasining oylik limiti tugagan. Tez orada tiklaymiz.";
   }
   const codes = ['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', '28P01', '28000', '3D000', '08001', '08006', '57P01', '57P03', '53300'];
+  if (e?.code === '55P03' || e?.code === '57014') return "Server hozir band. Bir ozdan keyin qaytadan urinib ko'ring.";
   const msg = e?.message ?? '';
   if ((e?.code && codes.includes(e.code)) || /connect|connection|password authentication|SSL|self.signed|certificate|Invalid URL|getaddrinfo|timeout/i.test(msg)) {
-    return msg.replace(/postgres(?:ql)?:\/\/\S+/g, '<DATABASE_URL>').slice(0, 200) || e.code || "noma'lum";
+    return "Ma'lumotlar bazasi hozir javob bermayapti. Bir ozdan keyin qaytadan urinib ko'ring.";
   }
   return null;
 }
@@ -86,6 +106,7 @@ export function createApp(deps: AppDeps) {
   const { repo, inventory, uzum, auth, sessions, telegram } = deps;
   const staff = new StaffService(repo);
   const app = new Hono<Env>().basePath('/api');
+  const limiter = new RateLimiter();
 
   const sessionCookie = (c: Context, userId: string) =>
     setCookie(c, COOKIE, sessions.issue(userId), {
@@ -101,14 +122,9 @@ export function createApp(deps: AppDeps) {
     console.error(err);
     const db = databaseProblem(err);
     if (db) {
-      return c.json({ error: { code: 'DB_UNAVAILABLE', message: `Bazaga ulanib bo'lmadi: ${db}. DATABASE_URL sozlamasini tekshiring.` } }, 503);
+      return c.json({ error: { code: 'DB_UNAVAILABLE', message: db } }, 503);
     }
-    // Tizimga kirgan sotuvchiga texnik sababni ham ko'rsatamiz — muammoni tez topish uchun.
-    const detail = c.get('user') && err instanceof Error ? ` (${err.message.slice(0, 200)})` : '';
-    return c.json(
-      { error: { code: 'INTERNAL', message: `Kutilmagan xatolik yuz berdi. Bir ozdan keyin qaytadan urinib ko'ring.${detail}` } },
-      500,
-    );
+    return c.json({ error: { code: 'INTERNAL', message: "Kutilmagan xatolik yuz berdi. Bir ozdan keyin qaytadan urinib ko'ring." } }, 500);
   });
 
   // API javoblari keshlanmaydi (kirish holati, qoldiq — doim yangi).
@@ -117,6 +133,16 @@ export function createApp(deps: AppDeps) {
     c.header('Cache-Control', 'no-store');
   });
 
+  app.use(
+    '*',
+    bodyLimit({
+      maxSize: MAX_BODY,
+      onError: () => {
+        throw new AppError(413, 'TOO_LARGE', "So'rov juda katta. Ro'yxatni bo'lib yuboring.");
+      },
+    }),
+  );
+
   // Holatni tekshirish (kirishsiz): server ishlayaptimi va bazaga ulanadimi.
   app.get('/health', async (c) => {
     try {
@@ -124,7 +150,7 @@ export function createApp(deps: AppDeps) {
       return c.json({ ok: true, db: 'ok', reports: deps.notifications?.available ?? false });
     } catch (err) {
       console.error(err);
-      return c.json({ ok: false, db: databaseProblem(err) ?? (err instanceof Error ? err.message : String(err)) }, 503);
+      return c.json({ ok: false, db: databaseProblem(err) ?? 'xato' }, 503);
     }
   });
 
@@ -159,6 +185,9 @@ export function createApp(deps: AppDeps) {
 
   app.post('/auth/telegram/start', async (c) => {
     if (!telegram.enabled) throw new AppError(503, 'TELEGRAM_NOT_CONFIGURED', AUTH_TEXT.notConfigured);
+    // Manzilni Netlify o'zi yozadi, brauzer soxtalashtira olmaydi. Lokalda yo'q — cheklanmaydi.
+    const ip = c.req.header('x-nf-client-connection-ip');
+    if (ip && !limiter.allow(`login:${ip}`, LOGIN_STARTS)) throw tooMany();
     const { pollSecret, ...request } = await telegram.start();
     setCookie(c, LOGIN_COOKIE, pollSecret, {
       httpOnly: true,
@@ -202,6 +231,12 @@ export function createApp(deps: AppDeps) {
     const session = sessions.verify(getCookie(c, COOKIE));
     const user = session ? await auth.getUser(session.uid) : null;
     if (!user) throw new AppError(401, 'UNAUTHORIZED', AUTH_TEXT.unauthorized);
+    if (!limiter.allow(user.id, PER_USER)) throw tooMany();
+    if (c.req.method !== 'GET') {
+      const path = c.req.path.replace(/^\/api/, '');
+      const heavy = HEAVY.find(([re]) => re.test(path));
+      if (heavy && !limiter.allow(`${user.id}${path}`, heavy[1])) throw tooMany();
+    }
     c.set('user', user);
     await next();
   });

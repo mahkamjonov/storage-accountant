@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { api } from './api.ts';
 import { useToast } from './components/Toast.tsx';
 
-const MAX_ROUNDS = 20;
+const MAX_ROUNDS = 40;
 
 export function useUzumSync(onDone?: () => void) {
   const toast = useToast();
@@ -16,11 +16,17 @@ export function useUzumSync(onDone?: () => void) {
     try {
       let imported = 0;
       let applied = 0;
+      let done = false;
       for (let i = 0; i < MAX_ROUNDS; i++) {
         const { report } = await api.uzumSync();
         imported += report.imported;
         applied += report.changes.applied;
-        if (report.done) break;
+        done = report.done;
+        if (done) break;
+      }
+      if (!done) {
+        toast.show({ tone: 'ok', message: tr`Ma'lumot ko'p: qolgani 20 daqiqa ichida avtomatik yangilanadi.` });
+        return;
       }
       const parts = [imported && tr`${imported} ta yangi SKU`, applied && tr`${applied} ta yangi yozuv`].filter(Boolean);
       toast.show({ tone: 'ok', message: parts.length ? tr`Yangilandi: ${parts.join(', ')}` : tr`Yangilandi` });

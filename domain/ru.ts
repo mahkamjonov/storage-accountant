@@ -1476,4 +1476,11 @@ export const RU: Record<string, string> = {
   "Bu yozuvni bekor qilib bo'lmaydi. {0} hozir {1} ta bor, bekor qilinsa {2} bo'lib qoladi. Avval shu mahsulotning keyingi yozuvlarini (masalan, jo'natish yoki sotuvni) bekor qiling.": 'Эту запись нельзя отменить. {0} сейчас {1} шт., после отмены станет {2}. Сначала отмените более поздние записи по этому товару (например, отправку или продажу).',
   'Ariza uchun hisobotni olish': 'Скачать отчёт для претензии',
   "Slotbox'da ochish": 'Открыть в Slotbox',
+  "Server uzoq javob bermayapti. Bir ozdan keyin qaytadan urinib ko'ring.": 'Сервер долго не отвечает. Попробуйте ещё раз чуть позже.',
+  "Server uzoq javob bermadi. Sahifani yangilab, saqlangan-saqlanmaganini tekshiring.": 'Сервер долго не отвечал. Обновите страницу и проверьте, сохранилось ли.',
+  "Ma'lumot ko'p: qolgani 20 daqiqa ichida avtomatik yangilanadi.": 'Данных много: остальное обновится автоматически в течение 20 минут.',
+  "Sahifani ochib bo'lmadi. Ma'lumotlaringiz joyida.": 'Не удалось открыть страницу. Ваши данные на месте.',
+  "Juda ko'p so'rov yuborildi. Bir daqiqadan keyin qaytadan urinib ko'ring.": 'Слишком много запросов. Попробуйте ещё раз через минуту.',
+  "So'rov juda katta. Ro'yxatni bo'lib yuboring.": 'Слишком большой запрос. Отправьте список частями.',
+  "Hisobotni tayyorlab bo'lmadi. Keyingi soatda yana urinamiz.": 'Не удалось подготовить отчёт. Попробуем снова в следующем часу.',
 };

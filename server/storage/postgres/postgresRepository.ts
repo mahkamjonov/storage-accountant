@@ -2,6 +2,7 @@
 // faqat `Repository` interfeysi amalga oshiriladi. Drayver alohida: serverda `pg`, testlarda PGlite.
 import { randomUUID } from 'node:crypto';
 import {
+  includedReasons,
   normalizeCode,
   type Attribute,
   type Movement,
@@ -13,9 +14,11 @@ import {
   type UzumSku,
   type Variant,
 } from '../../../domain/index.ts';
+import { SALE_COLUMNS, SUMMARY_COLUMNS } from '../summarySql.ts';
 import type {
   AppUser,
   ArchivedFilter,
+  EarlierSales,
   LoginRequest,
   MembershipSource,
   MovementFilter,
@@ -26,7 +29,10 @@ import type {
   OwnedKind,
   ProductPatch,
   Repository,
+  SaleFilter,
+  SaleRow,
   ShopMembership,
+  StockSummary,
   StoredStaff,
   StoredUzumKey,
   TelegramProfile,
@@ -49,7 +55,7 @@ export interface PgDriver extends SqlClient {
 
 type Row = Record<string, unknown>;
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS shops (
@@ -247,6 +253,15 @@ const UPGRADE_7 = [
   'CREATE INDEX IF NOT EXISTS staff_user ON staff(user_id)',
 ];
 
+/** 8-versiya: tez o'qish uchun indekslar. Ma'lumot o'zgarmaydi. */
+const UPGRADE_8 = [
+  'CREATE INDEX IF NOT EXISTS uzum_events_shop_date ON uzum_events(uzum_shop_id, date)',
+  'CREATE INDEX IF NOT EXISTS uzum_events_variant_date ON uzum_events(variant_id, date)',
+  'CREATE INDEX IF NOT EXISTS uzum_skus_shop ON uzum_skus(shop_id)',
+  'CREATE INDEX IF NOT EXISTS uzum_expenses_shop ON uzum_expenses(uzum_shop_id, date)',
+  'CREATE INDEX IF NOT EXISTS login_requests_expires ON login_requests(expires_at)',
+];
+
 const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
@@ -362,21 +377,43 @@ function toUzumEvent(r: Row): UzumEvent {
     reason: str(r.reason),
     variantId: str(r.variant_id),
     movementId: str(r.movement_id),
-    sale:
-      r.issued_quantity === null || r.issued_quantity === undefined
-        ? null
-        : {
-            net: Number(r.net_quantity ?? r.quantity),
-            issued: Number(r.issued_quantity),
-            returned: Number(r.returned_quantity ?? 0),
-            revenue: numOrNull(r.revenue),
-            payout: numOrNull(r.payout),
-            commission: numOrNull(r.commission),
-            logistics: numOrNull(r.logistics),
-            causes: r.return_causes ? (JSON.parse(String(r.return_causes)) as Record<string, number>) : null,
-          },
+    sale: toSale(r),
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
+  };
+}
+
+function toSale(r: Row): UzumEvent['sale'] {
+  if (r.issued_quantity === null || r.issued_quantity === undefined) return null;
+  return {
+    net: Number(r.net_quantity ?? r.quantity),
+    issued: Number(r.issued_quantity),
+    returned: Number(r.returned_quantity ?? 0),
+    revenue: numOrNull(r.revenue),
+    payout: numOrNull(r.payout),
+    commission: numOrNull(r.commission),
+    logistics: numOrNull(r.logistics),
+    causes: r.return_causes ? (JSON.parse(String(r.return_causes)) as Record<string, number>) : null,
+  };
+}
+
+function toSaleRow(r: Row): SaleRow {
+  return {
+    id: String(r.id),
+    kind: r.kind as UzumEvent['kind'],
+    uzumShopId: numOrNull(r.uzum_shop_id),
+    location: r.location === 'own' ? 'own' : null,
+    uzumSkuId: numOrNull(r.uzum_sku_id),
+    skuTitle: str(r.sku_title),
+    sellerSkuCode: str(r.seller_sku_code),
+    productTitle: str(r.product_title),
+    quantity: Number(r.quantity),
+    date: String(r.date),
+    status: r.status as UzumEventStatus,
+    reason: str(r.reason),
+    variantId: str(r.variant_id),
+    movementId: str(r.movement_id),
+    sale: toSale(r),
   };
 }
 
@@ -474,6 +511,9 @@ export class PostgresRepository implements Repository {
   async migrate(): Promise<void> {
     if (this.inTx) return;
     this.migrated ??= (async () => {
+      // Har sovuq ishga tushishda butun sxemani tekshirmaymiz: versiya joyida bo'lsa — bitta o'qish yetarli.
+      const current = await this.driver.query<Row>(`SELECT value FROM settings WHERE key = 'schema.version'`).catch(() => null);
+      if (Number(current?.rows[0]?.value ?? 0) >= SCHEMA_VERSION) return;
       await this.driver.transaction(async (c) => {
         // Bir vaqtda ishga tushgan bir nechta funksiya bir-biriga xalaqit bermasin.
         await c.query('SELECT pg_advisory_xact_lock(7710001)');
@@ -485,8 +525,9 @@ export class PostgresRepository implements Repository {
         if (version < 5) for (const stmt of UPGRADE_5) await c.query(stmt);
         if (version < 6) for (const stmt of UPGRADE_6) await c.query(stmt);
         if (version < 7) for (const stmt of UPGRADE_7) await c.query(stmt);
+        if (version < 8) for (const stmt of UPGRADE_8) await c.query(stmt);
         await c.query(`INSERT INTO settings (key, value) VALUES ('schema.version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [
-          String(SCHEMA_VERSION),
+          String(Math.max(version, SCHEMA_VERSION)),
         ]);
       });
     })().catch((err) => {
@@ -661,6 +702,9 @@ export class PostgresRepository implements Repository {
     }
     if (filter.types?.length) where.push(`type = ANY(${p.add(filter.types)})`);
     if (filter.includeVoided === false) where.push('voided_at IS NULL');
+    if (filter.source) where.push(`source = ${p.add(filter.source)}`);
+    if (filter.dateFrom) where.push(`date >= ${p.add(filter.dateFrom)}`);
+    if (filter.dateTo) where.push(`date <= ${p.add(filter.dateTo)}`);
     let sql = `SELECT * FROM movements ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY date DESC, created_at DESC`;
     if (filter.limit !== undefined) sql += ` LIMIT ${p.add(filter.limit)} OFFSET ${p.add(filter.offset ?? 0)}`;
     return (await this.q(sql, p.values)).map(toMovement);
@@ -669,6 +713,16 @@ export class PostgresRepository implements Repository {
   async getMovement(id: string): Promise<Movement | null> {
     const r = await this.one('SELECT * FROM movements WHERE id = $1', [id]);
     return r ? toMovement(r) : null;
+  }
+
+  async getMovements(ids: string[]): Promise<Movement[]> {
+    return ids.length ? (await this.q('SELECT * FROM movements WHERE id = ANY($1)', [ids])).map(toMovement) : [];
+  }
+
+  async stockSummaries(variantIds: string[]): Promise<Map<string, StockSummary>> {
+    if (variantIds.length === 0) return new Map();
+    const rows = await this.q(`SELECT ${SUMMARY_COLUMNS} FROM movements WHERE variant_id = ANY($1) GROUP BY variant_id`, [variantIds]);
+    return new Map(rows.map((r) => [String(r.variant_id), { own: Number(r.own), uzum: Number(r.uzum), firstDate: str(r.first_date), lastAt: String(r.last_at) }]));
   }
 
   async insertMovement(input: NewMovement): Promise<Movement> {
@@ -719,6 +773,18 @@ export class PostgresRepository implements Repository {
   async replaceUzumSkus(uzumShopIds: number[], skus: UzumSku[]): Promise<void> {
     const shopIds = [...new Set([...uzumShopIds, ...skus.map((s) => s.shopId)])];
     if (shopIds.length) await this.q('DELETE FROM uzum_skus WHERE shop_id = ANY($1)', [shopIds]);
+    await this.saveUzumSkus(skus);
+  }
+
+  async setUzumPrices(prices: { skuId: number; price: number }[]): Promise<void> {
+    if (prices.length === 0) return;
+    await this.q('UPDATE uzum_skus AS s SET price = x.price FROM unnest($1::bigint[], $2::bigint[]) AS x(sku_id, price) WHERE s.sku_id = x.sku_id', [
+      prices.map((p) => p.skuId),
+      prices.map((p) => p.price),
+    ]);
+  }
+
+  async saveUzumSkus(skus: UzumSku[]): Promise<void> {
     // Bo'laklab yoziladi — yuzlab SKU bitta so'rovda.
     for (let i = 0; i < skus.length; i += 200) {
       const p = new Params();
@@ -768,6 +834,45 @@ export class PostgresRepository implements Repository {
   async getUzumEvent(externalRef: string): Promise<UzumEvent | null> {
     const r = await this.one('SELECT * FROM uzum_events WHERE external_ref = $1', [externalRef]);
     return r ? toUzumEvent(r) : null;
+  }
+
+  async getUzumEvents(externalRefs: string[]): Promise<UzumEvent[]> {
+    return externalRefs.length ? (await this.q('SELECT * FROM uzum_events WHERE external_ref = ANY($1)', [externalRefs])).map(toUzumEvent) : [];
+  }
+
+  async listSales(filter: SaleFilter): Promise<SaleRow[]> {
+    const p = new Params();
+    const where = ["kind = 'sold'"];
+    if (filter.uzumShopIds) where.push(`uzum_shop_id = ANY(${p.add(filter.uzumShopIds)})`);
+    if (filter.variantIds) where.push(`variant_id = ANY(${p.add(filter.variantIds)})`);
+    if (filter.dateFrom) where.push(`date >= ${p.add(filter.dateFrom)}`);
+    if (filter.dateTo) where.push(`date <= ${p.add(filter.dateTo)}`);
+    return (await this.q(`SELECT ${SALE_COLUMNS} FROM uzum_events WHERE ${where.join(' AND ')} ORDER BY date DESC, created_at DESC`, p.values)).map(toSaleRow);
+  }
+
+  async earlierSales(variantIds: string[], from: string, before: string): Promise<Map<string, EarlierSales>> {
+    const result = new Map<string, EarlierSales>();
+    if (variantIds.length === 0) return result;
+    const params = [variantIds, from, before, includedReasons()];
+    const scope = `kind = 'sold' AND variant_id = ANY($1) AND date >= $2 AND date < $3`;
+    const [last, unwritten] = await Promise.all([
+      this.q(
+        `SELECT DISTINCT ON (variant_id) variant_id, date, quantity, net_quantity, issued_quantity, returned_quantity, revenue, payout, commission, logistics
+         FROM uzum_events WHERE ${scope} AND issued_quantity IS NOT NULL AND COALESCE(net_quantity, quantity) > 0 AND revenue <> 0 AND commission IS NOT NULL AND logistics IS NOT NULL
+           AND (status <> 'ignored' OR reason = ANY($4))
+         ORDER BY variant_id, date DESC, created_at DESC`,
+        params,
+      ),
+      this.q(
+        `SELECT variant_id, MIN(date) AS d FROM uzum_events WHERE ${scope} AND quantity > 0
+           AND ((status = 'ignored' AND reason = ANY($4)) OR (status = 'pending' AND movement_id IS NULL))
+         GROUP BY variant_id`,
+        params,
+      ),
+    ]);
+    for (const r of last) result.set(String(r.variant_id), { last: { date: String(r.date), sale: toSale(r)! }, firstUnwritten: null });
+    for (const r of unwritten) result.set(String(r.variant_id), { last: result.get(String(r.variant_id))?.last ?? null, firstUnwritten: String(r.d) });
+    return result;
   }
 
   async listUzumEvents(filter: UzumEventFilter = {}): Promise<UzumEvent[]> {
@@ -904,6 +1009,12 @@ export class PostgresRepository implements Repository {
   async getSetting(key: string): Promise<string | null> {
     const r = await this.one('SELECT value FROM settings WHERE key = $1', [key]);
     return r ? str(r.value) : null;
+  }
+
+  async getSettings(keys: string[]): Promise<Map<string, string>> {
+    if (keys.length === 0) return new Map();
+    const rows = await this.q('SELECT key, value FROM settings WHERE key = ANY($1) AND value IS NOT NULL', [keys]);
+    return new Map(rows.map((r) => [String(r.key), String(r.value)]));
   }
 
   async setSetting(key: string, value: string | null): Promise<void> {
@@ -1060,13 +1171,19 @@ export class PostgresRepository implements Repository {
 
   // ---------- Tranzaksiya ----------
 
-  async transaction<T>(fn: (repo: Repository) => Promise<T>): Promise<T> {
+  async transaction<T>(fn: (repo: Repository) => Promise<T>, scope?: string | string[]): Promise<T> {
     if (this.inTx) return fn(this); // ichma-ich — o'sha tranzaksiyada
     await this.migrate();
     return this.driver.transaction(async (client) => {
-      // Yozuvchi tranzaksiyalar navbat bilan: tekshirish va yozish orasida boshqa so'rov aralashmaydi
-      // (bir nechta Netlify funksiyasi bir vaqtda ishlasa ham qoldiq manfiy bo'lmaydi).
-      await client.query('SELECT pg_advisory_xact_lock(7710002)');
+      // Tekshirish va yozish orasida boshqa so'rov aralashmaydi (bir nechta Netlify funksiyasi bir vaqtda ishlasa ham
+      // qoldiq manfiy bo'lmaydi). Nomlangan tranzaksiyalar umumiy qulfni "birga" oladi va faqat o'z nomida navbat kutadi;
+      // nomsizi umumiy qulfni yakka oladi — u hammani kutadi va hamma uni kutadi.
+      const names = scope === undefined ? [] : [...new Set(Array.isArray(scope) ? scope : [scope])].sort();
+      if (names.length === 0) await client.query('SELECT pg_advisory_xact_lock(7710002)');
+      else {
+        await client.query('SELECT pg_advisory_xact_lock_shared(7710002)');
+        for (const name of names) await client.query('SELECT pg_advisory_xact_lock(7710003, hashtext($1))', [name]);
+      }
       return fn(new PostgresRepository(this.driver, client, true));
     });
   }

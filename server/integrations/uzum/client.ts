@@ -217,8 +217,10 @@ export class HttpUzumApi implements UzumApi, UzumActions {
   constructor(
     private readonly apiKey: string,
     private readonly baseUrl = BASE_URL,
-    private readonly timeoutMs = 30_000,
+    private readonly timeoutMs = 20_000,
     private readonly minGapMs = 400,
+    /** Bitta o'qishda qayta urinishlarga ketadigan eng ko'p vaqt (sahifa kutib turgan chaqiruvda qisqa). */
+    private readonly maxWaitMs = 60_000,
   ) {}
 
   private nextAt = 0;
@@ -238,6 +240,8 @@ export class HttpUzumApi implements UzumApi, UzumActions {
       else url.searchParams.set(k, String(v));
     }
 
+    const giveUp = Date.now() + this.maxWaitMs;
+    const canWait = (ms: number) => Date.now() + ms < giveUp;
     for (let attempt = 0; ; attempt++) {
       await this.pace();
       let res: Response;
@@ -247,18 +251,19 @@ export class HttpUzumApi implements UzumApi, UzumActions {
           signal: AbortSignal.timeout(this.timeoutMs),
         });
       } catch {
-        if (attempt < 2) {
+        if (attempt < 2 && canWait(1000 * (attempt + 1))) {
           await sleep(1000 * (attempt + 1));
           continue;
         }
         throw new UzumApiError(0, "Uzum serveriga ulanib bo'lmadi. Internet aloqasini tekshiring.");
       }
       // Juda ko'p so'rov (Uzum cheklovi) yoki vaqtinchalik xato — kutib, qayta urinamiz.
-      if (res.status === 429 && attempt < 6) {
-        await sleep(Math.min(1500 * 2 ** attempt, 15_000));
+      const pause = Math.min(1500 * 2 ** attempt, 15_000);
+      if (res.status === 429 && attempt < 6 && canWait(pause)) {
+        await sleep(pause);
         continue;
       }
-      if (res.status >= 500 && attempt < 2) {
+      if (res.status >= 500 && attempt < 2 && canWait(2000 * (attempt + 1))) {
         await sleep(2000 * (attempt + 1));
         continue;
       }

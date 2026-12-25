@@ -63,7 +63,7 @@ export async function createContainer() {
         throw err;
       }));
 
-  const uzum = new UzumSyncService(repo, inventory, { apiFor: (apiKey) => new HttpUzumApi(apiKey, config.uzumApiUrl), box });
+  const uzum = new UzumSyncService(repo, inventory, { apiFor: (apiKey, limits) => new HttpUzumApi(apiKey, config.uzumApiUrl, undefined, undefined, limits?.maxWaitMs), box });
   const bot = config.slotboxBotUrl && config.slotboxLinkSecret ? new HttpSlotboxBot(config.slotboxBotUrl, config.slotboxLinkSecret, config.slotboxTimeoutMs) : null;
 
   return {

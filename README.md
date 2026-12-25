@@ -97,7 +97,8 @@ Netlify'da ilova shunday ishlaydi:
 - **Interfeys** — statik sayt (`web/dist`).
 - **API** — Netlify Function (`netlify/functions/api.mts`), lokal serverdagi xuddi shu kod.
 - **Baza** — Postgres. Netlify'da doimiy disk yo'q, shuning uchun SQLite ishlamaydi. Bepul variant — [Neon](https://neon.tech); istalgan Postgres ham bo'ladi (`DATABASE_URL`).
-- **Uzum yangilash** — rejali funksiya (`netlify/functions/uzum-sync.mts`) har 20 daqiqada ishga tushadi (tezroq kerak bo'lsa — "Hozir yangilash"). Netlify funksiyalari vaqt bilan cheklangan, shuning uchun yangilash bosqichlarga bo'lingan: vaqt tugasa, keyingi safar to'xtagan bosqichdan davom etadi. "Hozir yangilash" tugmasi ham shunday ishlaydi.
+- **Uzum yangilash** — rejali funksiya (`netlify/functions/uzum-sync.mts`) har 20 daqiqada ishga tushadi (tezroq kerak bo'lsa — "Hozir yangilash"). Netlify funksiyalari vaqt bilan cheklangan, shuning uchun yangilash bosqichlarga bo'lingan: vaqt tugasa, keyingi safar to'xtagan joyidan davom etadi. "Hozir yangilash" tugmasi ham shunday ishlaydi. Rejali funksiya ishni fon funksiyasiga (`worker.mts`, 15 daqiqagacha) topshiradi, u bir nechta sotuvchini parallel yangilaydi; fon funksiyasi ishlamasa, o'zi qisqaroq bajaradi. Kunlik hisobotlar ham shunday.
+- **Cheklovlar** — bitta foydalanuvchi daqiqasiga 300 tagacha so'rov yubora oladi, og'ir amallarda (Uzum kaliti, yangilash, taklif) kamroq; so'rov hajmi 1 MB gacha (`server/http/app.ts`). Hisoblagich har bir funksiya nusxasida alohida.
 
 #### Bir martalik sozlash
 
@@ -168,7 +169,7 @@ server/
   http/app.ts           API yo'llari
   container.ts          Qaysi adapter/provayder ishlatilishi faqat shu yerda hal qilinadi
 web/                    Interfeys (React + Vite), PWA fayllari web/public ichida
-netlify/functions/      Netlify: api.mts (API), uzum-sync.mts (har 20 daqiqada Uzum yangilash)
+netlify/functions/      Netlify: api.mts (API), uzum-sync.mts (har 20 daqiqada), notify.mts (har soatda), worker.mts (ikkalasining fon ishi)
 netlify.toml            Netlify build va yo'naltirish sozlamalari
 ```
 

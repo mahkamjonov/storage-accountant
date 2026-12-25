@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { dataChanged } from './api.ts';
+import { dataChanged, getCurrentShopId } from './api.ts';
 
 export interface AsyncState<T> {
   data: T | undefined;
@@ -8,9 +8,14 @@ export interface AsyncState<T> {
   reload: () => void;
 }
 
-/** Ma'lumot yuklash: yuklanish, xato va qayta yuklash holatlari bilan. Qayta yuklashda eski ma'lumot ko'rinib turadi. */
-export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T> {
-  const [data, setData] = useState<T>();
+/**
+ * Ma'lumot yuklash: yuklanish, xato va qayta yuklash holatlari bilan. Qayta yuklashda eski ma'lumot ko'rinib turadi, lekin
+ * `deps` yoki do'kon almashsa — yo'q: bir do'konning sonlari boshqasining nomi ostida ko'rinmasin.
+ * `keep` — sahifa eskisini o'zi ajratadi (masalan, hisobotda davr almashganda xira ko'rsatadi).
+ */
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[], { keep = false }: { keep?: boolean } = {}): AsyncState<T> {
+  const key = keep ? '' : JSON.stringify([getCurrentShopId(), ...deps]);
+  const [result, setResult] = useState<{ key: string; data: T }>();
   const [error, setError] = useState<Error>();
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
@@ -24,7 +29,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
     fnRef.current().then(
       (d) => {
         if (!alive) return;
-        setData(d);
+        setResult({ key, data: d });
         setLoading(false);
       },
       (e: unknown) => {
@@ -37,7 +42,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, tick]);
+  }, [...deps, key, tick]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
@@ -47,7 +52,8 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
     return () => dataChanged.removeEventListener('change', reload);
   }, [reload]);
 
-  return { data, error, loading, reload };
+  const stale = result !== undefined && result.key !== key;
+  return { data: stale ? undefined : result?.data, error, loading: loading || (stale && !error), reload };
 }
 
 /** Matn qidiruvi uchun: katta-kichik harf va apostrof turlarini farqlamaydi. */

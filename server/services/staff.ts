@@ -3,7 +3,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { INVITE_DAYS, MAX_STAFF, STAFF_SECTIONS, type Shop, type StaffInvite, type StaffMember, type StaffSection, type WorkAccount } from '../../domain/index.ts';
 import { toPublicUser } from '../auth/authProvider.ts';
-import type { Repository, StoredStaff } from '../storage/repository.ts';
+import { lockOf, type Repository, type StoredStaff } from '../storage/repository.ts';
 import { AppError } from './inventory.ts';
 
 const TOKEN = /^[A-Za-z0-9_-]{32}$/;
@@ -78,7 +78,7 @@ export class StaffService {
     await this.repo.transaction(async (tx) => {
       if ((await tx.listStaff(ownerId)).length >= MAX_STAFF) throw new AppError(409, 'TOO_MANY_STAFF', `Ko'pi bilan ${MAX_STAFF} ta xodim qo'shiladi.`);
       await tx.saveStaff(row);
-    });
+    }, lockOf.user(ownerId));
     return { member: await this.toMember(row), token };
   }
 
@@ -88,7 +88,7 @@ export class StaffService {
       const next = { ...(await this.mine(tx, ownerId, id)), ...fields, updatedAt: this.now().toISOString() };
       await tx.saveStaff(next);
       return this.toMember(next);
-    });
+    }, lockOf.user(ownerId));
   }
 
   /** Yangi havola: avvalgisi ishlamay qoladi. */
@@ -100,7 +100,7 @@ export class StaffService {
       const n = { ...row, ...invite, updatedAt: this.now().toISOString() };
       await tx.saveStaff(n);
       return n;
-    });
+    }, lockOf.user(ownerId));
     return { member: await this.toMember(next), token };
   }
 

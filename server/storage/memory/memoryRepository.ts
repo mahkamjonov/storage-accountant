@@ -1,6 +1,8 @@
 // Xotiradagi adapter: testlar uchun va yangi adapter yozishga eng qisqa namuna.
 import { randomUUID } from 'node:crypto';
 import {
+  computeStock,
+  isIncludedInCount,
   normalizeCode,
   type Movement,
   type Product,
@@ -14,6 +16,7 @@ import {
 import type {
   AppUser,
   ArchivedFilter,
+  EarlierSales,
   LoginRequest,
   MembershipSource,
   MovementFilter,
@@ -24,7 +27,10 @@ import type {
   OwnedKind,
   ProductPatch,
   Repository,
+  SaleFilter,
+  SaleRow,
   ShopMembership,
+  StockSummary,
   StoredStaff,
   StoredUzumKey,
   TelegramProfile,
@@ -237,6 +243,8 @@ export class MemoryRepository implements Repository {
       .filter((m) => !ids || ids.has(m.variantId))
       .filter((m) => !filter.types?.length || filter.types.includes(m.type))
       .filter((m) => filter.includeVoided !== false || m.voidedAt === null)
+      .filter((m) => !filter.source || m.source === filter.source)
+      .filter((m) => (!filter.dateFrom || m.date >= filter.dateFrom) && (!filter.dateTo || m.date <= filter.dateTo))
       .sort(compareMovements);
     if (filter.limit !== undefined) {
       const offset = filter.offset ?? 0;
@@ -248,6 +256,22 @@ export class MemoryRepository implements Repository {
   async getMovement(id: string): Promise<Movement | null> {
     const m = this.s.movements.get(id);
     return m ? clone(m) : null;
+  }
+
+  async getMovements(ids: string[]): Promise<Movement[]> {
+    return ids.flatMap((id) => this.s.movements.get(id) ?? []).map(clone);
+  }
+
+  async stockSummaries(variantIds: string[]): Promise<Map<string, StockSummary>> {
+    const result = new Map<string, StockSummary>();
+    const byVariant = new Map<string, Movement[]>();
+    for (const m of await this.listMovements({ variantIds })) byVariant.set(m.variantId, [...(byVariant.get(m.variantId) ?? []), m]);
+    for (const [id, moves] of byVariant) {
+      const { own, uzum } = computeStock(moves);
+      const dates = moves.filter((m) => m.voidedAt === null).map((m) => m.date).sort();
+      result.set(id, { own, uzum, firstDate: dates[0] ?? null, lastAt: moves.map((m) => m.createdAt).sort().at(-1)! });
+    }
+    return result;
   }
 
   async insertMovement(input: NewMovement): Promise<Movement> {
@@ -299,6 +323,16 @@ export class MemoryRepository implements Repository {
     this.s.uzumSkus = [...this.s.uzumSkus.filter((s) => !replaced.has(s.shopId) && !incoming.has(s.skuId)), ...clone(skus)];
   }
 
+  async saveUzumSkus(skus: UzumSku[]): Promise<void> {
+    const incoming = new Set(skus.map((s) => s.skuId));
+    this.s.uzumSkus = [...this.s.uzumSkus.filter((s) => !incoming.has(s.skuId)), ...clone(skus)];
+  }
+
+  async setUzumPrices(prices: { skuId: number; price: number }[]): Promise<void> {
+    const next = new Map(prices.map((p) => [p.skuId, p.price]));
+    this.s.uzumSkus = this.s.uzumSkus.map((s) => (next.has(s.skuId) ? { ...s, price: next.get(s.skuId)! } : s));
+  }
+
   async listUzumSkus(filter: { uzumShopIds?: number[] } = {}): Promise<UzumSku[]> {
     const list = filter.uzumShopIds ? this.s.uzumSkus.filter((s) => filter.uzumShopIds!.includes(s.shopId)) : this.s.uzumSkus;
     return clone(list).sort((a, b) => a.productTitle.localeCompare(b.productTitle) || a.skuTitle.localeCompare(b.skuTitle));
@@ -307,6 +341,30 @@ export class MemoryRepository implements Repository {
   async getUzumEvent(externalRef: string): Promise<UzumEvent | null> {
     const e = this.s.uzumEvents.get(externalRef);
     return e ? clone(e) : null;
+  }
+
+  async getUzumEvents(externalRefs: string[]): Promise<UzumEvent[]> {
+    return externalRefs.flatMap((ref) => this.s.uzumEvents.get(ref) ?? []).map(clone);
+  }
+
+  async listSales(filter: SaleFilter): Promise<SaleRow[]> {
+    const variants = filter.variantIds && new Set(filter.variantIds);
+    return (await this.listUzumEvents({ uzumShopIds: filter.uzumShopIds, dateFrom: filter.dateFrom }))
+      .filter((e) => e.kind === 'sold' && (!variants || (e.variantId !== null && variants.has(e.variantId))) && (!filter.dateTo || e.date <= filter.dateTo))
+      .map(({ label: _l, createdAt: _c, updatedAt: _u, externalRef: _r, ...e }) => (e.variantId === null ? e : { ...e, skuTitle: null, sellerSkuCode: null, productTitle: null }));
+  }
+
+  async earlierSales(variantIds: string[], from: string, before: string): Promise<Map<string, EarlierSales>> {
+    const result = new Map<string, EarlierSales>();
+    for (const e of await this.listSales({ variantIds, dateFrom: from })) {
+      if (e.date >= before) continue;
+      const row = result.get(e.variantId!) ?? { last: null, firstUnwritten: null };
+      const s = e.sale;
+      if (!row.last && s?.revenue && s.net > 0 && s.commission !== null && s.logistics !== null && (e.status !== 'ignored' || isIncludedInCount(e))) row.last = { date: e.date, sale: s };
+      if (e.quantity > 0 && (isIncludedInCount(e) || (e.status === 'pending' && e.movementId === null))) row.firstUnwritten = e.date;
+      result.set(e.variantId!, row);
+    }
+    return result;
   }
 
   async listUzumEvents(filter: UzumEventFilter = {}): Promise<UzumEvent[]> {
@@ -381,6 +439,10 @@ export class MemoryRepository implements Repository {
 
   async getSetting(key: string): Promise<string | null> {
     return this.s.settings.get(key) ?? null;
+  }
+
+  async getSettings(keys: string[]): Promise<Map<string, string>> {
+    return new Map(keys.flatMap((k) => (this.s.settings.get(k) != null ? [[k, this.s.settings.get(k)!] as const] : [])));
   }
 
   async setSetting(key: string, value: string | null): Promise<void> {

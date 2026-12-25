@@ -1,7 +1,7 @@
 // Mahsulotlar jadvali ↔ Excel. Eksport — barcha faol SKU'lar; import — fayldagi qatorlar SKU'larga ID, artikul yoki
 // shtrix-kod bo'yicha moslanadi. Sarlavhalar o'zbekcha, ruscha yoki inglizcha bo'lishi mumkin.
 import { tr } from '../../../../domain/i18n.ts';
-import type { ProductWithStock, VariantWithStock } from '../../../../domain/index.ts';
+import { todayIso, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 import { variantName } from '../../format.ts';
 import { cellNumber, findColumns, writeXlsx, type Cell } from '../../xlsx.ts';
 import { onSale, profitOf, totalOf } from './model.ts';
@@ -27,8 +27,6 @@ export const FIELD_LABEL: Record<Field, string> = {
   cost: tr`Tannarx`,
   price: tr`Narx`,
 };
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** Mahsulotlar jadvali — Excel'ga. */
 export function exportProducts(products: ProductWithStock[], shopName?: (p: ProductWithStock) => string | undefined, taxRate: number | null = null): { blob: Blob; filename: string } {
@@ -82,7 +80,7 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
       rows,
     },
   ]);
-  return { blob, filename: `slotbox-mahsulotlar-${today()}.xlsx` };
+  return { blob, filename: `slotbox-mahsulotlar-${todayIso()}.xlsx` };
 }
 
 export interface ImportRow {

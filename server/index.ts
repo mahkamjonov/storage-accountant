@@ -55,12 +55,19 @@ if (config.telegramBotToken) {
   notifyTimer = setInterval(notify, 60 * 60_000);
 }
 
+let closing = false;
+/** Boshlangan so'rovlar tugaydi, keyin baza yopiladi. 10 soniyada tugamasa — baribir chiqiladi. */
 function shutdown() {
+  if (closing) process.exit(1);
+  closing = true;
   clearInterval(timer);
   clearInterval(notifyTimer);
-  server.close();
-  void container.repo.close?.();
-  process.exit(0);
+  setTimeout(() => process.exit(0), 10_000).unref();
+  server.close(() => {
+    void Promise.resolve(container.repo.close?.()).finally(() => process.exit(0));
+  });
 }
+// Kutilmagan bitta xato butun serverni yiqitmasin.
+process.on('unhandledRejection', (err) => console.error('Kutilmagan xato:', err));
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

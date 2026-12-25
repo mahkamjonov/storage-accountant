@@ -3,7 +3,7 @@
 // Uzun ish, Netlify vaqti esa cheklangan — sahifalab o'qiladi, keyingi chaqiruv to'xtagan joyidan davom etadi.
 import { addDays, PAST_SALE_REASON, type UzumEventDraft } from '../../../domain/index.ts';
 import { PAST_START, PAST_VERSION, pastSalesKey, readPastMark, type PastMark } from '../../services/past.ts';
-import type { Repository, UzumEventInput } from '../../storage/repository.ts';
+import { lockOf, type Repository, type UzumEventInput } from '../../storage/repository.ts';
 import type { RawOrderItem, UzumApi } from './client.ts';
 import { financeOrderEvents } from './mapping.ts';
 
@@ -80,7 +80,7 @@ export async function collectPast(
       if (list.length) await tx.savePastSales(list);
       if (last) for (const id of shopIds) await tx.setSetting(pastSalesKey(id), JSON.stringify({ v: PAST_VERSION, until, at: opts.now.toISOString() } satisfies PastMark));
       await tx.setSetting(stateKey, last ? null : JSON.stringify(state));
-    });
+    }, shopIds.map(lockOf.uzumShop));
     if (last) return { done: true, percent: 100 };
     if (Date.now() >= opts.deadline) {
       return { done: false, percent: state.total ? Math.min(99, Math.floor((state.page * PAGE * 100) / state.total)) : 0 };

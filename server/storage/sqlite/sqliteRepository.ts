@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import {
+  includedReasons,
   normalizeCode,
   type Attribute,
   type Movement,
@@ -18,6 +19,7 @@ import {
 import type {
   AppUser,
   ArchivedFilter,
+  EarlierSales,
   LoginRequest,
   MembershipSource,
   MovementFilter,
@@ -28,7 +30,10 @@ import type {
   OwnedKind,
   ProductPatch,
   Repository,
+  SaleFilter,
+  SaleRow,
   ShopMembership,
+  StockSummary,
   StoredStaff,
   StoredUzumKey,
   TelegramProfile,
@@ -38,6 +43,7 @@ import type {
   UzumExpenseFilter,
   VariantPatch,
 } from '../repository.ts';
+import { SALE_COLUMNS, SUMMARY_COLUMNS } from '../summarySql.ts';
 
 type Row = Record<string, SQLInputValue>;
 type Migration = string | ((db: DatabaseSync) => void);
@@ -325,6 +331,14 @@ const MIGRATIONS: Migration[] = [
   );
   CREATE INDEX IF NOT EXISTS staff_user ON staff(user_id);
   `,
+  // 10 — tez o'qish uchun indekslar. Ma'lumot o'zgarmaydi.
+  `
+  CREATE INDEX IF NOT EXISTS uzum_events_shop_date ON uzum_events(uzum_shop_id, date);
+  CREATE INDEX IF NOT EXISTS uzum_events_variant_date ON uzum_events(variant_id, date);
+  CREATE INDEX IF NOT EXISTS uzum_skus_shop ON uzum_skus(shop_id);
+  CREATE INDEX IF NOT EXISTS uzum_expenses_shop ON uzum_expenses(uzum_shop_id, date);
+  CREATE INDEX IF NOT EXISTS login_requests_expires ON login_requests(expires_at);
+  `,
 ];
 
 const nullableString = (v: SQLInputValue | undefined) => (v === null || v === undefined ? null : String(v));
@@ -441,21 +455,43 @@ function toUzumEvent(r: Row): UzumEvent {
     reason: nullableString(r.reason),
     variantId: nullableString(r.variant_id),
     movementId: nullableString(r.movement_id),
-    sale:
-      r.issued_quantity === null || r.issued_quantity === undefined
-        ? null
-        : {
-            net: Number(r.net_quantity ?? r.quantity),
-            issued: Number(r.issued_quantity),
-            returned: Number(r.returned_quantity ?? 0),
-            revenue: nullableNumber(r.revenue),
-            payout: nullableNumber(r.payout),
-            commission: nullableNumber(r.commission),
-            logistics: nullableNumber(r.logistics),
-            causes: r.return_causes ? (JSON.parse(String(r.return_causes)) as Record<string, number>) : null,
-          },
+    sale: toSale(r),
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
+  };
+}
+
+function toSale(r: Row): UzumEvent['sale'] {
+  if (r.issued_quantity === null || r.issued_quantity === undefined) return null;
+  return {
+    net: Number(r.net_quantity ?? r.quantity),
+    issued: Number(r.issued_quantity),
+    returned: Number(r.returned_quantity ?? 0),
+    revenue: nullableNumber(r.revenue),
+    payout: nullableNumber(r.payout),
+    commission: nullableNumber(r.commission),
+    logistics: nullableNumber(r.logistics),
+    causes: r.return_causes ? (JSON.parse(String(r.return_causes)) as Record<string, number>) : null,
+  };
+}
+
+function toSaleRow(r: Row): SaleRow {
+  return {
+    id: String(r.id),
+    kind: r.kind as UzumEvent['kind'],
+    uzumShopId: nullableNumber(r.uzum_shop_id),
+    location: r.location === 'own' ? 'own' : null,
+    uzumSkuId: nullableNumber(r.uzum_sku_id),
+    skuTitle: nullableString(r.sku_title),
+    sellerSkuCode: nullableString(r.seller_sku_code),
+    productTitle: nullableString(r.product_title),
+    quantity: Number(r.quantity),
+    date: String(r.date),
+    status: r.status as UzumEventStatus,
+    reason: nullableString(r.reason),
+    variantId: nullableString(r.variant_id),
+    movementId: nullableString(r.movement_id),
+    sale: toSale(r),
   };
 }
 
@@ -723,6 +759,11 @@ export class SqliteRepository implements Repository {
       values.push(...filter.types);
     }
     if (filter.includeVoided === false) where.push('voided_at IS NULL');
+    for (const [column, value] of [['source =', filter.source], ['date >=', filter.dateFrom], ['date <=', filter.dateTo]] as const) {
+      if (!value) continue;
+      where.push(`${column} ?`);
+      values.push(value);
+    }
 
     let sql = 'SELECT * FROM movements';
     if (where.length) sql += ` WHERE ${where.join(' AND ')}`;
@@ -737,6 +778,22 @@ export class SqliteRepository implements Repository {
   async getMovement(id: string): Promise<Movement | null> {
     const row = this.db.prepare('SELECT * FROM movements WHERE id = ?').get(id) as Row | undefined;
     return row ? toMovement(row) : null;
+  }
+
+  /** `IN (…)` ro'yxatlari bo'laklab so'raladi: SQLite'da parametrlar soni cheklangan. */
+  private chunked<T>(ids: readonly T[], read: (chunk: T[]) => Row[]): Row[] {
+    const rows: Row[] = [];
+    for (let i = 0; i < ids.length; i += 500) rows.push(...read(ids.slice(i, i + 500)));
+    return rows;
+  }
+
+  async getMovements(ids: string[]): Promise<Movement[]> {
+    return this.chunked(ids, (c) => this.db.prepare(`SELECT * FROM movements WHERE id IN (${placeholders(c.length)})`).all(...c) as Row[]).map(toMovement);
+  }
+
+  async stockSummaries(variantIds: string[]): Promise<Map<string, StockSummary>> {
+    const rows = this.chunked(variantIds, (c) => this.db.prepare(`SELECT ${SUMMARY_COLUMNS} FROM movements WHERE variant_id IN (${placeholders(c.length)}) GROUP BY variant_id`).all(...c) as Row[]);
+    return new Map(rows.map((r) => [String(r.variant_id), { own: Number(r.own), uzum: Number(r.uzum), firstDate: nullableString(r.first_date), lastAt: String(r.last_at) }]));
   }
 
   async insertMovement(input: NewMovement): Promise<Movement> {
@@ -792,6 +849,15 @@ export class SqliteRepository implements Repository {
   async replaceUzumSkus(uzumShopIds: number[], skus: UzumSku[]): Promise<void> {
     const shopIds = [...new Set([...uzumShopIds, ...skus.map((s) => s.shopId)])];
     if (shopIds.length) this.db.prepare(`DELETE FROM uzum_skus WHERE shop_id IN (${placeholders(shopIds.length)})`).run(...shopIds);
+    await this.saveUzumSkus(skus);
+  }
+
+  async setUzumPrices(prices: { skuId: number; price: number }[]): Promise<void> {
+    const update = this.db.prepare('UPDATE uzum_skus SET price = ? WHERE sku_id = ?');
+    for (const p of prices) update.run(p.price, p.skuId);
+  }
+
+  async saveUzumSkus(skus: UzumSku[]): Promise<void> {
     const insert = this.db.prepare(
       `INSERT INTO uzum_skus (sku_id, shop_id, product_id, product_title, sku_title, article, seller_sku_code, barcode, characteristics, image, quantity_active, archived, updated_at, price, purchase_price, commission)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -836,6 +902,54 @@ export class SqliteRepository implements Repository {
   async getUzumEvent(externalRef: string): Promise<UzumEvent | null> {
     const row = this.db.prepare('SELECT * FROM uzum_events WHERE external_ref = ?').get(externalRef) as Row | undefined;
     return row ? toUzumEvent(row) : null;
+  }
+
+  async getUzumEvents(externalRefs: string[]): Promise<UzumEvent[]> {
+    return this.chunked(externalRefs, (c) => this.db.prepare(`SELECT * FROM uzum_events WHERE external_ref IN (${placeholders(c.length)})`).all(...c) as Row[]).map(toUzumEvent);
+  }
+
+  async listSales(filter: SaleFilter): Promise<SaleRow[]> {
+    const where = ["kind = 'sold'"];
+    const values: SQLInputValue[] = [];
+    if (filter.uzumShopIds) {
+      where.push(`uzum_shop_id IN (${placeholders(filter.uzumShopIds.length)})`);
+      values.push(...filter.uzumShopIds);
+    }
+    if (filter.variantIds) {
+      // Butun ro'yxat bitta JSON parametrda: tartib umumiy bo'lib qoladi.
+      where.push('variant_id IN (SELECT value FROM json_each(?))');
+      values.push(JSON.stringify(filter.variantIds));
+    }
+    for (const [column, value] of [['date >=', filter.dateFrom], ['date <=', filter.dateTo]] as const) {
+      if (!value) continue;
+      where.push(`${column} ?`);
+      values.push(value);
+    }
+    return (this.db.prepare(`SELECT ${SALE_COLUMNS} FROM uzum_events WHERE ${where.join(' AND ')} ORDER BY date DESC, created_at DESC`).all(...values) as Row[]).map(toSaleRow);
+  }
+
+  async earlierSales(variantIds: string[], from: string, before: string): Promise<Map<string, EarlierSales>> {
+    const result = new Map<string, EarlierSales>();
+    const reasons = includedReasons();
+    const ok = `reason IN (${placeholders(reasons.length)})`;
+    const scope = `kind = 'sold' AND variant_id IN (SELECT value FROM json_each(?)) AND date >= ? AND date < ?`;
+    const params = [JSON.stringify(variantIds), from, before, ...reasons];
+    const last = this.db
+      .prepare(
+        `SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY variant_id ORDER BY date DESC, created_at DESC) AS rn
+           FROM uzum_events WHERE ${scope} AND issued_quantity IS NOT NULL AND COALESCE(net_quantity, quantity) > 0 AND revenue <> 0 AND commission IS NOT NULL AND logistics IS NOT NULL
+             AND (status <> 'ignored' OR ${ok})) WHERE rn = 1`,
+      )
+      .all(...params) as Row[];
+    const unwritten = this.db
+      .prepare(
+        `SELECT variant_id, MIN(date) AS d FROM uzum_events WHERE ${scope} AND quantity > 0
+           AND ((status = 'ignored' AND ${ok}) OR (status = 'pending' AND movement_id IS NULL)) GROUP BY variant_id`,
+      )
+      .all(...params) as Row[];
+    for (const r of last) result.set(String(r.variant_id), { last: { date: String(r.date), sale: toSale(r)! }, firstUnwritten: null });
+    for (const r of unwritten) result.set(String(r.variant_id), { last: result.get(String(r.variant_id))?.last ?? null, firstUnwritten: String(r.d) });
+    return result;
   }
 
   async listUzumEvents(filter: UzumEventFilter = {}): Promise<UzumEvent[]> {
@@ -975,6 +1089,11 @@ export class SqliteRepository implements Repository {
   async getSetting(key: string): Promise<string | null> {
     const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as Row | undefined;
     return row ? nullableString(row.value) : null;
+  }
+
+  async getSettings(keys: string[]): Promise<Map<string, string>> {
+    const rows = this.chunked(keys, (c) => this.db.prepare(`SELECT key, value FROM settings WHERE key IN (${placeholders(c.length)}) AND value IS NOT NULL`).all(...c) as Row[]);
+    return new Map(rows.map((r) => [String(r.key), String(r.value)]));
   }
 
   async setSetting(key: string, value: string | null): Promise<void> {

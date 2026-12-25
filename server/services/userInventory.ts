@@ -3,7 +3,7 @@
 // kartochkasi, varianti yoki yozuvi so'ralsa — "topilmadi" (borligi ham oshkor qilinmaydi).
 import type { Period, Shop, ShopWithStats } from '../../domain/index.ts';
 import { USER_TEXT } from '../../domain/index.ts';
-import type { OwnedKind, Repository } from '../storage/repository.ts';
+import { lockOf, type OwnedKind, type Repository } from '../storage/repository.ts';
 import {
   AppError,
   type BatchInput,
@@ -62,7 +62,7 @@ export class UserInventory {
       if ((await tx.listShops({ userId: this.userId })).length > 0) return;
       const shop = await tx.createShop({ name: USER_TEXT.defaultShopName });
       await tx.addShopMember({ shopId: shop.id, userId: this.userId, source: 'owner' });
-    });
+    }, lockOf.user(this.userId));
     return this.repo.listShops({ userId: this.userId });
   }
 

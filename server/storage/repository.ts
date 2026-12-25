@@ -8,6 +8,7 @@ import type {
   MovementSource,
   MovementType,
   Product,
+  SaleStats,
   Shop,
   StaffSection,
   UzumEvent,
@@ -62,6 +63,11 @@ export interface MovementFilter {
   types?: MovementType[];
   /** Standart: true (tarixda bekor qilinganlar ham ko'rinadi). */
   includeVoided?: boolean;
+  /** Faqat shu manbadan kelganlari. */
+  source?: Movement['source'];
+  /** YYYY-MM-DD, ikkalasi ham kiradi. */
+  dateFrom?: string;
+  dateTo?: string;
   /** Tartib: sana bo'yicha kamayish, keyin yaratilgan vaqt bo'yicha kamayish. */
   limit?: number;
   offset?: number;
@@ -163,12 +169,57 @@ export interface UzumEventFilter {
   limit?: number;
 }
 
+/** Sotuv hodisasining hisob uchun kerakli qismi: matnlar faqat SKU'ga bog'lanmaganida to'ldiriladi (trafik tejaladi). */
+export type SaleRow = Pick<
+  UzumEvent,
+  'id' | 'kind' | 'uzumShopId' | 'location' | 'uzumSkuId' | 'skuTitle' | 'sellerSkuCode' | 'productTitle' | 'quantity' | 'date' | 'status' | 'reason' | 'variantId' | 'movementId' | 'sale'
+>;
+
+export interface SaleFilter {
+  uzumShopIds?: number[];
+  variantIds?: string[];
+  /** YYYY-MM-DD, ikkalasi ham kiradi. */
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+/** Bitta SKU'ning butun tarixi bo'yicha yig'indi (`computeStock` bilan bir xil natija). */
+export interface StockSummary {
+  own: number;
+  uzum: number;
+  /** Bekor qilinmagan eng birinchi harakat kuni. */
+  firstDate: string | null;
+  /** Oxirgi yozuv vaqti (bekor qilingani ham). */
+  lastAt: string;
+}
+
+/** Oxirgi 30 kundan oldingi sotuvlardan kerakli ikki narsa. */
+export interface EarlierSales {
+  /** Komissiyasi va yetkazishi ma'lum oxirgi sotuv. */
+  last: { date: string; sale: SaleStats } | null;
+  /** Qoldiqqa yozilmagan (sanoqqa kirgan yoki kutilayotgan) birinchi sotuv kuni. */
+  firstUnwritten: string | null;
+}
+
 export interface UzumExpenseFilter {
   uzumShopIds: number[];
   /** YYYY-MM-DD, ikkalasi ham kiradi. */
   from: string;
   to: string;
 }
+
+/** Tranzaksiya qulflari nomlari — faqat shu yerda. */
+export const lockOf = {
+  /** Do'kon ichidagi hamma narsa: kartochka, SKU, harakat, Uzum hodisalari, tannarx tarixi. */
+  shop: (shopId: string) => `shop:${shopId}`,
+  user: (userId: string) => `user:${userId}`,
+  key: (keyId: string) => `key:${keyId}`,
+  login: (code: string) => `login:${code}`,
+  /** Uzum do'koni bo'yicha katalog, ochiq nakladnoylar va yo'qolgan tovarlar. */
+  uzumShop: (uzumShopId: number) => `uzum:${uzumShopId}`,
+  /** Uzum do'konini ilovadagi do'konga bog'lash: bitta do'kon ikki marta ochilmasin. */
+  shopList: 'shops',
+} as const;
 
 export interface Repository {
   // Do'konlar
@@ -202,15 +253,30 @@ export interface Repository {
   /** Yagona ruxsat etilgan o'zgarish: bekor qilingan vaqtni belgilash. */
   voidMovement(id: string, voidedAt: string): Promise<Movement | null>;
 
+  /** Id bo'yicha bir nechta harakat (topilmaganlari natijada bo'lmaydi). */
+  getMovements(ids: string[]): Promise<Movement[]>;
+  /** Qoldiqlar: harakatlar bazaning o'zida qo'shiladi, butun tarix serverga o'qilmaydi. Harakati yo'q SKU natijada bo'lmaydi. */
+  stockSummaries(variantIds: string[]): Promise<Map<string, StockSummary>>;
+
   /** Yozuvlar (kartochka, variant yoki harakat) qaysi do'konga tegishli: id → do'kon id. Topilmaganlar natijada bo'lmaydi. */
   shopIdsOf(kind: OwnedKind, ids: string[]): Promise<Map<string, string>>;
 
   // Uzum katalogi (oxirgi yangilashdagi holat). Faqat berilgan Uzum do'konlarining SKU'lari almashtiriladi.
   replaceUzumSkus(uzumShopIds: number[], skus: UzumSku[]): Promise<void>;
+  /** Qo'shadi yoki yangilaydi, hech narsani o'chirmaydi (Uzum katalogni to'liq bermagan bo'lsa). */
+  saveUzumSkus(skus: UzumSku[]): Promise<void>;
+  /** Faqat narxini almashtiradi. */
+  setUzumPrices(prices: { skuId: number; price: number }[]): Promise<void>;
   listUzumSkus(filter?: { uzumShopIds?: number[] }): Promise<UzumSku[]>;
 
   // Uzum hodisalari
   getUzumEvent(externalRef: string): Promise<UzumEvent | null>;
+  /** Kalitlari bo'yicha birdaniga (topilmaganlari natijada bo'lmaydi). */
+  getUzumEvents(externalRefs: string[]): Promise<UzumEvent[]>;
+  /** Sotuvlar (`kind: 'sold'`), yangisidan eskisiga. */
+  listSales(filter: SaleFilter): Promise<SaleRow[]>;
+  /** `from` ≤ sana < `before` oralig'idagi sotuvlardan SKU bo'yicha xulosa. */
+  earlierSales(variantIds: string[], from: string, before: string): Promise<Map<string, EarlierSales>>;
   listUzumEvents(filter?: UzumEventFilter): Promise<UzumEvent[]>;
   /** externalRef bo'yicha qo'shadi yoki yangilaydi. */
   saveUzumEvent(input: UzumEventInput): Promise<UzumEvent>;
@@ -231,6 +297,8 @@ export interface Repository {
 
   // Sozlamalar (kalit → qiymat)
   getSetting(key: string): Promise<string | null>;
+  /** Bir nechta sozlama birdaniga: faqat qiymati borlari qaytadi. */
+  getSettings(keys: string[]): Promise<Map<string, string>>;
   setSetting(key: string, value: string | null): Promise<void>;
 
   // Foydalanuvchilar
@@ -279,8 +347,12 @@ export interface Repository {
   /**
    * `fn` ichidagi o'qish va yozishlar bir butun bo'lib bajariladi (tekshirish + yozish orasida
    * boshqa so'rov aralashmaydi). Xato bo'lsa, hammasi bekor qilinadi.
+   *
+   * `scope` — nima band qilinadi (`lockOf` nomlari): faqat shu nomlardan birini band qilgan tranzaksiyalar bir-birini kutadi,
+   * boshqa do'konlarniki parallel ketadi. Berilmasa — hammasi bilan navbatda. Bitta do'konning qoldig'iga yozadigan hamma
+   * joy `lockOf.shop` bilan yozishi shart, aks holda qoldiq tekshiruvi buziladi.
    */
-  transaction<T>(fn: (repo: Repository) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (repo: Repository) => Promise<T>, scope?: string | string[]): Promise<T>;
 
   close?(): Promise<void>;
 }

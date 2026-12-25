@@ -112,7 +112,7 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
 
     await t.service.cancel(t.actor, t.shop.id, 900);
     expect(await variant()).toMatchObject({ incoming: 0, stock: { own: 10, uzum: 0 } });
-    expect((await transitBySku(t.repo)).size).toBe(0);
+    expect((await transitBySku(t.repo, [7])).size).toBe(0);
   });
 
   it("tannarxsiz, begona va noto'g'ri tovar bilan botga murojaat qilmaydi", async () => {
@@ -140,7 +140,7 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
     }
     t.bot.fail = new SlotboxBotError('refused', 'SKU tayyor emas');
     expect((await expectAppError(t.service.create(t.actor, t.shop.id, t.input), 'UZUM_REFUSED')).message).toContain('SKU tayyor emas');
-    expect((await transitBySku(t.repo)).size).toBe(0);
+    expect((await transitBySku(t.repo, [7])).size).toBe(0);
   });
 
   it("ro'yxat faqat o'z do'konlariniki; tarkibi noma'lum bo'lsa Uzumdan o'qiydi; belgilar saqlanadi", async () => {

@@ -6,7 +6,7 @@
 // 3. Bot → POST /api/auth/telegram/confirm, X-Slotbox-Signature: sha256=<HMAC-SHA256(SLOTBOX_LINK_SECRET, xom tana)>.
 // 4. Brauzer GET /api/auth/telegram/status ni cookie bilan so'rab turadi; "ok" bo'lsa — oddiy sessiya cookie'si beriladi.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { Repository, TelegramProfile } from '../storage/repository.ts';
+import { lockOf, type Repository, type TelegramProfile } from '../storage/repository.ts';
 
 /** Bot tasdiqlashi kerak bo'lgan vaqt. */
 export const LOGIN_TTL_MS = 5 * 60_000;
@@ -121,10 +121,9 @@ export class TelegramLogin {
     const code = randomBytes(24).toString('base64url');
     const pollSecret = randomBytes(32).toString('base64url');
     const expiresAt = new Date(now + LOGIN_TTL_MS).toISOString();
-    await this.repo.transaction(async (tx) => {
-      await tx.deleteLoginRequestsExpiredBefore(new Date(now - PICKUP_GRACE_MS).toISOString());
-      await tx.createLoginRequest({ code, pollHash: hashPoll(pollSecret), expiresAt, createdAt: new Date(now).toISOString() });
-    });
+    // Tozalash asosiy ish emas: bir vaqtda ikki kishi tozalasa yoki xato bersa, kirish to'xtamasin.
+    await this.repo.createLoginRequest({ code, pollHash: hashPoll(pollSecret), expiresAt, createdAt: new Date(now).toISOString() });
+    await this.repo.deleteLoginRequestsExpiredBefore(new Date(now - PICKUP_GRACE_MS).toISOString()).catch((err: unknown) => console.error('Eski kirish so\'rovlari tozalanmadi:', err));
     return { code, botUrl: this.botUrl(code), expiresAt, pollSecret };
   }
 
@@ -153,7 +152,7 @@ export class TelegramLogin {
       const user = await tx.saveTelegramUser(parsed.profile);
       const ok = await tx.confirmLoginRequest(parsed.code, user.id, new Date(now).toISOString());
       return ok ? ({ status: 200, body: { ok: true } } as const) : fail(410, 'expired');
-    });
+    }, lockOf.login(parsed.code));
   }
 
   /** Brauzer so'raydi: tasdiqlandimi. "ok" bo'lsa so'rov o'chiriladi (bir martalik). */
@@ -176,6 +175,6 @@ export class TelegramLogin {
       await tx.deleteLoginRequest(confirmed.code);
       if (Date.parse(confirmed.expiresAt) + PICKUP_GRACE_MS <= now) return { status: 'expired' } as const;
       return { status: 'ok', userId: confirmed.userId } as const;
-    });
+    }, lockOf.login(request.code));
   }
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RepositoryAuthProvider } from '../auth/authProvider.ts';
 import { SessionSigner } from '../auth/session.ts';
 import { LOGIN_TTL_MS, PICKUP_GRACE_MS, signBody, TelegramLogin } from '../auth/telegramLogin.ts';
@@ -440,6 +440,34 @@ describe('HTTP API', () => {
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
     });
     expect(res.status).toBe(400);
+  });
+
+  it('baza yiqilsa — ichki manzil va xato matni begonaga chiqmaydi', async () => {
+    const env = makeEnv();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    env.repo.getSetting = async () => {
+      throw Object.assign(new Error('getaddrinfo ENOTFOUND ep-maxfiy.neon.tech'), { code: 'ENOTFOUND' });
+    };
+    const res = await env.app.request('/api/health');
+    expect(res.status).toBe(503);
+    expect(await res.text()).not.toContain('maxfiy');
+    errors.mockRestore();
+  });
+
+  it("juda katta so'rov va juda ko'p so'rov rad etiladi", async () => {
+    const env = makeEnv({ devLogin: { telegramId: 5 } });
+    const b = browser(env);
+    const big = await env.app.request('/api/auth/dev-login', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': '2000000' }, body: `{"x":"${'a'.repeat(2_000_000)}"}` });
+    expect(big.status).toBe(413);
+    await b.call('POST', '/auth/dev-login', {});
+    const statuses: number[] = [];
+    for (let i = 0; i < 301; i++) statuses.push((await b.call('GET', '/auth/me')).status);
+    expect(statuses.slice(0, 300).every((s) => s === 200)).toBe(true);
+    expect(statuses.at(-1)).toBe(429);
+    const start = () => env.app.request('/api/auth/telegram/start', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '1.2.3.4' }, body: '{}' });
+    let last = 200;
+    for (let i = 0; i < 61; i++) last = (await start()).status;
+    expect(last).toBe(429);
   });
 
   it('/health — kirishsiz, bazaga ulanishni tekshiradi', async () => {

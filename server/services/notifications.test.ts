@@ -3,7 +3,7 @@ import { TelegramError, type TelegramSender } from '../integrations/telegram/bot
 import { MemoryRepository } from '../storage/memory/memoryRepository.ts';
 import { expectAppError, makeUser } from '../testing.ts';
 import { InventoryService } from './inventory.ts';
-import { NotificationService } from './notifications.ts';
+import { formatDigest, NotificationService } from './notifications.ts';
 
 class FakeBot implements TelegramSender {
   sent: { chatId: number; html: string }[] = [];
@@ -122,6 +122,51 @@ describe('NotificationService', () => {
     clock = new Date('2026-12-20T04:30:00Z');
     expect(await service.runDue()).toEqual({ checked: 1, sent: 1 });
     expect(bot.sent.map((m) => m.chatId)).toEqual([555]);
+  });
+
+  it('vaqtincha xato: keyingi soatda yana uriniladi; bloklangan botga qayta urinilmaydi', async () => {
+    clock = new Date('2026-12-19T04:05:00Z');
+    const { bot, service, user } = await setup();
+    bot.fail = new TelegramError('offline', false);
+    expect(await service.runDue()).toEqual({ checked: 1, sent: 0 });
+    expect((await service.status(user.id)).lastError).not.toBeNull();
+    bot.fail = null;
+    expect(await service.runDue()).toEqual({ checked: 1, sent: 1 });
+    expect(await service.runDue()).toEqual({ checked: 0, sent: 0 });
+    expect((await service.status(user.id)).lastError).toBeNull();
+
+    clock = new Date('2026-12-20T04:05:00Z');
+    bot.fail = new TelegramError('blocked', true);
+    expect((await service.runDue()).checked).toBe(1);
+    expect((await service.runDue()).checked).toBe(0);
+    // Doim xato bersa ham cheksiz urinilmaydi
+    clock = new Date('2026-12-21T04:05:00Z');
+    bot.fail = new Error('tarmoq');
+    let tries = 0;
+    for (let i = 0; i < 10; i++) tries += (await service.runDue()).checked;
+    expect(tries).toBe(4);
+  });
+
+  it("ikki ishchi birga ishlasa ham bitta xabar boradi; yuborish paytida o'zgartirilgan soat saqlanadi", async () => {
+    clock = new Date('2026-12-19T04:05:00Z');
+    const { bot, service, user } = await setup();
+    const send = bot.sendMessage.bind(bot);
+    bot.sendMessage = async (chatId, html) => {
+      await service.save(user.id, { hour: 12 });
+      await send(chatId, html);
+    };
+    await Promise.all([service.runDue({ concurrency: 4 }), service.runDue({ concurrency: 4 })]);
+    expect(bot.sent).toHaveLength(1);
+    expect((await service.status(user.id)).hour).toBe(12);
+  });
+
+  it('juda uzun hisobot: qatorlar kamayadi, teglar butun qoladi', () => {
+    const lines = Array.from({ length: 40 }, (_, i) => ({ shop: "Do'kon & <b>".repeat(8), name: `Kostyum <${i}> `.repeat(6), detail: 'Uzumda 3 ta (~2 kun), omborimda 40 ta' }));
+    const text = formatDigest({ out: lines, soon: lines, restock: lines, loss: lines }, { days: 14, appUrl: 'https://slotbox.example', multiShop: true });
+    expect(text.length).toBeLessThanOrEqual(3900);
+    for (const tag of ['b', 'i', 'a']) expect(text.match(new RegExp(`<${tag}[ >]`, 'g'))?.length).toBe(text.match(new RegExp(`</${tag}>`, 'g'))?.length);
+    expect(text).toContain('…va yana');
+    expect(text.endsWith('</a>')).toBe(true);
   });
 
   it("noto'g'ri qiymatlar rad etiladi", async () => {

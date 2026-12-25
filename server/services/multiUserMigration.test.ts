@@ -190,7 +190,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(1);
       const owner = (await c.findUserByTelegramId(OWNER))!;
       expect(await c.listShops({ userId: owner.id })).toHaveLength(2);
-      expect(await c.getSetting('schema.version')).toBe('7');
+      expect(await c.getSetting('schema.version')).toBe('8');
     } finally {
       await driver.close?.();
     }
@@ -229,7 +229,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       const sale = { net: 0, issued: 1, returned: 1, revenue: 0, payout: 0, commission: 0, logistics: 0, causes: { 'Брак': 1 } };
       await b.saveUzumEvent({ externalRef: 'order:9:X', kind: 'sold', uzumShopId: 7, location: null, uzumSkuId: null, skuTitle: 'X', sellerSkuCode: 'X', productTitle: 'X', quantity: 0, date: '2026-12-01', label: 'x', status: 'cancelled', reason: null, variantId: null, movementId: null, sale });
       expect((await b.getUzumEvent('order:9:X'))!.sale).toEqual(sale);
-      expect(await b.getSetting('schema.version')).toBe('7');
+      expect(await b.getSetting('schema.version')).toBe('8');
     } finally {
       await driver.close?.();
     }

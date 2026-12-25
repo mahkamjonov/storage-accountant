@@ -17,8 +17,8 @@ import {
   type LostSince,
   type PriceSums,
 } from '../../../domain/index.ts';
-import type { Repository } from '../../storage/repository.ts';
-import { FBS_STATUSES, type RawProductCard, type UzumApi } from './client.ts';
+import { lockOf, type Repository } from '../../storage/repository.ts';
+import { FBS_STATUSES, UzumApiError, type RawProductCard, type UzumApi } from './client.ts';
 import { invoiceInTransit, invoiceStatus, parseUzumDate } from './mapping.ts';
 
 type Settings = Pick<Repository, 'getSetting' | 'setSetting'>;
@@ -321,8 +321,10 @@ async function readCatalog(api: UzumApi, shopIds: number[]): Promise<SkuSnapshot
   const skus = new Map<number, SkuSnapshot>();
   const positive = (v: unknown) => (v !== null && v !== undefined && Number(v) > 0 ? Number(v) : null);
   for (const shopId of shopIds) {
-    for (let page = 0; page < 40; page++) {
-      const { productList }: { productList: RawProductCard[] } = await api.productsPage(shopId, page, PRODUCT_PAGE);
+    for (let page = 0; page < 400; page++) {
+      const { productList, totalProductsAmount }: { productList: RawProductCard[]; totalProductsAmount?: number } = await api.productsPage(shopId, page, PRODUCT_PAGE);
+      // Uzum bor kartochkalarni bermadi: chala katalog bilan hisoblanmaydi, keyingi safar qayta uriniladi.
+      if (productList.length === 0 && (totalProductsAmount ?? 0) > page * PRODUCT_PAGE) throw new UzumApiError(502, "Uzum katalogni to'liq bermadi.");
       for (const card of productList) {
         for (const s of card.skuList ?? []) {
           if (typeof s.skuId !== 'number' || skus.has(s.skuId)) continue;
@@ -395,6 +397,6 @@ async function finish(repo: Repository, state: ScanState, shopIds: number[], at:
         claims[id] = { done, sent: Math.min(most - done, claim.sent) };
       }
       if (Object.keys(claims).length) await saveClaims(tx, shopId, claims);
-    });
+    }, lockOf.uzumShop(shopId));
   }
 }

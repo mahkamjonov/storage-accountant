@@ -23,13 +23,14 @@ export default async (req: Request): Promise<Response> => {
     handler ??= load();
     return await (await handler)(req);
   } catch (err) {
-    // Sozlama yetishmasa (masalan, SLOTBOX_LINK_SECRET), sababini kirish sahifasida ko'rsatamiz.
-    const message = err instanceof Error ? err.message : String(err);
+    // Sabab (masalan, qaysi sozlama yetishmasligi) faqat Netlify jurnalida: begonaga ichki ma'lumot ko'rsatilmaydi.
     console.error(err);
-    return Response.json({ error: { code: 'SERVER_CONFIG', message: `Server sozlanmagan: ${message}` } }, { status: 500 });
+    return Response.json({ error: { code: 'SERVER_CONFIG', message: "Server hozir ishlamayapti. Bir ozdan keyin qaytadan urinib ko'ring." } }, { status: 500 });
   }
 };
 
 export const config: Config = {
   path: '/api/*',
+  // Bitta manzildan daqiqasiga 1000 ta: mobil internetda ko'p odam bitta manzildan chiqadi, shuning uchun chegara keng.
+  rateLimit: { windowLimit: 1000, windowSize: 60, aggregateBy: ['ip', 'domain'] },
 };

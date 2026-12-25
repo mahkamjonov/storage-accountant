@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { StaffSection } from '../../domain/index.ts';
 import { Layout, useNav } from './components/Layout.tsx';
-import { Loading } from './components/ui.tsx';
+import { ErrorBox, Loading } from './components/ui.tsx';
 import { LoginPage } from './pages/Login.tsx';
 import { PlanPage } from './pages/Plan.tsx';
 import { LostPage } from './pages/Lost.tsx';
@@ -34,12 +34,19 @@ function Home() {
 }
 
 function RequireLogin({ children }: { children: ReactNode }) {
-  const { user, checking } = useSession();
+  const { user, checking, failed, retry } = useSession();
   const location = useLocation();
   if (checking) {
     return (
       <div className="boot">
         <Loading />
+      </div>
+    );
+  }
+  if (!user && failed) {
+    return (
+      <div className="boot">
+        <ErrorBox error={failed} onRetry={retry} />
       </div>
     );
   }

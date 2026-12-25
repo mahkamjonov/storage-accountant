@@ -20,7 +20,7 @@ import { UzumApiError, type RawInvoiceProduct, type UzumActions } from '../integ
 import { invoiceSkuQuantities } from '../integrations/uzum/mapping.ts';
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
 import { readOpenInvoices } from '../integrations/uzum/transit.ts';
-import type { Repository, StoredUzumKey } from '../storage/repository.ts';
+import { lockOf, type Repository, type StoredUzumKey } from '../storage/repository.ts';
 import { AppError } from './inventory.ts';
 
 const MAX_QTY = 999_999;
@@ -213,7 +213,7 @@ export class SupplyService {
   async cancel(actor: Actor, shopId: string, invoiceId: number): Promise<void> {
     const { uzumShopId } = await this.shop(actor, shopId);
     await this.ask(actor, 'cancel', { shop_id: uzumShopId, invoice_id: invoiceId });
-    const skus = (await this.notes(actor.id))[String(invoiceId)]?.skus ?? (await readOpenInvoices(this.repo))[String(invoiceId)] ?? {};
+    const skus = (await this.notes(actor.id))[String(invoiceId)]?.skus ?? (await readOpenInvoices(this.repo, [uzumShopId]))[String(invoiceId)] ?? {};
     await this.record({ id: invoiceId, number: '' }, uzumShopId, skus, true);
   }
 
@@ -277,10 +277,7 @@ export class SupplyService {
     if (new Set(skuList.map((s) => s.sku.productId)).size > 1) throw bad('ONE_PRODUCT', 'Bir martada bitta mahsulot narxi o\'zgaradi.');
     await this.official(actor.id, (api) => api.sendPrices(uzumShopId, skuList[0]!.sku.productId, skuList.map((s) => s.body)));
     // Keyingi yangilashgacha ham sahifada yangi narx tursin.
-    await this.repo.transaction(async (tx) => {
-      const skus = await tx.listUzumSkus({ uzumShopIds: [uzumShopId] });
-      await tx.replaceUzumSkus([uzumShopId], skus.map((s) => (next.has(s.skuId) ? { ...s, price: next.get(s.skuId)! } : s)));
-    });
+    await this.repo.setUzumPrices([...next].map(([skuId, price]) => ({ skuId, price })));
     return { updated: skuList.length };
   }
 
@@ -370,7 +367,7 @@ export class SupplyService {
   }
 
   private async toSupplies(actor: Actor, invoices: BotInvoice[]): Promise<Supply[]> {
-    const [notes, open] = await Promise.all([this.notes(actor.id), readOpenInvoices(this.repo)]);
+    const [notes, open] = await Promise.all([this.notes(actor.id), readOpenInvoices(this.repo, actor.shops.flatMap((s) => s.uzumShopId ?? []))]);
     const shops = new Map(actor.shops.map((s) => [s.uzumShopId, s.id]));
     const result: Supply[] = [];
     for (const i of invoices) {
@@ -428,7 +425,7 @@ export class SupplyService {
       all[String(invoiceId)] = change(all[String(invoiceId)] ?? {});
       const kept = Object.entries(all).sort(([a], [b]) => Number(b) - Number(a)).slice(0, REMEMBERED);
       await tx.setSetting(settingKey(userId), JSON.stringify(Object.fromEntries(kept)));
-    });
+    }, lockOf.user(userId));
   }
 }
 

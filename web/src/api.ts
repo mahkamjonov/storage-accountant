@@ -99,6 +99,7 @@ let currentShopId: string | null = null;
 export function setCurrentShopId(id: string | null) {
   currentShopId = id;
 }
+export const getCurrentShopId = () => currentShopId;
 
 /** Qaysi hisobda ishlanyapti: o'ziniki yoki u xodim bo'lgan egasiniki. */
 let currentAccount: string | null = null;
@@ -113,6 +114,10 @@ export function setAccountLostHandler(fn: () => void) {
 /** Yozmaydigan yoki sahifa o'zi yangilaydigan so'rovlar: boshqa sahifalarni qayta yuklatmaydi. */
 const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews(?!\/switch$).*|promos.*|contacts|suggestions|staff.*|invites\/.+)$/;
 
+/** Serverning o'zi 60 soniyada javob beradi; undan keyin kutish foydasiz. */
+const READ_TIMEOUT_MS = 30_000;
+const WRITE_TIMEOUT_MS = 65_000;
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   const account = currentAccount;
@@ -122,8 +127,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', ...(currentShopId ? { 'x-shop-id': currentShopId } : {}), ...(account ? { 'x-account': account } : {}) },
       body: body === undefined ? (method === 'GET' ? undefined : '{}') : JSON.stringify(body),
+      signal: AbortSignal.timeout(method === 'GET' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'TimeoutError') {
+      throw new ApiError(0, 'TIMEOUT', method === 'GET' ? tr`Server uzoq javob bermayapti. Bir ozdan keyin qaytadan urinib ko'ring.` : tr`Server uzoq javob bermadi. Sahifani yangilab, saqlangan-saqlanmaganini tekshiring.`);
+    }
     throw new ApiError(0, 'OFFLINE', tr`Internet aloqasi yo'q. Aloqani tekshirib, qaytadan urinib ko'ring.`);
   }
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
@@ -136,6 +145,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       data?.error?.message ? translate(data.error.message) : tr`Server javob bermadi (${res.status}). Bir ozdan keyin qaytadan urinib ko'ring.`,
     );
   }
+  // Javob o'rniga boshqa narsa keldi (masalan, Wi-Fi'ning kirish sahifasi) yoki yarmida uzildi: bo'sh ma'lumot deb ko'rsatilmaydi.
+  if (data === null) throw new ApiError(0, 'OFFLINE', tr`Internet aloqasi yo'q. Aloqani tekshirib, qaytadan urinib ko'ring.`);
   if (method !== 'GET' && !path.startsWith('/auth/') && path !== '/reports/collect' && !QUIET.test(path)) dataChanged.dispatchEvent(new Event('change'));
   return data as T;
 }

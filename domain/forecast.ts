@@ -21,11 +21,12 @@ function dayNumber(iso: string): number {
 
 /**
  * Bitta SKU prognozi. `transit` — Uzumga yo'lda (stock.uzum ichida): sotuvdagisi = stock.uzum − transit.
+ * `firstDate` — SKU tarixi boshlangan kun, `moves` faqat oxirgi davrniki bo'lsa (eskilari o'qilmagan).
  * Davrda sotuv bo'lmasa — daysLeft va uzumDaysLeft null ("sotilmayapti", prognoz yo'q).
  */
-export function salesForecast(moves: readonly Movement[], stock: Stock, transit: number, today: string): Forecast {
+export function salesForecast(moves: readonly Movement[], stock: Stock, transit: number, today: string, firstDate: string | null = null): Forecast {
   const end = dayNumber(today);
-  let first: number | null = null;
+  let first: number | null = firstDate === null ? null : dayNumber(firstDate);
   for (const m of moves) {
     if (isVoided(m)) continue;
     const d = dayNumber(m.date);

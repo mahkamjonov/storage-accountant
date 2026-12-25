@@ -17,6 +17,7 @@ import {
   isValidCount,
   isValidQuantity,
   isValidTax,
+  makeStock,
   MAX_QUANTITY,
   MAX_TAX,
   periodReport,
@@ -57,13 +58,13 @@ import {
   type VariantWithStock,
   isIncludedInCount,
 } from '../../domain/index.ts';
-import type { MovementFilter, NewMovement, Repository } from '../storage/repository.ts';
+import { lockOf, type MovementFilter, type NewMovement, type OwnedKind, type Repository, type SaleRow } from '../storage/repository.ts';
 import { PAST_START, readPastMark } from './past.ts';
 import { transitBySku } from '../integrations/uzum/transit.ts';
 
 export class AppError extends Error {
   constructor(
-    readonly status: 400 | 401 | 403 | 404 | 409 | 502 | 503,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 502 | 503,
     readonly code: string,
     message: string,
   ) {
@@ -208,12 +209,6 @@ export function describeVariant(productName: string, variant: Pick<Variant, 'att
   return label ? `${productName} (${label})` : productName;
 }
 
-function latest(movements: readonly Movement[]): string | null {
-  let at: string | null = null;
-  for (const m of movements) if (!at || m.createdAt > at) at = m.createdAt;
-  return at;
-}
-
 type StockListener = (variantIds: string[]) => Promise<void>;
 
 function parsePrice(value: unknown, label: string): number | null {
@@ -236,11 +231,11 @@ const EVENT_DAYS = 365;
 const NO_UZUM_PRICES = { price: null, purchasePrice: null, commission: null };
 
 /** Hodisa — haqiqiy sotuvmi: sotuvchi o'zi bekor qilgani va bekor qilingan FBS buyurtma kirmaydi. */
-function isSale(e: UzumEvent): boolean {
+function isSale(e: SaleRow): boolean {
   if (e.kind !== 'sold' || (e.status === 'ignored' && !isIncludedInCount(e))) return false;
   return !(e.status === 'cancelled' && !e.sale && e.location === 'own');
 }
-const saleUnits = (e: UzumEvent) => e.sale?.net ?? (e.status === 'cancelled' ? 0 : e.quantity);
+const saleUnits = (e: SaleRow) => e.sale?.net ?? (e.status === 'cancelled' ? 0 : e.quantity);
 
 interface CostChange {
   /** O'zgarishdan oldingi holati. */
@@ -284,45 +279,43 @@ export class InventoryService {
     }
   }
 
+  /** Yozish: faqat shu yozuvlar do'konlari band qilinadi, boshqa sotuvchilar kutmaydi. */
+  private async write<T>(kind: OwnedKind, ids: string[], fn: (tx: Repository) => Promise<T>): Promise<T> {
+    const shops = new Set((await this.repo.shopIdsOf(kind, [...new Set(ids)])).values());
+    // Hech biri topilmasa, `fn`ning o'zi "topilmadi" deydi — baribir bitta nom kerak, aks holda hamma kutib qoladi.
+    return this.repo.transaction(fn, shops.size ? [...shops].map(lockOf.shop) : 'none');
+  }
+
   // ---------- O'qish ----------
 
   /**
    * `hideUzumArchived` — Uzumda arxivga olingan SKU'lar ko'rsatilmaydi; barcha SKU'lari arxivda bo'lgan kartochka ham.
    * (Bazadan hech narsa o'chirilmaydi — faqat ro'yxatda ko'rinmaydi.)
    */
-  private async assemble(
-    products: Product[],
-    includeArchivedVariants: boolean,
-    shopId?: string,
-    hideUzumArchived = false,
-  ): Promise<ProductWithStock[]> {
+  private async assemble(products: Product[], shopId: string, opts: { onlyProductId?: string; hideUzumArchived?: boolean } = {}): Promise<ProductWithStock[]> {
+    const { onlyProductId, hideUzumArchived = false } = opts;
+    const today = todayIso(this.now());
+    const recentSince = addDays(today, -(FORECAST_WINDOW_DAYS - 1));
     // Uzum ma'lumoti (qoldiq, rasm) faqat shu do'konning Uzumdagi do'konidan olinadi.
-    const shop = shopId ? await this.repo.getShop(shopId) : null;
-    const skus = !shopId
-      ? this.repo.listUzumSkus()
-      : shop?.uzumShopId != null
-        ? this.repo.listUzumSkus({ uzumShopIds: [shop.uzumShopId] })
-        : Promise.resolve([]);
-    const [variants, uzumSkus, transit] = await Promise.all([
-      this.repo.listVariants({ includeArchived: includeArchivedVariants, shopId }),
-      skus,
-      transitBySku(this.repo),
+    const [shop, variants] = await Promise.all([
+      this.repo.getShop(shopId),
+      this.repo.listVariants({ includeArchived: onlyProductId !== undefined, shopId, productId: onlyProductId }),
     ]);
-    const uzumShopIds = shopId
-      ? shop?.uzumShopId != null
-        ? [shop.uzumShopId]
-        : []
-      : (await Promise.all([...new Set(products.map((p) => p.shopId))].map((id) => this.repo.getShop(id)))).map((s) => s?.uzumShopId ?? null).filter((x): x is number => x !== null);
-    // Komissiya va prognozga yaqindagi sotuvlar yetarli — butun tarix har sahifada o'qilmaydi.
-    const eventsFrom = addDays(todayIso(this.now()), -EVENT_DAYS);
-    const [movements, unwrittenEvents, shopEvents] = await Promise.all([
-      this.repo.listMovements({ variantIds: variants.map((v) => v.id) }),
-      this.repo.listUzumEvents({ statuses: ['ignored', 'pending'], uzumShopIds, withoutShop: true, dateFrom: eventsFrom }),
-      uzumShopIds.length ? this.repo.listUzumEvents({ uzumShopIds, dateFrom: eventsFrom }) : [],
+    const uzumShopIds = shop?.uzumShopId != null ? [shop.uzumShopId] : [];
+    const variantIds = variants.map((v) => v.id);
+    // Qoldiq bazaning o'zida qo'shiladi; prognoz va komissiyaga oxirgi 30 kun yetarli, undan oldingisidan faqat xulosa olinadi.
+    const [uzumSkus, transit, summaries, soldMoves, sales, earlier] = await Promise.all([
+      this.repo.listUzumSkus({ uzumShopIds }),
+      transitBySku(this.repo, uzumShopIds),
+      this.repo.stockSummaries(variantIds),
+      this.repo.listMovements({ variantIds, types: ['sold'], includeVoided: false, dateFrom: recentSince }),
+      this.repo.listSales({ variantIds, dateFrom: recentSince }),
+      this.repo.earlierSales(variantIds, addDays(today, -EVENT_DAYS), recentSince),
     ]);
     // Komissiya va yetkazish — haqiqiy sotuvlardan (Hisobotlardagi bilan bir xil sotuvlar).
     const salesByVariant = new Map<string, { date: string; sale: SaleStats | null; units: number }[]>();
-    for (const e of shopEvents) {
+    for (const [id, { last }] of earlier) if (last) salesByVariant.set(id, [{ ...last, units: last.sale.net }]);
+    for (const e of sales) {
       if (e.variantId === null || !isSale(e)) continue;
       const line = { date: e.date, sale: e.sale, units: saleUnits(e) };
       const list = salesByVariant.get(e.variantId);
@@ -332,8 +325,8 @@ export class InventoryService {
     // Qoldiqqa yozilmagan, lekin haqiqatda bo'lgan sotuvlar sotuv tarixi (prognoz) uchun kerak: sanab qo'yilgan songa kirganlari
     // va qoldiq yetmagani uchun kutayotganlari. Kutayotganning yozuvi bo'lsa (soni o'zgargan), u harakatlarda allaqachon bor.
     const countedSales = new Map<string, Movement[]>();
-    for (const e of unwrittenEvents) {
-      if (e.kind !== 'sold' || e.variantId === null || e.quantity <= 0) continue;
+    for (const e of sales) {
+      if (e.variantId === null || e.quantity <= 0) continue;
       if (e.status === 'pending' ? e.movementId !== null : !isIncludedInCount(e)) continue;
       const m = { id: e.id, variantId: e.variantId, type: 'sold', quantity: e.quantity, date: e.date, voidedAt: null } as Movement;
       const list = countedSales.get(e.variantId);
@@ -353,7 +346,7 @@ export class InventoryService {
       imageBySku.set(s.skuId, url);
     }
     const movesByVariant = new Map<string, Movement[]>();
-    for (const m of movements) {
+    for (const m of soldMoves) {
       const list = movesByVariant.get(m.variantId);
       if (list) list.push(m);
       else movesByVariant.set(m.variantId, [m]);
@@ -365,8 +358,6 @@ export class InventoryService {
       else variantsByProduct.set(v.productId, [v]);
     }
 
-    const today = todayIso(this.now());
-    const recentSince = addDays(today, -(FORECAST_WINDOW_DAYS - 1));
     const result: ProductWithStock[] = [];
     for (const p of products) {
       const all = variantsByProduct.get(p.id) ?? [];
@@ -382,8 +373,10 @@ export class InventoryService {
         null;
       const vs: VariantWithStock[] = shown.map((v) => {
         const moves = movesByVariant.get(v.id) ?? [];
-        const stock = computeStock(moves);
-        const lastMovementAt = latest(moves);
+        const summary = summaries.get(v.id);
+        const stock = summary ? makeStock(summary.own, summary.uzum) : EMPTY_STOCK;
+        const lastMovementAt = summary?.lastAt ?? null;
+        const firstDate = [summary?.firstDate, earlier.get(v.id)?.firstUnwritten].filter((d): d is string => Boolean(d)).sort()[0] ?? null;
         const uzumReported = v.uzumSkuId !== null ? (uzumQty.get(v.uzumSkuId) ?? null) : null;
         // Uzum hali qabul qilmagan nakladnoylardagi son (ilovadagi Uzumdagi qoldiqdan oshmaydi).
         const inTransit = v.uzumSkuId !== null ? Math.min(transit.get(v.uzumSkuId) ?? 0, Math.max(0, stock.uzum)) : 0;
@@ -397,7 +390,7 @@ export class InventoryService {
           transit: inTransit,
           incoming: v.uzumSkuId !== null ? (transit.get(v.uzumSkuId) ?? 0) : 0,
           image: (v.uzumSkuId !== null ? imageBySku.get(v.uzumSkuId) : undefined) ?? productImage,
-          forecast: salesForecast(countedSales.has(v.id) ? [...moves, ...countedSales.get(v.id)!] : moves, stock, inTransit, today),
+          forecast: salesForecast(countedSales.has(v.id) ? [...moves, ...countedSales.get(v.id)!] : moves, stock, inTransit, today, firstDate),
           pricing: pricingOf(v, v.uzumSkuId !== null ? (uzumById.get(v.uzumSkuId) ?? NO_UZUM_PRICES) : null, fees.get(v.id), siblingLogistics),
           barcode: v.uzumSkuId !== null ? (uzumById.get(v.uzumSkuId)?.barcode ?? null) : null,
         };
@@ -442,7 +435,7 @@ export class InventoryService {
   async renameShop(id: string, name: unknown): Promise<Shop> {
     const clean = optionalText(name, 100, "Do'kon nomi");
     if (!clean) throw bad('NAME_REQUIRED', "Do'kon nomini yozing.");
-    const shop = await this.repo.transaction((tx) => tx.updateShop(id, { name: clean }));
+    const shop = await this.repo.transaction((tx) => tx.updateShop(id, { name: clean }), lockOf.shop(id));
     if (!shop) throw new AppError(404, 'SHOP_NOT_FOUND', "Do'kon topilmadi.");
     return shop;
   }
@@ -451,13 +444,13 @@ export class InventoryService {
 
   async listProducts(shopId: string, opts: { includeArchived?: boolean } = {}): Promise<ProductWithStock[]> {
     const products = await this.repo.listProducts({ includeArchived: opts.includeArchived, shopId });
-    return this.assemble(products, false, shopId, !opts.includeArchived);
+    return this.assemble(products, shopId, { hideUzumArchived: !opts.includeArchived });
   }
 
   async getProduct(id: string): Promise<ProductWithStock> {
     const product = await this.repo.getProduct(id);
     if (!product) throw new AppError(404, 'PRODUCT_NOT_FOUND', "Mahsulot topilmadi. Ro'yxatdan qaytadan tanlang.");
-    return (await this.assemble([product], true, product.shopId))[0]!;
+    return (await this.assemble([product], product.shopId, { onlyProductId: id }))[0]!;
   }
 
   async overview(shopId: string): Promise<{ totals: Stock; transit: number; productCount: number; variantCount: number; low: LowStockItem[] }> {
@@ -555,7 +548,7 @@ export class InventoryService {
         await this.insertInitialStock(tx, variant.id, v.initialOwn, v.initialUzum);
       }
       return product.id;
-    });
+    }, lockOf.shop(shopId));
     return this.getProduct(id);
   }
 
@@ -570,14 +563,14 @@ export class InventoryService {
     if (threshold !== undefined) patch.lowStockThreshold = threshold;
     if (input.archived !== undefined) patch.archived = input.archived === true;
 
-    const updated = await this.repo.transaction((tx) => tx.updateProduct(id, patch));
+    const updated = await this.write('product', [id], (tx) => tx.updateProduct(id, patch));
     if (!updated) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Mahsulot topilmadi.');
     return this.getProduct(id);
   }
 
   async addVariant(productId: string, input: VariantInput): Promise<ProductWithStock> {
     const [v] = this.parseVariantInputs([input]);
-    await this.repo.transaction(async (tx) => {
+    await this.write('product', [productId], async (tx) => {
       const product = await tx.getProduct(productId);
       if (!product) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Mahsulot topilmadi.');
       await this.assertCodeFree(tx, product.shopId, v!.code);
@@ -595,7 +588,7 @@ export class InventoryService {
     id: string,
     input: { code?: unknown; attributes?: unknown; archived?: unknown; costPrice?: unknown; salePrice?: unknown },
   ): Promise<ProductWithStock> {
-    const productId = await this.repo.transaction(async (tx) => {
+    const productId = await this.write('variant', [id], async (tx) => {
       const variant = await tx.getVariant(id);
       if (!variant) throw new AppError(404, 'VARIANT_NOT_FOUND', 'SKU topilmadi.');
       const patch: Parameters<Repository['updateVariant']>[1] = {};
@@ -632,7 +625,8 @@ export class InventoryService {
     if (!Array.isArray(items) || items.length === 0) throw bad('ITEMS_REQUIRED', "O'zgaradigan narx yo'q.");
     if (items.length > MAX_VARIANTS) throw bad('TOO_MANY_ITEMS', `Bir martada ${MAX_VARIANTS} tadan ko'p qator kiritib bo'lmaydi.`);
     const rows = items as { variantId?: unknown; costPrice?: unknown; salePrice?: unknown; costForAll?: unknown; costHistory?: unknown; costFrom?: unknown }[];
-    return this.repo.transaction(async (tx) => {
+    const ids = rows.flatMap((r) => (r && typeof r.variantId === 'string' ? [r.variantId] : []));
+    return this.write('variant', ids, async (tx) => {
       let n = 0;
       const costs: CostChange[] = [];
       for (const row of rows) {
@@ -701,14 +695,14 @@ export class InventoryService {
     const to = period.to > today ? today : period.to;
     const dateFrom = period.from === null || period.from > to ? undefined : [period.from, previousPeriod(period.from, to, today).from].sort()[0];
     const [events, firstSale, products, variants, costs, past] = await Promise.all([
-      uzumShopIds.length ? this.repo.listUzumEvents({ uzumShopIds, dateFrom }) : [],
+      uzumShopIds.length ? this.repo.listSales({ uzumShopIds, dateFrom, dateTo: to }) : [],
       this.repo.firstSaleDate(uzumShopIds),
       Promise.all(shops.map((s) => this.listProducts(s.id, { includeArchived: true }))).then((x) => x.flat()),
       Promise.all(shops.map((s) => this.repo.listVariants({ shopId: s.id, includeArchived: true }).then((vs) => vs.map((v) => ({ ...v, shopId: s.id }))))).then((x) => x.flat()),
       Promise.all(shops.map((s) => readCosts(this.repo, s.id))).then((x) => Object.assign({}, ...x) as Record<string, CostHistory>),
       Promise.all(uzumShopIds.map(async (id) => ({ sales: await readPastMark(this.repo, id), expenses: await this.repo.getSetting(expensesFromKey(id)) }))),
     ]);
-    const moves = await this.repo.listMovements({ variantIds: variants.map((v) => v.id), types: ['sold'], includeVoided: false });
+    const moves = await this.repo.listMovements({ variantIds: variants.map((v) => v.id), types: ['sold'], includeVoided: false, source: 'manual' });
 
     const lines: SaleLine[] = [];
     const info = new Map<string, ReportSku>();
@@ -729,7 +723,7 @@ export class InventoryService {
     // qolmasligi uchun SKU shu yerda sinxronlashdagi tartibda topiladi: Uzum raqami, keyin artikul.
     const byUzumSku = new Map(variants.filter((v) => v.uzumSkuId !== null).map((v) => [v.uzumSkuId, v.id]));
     const byCode = new Map(variants.filter((v) => v.code).map((v) => [`${v.shopId}:${normalizeCode(v.code)}`, v.id]));
-    const findSku = (e: UzumEvent): string | undefined =>
+    const findSku = (e: SaleRow): string | undefined =>
       byUzumSku.get(e.uzumSkuId) ??
       [e.sellerSkuCode, e.skuTitle].map((c) => (c ? byCode.get(`${shopOf.get(e.uzumShopId)}:${normalizeCode(c)}`) : undefined)).find(Boolean);
     for (const e of events) {
@@ -741,7 +735,7 @@ export class InventoryService {
       }
       lines.push({ date: e.date, sku, units: saleUnits(e), sale: e.sale, cost: costOn(sku, e.date), manual: false });
     }
-    for (const m of moves) if (m.source === 'manual') lines.push({ date: m.date, sku: m.variantId, units: m.quantity, sale: null, manual: true });
+    for (const m of moves) lines.push({ date: m.date, sku: m.variantId, units: m.quantity, sale: null, manual: true });
 
     const report = periodReport(lines, period, today, firstSale);
     const totals = new Map(report.skus.map((s) => [s.sku, s]));
@@ -793,10 +787,9 @@ export class InventoryService {
   /** Bugungi (yoki berilgan kundagi) Uzumdan kelgan harakatlar xulosasi — bosh sahifa uchun. */
   async uzumToday(shopId: string, date = todayIso()): Promise<Record<'to_uzum' | 'sold_fbo' | 'sold_fbs' | 'returned', number>> {
     const variantIds = (await this.repo.listVariants({ shopId, includeArchived: true })).map((v) => v.id);
-    const moves = await this.repo.listMovements({ variantIds, includeVoided: false });
+    const moves = await this.repo.listMovements({ variantIds, includeVoided: false, source: 'uzum', dateFrom: date, dateTo: date });
     const sum = { to_uzum: 0, sold_fbo: 0, sold_fbs: 0, returned: 0 };
     for (const m of moves) {
-      if (m.source !== 'uzum' || m.date !== date) continue;
       if (m.type === 'to_uzum') sum.to_uzum += m.quantity;
       else if (m.type === 'sold') sum[m.location === 'own' ? 'sold_fbs' : 'sold_fbo'] += m.quantity;
       else if (m.type === 'returned') sum.returned += m.quantity;
@@ -830,7 +823,7 @@ export class InventoryService {
     const date = input.date === undefined || input.date === null || input.date === '' ? todayIso(this.now()) : input.date;
     if (!isIsoDate(date)) throw bad('INVALID_DATE', "Sanani to'g'ri tanlang.");
 
-    const result = await this.repo.transaction(async (tx) => {
+    const result = await this.write('variant', [variantId], async (tx) => {
       await this.loadActiveVariant(tx, variantId);
       const before = computeStock(await tx.listMovements({ variantIds: [variantId] }));
 
@@ -876,7 +869,7 @@ export class InventoryService {
       .filter((r) => (type === 'adjustment' ? r.counted : r.quantity) !== undefined && (type === 'adjustment' ? r.counted : r.quantity) !== null);
     if (rows.length > MAX_VARIANTS) throw bad('TOO_MANY_ITEMS', `Bir martada ${MAX_VARIANTS} tadan ko'p qator kiritib bo'lmaydi.`);
 
-    const result = await this.repo.transaction(async (tx) => {
+    const result = await this.write('variant', rows.map((r) => r.variantId as string), async (tx) => {
       const out: BatchResult = { movements: [], changes: [] };
       for (const row of rows) {
         const variantId = row.variantId as string;
@@ -925,7 +918,7 @@ export class InventoryService {
     if (!Array.isArray(ids) || ids.length === 0 || ids.some((x) => typeof x !== 'string')) {
       throw bad('INVALID_INPUT', "Bekor qilinadigan yozuvlar tanlanmagan.");
     }
-    const variantIds = await this.repo.transaction(async (tx) => {
+    const variantIds = await this.write('movement', ids as string[], async (tx) => {
       const touched: string[] = [];
       for (const id of ids as string[]) {
         const movement = await tx.getMovement(id);
@@ -968,7 +961,7 @@ export class InventoryService {
   }
 
   async voidMovement(id: string): Promise<RecordResult> {
-    const result = await this.repo.transaction(async (tx) => {
+    const result = await this.write('movement', [id], async (tx) => {
       const movement = await tx.getMovement(id);
       if (!movement) throw new AppError(404, 'MOVEMENT_NOT_FOUND', "Yozuv topilmadi. Sahifani yangilab ko'ring.");
       const before = computeStock(await tx.listMovements({ variantIds: [movement.variantId] }));

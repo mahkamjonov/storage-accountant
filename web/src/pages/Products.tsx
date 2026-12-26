@@ -1,14 +1,14 @@
 // Bitta ro'yxat, ikki sahifa: Ombor (`stock`) — nechta bor (omborimda, Uzumda, yo'lda); "Narx va foyda" (`money`) — tannarx, narx, foyda.
 // Tepadagi katta tugmalar ham son, ham filtr. Kartochka bosilsa — SKU'lari ochiladi.
 // Tannarx (va qo'lda kiritiladigan narx) joyida yoziladi va o'zi saqlanadi (./products/MoneyField.tsx). Kartochkaniki — hamma SKU'ga.
-// Omborimdagi son: qalamcha bosilsa, SKU ostida yozish qatori (./products/QuickEdit.tsx).
+// Omborimdagi son ham shunday: joyida yoziladi va o'zi saqlanadi ("sanab tuzatish" yozuvi bo'lib).
 // Excel: ro'yxatni yuklab olish va fayldan tannarx, narx, omborimdagi sonni yangilash (./products/ImportDialog.tsx).
 // "Omborga qo'shish" — oyna (./receive/ReceiveDialog.tsx).
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { todayIso, type ProductWithStock, type VariantWithStock } from '../../../domain/index.ts';
-import { api, type PriceItem } from '../api.ts';
+import { api, ApiError, type PriceItem } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { PageHeader } from '../components/Layout.tsx';
 import { matchesVariant } from '../components/ProductPicker.tsx';
@@ -26,7 +26,6 @@ import { ImportDialog } from './products/ImportDialog.tsx';
 import { MoneyField } from './products/MoneyField.tsx';
 import { PriceDialog } from './products/PriceDialog.tsx';
 import { ProfitSlip } from './products/ProfitSlip.tsx';
-import { editValue, QuickEdit, type Edit } from './products/QuickEdit.tsx';
 import { TaxLine } from './products/TaxLine.tsx';
 import { useDraft } from './receive/draft.ts';
 import { ReceiveDialog } from './receive/ReceiveDialog.tsx';
@@ -66,7 +65,7 @@ export function ProductsPage({ view }: { view: View }) {
   const [sort, setSort] = useState<SortId>(sortsFor(view)[0]!.id);
   // Foydalanuvchi o'zi bosgan kartochkalar (odatdagi holatdan teskarisi).
   const [toggled, setToggled] = useState<Set<string>>(new Set());
-  /** Shu ro'yxatda tannarxi yozilgan SKU'lar: "Tannarxi yo'q"dan chiqsa ham, ro'yxat almashguncha ko'z oldida turadi. */
+  /** Shu ro'yxatda tannarxi yoki soni yozilgan SKU'lar: filtrdan chiqsa ham, ro'yxat almashguncha ko'z oldida turadi. */
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const [receiving, setReceiving] = useState(from?.receive === true);
@@ -160,28 +159,15 @@ export function ProductsPage({ view }: { view: View }) {
           </div>
         }
         actions={
-          <>
-            <ExcelMenu
-              cost={cost}
-              disabled={!loaded || products.length === 0}
-              onExport={() => {
-                const { blob, filename } = exportProducts(products, allShops ? (p) => shopName.get(p.shopId) : undefined, tax.rate);
-                downloadBlob(blob, filename);
-              }}
-              onImport={() => setImporting(true)}
-            />
-            {view === 'stock' && (
-              <button
-                type="button"
-                className="btn btn--primary stock-add"
-                onClick={() => setReceiving(true)}
-                disabled={!loaded || products.length === 0}
-                title={waiting ? tr`Saqlanmagan kirim bor — davom ettirish` : undefined}
-              >
-                <Icon name="plus" size={18} />{tr`Omborga qo'shish`}{waiting > 0 && <span className="btn__badge">{num(waiting)}</span>}
-              </button>
-            )}
-          </>
+          <ExcelMenu
+            cost={cost}
+            disabled={!loaded || products.length === 0}
+            onExport={() => {
+              const { blob, filename } = exportProducts(products, allShops ? (p) => shopName.get(p.shopId) : undefined, tax.rate);
+              downloadBlob(blob, filename);
+            }}
+            onImport={() => setImporting(true)}
+          />
         }
       />
 
@@ -202,6 +188,21 @@ export function ProductsPage({ view }: { view: View }) {
       ) : (
         <>
           {view === 'money' && <TaxLine tax={tax} />}
+          {/* Omborda qidiruv va ikki asosiy ish ro'yxat surilganda ham tepada turadi. */}
+          {view === 'stock' && (
+            <div className="stock-bar">
+              <SearchInput value={query} onChange={search} placeholder={tr`Mahsulot nomini yozing`} />
+              <div className="stock-bar__actions">
+                {can('taminot') && (
+                  <Link to="/taminot" className="btn btn--secondary">
+                    <Icon name="truck" size={18} />{tr`Nakladnoy yaratish`}</Link>
+                )}
+                <button type="button" className="btn btn--primary" onClick={() => setReceiving(true)} title={waiting ? tr`Saqlanmagan kirim bor — davom ettirish` : undefined}>
+                  <Icon name="plus" size={18} />{tr`Omborga qo'shish`}{waiting > 0 && <span className="btn__badge">{num(waiting)}</span>}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="stock-tiles" role="group" aria-label={tr`Qaysi mahsulotlar ko'rinsin`}>
             {groups.map((g) => {
               // Guruhlarda SKU sanaladi: 85 dona tovari bor mahsulotning bitta tugagan SKU'si uni "tugagan" qilib qo'ymasin.
@@ -217,9 +218,11 @@ export function ProductsPage({ view }: { view: View }) {
           </div>
 
           {/* Qidiruv ro'yxat surilganda tepada qoladi. */}
-          <div className="stock-toolbar">
-            <SearchInput value={query} onChange={search} placeholder={tr`Mahsulot nomini yozing`} />
-          </div>
+          {view === 'money' && (
+            <div className="stock-toolbar">
+              <SearchInput value={query} onChange={search} placeholder={tr`Mahsulot nomini yozing`} />
+            </div>
+          )}
 
           {visible.length === 0 ? (
             <Empty
@@ -347,14 +350,11 @@ function ProductCard({
   uzum: boolean;
   /** "Yo'lda" soni ko'rsatiladi. */
   transit: boolean;
-  /** Tannarxi yozilayotgan SKU'lar filtrdan tushib qolmasin. */
+  /** Yozilayotgan SKU'lar filtrdan tushib qolmasin. */
   onHold: (ids: string[]) => void;
   onToggle: () => void;
 }) {
   const toast = useToast();
-  /** Omborimdagi sonni yozish qatori: bir vaqtda bitta. */
-  const [edit, setEdit] = useState<Edit | null>(null);
-  const [saving, setSaving] = useState(false);
   /** Kartochkaning o'zidagi tannarx yozilyapti: hamma SKU'niki o'zgaradi. */
   const [all, setAll] = useState(false);
   /** "Narxni sinash" ochilgan SKU. */
@@ -365,77 +365,77 @@ function ProductCard({
   const [typed, setTyped] = useState<Record<string, number | null>>({});
   /** Yozish boshlangandagi qiymatlar — "Qaytarish" uchun. */
   const sessions = useRef(new Map<string, { id: string; was: number | null }[]>());
+  /** Omborimdagi son yozilayotganda saqlangan yozuvlar — "Qaytarish" hammasini bekor qiladi. */
+  const counts = useRef(new Map<string, string[]>());
   useEffect(() => {
     if (sessions.current.size === 0) setTyped((t) => (Object.keys(t).length ? {} : t));
   }, [p]);
   const live = (v: VariantWithStock): VariantWithStock => {
-    const [cost, price] = [typed[`cost:${v.id}`], typed[`price:${v.id}`]];
+    const [cost, price, own] = [typed[`cost:${v.id}`], typed[`price:${v.id}`], typed[`own:${v.id}`]];
+    if (typeof own === 'number') return { ...v, stock: { ...v.stock, own } };
     return cost === undefined && price === undefined ? v : { ...v, pricing: { ...v.pricing, ...(cost === undefined ? {} : { cost, costSource: cost === null ? null : ('own' as const) }), ...(price === undefined ? {} : { price }) } };
   };
   const active = activeVariants(p).map(live);
   const single = active.length <= 1;
   const only = active[0];
-  // Yozib turilgan son yashirinib qolmasin.
-  const shown = !single && (open || edit !== null);
-  const listed = variants.map(live);
-  const list = edit ? [...listed, ...active.filter((v) => v.id === edit.id && !listed.some((x) => x.id === v.id))] : listed;
+  const shown = !single && open;
+  const list = variants.map(live);
   const status = view === 'stock' ? statusOf(active, uzum) : lossStatus(active, taxRate);
   const meta = [shopName, single ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') : tr`${active.length} ta SKU`]
     .filter(Boolean)
     .join(' · ');
 
-  /** Omborimdagi sonni saqlaydi. `next` — boshqa qalamcha bosilgan bo'lsa, keyin o'sha ochiladi. */
-  async function save(next?: VariantWithStock) {
-    if (saving || !edit) return;
-    const v = active.find((x) => x.id === edit.id);
-    const value = editValue(edit);
-    const follow = () => setEdit(next ? { id: next.id, text: String(next.stock.own) } : null);
-    if (!v || value === null || value === v.stock.own) return follow();
-    setSaving(true);
-    try {
-      const { movements } = await api.recordBatch({ type: 'adjustment', location: 'own', items: [{ variantId: v.id, counted: value }] });
-      toast.show({
-        tone: 'ok',
-        message: tr`Saqlandi`,
-        action: {
-          label: tr`Qaytarish`,
-          run: async () => {
-            await api.voidBatch(movements.map((m) => m.id));
-            return tr`Avvalgi holatga qaytarildi`;
-          },
-        },
-      });
-      follow();
-    } catch (err) {
-      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function ownButton(v: VariantWithStock) {
-    const open = edit?.id === v.id;
+  /** Omborimda nechta: joyida yoziladi, o'zi saqlanadi. */
+  function ownField(v: VariantWithStock) {
+    const key = `own:${v.id}`;
+    const show = (n: number | null) =>
+      setTyped(({ [key]: _, ...rest }) => (n === null ? rest : { ...rest, [key]: n }));
     return (
-      <button
-        type="button"
-        className={`stock-edit${open ? ' is-open' : ''}`}
-        aria-expanded={open}
-        aria-label={tr`${single ? p.name : variantName(v)}, omborimda nechta: ${num(v.stock.own)}. O'zgartirish`}
-        disabled={saving}
-        // Boshqa sonni yozib turib bosilsa, avvalgisi saqlanadi — yozilgan narsa yo'qolmaydi.
-        onClick={() => (open ? setEdit(null) : edit ? void save(v) : setEdit({ id: v.id, text: String(v.stock.own) }))}
-      >
-        {num(v.stock.own)}
-        <Icon name="edit" size={15} />
-      </button>
+      <MoneyField
+        key={key}
+        count
+        value={v.stock.own}
+        label={tr`${single ? p.name : variantName(v)}, omborimda nechta`}
+        onStart={() => {
+          sessions.current.set(key, []);
+          counts.current.set(key, []);
+          onHold([v.id]);
+        }}
+        onType={show}
+        onSave={async (n) => {
+          try {
+            const { movements } = await api.recordBatch({ type: 'adjustment', location: 'own', items: [{ variantId: v.id, counted: n! }] });
+            counts.current.get(key)?.push(...movements.map((m) => m.id));
+          } catch (err) {
+            // Hisobda allaqachon shu son turibdi (masalan, boshqa xodim yozgan).
+            if (err instanceof ApiError && err.code === 'NOTHING_TO_SAVE') return;
+            toast.show({ tone: 'error', message: tr`Saqlanmadi: ${err instanceof Error ? err.message : String(err)}` });
+            throw err;
+          }
+        }}
+        onEnd={(changed, saved) => {
+          const ids = counts.current.get(key) ?? [];
+          sessions.current.delete(key);
+          counts.current.delete(key);
+          if (!changed) return show(null);
+          toast.show({
+            tone: 'ok',
+            message: tr`Omboringizda ${num(saved!)} dona`,
+            action: ids.length
+              ? {
+                  label: tr`Qaytarish`,
+                  run: async () => {
+                    await api.voidBatch([...ids].reverse());
+                    show(null);
+                    return tr`Avvalgi holatga qaytarildi`;
+                  },
+                }
+              : undefined,
+          });
+        }}
+      />
     );
   }
-
-  const editor = (v: VariantWithStock | undefined) =>
-    edit &&
-    v?.id === edit.id && (
-      <QuickEdit key={v.id} edit={edit} name={tr`${single ? p.name : variantName(v)}, omborimda nechta`} saving={saving} onChange={setEdit} onSave={() => void save()} onClose={() => setEdit(null)} />
-    );
 
   /** Joyida yoziladigan so'm: bitta SKU'niki yoki (`whole`) kartochkadagi hamma SKU'niki. */
   function moneyField(f: Field, of: VariantWithStock[], whole = false) {
@@ -548,7 +548,7 @@ function ProductCard({
   const slip = (v: VariantWithStock | undefined) =>
     view === 'money' && v && why === v.id && profitOf(v, taxRate) !== null && <ProfitSlip id={`slip-${v.id}`} variant={v} taxRate={taxRate} />;
 
-  /** Uchta son — har birining ustida nomi. `v` berilsa, qalamchali sonlar tahrirlanadi. */
+  /** Uchta son — har birining ustida nomi. `v` berilsa, maydonli sonlar tahrirlanadi. */
   function numbers(of: VariantWithStock[], v: VariantWithStock | null) {
     const m = metricsOf(of, taxRate);
     const loss = !!m.profit && m.profit.min < 0;
@@ -560,7 +560,7 @@ function ProductCard({
         {view === 'stock' ? (
           <>
             <Num label={tr`Omborimda`} zero={!v && m.own === 0}>
-              {v ? ownButton(v) : num(m.own)}
+              {v ? ownField(v) : num(m.own)}
             </Num>
             <Num label={tr`Uzumda`} zero={m.sale === 0 && !uzum} danger={uzum && m.sale === 0}>
               {num(m.sale)}
@@ -611,7 +611,6 @@ function ProductCard({
       {single ? (
         <div className="stock-row">
           {head}
-          {editor(only)}
           {slip(only)}
         </div>
       ) : (
@@ -634,7 +633,6 @@ function ProductCard({
                 {v.code && <span className="stock-row__meta">{v.code}</span>}
               </span>
               {numbers([v], v)}
-              {editor(v)}
               {slip(v)}
             </li>
           ))}

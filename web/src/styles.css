@@ -266,7 +266,7 @@ fieldset {
 }
 
 @media (max-width: 599.98px) {
-  .shell:not(.shell--focus) .stock-page :is(.page-header__sub, .stock-add) {
+  .shell:not(.shell--focus) .stock-page .page-header__sub {
     margin-right: calc(-1 * (var(--tap) + var(--space-xs)));
   }
 }
@@ -2086,6 +2086,75 @@ button.tax-option:hover {
   border-color: var(--color-rule-strong);
 }
 
+/* Ombor: qidiruv, "Nakladnoy yaratish" va "Omborga qo'shish" — ro'yxat surilganda ham tepada */
+.stock-bar {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: calc(-1 * var(--space-xs)) 0;
+  padding: var(--space-xs) 0;
+  background: var(--color-paper);
+}
+
+.stock-bar .search input {
+  border-color: var(--color-rule-strong);
+}
+
+.stock-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.stock-bar__actions .btn {
+  flex: 1 1 auto;
+  padding: 0 var(--space-sm);
+  white-space: nowrap;
+}
+
+@media (max-width: 419.98px) {
+  .stock-bar__actions .btn {
+    padding: 0 var(--space-xs);
+    font-size: var(--text-md);
+  }
+
+  .stock-bar__actions .btn > svg {
+    display: none;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .stock-bar__actions .btn {
+    padding: 0 var(--space-3xs);
+    font-size: var(--text-sm);
+    letter-spacing: -0.01em;
+  }
+}
+
+@media (min-width: 760px) {
+  .stock-bar {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .stock-bar .search {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stock-bar__actions {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .stock-bar__actions .btn {
+    padding: 0 var(--space-md);
+  }
+}
+
 .stock-summary {
   display: flex;
   flex-wrap: wrap;
@@ -2438,7 +2507,7 @@ button.tax-option:hover {
     font-size: 16px;
   }
 
-  .stock-nums--money :is(.stock-num__value, .stock-edit) {
+  .stock-nums :is(.stock-num__value, .stock-edit) {
     min-height: 40px;
   }
 }
@@ -2456,75 +2525,6 @@ button.tax-option:hover {
   font: inherit;
   /* 16px dan kichik bo'lsa, iPhone sahifani kattalashtirib yuboradi */
   font-size: max(16px, 1em);
-}
-
-.stock-edit.is-open {
-  border-color: var(--color-accent);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-}
-
-/* Yozish qatori: bosilgan SKU ostida, saqlash va bekor qilish sonning yonida */
-.quick {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-xs) var(--space-md);
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
-  background: var(--color-sunken);
-}
-
-.quick__text {
-  flex: 1 1 200px;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  color: var(--color-ink-2);
-  font-size: var(--text-md);
-}
-
-.quick__text label {
-  color: var(--color-ink);
-  font-weight: 600;
-}
-
-.quick__text .is-good {
-  color: var(--color-ok);
-}
-
-.quick__text .is-danger {
-  color: var(--color-danger);
-}
-
-.quick__row {
-  display: flex;
-  gap: var(--space-xs);
-}
-
-.quick__row .stock-input {
-  width: 140px;
-  max-width: none;
-  height: var(--tap);
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 599.98px) {
-  .quick {
-    padding: var(--space-sm);
-  }
-
-  .quick__row {
-    width: 100%;
-  }
-
-  .quick__row .stock-input {
-    flex: 1;
-    width: 0;
-  }
 }
 
 .stock-save__all {
@@ -2545,7 +2545,7 @@ button.tax-option:hover {
   accent-color: var(--color-accent);
 }
 
-/* Telefonda: "Omborga qo'shish" — butun kenglikda, Excel sarlavha yonida */
+/* Telefonda: Excel sarlavha yonida */
 @media (max-width: 599.98px) {
   .stock-page .page-header__text,
   .stock-page .page-header__actions {
@@ -2567,12 +2567,6 @@ button.tax-option:hover {
 
   .stock-page .stock-meta {
     margin-top: 0;
-  }
-
-  .stock-page .stock-add {
-    order: 2;
-    flex: 1 0 100%;
-    min-height: 48px;
   }
 }
 

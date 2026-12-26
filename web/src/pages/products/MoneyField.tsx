@@ -1,4 +1,4 @@
-// Joyida yoziladigan so'm: yozilgani o'zi saqlanadi (yozish to'xtagach yoki maydondan chiqilganda), "Saqlash" tugmasi yo'q.
+// Joyida yoziladigan son (so'm yoki `count` — dona): yozilgani o'zi saqlanadi (yozish to'xtagach yoki maydondan chiqilganda), "Saqlash" tugmasi yo'q.
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon.tsx';
@@ -12,6 +12,7 @@ export function MoneyField({
   own = value,
   placeholder = tr`Kiriting`,
   mixed = false,
+  count = false,
   label,
   onStart,
   onType,
@@ -24,6 +25,8 @@ export function MoneyField({
   placeholder?: string;
   /** SKU'lar tannarxi har xil: maydon bo'sh, o'rnida oraliq ko'rinadi. */
   mixed?: boolean;
+  /** Dona: bo'sh qoldirilsa, avvalgi son turadi (nol — "0"). Enter — keyingi maydon. */
+  count?: boolean;
   label: string;
   onStart: () => void;
   /** Yozilayotgan son — foyda darrov hisoblansin. */
@@ -109,7 +112,7 @@ export function MoneyField({
         }}
         onChange={(e) => {
           const el = e.currentTarget;
-          const d = digits(el.value).slice(0, 9);
+          const d = digits(el.value).slice(0, count ? 7 : 9);
           const n = d === '' ? null : Number(d);
           // Sonning o'rtasi o'zgartirilsa, kursor oxiriga sakrab ketmasin.
           const right = digits(el.value.slice(el.selectionStart ?? el.value.length)).length;
@@ -134,7 +137,7 @@ export function MoneyField({
         onBlur={() => {
           const c = s.current;
           c.focused = false;
-          if (c.dirty && text === '') c.want = null;
+          if (c.dirty && text === '') c.want = count ? c.saved : null;
           setText(null);
           void flush();
         }}
@@ -149,7 +152,7 @@ export function MoneyField({
           } else if (e.key === 'Enter') {
             // Keyingi bo'sh maydon: tannarxlarni ketma-ket kiritish uchun.
             const all = [...document.querySelectorAll<HTMLInputElement>('.money-field input')];
-            const next = all.slice(all.indexOf(e.currentTarget) + 1).find((x) => x.dataset.empty);
+            const next = all.slice(all.indexOf(e.currentTarget) + 1).find((x) => count || x.dataset.empty);
             if (next) next.focus();
             else e.currentTarget.blur();
           }

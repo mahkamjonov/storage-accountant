@@ -37,14 +37,14 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda va fayl olish
 
 ## Ombor sahifasi (`/mahsulotlar`)
 Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi kerak: belgi o'rniga so'z, har bir sonning ustida nomi.
-1. Sarlavha: "Ombor", do'kon tanlash, "N daqiqa oldin yangilandi" (bosilsa — hozir yangilaydi); o'ngda Excel menyusi va "Omborga qo'shish" (telefonda butun kenglikda, Excel sarlavha yonida).
-2. To'rtta katta tugma — ham son, ham filtr: Hammasi · Uzumda tugagan · Tez tugaydi · Uzumga yo'lda. Uzumga ulanmagan do'konda — "Tugagan", yo'lda yo'q.
-3. Qidiruv (surilganda tepada qoladi).
+1. Sarlavha: "Ombor", do'kon tanlash, "N daqiqa oldin yangilandi" (bosilsa — hozir yangilaydi); o'ngda Excel menyusi.
+2. Doim tepada turadigan qator (`.stock-bar`, surilganda ham qoladi): qidiruv, "Nakladnoy yaratish" (Ta'minlashlar sahifasiga o'tadi) va asosiy tugma "Omborga qo'shish". Tor ekranda tugmalar qidiruv ostida yonma-yon.
+3. To'rtta katta tugma — ham son, ham filtr: Hammasi · Uzumda tugagan · Tez tugaydi · Uzumga yo'lda. Uzumga ulanmagan do'konda — "Tugagan", yo'lda yo'q.
 4. Jami — oddiy gap bilan: "Hammasi: omboringizda 20 dona, Uzumda 161 dona, yo'lda 0 dona." Hisobga kirmagan narsa ochiq aytiladi. O'ngda "Tartibi" (odatda avval tugayotganlari: sotilib tugaganlari tepada, sotilmayotganlari oxirida).
 5. Kartochkalar alohida, ixcham (rasm 51×68, SKU'da 39×52; telefonda 48×64): rasm, nom, holat (gap bilan, faqat muammo bo'lsa), "do'kon · N ta SKU" va uchta son: Omborimda · Uzumda · Yo'lda. Nol — "0".
    - SKU'larni ochish — chapdagi yozuvsiz strelka va butun qator. O'ngda alohida tugma yo'q (e'tibordan chetda qolardi). Hamma joyda "SKU" deyiladi, "tur" emas.
    - Filtr yoki qidiruvda mos SKU'lar o'zi ochiq turadi.
-   - Qalamchali son bosilsa — o'sha SKU ostida yozish qatori ochiladi (`.quick`): son, yonida "Saqlash" va "Bekor qilish" (Enter / Esc ham). Boshqa qalamcha bosilsa, yozilgani saqlanib, o'shanisi ochiladi. Faqat "Omborimda" soni uchun; tannarx va narx — `.money-field`. Saqlangach — "Qaytarish".
+   - "Omborimda" soni joyida yoziladi va o'zi saqlanadi (`.money-field`, `count`), xuddi tannarxdek: "Saqlash" ham, "Bekor qilish" ham yo'q. Bo'sh qoldirilsa avvalgi son turadi, Enter — keyingi maydon, Esc — saqlanmagani bekor. Maydondan chiqilgach xabarda "Qaytarish".
 6. "Uzumda" — Uzumning o'z soni (`uzumReported`), Hisobotlar va Ta'minlashlardagi bilan bir xil. "Tez tugaydi" — Uzumdagi son 14 kun ichida tugasa (7 kungacha qizil).
 7. **Excel'dan yuklash** — oyna: 3 qadamli izoh va fayl tashlash joyi (.xlsx, .csv). Fayl o'qilgach — oldindan ko'rish: nima o'zgaradi (eski qiymat chizilgan, yangisi qalin), tannarx/narx/son soni chiplarda; omborimdagi son faqat belgilansa yoziladi ("sanab tuzatish" sifatida). Mos kelmagan va noto'g'ri qatorlar yig'iladigan ro'yxatda. Qo'llangach — "Bekor qilish" bilan xabar.
 

@@ -254,10 +254,10 @@ function parseStored(raw: string | null | undefined): Stored {
   }
 }
 
-/** Tezkor xabarlar uchun: til va Ta'minlashlarda tanlangan muddat. */
+/** Tezkor xabarlar uchun: til va Ta'minlashlarda tanlangan muddat. Yo'l kuni saytda sozlanmaydi: hammada bir xil (oldin saqlangani hisobga olinmaydi). */
 export async function readNotify(repo: Pick<Repository, 'getSetting'>, userId: string): Promise<{ lang: Lang; plan: PlanSettings }> {
   const s = parseStored(await repo.getSetting(userKey(userId)));
-  return { lang: s.lang, plan: isCover(s.cover) && isLead(s.lead) ? { cover: s.cover, lead: s.lead } : DEFAULT_PLAN };
+  return { lang: s.lang, plan: isCover(s.cover) ? { ...DEFAULT_PLAN, cover: s.cover } : DEFAULT_PLAN };
 }
 
 export class NotificationService {

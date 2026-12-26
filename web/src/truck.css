@@ -1,22 +1,15 @@
-/* Hallmark · component: truck action card · genre: modern-minimal · theme: Slotbox (design.md), chizma egasining dizayni
- * states: default · hover · focus · active · to'xtatilgan (ekrandan tashqarida) · disabled, loading, error — blok chiqmaydi
+/* Hallmark · component: truck scene · genre: modern-minimal · theme: Slotbox (design.md), chizma egasining dizayni
+ * states: yuradi (son yozilgan) · turadi (hali 0) · harakat kamaytirilgan
  * Harakat faqat transform va opacity: videokartada yuradi, sahifa qayta chizilmaydi. */
-.truck-cta { position: relative; display: block; width: 100%; height: 132px; padding: 0; overflow: hidden; border: 0; border-radius: 18px; background: var(--truck-bg); color: var(--truck-white); font: inherit; text-align: left; cursor: pointer; contain: layout paint style; isolation: isolate; }
-.truck-cta:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; }
-
-.truck-cta__text { position: absolute; inset: 0 auto 0 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-left: 24px; line-height: 1.15; }
-.truck-cta__text > strong { font-family: var(--font-title); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
-.truck-cta__text > span:not(.truck-cta__go) { margin-top: 4px; color: var(--truck-text-2); font-size: var(--text-md); font-weight: 500; }
-.truck-cta__go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; margin-top: 12px; padding: 0 16px; border-radius: 10px; background: var(--truck-yellow); color: var(--truck-ink); font-size: var(--text-md); font-weight: 600; white-space: nowrap; transition: transform var(--dur-fast) var(--ease-out); }
-.truck-cta:active .truck-cta__go { transform: translateY(1px); }
+.truck-box { position: relative; display: block; overflow: hidden; background: var(--truck-bg); contain: layout paint style; }
 
 /* Sahna: o'lchami bitta joyda, ichidagi hamma narsa foizda */
-.truck { position: absolute; z-index: 0; right: 0; bottom: 0; width: 328px; aspect-ratio: 560 / 225; overflow-x: clip; overflow-y: visible; }
+.truck { position: relative; display: block; width: 100%; aspect-ratio: 560 / 225; overflow-x: clip; overflow-y: visible; }
 .truck > svg:first-child { overflow: visible; } /* quyosh doirasi tepada kesilib qolmasin */
 /* Shahar va yo'lning chap cheti fonga singadi (mashina ustida turadi). Niqob (mask) emas: u har kadrda butun sahnani qayta chizdirardi. */
 .truck::after { position: absolute; inset: 0 auto 0 0; width: 21.5%; background: linear-gradient(90deg, var(--truck-bg), var(--truck-bg-0)); content: ''; }
 .truck > *, .truck__drive > * { position: absolute; display: block; }
-.truck__drive { inset: 0; z-index: 1; transition: transform 600ms var(--ease-out); }
+.truck__drive { inset: 0; z-index: 1; }
 .truck__cloud { animation: truck-drift 7s ease-in-out infinite alternate; --drift: 34%; }
 .truck__cloud--2 { animation-duration: 5s; animation-direction: alternate-reverse; --drift: 50%; }
 .truck__road { animation: truck-road 0.7s linear infinite; }
@@ -26,7 +19,7 @@
 .truck__wind { animation: truck-blink 0.9s ease-in-out infinite alternate; }
 .truck__doc { animation: truck-float 2.4s ease-in-out infinite alternate; }
 .is-paused .truck * { animation-play-state: paused; }
-@media (hover: hover) { .truck-cta:hover .truck__drive { transform: translateX(8.2%); } }
+.is-paused :is(.truck__wind, .truck__doc) { opacity: 0; animation: none; }
 
 @keyframes truck-road { to { transform: translateX(calc(-100% * 60 / 660)); } }
 @keyframes truck-spin { to { transform: rotate(27000deg); } }
@@ -50,26 +43,6 @@
 .truck__count { fill: var(--truck-ink); font-family: var(--font-title); font-weight: 800; }
 .truck__unit { fill: var(--truck-ink); font-family: var(--font-body); font-size: 19px; font-weight: 600; }
 
-.truck-cta br { display: none; }
-
-/* O'rtacha en: sarlavha ikki qator, izoh sig'maydi */
-@container (max-width: 859.98px) {
-  .truck-cta br { display: inline; }
-  .truck-cta__text > strong { font-size: 1.125rem; }
-  .truck-cta__text > span:not(.truck-cta__go) { display: none; }
-}
-/* Telefon: ombor o'ng chetdan chiqib turadi, mashinaning o'zi to'liq ko'rinadi */
-@container (max-width: 619.98px) {
-  .truck-cta { height: 136px; border-radius: 16px; }
-  .truck-cta__text { justify-content: space-between; padding: 14px 0 14px 16px; }
-  .truck-cta__go { margin-top: 0; }
-  .truck { right: -94px; width: 264px; }
-  .truck__cloud, .truck > .truck__doc { display: none; }
-}
-
-@container (max-width: 330px) { .truck { right: -150px; } }
-
 @media (prefers-reduced-motion: reduce) {
   .truck * { animation: none; transition: none; }
-  .truck-cta:hover .truck__drive { transform: none; }
 }

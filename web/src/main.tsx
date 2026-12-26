@@ -2,6 +2,7 @@ import '@fontsource-variable/outfit';
 import '@fontsource-variable/inter';
 import './styles.css';
 import './supply.css';
+import './plan.css';
 import './truck.css';
 import './people.css';
 import './wallet.css';

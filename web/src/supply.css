@@ -1,7 +1,6 @@
 /* Hallmark · component: supply time step, ticket, price dialog · genre: modern-minimal · theme: Slotbox (design.md)
  * states: default · hover · focus · active · disabled · loading · error · success · contrast: pass
  * pre-emit critique: P4 H5 E4 S5 R4 V4 */
-.supply-file { align-self: flex-start; }
 
 /* Ochiq nakladnoylar */
 .supply-list h2 { margin-bottom: var(--space-xs); font-size: var(--text-lg); font-weight: 600; }

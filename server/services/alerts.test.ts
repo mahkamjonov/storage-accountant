@@ -90,8 +90,8 @@ describe('Tezkor xabarlar', () => {
     await settings.save(user.id, { lang: 'ru', cover: 14, lead: 3 });
     await expect(settings.save(user.id, { cover: 15, lead: 3 })).rejects.toThrow();
     const [m] = await check();
-    expect(m!.html).toContain('Отправьте 14 шт.'); // 17 − 3
-    expect(m!.button!.url).toContain('kun=14&yol=3');
+    expect(m!.html).toContain('Отправьте 16 шт.'); // 14 + 5 kun = 19, − 3; saqlangan eski yo'l kuni (3) hisobga olinmaydi
+    expect(m!.button!.url).toContain('kun=14&yol=5');
   });
 
   it("zararga sotilyapti: bir marta, narx tuzalib yana tushsa — yana", async () => {

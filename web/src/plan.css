@@ -1,0 +1,144 @@
+/* Hallmark · component: supply desk · genre: modern-minimal · theme: Slotbox (design.md)
+ * states: default · hover · focus · active · disabled · loading · error · success · contrast: pass
+ * pre-emit critique: P5 H5 E4 S5 R5 V4 */
+
+/* ========== Ta'minlashlar: chapda ro'yxat, o'ngda muddat, jami va tugma ========== */
+.plan-page { max-width: 1120px; gap: 20px; padding-bottom: 84px; } /* pastki jami paneli ro'yxat oxirini yopmasin */
+.supply-list__more { min-height: var(--tap); }
+
+.desk { display: flex; flex-direction: column; gap: 20px; }
+.desk__main { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+.desk__side { border: 1px solid var(--color-rule); border-radius: var(--radius-xl); background: var(--color-surface); }
+.desk__side .truck-box { display: none; }
+
+.plan-until { padding: var(--space-md); }
+.plan-until h2 { font-size: var(--text-lg); font-weight: 600; line-height: 1.35; }
+.plan-until p { margin-top: var(--space-xs); color: var(--color-ink-2); font-size: var(--text-sm); }
+.plan-until__options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: var(--space-sm); }
+.plan-until__options button { min-height: 48px; padding: 0; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-ink); font-size: var(--text-md); font-weight: 500; white-space: nowrap; }
+.plan-until__options button:hover { background: var(--color-hover); }
+.plan-until__options button:active { transform: translateY(1px); }
+.plan-until__options button[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-soft); box-shadow: inset 0 0 0 1px var(--color-accent); color: var(--color-accent-ink); font-weight: 650; }
+
+.plan-sum { position: fixed; inset: auto 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom)) 0; z-index: 19; display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--gutter); border-top: 1px solid var(--color-rule); background: var(--color-surface); }
+.plan-sum__text { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.plan-sum__text strong { font-size: var(--text-xl); font-weight: 650; white-space: nowrap; }
+.plan-sum__text span { color: var(--color-ink-2); font-size: var(--text-sm); }
+.plan-sum .btn { flex: none; min-height: 48px; padding: 0 var(--space-md); }
+.plan-sum__go:disabled { background: var(--color-sunken); box-shadow: none; color: var(--color-ink-3); opacity: 1; }
+.plan-sum .plan-sum__excel { width: 48px; padding: 0; }
+.plan-sum__excel span, .plan-sum__note { display: none; }
+
+.plan-done { display: flex; gap: var(--space-xs); color: var(--color-ink-2); font-size: var(--text-md); }
+.plan-done svg { flex: none; color: var(--color-ok); }
+.plan-done strong { color: var(--color-ink); font-weight: 600; }
+.plan-notes { display: grid; gap: var(--space-xs); color: var(--color-ink-2); font-size: var(--text-md); text-wrap: pretty; }
+.plan-notes a { color: var(--color-accent-ink); font-weight: 500; }
+.plan-link { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--color-accent-ink); font-size: var(--text-md); font-weight: 500; text-align: left; white-space: nowrap; }
+.plan-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Ro'yxat: bitta yaxlit jadval */
+.plan-list { border: 1px solid var(--color-rule); border-radius: var(--radius-xl); background: var(--color-surface); }
+.plan-list__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-md); padding: var(--space-2xs) var(--space-sm) 0; }
+.plan-views { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); min-width: 0; }
+.plan-view { min-height: 48px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--color-ink-2); font-size: var(--text-md); font-weight: 500; white-space: nowrap; }
+.plan-view b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.plan-view:hover { color: var(--color-ink); }
+.plan-view[aria-pressed='true'] { border-color: var(--color-accent); color: var(--color-ink); font-weight: 600; }
+.plan-list__bar { position: sticky; top: 0; z-index: 2; padding: var(--space-xs) var(--space-sm); border-bottom: 1px solid var(--color-rule); background: var(--color-surface); }
+.plan-list__bar .search input { border-color: var(--color-rule-strong); }
+.plan-list__more { display: flex; margin: var(--space-sm) auto; }
+
+.plan-block + .plan-block { border-top: 1px solid var(--color-rule-strong); }
+.plan-block__name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-sm); padding: var(--space-md) var(--space-sm) var(--space-2xs); font-size: var(--text-base); font-weight: 600; line-height: 1.35; }
+.plan-block__name > span { min-width: 0; overflow-wrap: anywhere; }
+.plan-block__name small { flex: none; color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 400; }
+
+/* Tor joy (telefon): rasm va nom, ostida ikkita son va maydon */
+.plan-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 126px; align-items: start; gap: var(--space-xs); padding: var(--space-sm); }
+.plan-line + .plan-line { border-top: 1px solid var(--color-rule); }
+.plan-line:focus-within { background: var(--color-hover); }
+.plan-line > .thumb { grid-column: 1; grid-row: 1; width: 44px; height: 58px; border-radius: var(--radius-md); }
+.plan-line__text { grid-column: 1 / -1; grid-row: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 56px; }
+.plan-line__name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--text-md); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.plan-line__sub { overflow: hidden; color: var(--color-ink-3); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+
+.plan-num { display: flex; flex-direction: column; min-width: 0; color: var(--color-ink-2); font-size: var(--text-xs); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.plan-num__label { display: block; color: var(--color-ink-3); font-size: var(--text-xs); line-height: 1.4; white-space: nowrap; }
+.plan-num b { color: var(--color-ink); font-size: var(--text-lg); font-weight: 600; }
+.plan-num b.is-zero { color: var(--color-ink-3); }
+.plan-num .is-danger { color: var(--color-danger); }
+.plan-num .is-warn { color: var(--color-warn); }
+
+.plan-qty { min-width: 0; }
+.plan-qty__input { width: 100%; height: var(--tap); padding: 0 var(--space-sm); border: 1px solid var(--color-rule-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-ink); font: inherit; font-size: var(--text-lg); font-weight: 650; font-variant-numeric: tabular-nums; }
+.plan-qty__input::placeholder { color: var(--color-ink-4); font-weight: 400; }
+.plan-qty__input:hover { border-color: var(--color-ink-4); }
+.plan-qty__input.is-filled { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.plan-qty__input.is-over { border-color: var(--color-warn); background: var(--color-warn-soft); }
+.plan-qty__input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; background: var(--color-surface); }
+.plan-qty__over { color: var(--color-warn); font-size: var(--text-xs); line-height: 1.4; }
+
+/* Tavsiya: bosilsa son yoziladi. Bosiladigan joyi 44 px, ko'rinishi bir qator */
+.plan-tip { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.plan-tip button { position: relative; border: 0; background: none; font-size: var(--text-sm); white-space: nowrap; }
+.plan-tip button::after { position: absolute; inset: -4px 0 -8px; content: ''; }
+.plan-tip__set { display: inline-flex; align-items: center; gap: 3px; min-height: 32px; padding: 0; color: var(--color-accent-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.plan-tip__set:hover { text-decoration: underline; text-underline-offset: 3px; }
+.plan-tip__set.is-applied { color: var(--color-ok); }
+.plan-tip__why { display: grid; flex: none; place-items: center; width: 26px; height: 32px; padding: 0; color: var(--color-ink-2); }
+.plan-tip__why span { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--color-rule-strong); border-radius: 50%; font-size: var(--text-2xs); font-weight: 600; line-height: 1; }
+.plan-tip__why:is(:hover, [aria-expanded='true']) span { border-color: var(--color-accent); color: var(--color-accent-ink); }
+.plan-explain { grid-column: 1 / -1; padding: var(--space-sm); border-radius: var(--radius-md); background: var(--color-sunken); color: var(--color-ink-2); font-size: var(--text-md); }
+
+/* Eng tor telefon: maydon o'z qatorida */
+@container (max-width: 299.98px) {
+  .plan-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan-qty { grid-column: 1 / -1; }
+}
+
+/* Keng joy: har SKU bitta qatorda */
+@container (min-width: 560px) {
+  .plan-grid { display: grid; grid-template-columns: 44px minmax(0, 1fr) 80px 96px 148px; column-gap: var(--space-sm); }
+  .plan-list__top, .plan-list__bar, .plan-block__name { padding-inline: var(--space-md); }
+  .plan-line { padding: var(--space-sm) var(--space-md); }
+  .plan-list__bar { padding-block: var(--space-sm); }
+  .plan-line__text { grid-column: 2; padding: 0; }
+  .plan-num__label { font-size: var(--text-sm); }
+  .plan-num b { line-height: 36px; }
+  .plan-explain { grid-column: 2 / -1; }
+}
+
+@media (max-width: 599.98px) {
+  .plan-views { column-gap: var(--space-sm); }
+  .plan-view { min-height: var(--tap); font-size: var(--text-sm); }
+}
+
+/* Ruscha muddat nomlari uzunroq: ikki qator */
+@media (max-width: 399.98px), (min-width: 960px) { :root[lang='ru'] .plan-until__options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+@media (max-width: 359.98px) {
+  .plan-sum .btn { padding: 0 var(--space-xs); font-size: var(--text-md); }
+  .plan-sum .plan-sum__excel { width: 44px; }
+  .plan-sum__text strong { font-size: var(--text-base); }
+}
+
+@media (max-width: 959.98px) {
+  body:has(.plan-sum) .toast-region { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 76px); }
+}
+
+@media (min-width: 960px) {
+  .plan-page { padding-bottom: 0; }
+  .plan-page .plan-header__text { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-md); }
+  .plan-page .scope-btn { margin-top: 0; }
+  .desk { display: grid; grid-template-columns: minmax(0, 1fr) 288px; align-items: start; }
+  .desk__main { grid-column: 1; grid-row: 1; }
+  .desk__side { position: sticky; top: var(--space-lg); grid-column: 2; overflow: hidden; }
+  .desk__side .truck-box { display: block; }
+  .plan-sum { position: static; flex-direction: column; align-items: stretch; gap: var(--space-xs); padding: var(--space-md); border: 0; }
+  .plan-sum__text { flex-flow: row wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-sm); margin-bottom: var(--space-2xs); }
+  .plan-sum__text strong { font-size: var(--text-2xl); }
+  .plan-sum .plan-sum__excel { width: auto; min-height: var(--tap); }
+  .plan-sum__excel span, .plan-sum__note { display: inline; }
+  .plan-sum__note { color: var(--color-ink-2); font-size: var(--text-sm); }
+}

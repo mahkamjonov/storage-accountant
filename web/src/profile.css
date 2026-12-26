@@ -42,9 +42,6 @@
 .returns-sku__meta, .returns-sku__alert, .stock-tile__name { overflow-wrap: anywhere; }
 
 @media (max-width: 599.98px) {
-  :root[lang='ru'] .plan-line__row { grid-template-columns: minmax(0, 1fr) auto; }
-  :root[lang='ru'] .plan-line__row .plan-fact { grid-column: 1 / -1; }
-  :root[lang='ru'] .plan-line__row .plan-why { justify-self: start; }
   :root[lang='ru'] .board__tabs .period__mode:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 

@@ -1,5 +1,6 @@
 // Ochiq nakladnoylar: vaqti tanlangan, qidirilayotgan va vaqtsizlari.
 import { tr } from '../../../../domain/i18n.ts';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProductWithStock, Supply } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
@@ -10,8 +11,12 @@ import { useShop } from '../../shop.tsx';
 import { goodsOf, Leaf, Photos } from './bits.tsx';
 import { clock, dateOf, daysText, dayText, hours, until, weekName } from './dates.ts';
 
+/** Ta'minlashlarda jadval pastga surilib ketmasin: shuncha nakladnoy ko'rinadi, qolgani tugma bilan. */
+const SHOWN = 2;
+
 export function SupplyList({ products }: { products: ProductWithStock[] }) {
   const { allShops, shop, shops } = useShop();
+  const [open, setOpen] = useState(false);
   const state = useAsync(() => api.supplies(), []);
   const list = (state.data?.supplies ?? []).filter((s) => allShops || s.shopId === shop?.id);
   if (state.error && !state.data) {
@@ -25,8 +30,13 @@ export function SupplyList({ products }: { products: ProductWithStock[] }) {
     <section className="supply-list" aria-label={tr`Nakladnoylaringiz`}>
       <h2>{tr`Nakladnoylaringiz`}</h2>
       <ul role="list">
-        {list.map((s) => <SupplyRow key={s.id} s={s} products={products} shop={allShops ? shops.find((x) => x.id === s.shopId)?.name : undefined} />)}
+        {(open ? list : list.slice(0, SHOWN)).map((s) => <SupplyRow key={s.id} s={s} products={products} shop={allShops ? shops.find((x) => x.id === s.shopId)?.name : undefined} />)}
       </ul>
+      {list.length > SHOWN && (
+        <button type="button" className="text-link supply-list__more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? tr`Yopish` : tr`Yana ${num(list.length - SHOWN)} ta nakladnoy`}
+        </button>
+      )}
     </section>
   );
 }

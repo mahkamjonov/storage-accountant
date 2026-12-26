@@ -22,7 +22,7 @@ export const COVER_OPTIONS = [
 ] as const satisfies readonly { days: (typeof COVER_DAYS)[number]; label: string }[];
 
 /**
- * Sotuvchi o'zgartirgan son. Faqat shu kungi va shu holatdagi reja uchun: ertaga yoki nakladnoy yaratilgach (yo'ldagi son
+ * Sotuvchi yozgan son. Faqat shu kungi va shu holatdagi reja uchun: ertaga yoki nakladnoy yaratilgach (yo'ldagi son
  * o'zgargach) eskirgan bo'ladi — aks holda jo'natib bo'lingan tovar yana "jo'nating" deb turardi.
  */
 export interface Override {
@@ -43,19 +43,20 @@ export interface PlanRow {
   goal: number;
   need: number;
   suggested: number;
-  /** Sotuvchi o'zgartirgan son (bo'lmasa — tavsiya). */
+  /** Sotuvchi yozgan son. Yozilmagan bo'lsa 0; Telegram xabaridan kelganda — tavsiya. */
   qty: number;
-  overridden: boolean;
+  /** Sotuvchi o'zi yozgan (yoki tavsiyani bosgan). */
+  typed: boolean;
   /** Ro'yxatda ko'rinadi: kerak yoki sotuvchi o'zi qo'shgan. */
   listed: boolean;
   /** Jo'natilgandan keyin necha kunga yetadi. */
   daysAfter: number | null;
 }
 
-export function planRow(product: ProductWithStock, variant: VariantWithStock, s: PlanSettings, override?: Override, today?: string): PlanRow {
+export function planRow(product: ProductWithStock, variant: VariantWithStock, s: PlanSettings, override?: Override, today?: string, fill = false): PlanRow {
   const { onSale, transit, own, daysNow, goal, need, suggested } = planNeed(variant, s);
   const manual = override && override.date === today && override.transit === transit ? override.qty : undefined;
-  const qty = manual ?? suggested;
+  const qty = manual ?? (fill ? suggested : 0);
   return {
     product,
     variant,
@@ -68,7 +69,7 @@ export function planRow(product: ProductWithStock, variant: VariantWithStock, s:
     need,
     suggested,
     qty,
-    overridden: manual !== undefined && manual !== suggested,
+    typed: manual !== undefined,
     listed: need > 0 || manual !== undefined,
     daysAfter: daysFor(onSale + transit + qty, variant.forecast),
   };
@@ -77,14 +78,11 @@ export function planRow(product: ProductWithStock, variant: VariantWithStock, s:
 export interface PlanGroup {
   product: ProductWithStock;
   rows: PlanRow[];
-  units: number;
 }
 
 export interface Plan {
-  /** Jo'natiladiganlar kartochka bo'yicha: eng tez tugaydigani birinchi. */
-  groups: PlanGroup[];
-  /** Hozir jo'natish shart bo'lmaganlar. */
-  rest: PlanRow[];
+  /** Hamma SKU (arxivdagisidan tashqari). */
+  rows: PlanRow[];
   units: number;
   /** Ro'yxatdagi, omborimda 0 turgan SKU'lar. */
   noOwn: number;
@@ -94,38 +92,54 @@ export interface Plan {
 const left = (r: PlanRow) => r.daysNow ?? Infinity;
 const byUrgency = (a: PlanRow, b: PlanRow) => (left(a) === left(b) ? b.perDay - a.perDay : left(a) - left(b));
 
-export function buildPlan(products: ProductWithStock[], s: PlanSettings, overrides: Record<string, Override> = {}, today?: string): Plan {
-  const plan: Plan = { groups: [], rest: [], units: 0, noOwn: 0, hasSales: false };
+/** `fill` — Telegram xabaridan kelgan: u yerda "tayyorlab qo'ydik" deyilgan, tavsiya yozilgan holda ochiladi. */
+export function buildPlan(products: ProductWithStock[], s: PlanSettings, overrides: Record<string, Override> = {}, today?: string, fill = false): Plan {
+  const plan: Plan = { rows: [], units: 0, noOwn: 0, hasSales: false };
   for (const product of products) {
-    const rows: PlanRow[] = [];
     for (const v of product.variants) {
       if (v.archived) continue;
-      const r = planRow(product, v, s, overrides[v.id], today);
+      const r = planRow(product, v, s, overrides[v.id], today, fill);
+      plan.rows.push(r);
+      plan.units += r.qty;
       if (r.perDay > 0) plan.hasSales = true;
-      if (!r.listed) {
-        plan.rest.push(r);
-        continue;
-      }
-      rows.push(r);
-      if (r.own === 0) plan.noOwn++;
+      if (r.listed && r.own === 0) plan.noOwn++;
     }
-    if (!rows.length) continue;
-    const units = rows.reduce((n, r) => n + r.qty, 0);
-    plan.units += units;
-    plan.groups.push({ product, rows: rows.sort(byUrgency), units });
   }
-  plan.groups.sort((a, b) => byUrgency(a.rows[0]!, b.rows[0]!) || a.product.name.localeCompare(b.product.name, 'uz'));
-  plan.rest.sort(byUrgency);
   return plan;
 }
 
-/** "3 ta qoldi, 5 kunga yetadi" — bitta tushunarli gap. */
-export function stockFact(r: PlanRow): string {
-  const parts = [r.onSale > 0 ? tr`${num(r.onSale)} ta qoldi` : tr`Uzumda tugagan`];
-  if (r.transit > 0) parts.push(tr`${num(r.transit)} ta yo'lda`);
-  if (r.daysNow === null) parts.push(tr`oxirgi 30 kunda sotilmagan`);
-  else if (r.onSale + r.transit > 0) parts.push(daysFact(r.daysNow));
-  return parts.join(', ');
+/** Kartochka bo'yicha bloklar: eng tez tugaydigani birinchi. Tartib yozilgan songa bog'liq emas — yozayotganda qator sakramaydi. */
+export function groupPlan(rows: PlanRow[]): PlanGroup[] {
+  const m = new Map<string, PlanGroup>();
+  for (const r of rows) {
+    const g = m.get(r.product.id);
+    if (g) g.rows.push(r);
+    else m.set(r.product.id, { product: r.product, rows: [r] });
+  }
+  const groups = [...m.values()];
+  for (const g of groups) g.rows.sort(byUrgency);
+  return groups.sort((a, b) => byUrgency(a.rows[0]!, b.rows[0]!) || a.product.name.localeCompare(b.product.name, 'uz'));
+}
+
+export type PlanView = 'need' | 'short' | 'all';
+
+/** Omborimda yetmaydi: jo'natiladigan (yoki kerak bo'lgan) son omborimdagidan ko'p. */
+export const isShort = (r: PlanRow) => r.listed && r.own < Math.max(r.qty, r.need);
+
+export const inView = (r: PlanRow, view: PlanView) => view === 'all' || (view === 'need' ? r.listed : isShort(r));
+
+/** Shtrix-kod yoki artikul bo'yicha aniq mos kelgan SKU. */
+export function findByCode(products: ProductWithStock[], text: string): VariantWithStock | null {
+  const code = text.trim().toLowerCase();
+  if (!code) return null;
+  const all = products.flatMap((p) => p.variants).filter((v) => !v.archived);
+  return all.find((v) => v.barcode === code) ?? all.find((v) => v.code?.toLowerCase() === code) ?? null;
+}
+
+/** "Uzumda" sonining ostidagi izoh. */
+export function leftFact(r: PlanRow): string {
+  if (r.daysNow === null) return tr`Sotilmayapti`;
+  return r.onSale + r.transit > 0 ? daysFact(r.daysNow).replace(/^./, (c) => c.toUpperCase()) : tr`Tugagan`;
 }
 
 export function daysFact(days: number): string {
@@ -150,16 +164,24 @@ export function explain(r: PlanRow, s: PlanSettings): string {
   const have = [r.onSale > 0 && tr`Uzumda ${num(r.onSale)} ta bor`, r.transit > 0 && tr`${num(r.transit)} ta yo'lda`].filter(Boolean).join(', ');
   text.push(have ? tr`${have}, demak ${r.need > 0 ? tr`yana ${num(r.need)} ta kerak` : tr`hozircha yetarli`}.` : tr`Uzumda hozir yo'q.`);
   if (r.own > 0 && r.own < r.need) text.push(tr`Omboringizda ${num(r.own)} ta bor.`);
+  if (r.qty > 0 && r.qty !== r.suggested && r.daysAfter) text.push(tr`Siz yozgan ${num(r.qty)} ta bilan ${daysFact(r.daysAfter)}.`);
   return text.join(' ');
 }
 
-/** Omborimda yetishmasa — ogohlantirish. `quietZero`: ko'pchiligida qoldiq kiritilmagan, har qatorda takrorlanmaydi. */
-export function ownWarning(r: PlanRow, quietZero: boolean): string | null {
-  if (r.own === 0) return quietZero || r.qty === 0 ? null : tr`Omboringizda yo'q. Avval sotib oling yoki kelgan bo'lsa kiriting.`;
-  if (r.qty > r.own) return tr`Omboringizda faqat ${num(r.own)} ta bor.`;
-  if (r.own < r.need) return tr`Omboringizda faqat ${num(r.own)} ta bor, yana ${num(r.need - r.own)} ta kerak.`;
-  return null;
+/** "Omborimda" sonining ostidagi izoh. `quietZero`: ko'pchiligida qoldiq kiritilmagan, har qatorda takrorlanmaydi. */
+export function ownNote(r: PlanRow, quietZero: boolean): string | null {
+  if (r.own >= r.need || (r.own === 0 && quietZero)) return null;
+  return tr`${num(r.need - r.own)} ta kam`;
 }
+
+/** Omborimdagidan ko'p yozildi. Kiritilmagan (0) bo'lishi mumkin, shuning uchun to'xtatmaydi. */
+export function overWarning(r: PlanRow, quietZero: boolean): string | null {
+  if (r.qty <= r.own || (r.own === 0 && quietZero)) return null;
+  return r.own === 0 ? tr`Omboringizda yo'q` : tr`Omboringizda ${num(r.own)} ta bor`;
+}
+
+/** Jo'natiladigan son maydonining id'si (skaner va qidiruv kursorni shunga olib boradi). */
+export const qtyId = (variantId: string) => `plan-qty-${variantId}`;
 
 /** SKU nomi (xususiyati bo'lmasa — bo'sh: kartochka nomining o'zi yetarli). */
 export function skuLabel(r: PlanRow): string {

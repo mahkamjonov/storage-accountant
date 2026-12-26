@@ -67,7 +67,7 @@ Bitta savol: **qaysi tovarning narxi noto'g'ri?** Alohida sahifa (menyuda Ombord
 ## Yo'qolgan tovarlar (`/yoqolgan`)
 - Sarlavha — javobning o'zi: "234 dona tovaringiz topilmadi". Ostida ikki tanlov: **FBO / FBS** (alohida hisob) va "Qachon yo'qolgan" (butun davr, 3 / 6 oy, 1 yil, sanadan boshlab). Davrga faqat o'sha kundan keyin yo'qolgani aniq donalar kiradi, qolgani ochiq aytiladi.
 - Kartochka: taxminiy summa, bosh harakat va hisob. Sonlarda minus belgisi yo'q: qatorlar nomi o'zi tushuntiradi.
-- **"Ariza uchun tayyor hisobot"** (`.report-cta`) — sahifadagi yagona to'q blok (`--color-brand-night`), o'ngda haqiqiy arizaning bir bo'lagi, qatorlari ketma-ket yoziladi, ustiga kelganda varaq ko'tariladi. Bunday blok faqat yana Ta'minot rejasida bor (nakladnoy).
+- **"Ariza uchun tayyor hisobot"** (`.report-cta`) — sahifadagi yagona to'q blok (`--color-brand-night`), o'ngda haqiqiy arizaning bir bo'lagi, qatorlari ketma-ket yoziladi, ustiga kelganda varaq ko'tariladi. Bunday blok boshqa sahifada yo'q.
 - Oyna: chapda F.I.Sh., tashkilot, INN, hisob raqami, MFO (bir marta) va yuklab olish; o'ngda tayyor varaq, yozilgan sari to'ladi (`--color-doc`, `--font-doc` — faqat shu varaqda).
 - Holatlar uchta tugmada: Topilmagan · Da'vo yuborilgan · Hal bo'lgan. Belgilash darrov, "Qaytarish" bilan. Oldin hal bo'lgan da'volar — alohida oynada: eski da'vo fayli yoki sana; saqlashdan oldin nechta dona belgilanishi ko'rinadi.
 - Kartochka ochilsa — SKU'lar; "Nega?" — hisob, 1 dona narxi va taxminiy vaqti. "Yo'qolgan" deb faqat Uzumning o'z sonlaridan aytiladi, shubhali dona sanalmaydi.
@@ -139,15 +139,17 @@ Bitta savol: **qancha topdim va nega?**
 - `/taklif/...` — menyusiz bitta karta: kim qo'shyapti, qaysi do'kon, nimalar ochiladi, "Qo'shilish".
 
 ## Ta'minlashlar (`/taminot`)
-- Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Javob — sarlavhaning o'zi: "Uzumga 144 dona jo'nating". Jadval, ko'rsatkichlar, tab va formula yo'q. Do'kon tanlash — sarlavha ostida, Ombordagidek.
-- Ro'yxat: kartochka bo'yicha blok (rasm, nom, jami), ichida SKU qatorlari: nom · "3 ta qoldi, 3 kunga yetadi" (7 kungacha qizil, 14 kungacha sariq) · "Nega?" · − [son] +. Eng tez tugaydigani tepada.
-- "Nega?" — hisob oddiy gap bilan. Son o'zgartirilsa — ostida "necha kunga yetadi" va "N taga qaytarish".
-- Omborimda 0: kerakli son baribir ko'rsatiladi, "Omboringizda yo'q" izohi bilan; ro'yxatning yarmidan ko'pida 0 bo'lsa — panelda bitta umumiy izoh.
-- Panel (≥1100 px — o'ngda, yopishqoq; undan torda — ro'yxat tepasida): "Tovar qancha vaqtga yetsin?" (2 hafta / 1 oy / 1,5 oy / 2 oy), yetib borish kuni, Nusxalash, Chop etish.
-- **Yuk mashinasi** (`.truck-cta`, `plan/TruckCta.tsx`): bosh harakat, balandligi 132px (telefonda 136px) — kattalashtirilmaydi. Telefonda ombor chetdan chiqib turadi. Mashinadagi son haqiqiy, ranglar `--truck-*`. Har bir harakatlanuvchi bo'lak alohida qatlam, faqat `transform`/`opacity`; ekrandan chiqsa to'xtaydi. SVG `mask` va SVG ichidagi animatsiya ishlatilmaydi: ular har kadrda qayta chizdiradi.
-- **"Nakladnoyingiz tayyor"** (`.report-cta--invoice`), faqat bot serveri ulanmagan bo'lsa — ro'yxat ustida to'q blok, sariq "Nakladnoyni olish" tugmasi, o'ngda fayldagi haqiqiy qatorlar (shtrixkod va son). Blok ko'rinmay qolsa, sariq tugma panelda (tor ekranda — pastda) chiqadi.
+- Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Chapda bitta yaxlit ro'yxat (`plan/PlanTable.tsx`, `plan.css`), o'ngda qotib turadigan blok (`.desk__side`). Eng tez tugaydigani tepada (7 kungacha qizil, 14 kungacha sariq).
+- **O'ngdagi blok**: "Tovar qancha vaqtga yetsin?" to'rtta katta tugmada (yashirin ro'yxat emas), mashina, jami, "Nakladnoy yaratish", Excel. Telefonda muddat sahifa tepasida, jami va tugma tablar ustida; mashina ko'rinmaydi.
+- Ustunlar: Tovar · Omborimda · Uzumda · Jo'natiladi. Yo'ldagi son va holat "Uzumda" ostida, yetmagani "Omborimda" ostida. Nomlar Ombor sahifasidagidek **har qatorda**, sonning ustida; alohida ustun sarlavhasi yo'q. Surilganda qidiruv tepada qoladi.
+- **Son bo'sh turadi, o'zidan-o'zi yozilmaydi.** Ostida "Tavsiya 8 dona": bosilsa yoziladi. Ko'pi uchun "Hammasiga tavsiyani yozish" va "Sonlarni tozalash", ikkalasida ham "Bekor qilish". Yagona istisno — Telegram xabaridan kelganda: u yerda "tayyorlab qo'ydik" deyilgan, shuning uchun son yozilgan holda ochiladi.
+- Filtr: Kerak · Omborda yetmaydi · Hammasi. Muddat almashsa yozilgan son o'chmaydi, faqat tavsiya o'zgaradi. Yo'l kuni sozlanmaydi, hisobda doim 5 kun (`DEFAULT_PLAN.lead`).
+- **Klaviatura va skaner** (`plan/useBarcode.ts`): Enter va ↑ ↓ — keyingi son, Esc — bekor. Skaner kodi kursor qayerda bo'lsa ham ushlanadi va o'sha SKU'ning soniga olib boradi.
+- Omborimdagidan ko'p yozilsa: sariq maydon va ostida "Omboringizda 8 ta bor". To'xtatib qo'ymaydi: omborimdagi son ko'pincha kiritilmagan. Ro'yxatning yarmidan ko'pida 0 bo'lsa — tepada bitta umumiy izoh.
+- "?" — hisob oddiy gap bilan, o'zi boshqa son yozgan bo'lsa u necha kunga yetishi ham.
+- **Mashina** (`plan/Truck.tsx`, `truck.css`): ustida haqiqiy son; hali son yozilmagan bo'lsa turadi, yozilsa yuradi. Har bir harakatlanuvchi bo'lak alohida qatlam, faqat `transform`/`opacity`. SVG `mask` va SVG ichidagi animatsiya ishlatilmaydi.
 - **Nakladnoy fayli** — oyna, 4 qadam: faylni yuklab olish (har do'konga alohida) → Uzum kabinetida «Ta'minlashlar» → «fayldan» → tekshirib tasdiqlash. Tannarxi yo'q kartochkalarniki shu yerda so'raladi va saqlanadi; faylga kirmaydigan SKU'lar ochiq aytiladi.
-- Pastda: "N ta tovarni hozir jo'natish shart emas" — ochilsa, qo'lda qo'shish mumkin.
+- "Nakladnoylaringiz"da ikkitasi ko'rinadi, qolgani tugma bilan: jadval pastga surilib ketmasin.
 
 ## Oraliq va shakl
 - 4 pt shkala: `--space-2xs` (4) … `--space-2xl` (48). Faqat tokenlar.

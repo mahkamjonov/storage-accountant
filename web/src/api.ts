@@ -5,6 +5,7 @@ import type {
   Attribute,
   Contacts,
   Lang,
+  PromoLimits,
   PromosOverview,
   PromoSale,
   PromoSku,
@@ -293,6 +294,7 @@ export const api = {
   recentReviews: (shopId: string) => request<{ reviews: RecentReview[]; more: boolean }>('GET', `/reviews/${id(shopId)}/recent`),
   promos: (fresh = false) => request<PromosOverview>('GET', `/promos${fresh ? '?fresh=1' : ''}`),
   savePromos: (shopId: string, patch: { on: boolean }) => request<{ ok: true }>('PUT', `/promos/${id(shopId)}`, patch),
+  setPromoLimits: (shopId: string, limits: PromoLimits) => request<{ ok: true }>('PUT', `/promos/${id(shopId)}/limits`, limits),
   promoSale: (shopId: string, saleId: number, opts: { suitable?: boolean; page?: number; q?: string } = {}) =>
     request<PromoSale>('GET', `/promos/${id(shopId)}/sales/${saleId}?${new URLSearchParams({ ...(opts.suitable ? { suitable: '1' } : {}), ...(opts.page ? { page: String(opts.page) } : {}), ...(opts.q ? { q: opts.q } : {}) })}`),
   promoSkus: (shopId: string, saleId: number, productId: number) => request<{ skus: PromoSku[] }>('GET', `/promos/${id(shopId)}/sales/${saleId}/products/${productId}`),

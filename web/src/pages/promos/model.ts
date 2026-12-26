@@ -26,8 +26,8 @@ export function splitSales(sales: Promo[], now = Date.now()): { live: Promo[]; n
   };
 }
 
-/** Aksiya tugagach qaysi biri davom etadi: undan keyin tugaydigan eng birinchi boshlanadigani. */
+/** Aksiya tugagach qaysi biri davom etadi: takrorlanadigani — o'zining keyingi davrasi, qolgani — undan keyin tugaydigan eng birinchi boshlanadigani. */
 export function nextSale(sale: Promo | undefined, sales: Promo[]): Promo | null {
   if (!sale) return null;
-  return sales.filter((s) => s.id !== sale.id && s.finish > sale.finish).sort((a, b) => a.start - b.start || a.finish - b.finish)[0] ?? null;
+  return sales.filter((s) => s.id !== sale.id && s.finish > sale.finish && (!sale.series || s.series === sale.series)).sort((a, b) => a.start - b.start || a.finish - b.finish)[0] ?? null;
 }

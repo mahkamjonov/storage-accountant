@@ -1,7 +1,7 @@
 // Aksiya narxi: tovarni aksiyaga qo'shish yoki undagi narxni o'zgartirish. Har bir SKU o'z narxi bilan, ostida bitta sotuvdan qoladigan pul.
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
-import { PROMO_STEP, promoPriceIssue, promoStartPrice, unitMoney, type Pricing, type PromoSku } from '../../../../domain/index.ts';
+import { PROMO_STEP, promoPriceIssue, promoSamePrice, promoStartPrice, unitMoney, type Pricing, type PromoSku } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { Thumb } from '../../components/ui.tsx';
@@ -76,11 +76,25 @@ export function PromoPriceDialog({
     };
   }, [given, shopId, sale.id, product.id, attempt]);
 
-  const issue = (s: PromoSku) => promoPriceIssue(prices[s.id] ?? 0, sale.minPrice, s.max);
-  const ready = skus !== null && skus.length > 0 && skus.every((s) => issue(s) === null);
+  /** Hamma SKU'ga yozilgan narx; SKU'lar alohida o'zgartirilsa — null. */
+  const [all, setAllPrice] = useState<number | null>(null);
+  const floor = (s: PromoSku) => s.min ?? sale.minPrice;
+  const issue = (s: PromoSku) => promoPriceIssue(prices[s.id] ?? 0, floor(s), s.max);
+  const wrongs = (skus ?? []).filter((s) => issue(s) !== null);
+  const capped = all && skus ? promoSamePrice(skus, all).capped : 0;
   const changed = adding || (skus ?? []).some((s) => prices[s.id] !== s.salePrice);
-  const setAll = (of: (s: PromoSku) => number) => setPrices(Object.fromEntries((skus ?? []).map((s) => [s.id, s.max ? Math.min(of(s), down(s.max)) : of(s)])));
-  const set = (id: number, n: number) => setPrices((p) => ({ ...p, [id]: Math.max(0, n) }));
+  const setAll = (of: (s: PromoSku) => number) => {
+    setAllPrice(null);
+    setPrices(Object.fromEntries((skus ?? []).map((s) => [s.id, s.max ? Math.min(of(s), down(s.max)) : of(s)])));
+  };
+  const setSame = (n: number) => {
+    setAllPrice(n);
+    setPrices(promoSamePrice(skus ?? [], n).prices);
+  };
+  const set = (id: number, n: number) => {
+    setAllPrice(null);
+    setPrices((p) => ({ ...p, [id]: Math.max(0, n) }));
+  };
   const cuts = CUTS.filter((c) => skus?.some((s) => s.price && s.max && down(s.price * (1 - c / 100)) < down(s.max)));
   const hasMax = skus?.some((s) => s.max);
 
@@ -110,7 +124,7 @@ export function PromoPriceDialog({
   }
 
   /** Hamma SKU'da narx bir xil bo'lsa, o'sha son; aks holda maydon bo'sh. */
-  const same = new Set(Object.values(prices)).size === 1 ? Object.values(prices)[0]! : 0;
+  const same = all ?? (new Set(Object.values(prices)).size === 1 ? Object.values(prices)[0]! : 0);
   const one = skus?.length === 1 ? skus[0]! : null;
   return (
     <dialog ref={ref} className="dialog price promo-price" onClose={onClose} aria-labelledby="promo-price-title">
@@ -130,7 +144,10 @@ export function PromoPriceDialog({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (ready && changed && !busy) void save();
+            if (busy || !changed) return;
+            // Xato SKU ro'yxat pastida bo'lishi mumkin: tugma jim turmaydi, o'sha qatorga olib boradi.
+            if (wrongs.length) document.getElementById(one ? 'promo-one' : `promo-sku-${wrongs[0]!.id}`)?.focus();
+            else void save();
           }}
         >
           {(hasMax || cuts.length > 0) && (
@@ -145,11 +162,12 @@ export function PromoPriceDialog({
           {!one && (
             <div className="promo-same">
               <label htmlFor="promo-same">{tr`Hamma SKU'ga bir xil narx`}</label>
-              <PriceInput id="promo-same" value={same} invalid={false} onChange={(n) => setPrices(Object.fromEntries(skus.map((s) => [s.id, n])))} />
+              <PriceInput id="promo-same" value={same} invalid={false} onChange={setSame} />
+              {capped > 0 && <p role="status">{tr`${num(capped)} ta SKU'da Uzum bunga ruxsat bermaydi, ularga eng yuqori narxi qo'yildi.`}</p>}
             </div>
           )}
           {one ? (
-            <One s={one} price={prices[one.id] ?? 0} issue={issue(one)} min={sale.minPrice} profit={promoProfit(costs, one.id, prices[one.id] ?? 0)} onChange={(n) => set(one.id, n)} />
+            <One s={one} price={prices[one.id] ?? 0} issue={issue(one)} min={floor(one)} profit={promoProfit(costs, one.id, prices[one.id] ?? 0)} onChange={(n) => set(one.id, n)} />
           ) : (
             <ul className="promo-skus" role="list">
               {skus.map((s) => {
@@ -159,7 +177,7 @@ export function PromoPriceDialog({
                   <li key={s.id} className="promo-sku">
                     <label className="promo-sku__name" htmlFor={`promo-sku-${s.id}`}>{s.name || num(s.id)}<small>{limits(s)}</small></label>
                     <PriceInput id={`promo-sku-${s.id}`} value={price} invalid={wrong !== null} onChange={(n) => set(s.id, n)} />
-                    <span className="promo-sku__note">{wrong ? <span className="is-danger">{issueText(wrong, sale.minPrice, s.max)}</span> : <Profit n={promoProfit(costs, s.id, price)} />}</span>
+                    <span className="promo-sku__note">{wrong ? <span className="is-danger">{issueText(wrong, floor(s), s.max)}</span> : <Profit n={promoProfit(costs, s.id, price)} />}</span>
                   </li>
                 );
               })}
@@ -175,8 +193,9 @@ export function PromoPriceDialog({
             <p className="promo-follow"><Icon name="sync" size={18} /><span>{tr`Aksiya tugagach keyingisiga shu narx bilan avtomatik o'tadi.`}</span></p>
           ))}
 
+          {!one && wrongs.length > 0 && <p className="promo-price__wrong is-danger" role="status">{tr`${num(wrongs.length)} ta SKU narxini to'g'rilang`}</p>}
           {error && <p className="notice notice--error" role="alert">{error}</p>}
-          <button type="submit" className="btn btn--primary price__save" disabled={busy || !ready || !changed}>
+          <button type="submit" className="btn btn--primary price__save" disabled={busy || !changed}>
             {busy ? tr`Uzumga yuborilmoqda…` : !adding ? (changed ? tr`Uzumda narxni o'zgartirish` : tr`Yangi narxni yozing`) : tr`Aksiyaga qo'shish`}
           </button>
         </form>

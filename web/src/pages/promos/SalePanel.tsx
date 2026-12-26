@@ -8,6 +8,8 @@ import { useToast } from '../../components/Toast.tsx';
 import { ConfirmDialog, Empty, ErrorBox, SearchInput, SkeletonList, Thumb } from '../../components/ui.tsx';
 import { money, num } from '../../format.ts';
 import { normalizeSearch } from '../../hooks.ts';
+import { AutoSwitch } from './AutoPanel.tsx';
+import { Cover } from './Cover.tsx';
 import { period } from './model.ts';
 import { PromoPriceDialog, promoProfit, type Costs } from './PriceDialog.tsx';
 
@@ -108,17 +110,17 @@ export function SalePanel({
     <section className="promo-sale" aria-labelledby="promo-sale-title">
       <header className="promo-sale__head">
         {onBack && <button type="button" className="icon-btn" onClick={onBack} aria-label={tr`Aksiyalar ro'yxatiga qaytish`}><Icon name="back" size={22} /></button>}
+        <Cover src={sale.image} large />
         <div>
           <h2 id="promo-sale-title">{sale.title}</h2>
           <p>{period(sale)}</p>
+          {enabled && (
+            <p className="promo-hint"><Icon name="sync" size={16} /><span>{next ? tr`Tugagach «${next}» aksiyasiga avtomatik qo'shiladi` : sale.series ? tr`Keyingi davrasi e'lon qilingach, avtomatik qo'shiladi` : tr`Tugagach keyingi mos aksiyaga avtomatik qo'shiladi`}</span></p>
+          )}
         </div>
       </header>
 
-      {enabled ? (
-        <p className="promo-hint is-on"><Icon name="sync" size={18} /><span>{next ? tr`Tugagach tovarlaringiz shu narx bilan «${next}» aksiyasiga avtomatik o'tadi.` : tr`Tugagach tovarlaringiz shu narx bilan keyingi aksiyaga avtomatik o'tadi.`}</span></p>
-      ) : (
-        <p className="promo-hint"><Icon name="clock" size={18} /><span>{tr`Tugagach tovarlaringiz aksiyadan chiqib qoladi.`} <button type="button" className="text-link" onClick={onEnable}>{tr`Avtomatik o'tkazishni yoqish`}</button></span></p>
-      )}
+      {!enabled && onBack && <p className="promo-hint"><span>{tr`Tugagach tovarlaringiz aksiyadan chiqib qoladi.`} <button type="button" className="text-link" onClick={onEnable}>{tr`Avtomatik qo'shishni yoqish`}</button></span></p>}
 
       <div className="promo-tabs" role="group" aria-label={tr`Tovarlar`}>
         <button type="button" aria-pressed={shown === 'in'} onClick={() => setTab('in')}>{tr`Aksiyada`}<span>{num(data ? joined.length : sale.involved)}</span></button>
@@ -142,7 +144,7 @@ export function SalePanel({
         <>
           {joined.length >= SEARCH_FROM && <SearchInput value={query} onChange={setQuery} placeholder={tr`Aksiyadagi tovarni qidirish`} />}
           <ul className="panel promo-list" role="list">
-            {rows.map((p) => <JoinedRow key={p.id} p={p} costs={costs} manual={enabled && tracked.get(p.id)?.auto === false} locked={locked} onPrice={() => setEditing({ item: p, skus: p.skus })} onRemove={() => setRemoving(p)} />)}
+            {rows.map((p) => <JoinedRow key={p.id} p={p} costs={costs} auto={enabled && tracked.has(p.id) ? tracked.get(p.id)!.auto : null} onAuto={(on) => onAuto(p.id, on)} locked={locked} onPrice={() => setEditing({ item: p, skus: p.skus })} onRemove={() => setRemoving(p)} />)}
             {rows.length === 0 && <li className="promo-none">{tr`Bunday tovar topilmadi`}</li>}
           </ul>
         </>
@@ -182,7 +184,7 @@ export function SalePanel({
   );
 }
 
-function JoinedRow({ p, costs, manual, locked, onPrice, onRemove }: { p: PromoItem; costs: Costs; /** Avtomatik o'tkazish shu tovar uchun o'chirilgan. */ manual: boolean; locked: boolean; onPrice: () => void; onRemove: () => void }) {
+function JoinedRow({ p, costs, auto, onAuto, locked, onPrice, onRemove }: { p: PromoItem; costs: Costs; /** Keyingisiga avtomatik qo'shiladimi; null — do'konda yoqilmagan yoki bot hali ko'rmagan. */ auto: boolean | null; onAuto: (on: boolean) => Promise<void>; locked: boolean; onPrice: () => void; onRemove: () => void }) {
   const sales = p.skus.flatMap((s) => (s.salePrice ? [s.salePrice] : []));
   const usual = p.skus.flatMap((s) => (s.price ? [s.price] : []));
   const cuts = p.skus.flatMap((s) => (s.price && s.salePrice ? [Math.round((1 - s.salePrice / s.price) * 100)] : []));
@@ -195,7 +197,7 @@ function JoinedRow({ p, costs, manual, locked, onPrice, onRemove }: { p: PromoIt
       <Thumb src={p.image} />
       <span className="promo-row__name">
         <span className="clamp-2">{p.title}</span>
-        <small>{p.skus.length > 1 && tr`${num(p.skus.length)} ta SKU`}{p.skus.length > 1 && manual && ' · '}{manual && tr`Keyingisiga o'zingiz ko'chirasiz`}</small>
+        {p.skus.length > 1 && <small>{tr`${num(p.skus.length)} ta SKU`}</small>}
       </span>
       <span className="promo-row__price">
         {sales.length > 0 ? <strong>{tr`${range(sales)} so'm`}</strong> : <span>{tr`Narxi noma'lum`}</span>}
@@ -205,6 +207,7 @@ function JoinedRow({ p, costs, manual, locked, onPrice, onRemove }: { p: PromoIt
       <span className="promo-row__acts">
         <button type="button" className="btn btn--secondary btn--sm" disabled={locked || p.skus.length === 0} onClick={onPrice}><Icon name="edit" size={16} />{tr`Narx`}</button>
         <button type="button" className="btn btn--secondary btn--sm promo-row__out" disabled={locked} aria-label={tr`${p.title}: aksiyadan olib tashlash`} onClick={onRemove}><Icon name="trash" size={16} />{tr`Olib tashlash`}</button>
+        {auto !== null && <span className="promo-row__auto"><AutoSwitch on={auto} title={p.title} onAuto={onAuto} />{tr`Avtomatik`}</span>}
       </span>
     </li>
   );

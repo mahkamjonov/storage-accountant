@@ -12,6 +12,8 @@ export const SIGNATURE_HEADER = 'x-worker-signature';
 const BACKGROUND_BUDGET_MS = 12 * 60_000;
 /** Yangilashdan keyin tezkor xabarlar uchun (jami 15 daqiqadan oshmasin). */
 const ALERT_BUDGET_MS = 90_000;
+/** Aksiya chegaralari uchun tannarx va qoldiq botga. */
+const GUARD_BUDGET_MS = 45_000;
 const MAX_AGE_MS = 5 * 60_000;
 
 const sign = (secret: string, body: string) => createHmac('sha256', secret).update(`worker:${body}`).digest('hex');
@@ -53,15 +55,18 @@ export async function triggerWorker(siteUrl: string | undefined, secret: string,
   }
 }
 
-export async function runTask(container: Pick<Container, 'uzum' | 'notifications' | 'alerts' | 'ready'>, task: WorkerTask, background: boolean): Promise<void> {
-  const { uzum, notifications, alerts, ready } = container;
+export async function runTask(container: Pick<Container, 'uzum' | 'notifications' | 'alerts' | 'promos' | 'ready'>, task: WorkerTask, background: boolean): Promise<void> {
+  const { uzum, notifications, alerts, promos, ready } = container;
   if (task === 'sync') {
     if (!uzum.configured) return;
     await ready();
     const r = await uzum.syncAll(background ? { budgetMs: BACKGROUND_BUDGET_MS, keyBudgetMs: 120_000, concurrency: 4 } : { budgetMs: 25_000 });
     if (r.keys > 0) console.log(`Uzum: ${r.keys} ta kalit, ${r.synced} tasi yangilandi${r.errors ? `, ${r.errors} tasida xato` : ''}${r.done ? '' : ' — keyingi safar davom etadi'}.`);
     // Rejali funksiyaning 30 soniyasiga sig'maydi: keyingi yangilash fonda ishlaganda aytiladi.
-    if (background) await alerts.run(r.users, { budgetMs: ALERT_BUDGET_MS, concurrency: 4 });
+    if (background) {
+      await promos.refreshGuards(r.users, { budgetMs: GUARD_BUDGET_MS, concurrency: 2 });
+      await alerts.run(r.users, { budgetMs: ALERT_BUDGET_MS, concurrency: 4 });
+    }
     return;
   }
   if (!notifications.available) return;

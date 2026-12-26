@@ -320,6 +320,8 @@ Slotbox balansi botda turadi, sayt uni faqat ko'rsatadi (`GET /api/balance`, faq
 
 `/aksiyalar` — aksiya tugagach tovarlarni keyingisiga bot o'tkazadi (`timeslot_bot/monitor/promos.py`, har soatda). Faqat yoqilgan do'konda, faqat aksiyada bo'lgan tovarlar, har SKU oldingi aksiyadagi narxi bilan. Uzum bundan arzon narx so'rasa yoki eski narx noma'lum bo'lsa, tovar o'tkazilmaydi va sababi ko'rsatiladi (`server/services/promos.ts`). Tovarni qo'shish, aksiyadagi narxini o'zgartirish va olib tashlash ham shu sahifada: sayt bot orqali Uzumga yuboradi (`promo_sale`, `promo_skus`, `promo_put`, `promo_out`), narx chegarasini bot yuborishdan oldin Uzumdan qayta tekshiradi. Saytning o'z bazasida yangi jadval yo'q.
 
+Avtomatik qo'shish qoidalari: nomi sanalarsiz bir xil va orasi 70 kundan kam bo'lgan aksiyalar takrorlanadigan hisoblanadi; bunday aksiyadagi tovar shu aksiyaning keyingi davrasini 7 kungacha kutadi, keyin har qanday mos aksiyaga o'tadi. Sotuvchi ikkita chegara qo'yadi (`PUT /api/promos/:shopId/limits`): bitta sotuvdan qoladigan foyda (boshida 0, ya'ni zarar bo'lmasin) va Uzumdagi qoldiq (boshida 1 dona). Buning uchun sayt tannarx, komissiya, logistika, soliq va qoldiqni botga yuboradi (`promo_guards`: yoqilganda, chegara o'zgarganda va yangilashdan keyin 3 soatda bir marta). Tannarxi noma'lum bo'lsa, foyda, 12 soatdan eski bo'lsa, qoldiq tekshirilmaydi. Har bir qo'shish, rad va sotuvchining o'zgarishi "Tarix"da.
+
 ### Tillar
 
 Kodda matn o'zbekcha yoziladi: tr`${n} dona sotildi` (`domain/i18n.ts`). Kirillchasi avtomatik o'giriladi (`domain/cyrillic.ts`), ruschasi — `domain/ru.ts` lug'atida, kalit o'zbekcha matnning o'zi: `"{0} dona sotildi": "Продано {0} шт."`. Yangi matn qo'shilib, tarjimasi yozilmasa, `i18n.test.ts` yiqiladi.

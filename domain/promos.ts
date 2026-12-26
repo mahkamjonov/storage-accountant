@@ -1,6 +1,8 @@
 // Aksiyalar: tugagan aksiyadagi tovarlar keyingisiga avtomatik o'tadi. Ishni Slotbox boti qiladi (timeslot_bot/monitor/promos.py).
 
 import { tr } from './i18n.ts';
+import type { Pricing } from './types.ts';
+
 export interface Promo {
   id: number;
   title: string;
@@ -11,10 +13,36 @@ export interface Promo {
   involved: number;
   /** Uzum mos deb topgan, hali qo'shilmaganlari. */
   suitable: number;
+  /** Uzumdagi muqovasi. */
+  image: string | null;
+  /** Takrorlanadigan aksiya ("Haftalik chegirmalar"): hamma davrasida bir xil nom; takrorlanmasa — null. */
+  series: string | null;
 }
 
-/** Kutayotgan tovar nega o'tmadi. */
-export type PromoReason = 'cheap' | 'price' | 'limit' | 'refused' | 'later';
+/** Kutayotgan tovar nega o'tmadi. `series` — muammo emas: shu aksiyaning keyingisi hali e'lon qilinmagan. */
+export type PromoReason = 'cheap' | 'price' | 'limit' | 'refused' | 'later' | 'loss' | 'stock' | 'series';
+
+/** Tovar shu chegaradan o'tmasa, avtomatik qo'shilmaydi; null — chegara yo'q. */
+export interface PromoLimits {
+  /** Bitta sotuvdan kamida shuncha so'm qolsin. */
+  profit: number | null;
+  /** Uzumda sotuvda kamida shuncha dona bo'lsin. */
+  stock: number | null;
+}
+
+export const PROMO_LOG_KINDS = ['joined', 'blocked', 'on', 'off', 'limits', 'product_on', 'product_off', 'added', 'repriced', 'removed'] as const;
+/** Tarix: `joined` va `blocked` — Slotbox o'zi, qolgani — sotuvchi saytda. */
+export interface PromoLogEntry {
+  id: string;
+  kind: (typeof PROMO_LOG_KINDS)[number];
+  productId: number | null;
+  title: string;
+  sale: string;
+  price: number | null;
+  reason: PromoReason | null;
+  detail: string | null;
+  at: number;
+}
 
 export interface PromoProduct {
   id: number;
@@ -25,7 +53,7 @@ export interface PromoProduct {
   /** Aksiyada · keyingisini kutyapti · sotuvchi o'zi aksiyadan olgan. */
   state: 'in' | 'waiting' | 'left';
   reason: PromoReason | null;
-  /** `cheap` — "Uzum so'ragan/hozirgi" narx, `refused` — Uzumning gapi. */
+  /** `cheap` — "Uzum so'ragan/hozirgi" narx, `loss` va `stock` — "hozirgi/kerakli", `refused` — Uzumning gapi. */
   detail: string | null;
   /** Oxirgi (yoki hozirgi) aksiyasi. */
   sale: string;
@@ -33,15 +61,6 @@ export interface PromoProduct {
   /** `reason` qaysi aksiya haqida: shu aksiyaga narxni sotuvchi o'zi qo'yishi mumkin. */
   tried: number | null;
   finish: number;
-}
-
-export interface PromoMove {
-  id: number;
-  productId: number;
-  title: string;
-  sale: string;
-  price: number;
-  at: number;
 }
 
 export interface ShopPromos {
@@ -54,7 +73,8 @@ export interface ShopPromos {
   checked: number | null;
   sales: Promo[];
   products: PromoProduct[];
-  moves: PromoMove[];
+  limits: PromoLimits;
+  log: PromoLogEntry[];
 }
 
 export interface PromoSku {
@@ -68,6 +88,8 @@ export interface PromoSku {
   salePrice: number | null;
   /** Uzum shu aksiyaga ruxsat bergan eng yuqori narx. */
   max: number | null;
+  /** Uzum shu SKU uchun aytgan eng past narx; aytmasa — aksiyaning umumiy chegarasi. */
+  min?: number | null;
   /** Oldingi aksiyadagi narxi. */
   kept: number | null;
 }
@@ -102,6 +124,20 @@ export function promoPriceIssue(price: number, min: number, max: number | null):
   return price % PROMO_STEP ? 'step' : null;
 }
 
+/** Hamma SKU'ga bir xil narx; Uzum kamroq ruxsat bergan SKU'da — o'shaning eng yuqorisi. */
+export function promoSamePrice(skus: Pick<PromoSku, 'id' | 'max'>[], price: number): { prices: Record<number, number>; capped: number } {
+  let capped = 0;
+  const prices = Object.fromEntries(
+    skus.map((s) => {
+      const top = s.max ? Math.floor(s.max / PROMO_STEP) * PROMO_STEP : null;
+      if (top === null || price <= top) return [s.id, price];
+      capped += 1;
+      return [s.id, top];
+    }),
+  );
+  return { prices, capped };
+}
+
 /** Yangi tovarga taklif: oldingi aksiyadagi narxi, bo'lmasa Uzum ruxsat bergan eng yuqorisi. */
 export function promoStartPrice(s: Pick<PromoSku, 'salePrice' | 'kept' | 'max' | 'price'>): number {
   if (s.salePrice) return s.salePrice;
@@ -114,24 +150,43 @@ export interface PromosOverview {
   phone: string | null;
 }
 
-/** Tovar holati bir gap bilan. */
-export function promoStatus(p: PromoProduct, day: (ms: number) => string, sum: (n: number) => string): { text: string; problem: boolean } {
-  if (!p.auto) return { text: tr`O'zingiz ko'chirasiz`, problem: false };
-  if (p.state === 'in') return { text: tr`«${p.sale}» aksiyasida, ${day(p.finish)}gacha`, problem: false };
-  if (p.state === 'left') return { text: tr`Aksiyadan olingan, shuning uchun o'tkazilmaydi`, problem: false };
-  switch (p.reason) {
-    case 'cheap': {
-      const [asked = 0, now = 0] = (p.detail ?? '').split('/').map(Number);
-      if (!(asked > 0 && now > 0)) return { text: tr`Uzum pastroq narx so'radi. Narxni o'zimiz tushirmadik`, problem: true };
-      return { text: tr`Uzum ${sum(asked)} so'm so'radi, narxingiz ${sum(now)} so'm. Narxni o'zimiz tushirmadik`, problem: true };
-    }
+export type PromoTone = 'ok' | 'wait' | 'problem' | 'off';
+
+/** Tovar holati: qisqa belgi va izohi. */
+export function promoStatus(p: PromoProduct, day: (ms: number) => string, sum: (n: number) => string): { tone: PromoTone; label: string; text: string } {
+  if (!p.auto) return { tone: 'off', label: tr`Avtomatik emas`, text: tr`Keyingi aksiyaga o'zingiz qo'shasiz` };
+  if (p.state === 'left') return { tone: 'off', label: tr`Avtomatik emas`, text: tr`Aksiyadan olib tashlangan` };
+  if (p.state === 'in') return { tone: 'ok', label: tr`Aksiyada`, text: tr`«${p.sale}» aksiyasida, ${day(p.finish)}gacha` };
+  const text = promoReason(p.reason, p.detail, sum);
+  if (text) return { tone: 'problem', label: tr`Qo'shilmadi`, text };
+  return { tone: 'wait', label: tr`Kutyapti`, text: p.reason === 'series' ? tr`«${p.sale}» aksiyasining keyingisi e'lon qilinishini kutyapti` : tr`Uzum mos aksiya e'lon qilishini kutyapti` };
+}
+
+/** Tovar nega avtomatik qo'shilmadi; muammo bo'lmasa — null. */
+export function promoReason(reason: PromoReason | null, detail: string | null, sum: (n: number) => string): string | null {
+  const [a, b] = (detail ?? '').split('/').map(Number) as [number, number?];
+  const pair = Number.isFinite(a) && Number.isFinite(b);
+  switch (reason) {
+    case 'cheap':
+      return pair ? tr`Uzum ${sum(a)} so'm so'radi, narxingiz ${sum(b!)} so'm. Narxni o'zimiz tushirmadik` : tr`Uzum pastroq narx so'radi. Narxni o'zimiz tushirmadik`;
     case 'price':
-      return { text: tr`Oldingi aksiya narxi topilmadi. Bir marta narxini qo'ying, keyin avtomatik o'tadi`, problem: true };
+      return tr`Oldingi aksiya narxi topilmadi. Bir marta narxini qo'ying, keyin avtomatik o'tadi`;
+    case 'loss':
+      if (!pair) return tr`Foydasi siz qo'ygan chegaradan kam`;
+      return a < 0 ? tr`Har sotuvda ${sum(-a)} so'm zarar bo'lardi` : tr`Har sotuvdan ${sum(a)} so'm qoladi, siz kamida ${sum(b!)} so'm degansiz`;
+    case 'stock':
+      return pair && a > 0 ? tr`Uzumda ${a} dona qolgan, siz kamida ${b!} dona degansiz` : tr`Uzumda tugagan. Tovar borgach, o'zi qo'shiladi`;
     case 'limit':
-      return { text: tr`Aksiyada do'koningiz uchun joy qolmagan`, problem: true };
+      return tr`Aksiyada do'koningiz uchun joy qolmagan`;
     case 'refused':
-      return { text: tr`Uzum qabul qilmadi${p.detail ? `: ${p.detail}` : ''}`, problem: true };
+      return tr`Uzum qabul qilmadi${detail ? `: ${detail}` : ''}`;
     default:
-      return { text: tr`Mos aksiya kutilmoqda`, problem: false };
+      return null;
   }
+}
+
+/** Foyda chegarasi uchun: narxdan sotuvchiga qoladigan ulush va narxga bog'liq bo'lmagan xarajat. Biri noma'lum — null. */
+export function promoCost(p: Pick<Pricing, 'cost' | 'commission' | 'logistics'>, taxRate: number | null): { keep: number; fixed: number } | null {
+  if (p.cost === null || p.commission === null || p.logistics === null) return null;
+  return { keep: Math.round((1 - (p.commission + (taxRate ?? 0)) / 100) * 1e6) / 1e6, fixed: Math.round(p.cost + p.logistics) };
 }

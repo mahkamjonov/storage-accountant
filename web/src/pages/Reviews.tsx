@@ -33,7 +33,6 @@ export function ReviewsPage() {
         <div className="plan-header__text">
           <h1 className="plan-header__title">{tr`Sharhlar`}</h1>
           <ScopePicker />
-          <p className="plan-header__sub">{tr`Sharhlarga avtojavob va xaridorlar nimadan norozi ekani.`}</p>
         </div>
       </header>
       {!state.data ? (
@@ -100,25 +99,22 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
 
   const paid = s.paidUntil ? tr`${day(s.paidUntil).split(',')[0]!}gacha to'langan` : all.price ? tr`oyiga ${money(all.price)} so'm` : tr`bepul`;
   const meta = s.connected
-    ? [s.enabled ? tr`Avtojavob yoqilgan` : tr`Avtojavob o'chiq`, owner && paid, s.replied > 0 && tr`${num(s.replied)} ta javob yozilgan`].filter(Boolean).join(', ')
+    ? [owner && paid, s.replied > 0 && tr`${num(s.replied)} ta javob yozilgan`].filter(Boolean).join(', ')
     : tr`Slotbox bu do'konda hali xodim emas`;
 
   return (
     <div className="reviews-shop">
       <div className="integration">
+        {s.connected && owner && (
+          <button type="button" role="switch" aria-checked={s.enabled} aria-label={tr`${name}: avtojavob`} aria-busy={busy} className="switch" disabled={busy} onClick={() => void flip()}>
+            <span className="switch__thumb" />
+          </button>
+        )}
         <span className="integration__text">
-          <span className="integration__name">{name}</span>
+          <span className="integration__name">{name}{s.connected && <span className={`badge ${s.enabled ? 'badge--ok' : 'badge--muted'}`}>{s.enabled ? tr`Yoqilgan` : tr`O'chiq`}</span>}</span>
           <span className="integration__meta">{meta}</span>
         </span>
-        {!s.connected ? (
-          <button type="button" className="btn btn--secondary btn--sm" onClick={() => setAccess(true)}>{tr`Ruxsat berish`}</button>
-        ) : (
-          owner && (
-            <button type="button" role="switch" aria-checked={s.enabled} aria-label={tr`${name}: avtojavob`} className="switch" disabled={busy} onClick={() => void flip()}>
-              <span className="switch__thumb" />
-            </button>
-          )
-        )}
+        {!s.connected && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setAccess(true)}>{tr`Ruxsat berish`}</button>}
       </div>
       {s.connected && s.forbidden && (
         <p className="panel__alert" role="alert">
@@ -193,6 +189,7 @@ function Waiting({ shops, nameOf }: { shops: ShopReviews[]; nameOf?: (id: string
   if (!rows.length) return <Empty title={tr`Javobsiz sharh yo'q`}>{tr`Yangi sharh kelsa, shu yerda chiqadi.`}</Empty>;
   return (
     <>
+      <p className="reviews-hint">{state.data.more ? tr`Eng yangi ${num(rows.length)} ta javobsiz sharh. Javob yozilgach, qolganlari chiqadi.` : tr`${num(rows.length)} ta sharh javob kutyapti`}</p>
       <ul className="review-list" role="list">
         {rows.map((r) => (
           <ReviewCard
@@ -203,13 +200,14 @@ function Waiting({ shops, nameOf }: { shops: ShopReviews[]; nameOf?: (id: string
             open={open === r.id}
             onOpen={(v) => setOpen(v ? r.id : null)}
             onSent={() => {
+              // Keyingi sharh darrov ochiladi: ketma-ket javob yozish uchun.
+              const next = rows[rows.indexOf(r) + 1] ?? rows.find((x) => x.id !== r.id);
               setSent((x) => new Set(x).add(r.id));
-              setOpen(null);
+              setOpen(next?.id ?? null);
             }}
           />
         ))}
       </ul>
-      {state.data.more && <p className="field-hint">{tr`Eng yangilari ko'rsatilgan. Javob yozilgach, qolganlari chiqadi.`}</p>}
     </>
   );
 }
@@ -257,7 +255,7 @@ function ReviewCard({ r, shop, draft, open, onOpen, onSent }: { r: Row; shop?: s
           >
             <label className="field">
               <span className="field-label">{tr`Javobingiz`}</span>
-              <textarea className="input reply-text" rows={4} maxLength={max} value={value} autoFocus onChange={(e) => setText(e.target.value)} />
+              <textarea className="input reply-text" rows={4} maxLength={max} value={value} autoFocus onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !busy && value.trim()) { e.preventDefault(); void send(); } }} />
               <span className="field-hint">{tr`Uzumda hamma xaridorga ko'rinadi, keyin o'zgartirib bo'lmaydi.`}</span>
             </label>
             {error && <p className="notice notice--error" role="alert">{error}</p>}
@@ -329,6 +327,9 @@ function ReplyRow({ rating, shops, open, onOpen, onSaved }: { rating: Rating; sh
   return (
     <li className={`reply-row${saved.enabled ? '' : ' is-off'}`}>
       <div className="reply-row__head">
+        <button type="button" role="switch" aria-checked={saved.enabled} aria-label={tr`${rating} bahoga javob yozish`} className="switch" disabled={busy} onClick={() => void save({ enabled: !saved.enabled }, saved.enabled ? tr`${rating} bahoga javob yozilmaydi` : tr`${rating} bahoga javob yoziladi`)}>
+          <span className="switch__thumb" />
+        </button>
         <button
           ref={toggle}
           type="button"
@@ -345,9 +346,6 @@ function ReplyRow({ rating, shops, open, onOpen, onSaved }: { rating: Rating; sh
           <Stars rating={rating} />
           <span className="reply-row__text">{saved.enabled ? saved.texts.uz : tr`Bu bahoga javob yozilmaydi`}</span>
           <Icon name="expand" size={18} className={open ? 'is-open' : undefined} />
-        </button>
-        <button type="button" role="switch" aria-checked={saved.enabled} aria-label={tr`${rating} bahoga javob yozish`} className="switch" disabled={busy} onClick={() => void save({ enabled: !saved.enabled }, saved.enabled ? tr`${rating} bahoga javob yozilmaydi` : tr`${rating} bahoga javob yoziladi`)}>
-          <span className="switch__thumb" />
         </button>
       </div>
       {open && (

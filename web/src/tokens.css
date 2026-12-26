@@ -72,6 +72,8 @@
 
   /* Ta'minlash: band kun, rasm ustidagi "+N", quti chizmasi */
   --color-accent-day: oklch(92.5% 0.05 295);
+  --color-ok-day: oklch(91% 0.075 155);
+  --color-ok-ink: oklch(39% 0.1 155);
   --color-photo-more: oklch(20% 0.02 286 / 0.6);
   --color-carton: oklch(72% 0.075 70);
   --color-carton-2: oklch(66% 0.075 68);
@@ -177,6 +179,8 @@
     --color-accent-soft: oklch(27% 0.06 290);
     --color-accent-ink: oklch(78% 0.14 290);
     --color-accent-day: oklch(36% 0.11 290);
+    --color-ok-day: oklch(36% 0.075 155);
+    --color-ok-ink: oklch(88% 0.12 155);
     --color-ok: oklch(76% 0.13 155);
     --color-ok-soft: oklch(26% 0.04 155);
     --color-warn: oklch(80% 0.13 75);
@@ -219,6 +223,8 @@
   --color-accent-soft: oklch(27% 0.06 290);
   --color-accent-ink: oklch(78% 0.14 290);
   --color-accent-day: oklch(36% 0.11 290);
+  --color-ok-day: oklch(36% 0.075 155);
+  --color-ok-ink: oklch(88% 0.12 155);
   --color-ok: oklch(76% 0.13 155);
   --color-ok-soft: oklch(26% 0.04 155);
   --color-warn: oklch(80% 0.13 75);

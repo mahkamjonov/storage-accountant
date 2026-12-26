@@ -697,7 +697,17 @@ fieldset {
 
 .badge--muted {
   background: var(--color-sunken);
-  color: var(--color-ink-3);
+  color: var(--color-ink-2);
+}
+
+.badge--ok {
+  background: var(--color-ok-day);
+  color: var(--color-ok-ink);
+}
+
+.badge--danger {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .badge--uzum {

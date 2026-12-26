@@ -1,6 +1,6 @@
 // To'lovlar kalendari: Uzum sotuv pulini qaysi kuni va taxminan qancha o'tkazadi. Hisob — domain/payouts.ts.
 import { tr } from '../../../domain/i18n.ts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addDays, PAYOUT_FEE, PAYOUT_SCHEDULES, todayIso, type Payout, type PayoutPlan, type PayoutSchedule } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
@@ -30,7 +30,6 @@ export function PayoutsPage() {
     <div className="page payouts">
       <header>
         <h1 className="plan-header__title">{tr`To'lovlar kalendari`}</h1>
-        <p className="plan-header__sub">{tr`Uzum sotuv pulini qaysi kuni o'tkazadi`}</p>
       </header>
       {!linked ? (
         <Empty title={tr`Uzumga ulangan do'kon yo'q`}>{tr`To'lovlar Uzumdagi sotuvlardan hisoblanadi. Avval Uzum API kalitini ulang.`}</Empty>
@@ -81,7 +80,28 @@ function Board({ plan: loaded }: { plan: PayoutPlan }) {
     }
   }
 
+  const inMonth = plan.payouts.filter((p) => p.date.startsWith(now));
+  const total = (list: Payout[]) => list.reduce((n, p) => n + p.net, 0);
+  const coming = inMonth.filter((p) => p.date >= today);
+  const paid = inMonth.filter((p) => p.date < today);
+
   return (
+    <>
+    <section className="pay-plan" aria-labelledby="pay-plan">
+      <h2 id="pay-plan">{tr`Uzum pulni qanchada bir o'tkazadi?`}</h2>
+      <div className="plan-cover" role="group" aria-labelledby="pay-plan" aria-busy={saving !== null}>
+        {PAYOUT_SCHEDULES.map((s) => (
+          <button key={s} type="button" className="plan-cover__option" disabled={!owner} aria-pressed={(saving ?? plan.schedule) === s} onClick={() => void choose(s)}>{SCHEDULE[s]}</button>
+        ))}
+      </div>
+      <p>
+        {plan.source === 'fees'
+          ? tr`Har hafta yechish haqi ushlanayotganidan aniqladik. Boshqacha bo'lsa, o'zgartiring.`
+          : plan.source === 'default'
+            ? tr`Uzum kabinetida tanlaganingizni belgilang, kalendar shunga qarab hisoblanadi.`
+            : tr`Faqat kalendar hisobi uchun. Jadvalning o'zi Uzum kabinetida o'zgaradi.`}
+      </p>
+    </section>
     <div className="payouts__grid">
       <section ref={detail} className="pay" aria-live="polite">
         {shown ? <Detail payout={shown} plan={plan} today={today} /> : <Empty title={tr`Hozircha to'lov yo'q`}>{tr`Xaridorlar tovarni olgach, to'lov kuni shu yerda chiqadi.`}</Empty>}
@@ -92,33 +112,25 @@ function Board({ plan: loaded }: { plan: PayoutPlan }) {
       <section className="cal pay-cal" aria-label={tr`To'lov kunlari`}>
         <button type="button" className="cal__nav cal__nav--prev" aria-label={tr`Oldingi oy`} disabled={at === 0} onClick={() => setMonth(months[at - 1]!)}><Icon name="chevron" size={20} /></button>
         <button type="button" className="cal__nav cal__nav--next" aria-label={tr`Keyingi oy`} disabled={at >= months.length - 1} onClick={() => setMonth(months[at + 1]!)}><Icon name="chevron" size={20} /></button>
-        <Month month={now} today={today} byDate={byDate} shown={shown?.date ?? null} onPick={setPicked} />
-        <div className="pay-plan">
-          <h2 id="pay-plan">{tr`Uzumdagi to'lov jadvalingiz`}</h2>
-          <div className="plan-cover" role="group" aria-labelledby="pay-plan" aria-busy={saving !== null}>
-            {PAYOUT_SCHEDULES.map((s) => (
-              <button key={s} type="button" className="plan-cover__option" disabled={!owner} aria-pressed={(saving ?? plan.schedule) === s} onClick={() => void choose(s)}>{SCHEDULE[s]}</button>
-            ))}
+        <Month month={now} today={today} byDate={byDate} shown={shown?.date ?? null} onPick={setPicked}>
+          <div className="pay-totals">
+            {coming.length > 0 && <p className="is-coming"><span>{tr`Kutilmoqda`}</span><strong>≈ {tr`${money(total(coming))} so'm`}</strong></p>}
+            {paid.length > 0 && <p><span>{tr`O'tkazilgan`}</span><strong>{paid.every((p) => p.exact) ? '' : '≈ '}{tr`${money(total(paid))} so'm`}</strong></p>}
           </div>
-          <p>
-            {plan.source === 'fees'
-              ? tr`Har hafta yechish haqi ushlanayotganidan aniqladik. Boshqacha bo'lsa, o'zgartiring.`
-              : plan.source === 'default'
-                ? tr`Uzum odatda 2 haftada bir to'laydi. Kabinetda boshqasini tanlagan bo'lsangiz, shu yerda ham tanlang.`
-                : tr`Bu faqat kalendar hisobi uchun. Jadvalning o'zi Uzum kabinetida, Mablag'lar bo'limida o'zgaradi.`}
-          </p>
-        </div>
+        </Month>
       </section>
     </div>
+    </>
   );
 }
 
-function Month({ month, today, byDate, shown, onPick }: { month: string; today: string; byDate: Map<string, Payout>; shown: string | null; onPick: (date: string) => void }) {
+function Month({ month, today, byDate, shown, onPick, children }: { children: ReactNode; month: string; today: string; byDate: Map<string, Payout>; shown: string | null; onPick: (date: string) => void }) {
   const [y, m] = month.split('-').map(Number) as [number, number];
   const cells = Array.from({ length: new Date(Date.UTC(y, m, 0)).getUTCDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
   return (
     <div className="month">
       <h2>{monthOf(cells[0]!)} {y}</h2>
+      {children}
       <div className="month__grid" aria-hidden="true">{WEEK.map((w) => <span key={w}>{w}</span>)}</div>
       <div className="month__grid">
         {cells.map((date, i) => {
@@ -144,9 +156,9 @@ function Detail({ payout: p, plan, today }: { payout: Payout; plan: PayoutPlan; 
   const rows: [string, number][] = c && !p.exact ? [[tr`Saqlash haqi`, c.storage], [tr`Reklama`, c.ads], [tr`Boshqa Uzum xizmatlari`, c.other]] : [];
   return (
     <>
-      <h2 className="pay__date">{dayFull(p.date)}{!past && <span>{until(p.date)}</span>}</h2>
-      <p className="pay__sum"><strong>{money(p.net)}</strong> {tr`so'm`}</p>
-      <p className="pay__hint">{p.exact ? tr`Hisobingizga o'tkazilgan` : past ? tr`Taxminan shuncha o'tkazilgan` : tr`Hisobingizga taxminan shuncha tushadi`}</p>
+      <p className="pay__state"><span className={`badge ${past || p.exact ? 'badge--muted' : 'badge--ok'}`}>{past || p.exact ? <><Icon name="check" size={14} />{tr`O'tkazilgan`}</> : tr`Kutilmoqda`}</span>{!past && until(p.date)}</p>
+      <h2 className="pay__date">{dayFull(p.date)}</h2>
+      <p className={`pay__sum${past || p.exact ? '' : ' is-coming'}`}><strong>{p.exact ? '' : '≈ '}{money(p.net)}</strong> {tr`so'm`}</p>
       <dl className="pay__rows">
         {p.exact ? (
           <div><dt>{tr`To'lov summasi`}<small>{tr`${rangeText(p.from, p.to)} kunlari olingan tovarlar`}</small></dt><dd>{money(p.net + p.fee)}</dd></div>
@@ -158,9 +170,8 @@ function Detail({ payout: p, plan, today }: { payout: Payout; plan: PayoutPlan; 
       </dl>
       {!past && !p.exact && (
         <p className="pay__note">
-          {p.open ? tr`Bu kunlar hali tugamagan, yangi sotuvlar qo'shiladi. ` : ''}
-          {c ? tr`To'lovgacha yangi xizmat haqi yoki qaytarish bo'lsa, summa kamayadi.` : tr`Saqlash va reklama haqi to'lov yaqinlashganda ayiriladi.`}
-          {tr` Uzum pulni 4 ish kunigacha kechiktirishi mumkin.`}
+          {p.open ? tr`Taxminiy: yangi sotuvlar qo'shiladi, saqlash va reklama haqi ayiriladi.` : tr`Taxminiy: yangi xizmat haqi yoki qaytarish bo'lsa, kamayadi.`}
+          {tr` Uzum 4 ish kunigacha kechiktirishi mumkin.`}
         </p>
       )}
     </>

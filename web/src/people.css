@@ -12,8 +12,10 @@ button.tabbar__link { padding: 0; border: 0; background: none; }
 
 /* Sharhlar */
 .reviews-page, .staff-page { gap: var(--space-lg); }
-.reviews-shop .integration__text { min-width: 0; }
-.reviews-shop .integration { flex-wrap: nowrap; }
+.reviews-shop .integration__text { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.reviews-shop .integration { flex-wrap: nowrap; align-items: center; gap: var(--space-md); padding-block: var(--space-sm); }
+.reviews-shop + .reviews-shop { border-top: 1px solid var(--color-rule); }
+.reviews-shop .integration .btn { margin-left: auto; }
 .reviews-shop .panel__alert { border-top: 1px solid var(--color-rule); }
 .reviews-tabs .segmented__option { min-height: var(--tap); padding-inline: var(--space-md); font-size: var(--text-md); }
 .reviews-hint { max-width: 68ch; color: var(--color-ink-2); }
@@ -34,8 +36,8 @@ button.tabbar__link { padding: 0; border: 0; background: none; }
 
 /* Tayyor javoblar */
 .reply-list, .staff-list { margin: 0; }
-.reply-row__head { display: flex; align-items: center; gap: var(--space-sm); padding-right: var(--space-md); }
-.reply-row__toggle { display: flex; flex: 1; align-items: center; gap: var(--space-md); min-width: 0; min-height: 60px; padding: var(--space-sm) 0 var(--space-sm) var(--space-md); border: 0; background: none; text-align: left; }
+.reply-row__head { display: flex; align-items: center; gap: var(--space-md); padding-left: var(--space-md); }
+.reply-row__toggle { display: flex; flex: 1; align-items: center; gap: var(--space-md); min-width: 0; min-height: 60px; padding: var(--space-sm) var(--space-md) var(--space-sm) 0; border: 0; background: none; text-align: left; }
 .reply-row__toggle:hover .reply-row__text { color: var(--color-ink); }
 .reply-row__toggle:focus-visible { outline-offset: -3px; }
 .reply-row__toggle > svg { flex: none; color: var(--color-ink-3); transition: transform var(--dur-med) var(--ease-out); }

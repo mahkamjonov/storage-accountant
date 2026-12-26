@@ -1,24 +1,23 @@
 // Aksiyalar: aksiyani tanlab, undagi tovarlarni qo'shish, olib tashlash va narxini o'zgartirish.
-// Tepada: aksiya tugagach tovarlar keyingisiga avtomatik o'tishi. Uni Slotbox boti har soatda bajaradi.
+// Tepada: aksiya tugagach tovarlar keyingisiga avtomatik qo'shilishi (promos/AutoPanel.tsx).
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { promoStatus, type Pricing, type Promo, type PromoProduct, type PromoSale, type ShopPromos } from '../../../domain/index.ts';
+import { type Pricing, type Promo, type PromoSale, type ShopPromos } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
-import { useToast } from '../components/Toast.tsx';
-import { ConfirmDialog, Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
-import { money, num, timeAgo } from '../format.ts';
+import { Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
+import { num } from '../format.ts';
 import { useAsync, useMediaQuery } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
 import { useTax } from '../tax.ts';
-import { day, nextSale, period, splitSales } from './promos/model.ts';
-import { PromoPriceDialog, type Costs } from './promos/PriceDialog.tsx';
+import { AutoPanel } from './promos/AutoPanel.tsx';
+import { Cover } from './promos/Cover.tsx';
+import { nextSale, period, splitSales } from './promos/model.ts';
+import { type Costs } from './promos/PriceDialog.tsx';
 import { SalePanel } from './promos/SalePanel.tsx';
 import { AccessDialog } from './supply/AccessDialog.tsx';
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function PromosPage() {
   const { allShops, shop, shops } = useShop();
@@ -92,11 +91,9 @@ export function PromosPage() {
 }
 
 function ShopView({ s, name, phone, costs, wide, onChange }: { s: ShopPromos; name: string; phone: string | null; costs: Costs; wide: boolean; onChange: () => void }) {
-  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [asking, setAsking] = useState(false);
   const [access, setAccess] = useState(false);
-  const [busy, setBusy] = useState(false);
   /** Ochilgan aksiyalar: qayta bosilganda darrov ko'rinadi. */
   const [cache, setCache] = useState<Record<number, PromoSale>>({});
   /** Shu yerda qo'shilgan va olib tashlanganlar: Uzumning o'z sanog'i kechikadi. */
@@ -154,25 +151,15 @@ function ShopView({ s, name, phone, costs, wide, onChange }: { s: ShopPromos; na
       )}
       {s.problem === 'unavailable' && <p className="notice notice--error" role="alert">{tr`Uzumdan aksiyalar hozir olinmadi. Birozdan keyin sahifani yangilang.`}</p>}
 
-      <Auto
+      <AutoPanel
         s={s}
+        name={name}
         joined={joined}
-        live={live}
         all={all}
         costs={costs}
-        busy={busy}
-        onOn={() => setAsking(true)}
-        onOff={async () => {
-          setBusy(true);
-          try {
-            await api.savePromos(s.shopId, { on: false });
-            toast.show({ tone: 'ok', message: tr`${name}: avtomatik o'tkazish o'chirildi` });
-          } catch (e) {
-            toast.show({ tone: 'error', message: errorText(e) });
-          }
-          setBusy(false);
-          onChange();
-        }}
+        asking={asking}
+        onAsk={setAsking}
+        onChange={onChange}
         onAuto={setAuto}
         onJoined={(saleId) => {
           setCache(({ [saleId]: _, ...rest }) => rest);
@@ -207,23 +194,6 @@ function ShopView({ s, name, phone, costs, wide, onChange }: { s: ShopPromos; na
           )}
         </div>
       ))}
-
-      <ConfirmDialog
-        open={asking}
-        title={tr`Tovarlar keyingi aksiyaga avtomatik o'tsinmi?`}
-        confirmLabel={tr`Yoqish`}
-        onClose={() => setAsking(false)}
-        onConfirm={async () => {
-          await api.savePromos(s.shopId, { on: true });
-          toast.show({ tone: 'ok', message: tr`${name}: yoqildi` });
-          setAsking(false);
-          onChange();
-        }}
-      >
-        <p>{tr`«${name}»da aksiyadagi tovarlar aksiya tugagach keyingisiga xuddi shu narx bilan qo'shiladi. Hozir aksiyada bo'lmagan tovarlarga tegilmaydi.`}</p>
-        <p>{tr`Uzum arzonroq narx so'rasa, tovar o'tkazilmaydi va sababi shu yerda chiqadi.`}</p>
-        <p>{tr`Har o'tkazishda Telegram'ga xabar keladi. Istalgan payt o'chirasiz.`}</p>
-      </ConfirmDialog>
     </>
   );
 }
@@ -237,6 +207,7 @@ function SaleList({ title, list, picked, onPick }: { title: string; list: Promo[
         {list.map((x) => (
           <li key={x.id}>
             <button type="button" className="promo-pick" aria-current={x.id === picked || undefined} onClick={() => onPick(x.id)}>
+              <Cover src={x.image} />
               <span className="promo-pick__text">
                 <strong>{x.title}</strong>
                 <span>{period(x)}</span>
@@ -247,122 +218,6 @@ function SaleList({ title, list, picked, onPick }: { title: string; list: Promo[
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-const RANK = { waiting: 0, in: 1, left: 2 };
-
-/** "Avtomatik o'tish" bloki: nima bo'lishi haqiqiy aksiyalar va tovarlar bilan ko'rsatiladi. */
-function Auto({ s, joined, live, all, costs, busy, onOn, onOff, onAuto, onJoined }: { s: ShopPromos; joined: Set<number>; live: Promo[]; all: Promo[]; costs: Costs; busy: boolean; onOn: () => void; onOff: () => void; onAuto: (id: number, on: boolean) => Promise<void>; onJoined: (saleId: number) => void }) {
-  const toast = useToast();
-  const [shown, setShown] = useState<'waiting' | 'moves' | null>(null);
-  const [fixing, setFixing] = useState<PromoProduct | null>(null);
-  const from = live.find((x) => x.involved > 0) ?? live[0];
-  const to = nextSale(from, all);
-  const photos = s.products.filter((p) => p.image).slice(0, 3);
-  // Hozir aksiyada bo'lmaganlari: kutayotgan, o'tmagan va olib tashlanganlar.
-  const waiting = s.products
-    .filter((p) => p.state !== 'in' && !joined.has(p.id))
-    .map((p) => ({ p, status: promoStatus(p, day, money) }))
-    .sort((a, b) => Number(b.status.problem) - Number(a.status.problem) || RANK[a.p.state] - RANK[b.p.state]);
-  const stuck = waiting.filter((x) => x.status.problem).length;
-  const inside = s.products.filter((p) => p.state === 'in' && p.auto).length;
-
-  return (
-    <section className={`promo-auto${s.enabled ? ' is-on' : ''}`} aria-labelledby="promo-auto-title">
-      <div className="promo-auto__main">
-        <div className="promo-auto__text">
-          <h2 id="promo-auto-title">{s.enabled ? tr`Tovarlar keyingi aksiyaga avtomatik o'tadi` : tr`Tovarlar keyingi aksiyaga avtomatik o'tishi mumkin`}</h2>
-          <p>
-            {!s.enabled
-              ? tr`Slotbox har soatda tekshiradi va tovarlarni xuddi shu narx bilan ko'chiradi. Narx tushirilmaydi.`
-              : s.checked === null
-                ? tr`Tovarlar tekshirilmoqda…`
-                : tr`${num(inside)} ta tovar kuzatuvda, narxi o'zgarmaydi. ${timeAgo(new Date(s.checked).toISOString())} tekshirildi.`}
-          </p>
-          {!s.enabled && <button type="button" className="btn btn--primary" disabled={busy} onClick={onOn}>{tr`Avtomatik o'tkazishni yoqish`}</button>}
-        </div>
-        {from && (
-          <div className="promo-path" aria-hidden="true">
-            <span className="promo-path__stop"><b>{from.title}</b><small>{tr`${day(from.finish)}gacha`}</small></span>
-            <span className="promo-path__way">
-              <span className="promo-path__goods">{(photos.length ? photos : [null]).map((p, i) => (p ? <img key={p.id} src={p.image!} alt="" /> : <Icon key={i} name="box" size={18} />))}</span>
-              <Icon name="chevron" size={16} />
-            </span>
-            <span className="promo-path__stop"><b>{to?.title ?? tr`Keyingi aksiya`}</b><small>{!to ? tr`Uzum e'lon qilgach` : to.start > Date.now() ? tr`${day(to.start)}dan` : tr`${day(to.finish)}gacha`}</small></span>
-          </div>
-        )}
-        {s.enabled && (
-          <button type="button" role="switch" aria-checked aria-label={tr`Keyingi aksiyaga avtomatik o'tkazish`} className="switch" disabled={busy} onClick={onOff}><span className="switch__thumb" /></button>
-        )}
-      </div>
-
-      {s.enabled && (waiting.length > 0 || s.moves.length > 0) && (
-        <div className="promo-auto__more">
-          {waiting.length > 0 && (
-            <button type="button" className={stuck ? 'is-danger' : ''} aria-expanded={shown === 'waiting'} onClick={() => setShown(shown === 'waiting' ? null : 'waiting')}>
-              {stuck ? tr`${num(stuck)} ta tovar o'tmadi` : tr`Aksiyada bo'lmagan ${num(waiting.length)} ta tovar`}<Icon name="chevron" size={16} />
-            </button>
-          )}
-          {s.moves.length > 0 && (
-            <button type="button" aria-expanded={shown === 'moves'} onClick={() => setShown(shown === 'moves' ? null : 'moves')}>{tr`Avtomatik o'tganlari`}<Icon name="chevron" size={16} /></button>
-          )}
-        </div>
-      )}
-      {s.enabled && shown === 'waiting' && (
-        <ul className="promo-auto__list" role="list">
-          {waiting.map(({ p, status }) => {
-            const on = p.auto && p.state !== 'left';
-            const sale = all.find((x) => x.id === p.tried);
-            return (
-              <li key={p.id} className="promo-wait">
-                <Thumb src={p.image} />
-                <span className="promo-row__name">
-                  <span className="clamp-2">{p.title}</span>
-                  <small className={status.problem ? 'is-danger' : ''}>{status.text}</small>
-                </span>
-                {status.problem && sale && p.reason !== 'limit' ? (
-                  <button type="button" className="btn btn--secondary btn--sm" onClick={() => setFixing(p)}>{tr`Narx qo'yish`}</button>
-                ) : (
-                  <button type="button" role="switch" aria-checked={on} aria-label={tr`${p.title}: avtomatik o'tkazish`} className="switch" onClick={() => void onAuto(p.id, !on).catch((e: unknown) => toast.show({ tone: 'error', message: errorText(e) }))}><span className="switch__thumb" /></button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {s.enabled && shown === 'moves' && (
-        <ul className="promo-auto__list" role="list">
-          {s.moves.map((m) => (
-            <li key={m.id} className="promo-wait">
-              <Thumb src={s.products.find((p) => p.id === m.productId)?.image ?? null} />
-              <span className="promo-row__name">
-                <span className="clamp-2">{m.title}</span>
-                <small>{tr`${day(m.at)}da «${m.sale}» aksiyasiga o'tdi`}</small>
-              </span>
-              <strong>{tr`${money(m.price)} so'm`}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
-      {fixing && (
-        <PromoPriceDialog
-          shopId={s.shopId}
-          sale={{ id: fixing.tried!, title: all.find((x) => x.id === fixing.tried)?.title ?? '', minPrice: 0 }}
-          product={fixing}
-          skus={null}
-          costs={costs}
-          auto={{ shop: true, on: true }}
-          onClose={() => setFixing(null)}
-          onSaved={() => {
-            const saleId = fixing.tried!;
-            setFixing(null);
-            toast.show({ tone: 'ok', message: tr`Tovar «${all.find((x) => x.id === saleId)?.title ?? ''}» aksiyasiga qo'shildi` });
-            onJoined(saleId);
-          }}
-        />
-      )}
     </section>
   );
 }

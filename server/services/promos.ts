@@ -1,11 +1,12 @@
 // Aksiyalar: tugagan aksiyadagi tovarlarni keyingisiga Slotbox boti o'tkazadi (timeslot_bot/monitor/promos.py).
 // Avtomatik o'tkazganda narx o'zgarmaydi: har bir SKU oldingi aksiyadagi narxi bilan o'tadi. Qo'shish, narx va olib tashlash — faqat egasi tugma bossa.
-import { uzumThumbUrl, variantLabel, type Promo, type PromoItem, type PromoMove, type PromoProduct, type PromoSale, type PromoSku, type PromosOverview, type UzumSku } from '../../domain/index.ts';
+import { onSale, promoCost, uzumThumbUrl, variantLabel, type Promo, type PromoItem, type PromoLimits, type PromoLogEntry, type PromoProduct, type PromoSale, type PromoSku, type PromosOverview, type UzumSku } from '../../domain/index.ts';
 import { SlotboxBotError, type SlotboxBot } from '../integrations/slotbox/bot.ts';
 import { parseCharacteristics } from '../integrations/uzum/mapping.ts';
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
+import { eachLimit } from '../concurrent.ts';
 import type { Repository } from '../storage/repository.ts';
-import { AppError } from './inventory.ts';
+import { AppError, type InventoryService } from './inventory.ts';
 import type { Actor } from './supply.ts';
 
 interface BotShopPromos {
@@ -16,7 +17,8 @@ interface BotShopPromos {
   checked?: number | null;
   sales?: Promo[];
   products?: (Omit<PromoProduct, 'image' | 'saleId' | 'tried'> & { sale_id?: number; tried?: number | null })[];
-  moves?: (Omit<PromoMove, 'productId'> & { product_id: number })[];
+  limits?: PromoLimits;
+  log?: (Omit<PromoLogEntry, 'productId'> & { product_id: number | null })[];
 }
 
 interface BotSku {
@@ -24,6 +26,7 @@ interface BotSku {
   price: number | null;
   sale_price?: number | null;
   max: number | null;
+  min?: number | null;
   kept?: number | null;
 }
 
@@ -33,7 +36,23 @@ interface BotSale {
   more: boolean;
 }
 
+/** Tovarning Uzumdagi qoldig'i va har SKU'ning xarajati (domain/promos.ts, promoCost). */
+interface GuardRow {
+  id: number;
+  stock: number;
+  skus: { sku: number; keep: number; fixed: number }[];
+}
+
 const MAX_SKUS = 100;
+/** Bitta so'rovda shuncha SKU: botning so'rov hajmi cheklangan. */
+const GUARD_SKUS = 1200;
+const GUARD_PRODUCTS = 400;
+const MAX_LIMIT = 1_000_000_000;
+/** Tannarx va qoldiq botga shuncha vaqtda bir yuboriladi (bot qoldiqqa 12 soat ishonadi). */
+const GUARD_MS = 3 * 3_600_000;
+const NO_LIMITS: PromoLimits = { profit: null, stock: null };
+/** Avtomatik o'tish yoqilgan do'konlari bor foydalanuvchi: oxirgi yuborilgan payt (ms). */
+const guardKey = (userId: string) => `promoGuards:${userId}`;
 const MAX_SEARCH = 100;
 
 const bad = (message: string) => new AppError(400, 'INVALID', message);
@@ -66,9 +85,10 @@ function botError(err: SlotboxBotError): AppError {
 
 export class PromosService {
   constructor(
-    private readonly repo: Pick<Repository, 'listUzumSkus'>,
+    private readonly repo: Pick<Repository, 'listUzumSkus' | 'getSetting' | 'setSetting' | 'getUser' | 'listShops'>,
     private readonly uzum: Pick<UzumSyncService, 'ownedShopIds'>,
     private readonly bot: SlotboxBot | null,
+    private readonly inventory: Pick<InventoryService, 'listProducts' | 'getTaxRate'>,
   ) {}
 
   async overview(actor: Actor, fresh = false): Promise<PromosOverview> {
@@ -79,6 +99,8 @@ export class PromosService {
       this.repo.listUzumSkus({ uzumShopIds: [...shops.values()] }),
     ]);
     const image = new Map(skus.map((s) => [s.productId, uzumThumbUrl(s.image)]));
+    const title = new Map(skus.map((s) => [s.productId, s.productTitle]));
+    if (Object.values(r.shops).some((s) => s.enabled) && (await this.repo.getSetting(guardKey(actor.id))) === null) await this.repo.setSetting(guardKey(actor.id), '0');
     return {
       phone: r.phone,
       shops: [...shops].map(([shopId, id]) => {
@@ -89,9 +111,10 @@ export class PromosService {
           problem: s?.forbidden ? 'forbidden' : (s?.problem ?? null),
           enabled: s?.enabled ?? false,
           checked: s?.checked ?? null,
-          sales: [...(s?.sales ?? [])].sort((a, b) => a.start - b.start),
+          sales: (s?.sales ?? []).map((x) => ({ ...x, image: cover(x.image), series: x.series ?? null })).sort((a, b) => a.start - b.start),
           products: (s?.products ?? []).map((p) => ({ id: p.id, title: p.title, image: image.get(p.id) ?? null, auto: p.auto, state: p.state, reason: p.reason, detail: p.detail, sale: p.sale, finish: p.finish, saleId: p.sale_id ?? null, tried: p.tried ?? null })),
-          moves: (s?.moves ?? []).map(({ product_id, ...m }) => ({ ...m, productId: product_id })),
+          limits: s?.limits ?? NO_LIMITS,
+          log: (s?.log ?? []).map(({ product_id, ...e }) => ({ ...e, title: e.title || (product_id === null ? '' : (title.get(product_id) ?? '')), productId: product_id })),
         };
       }),
     };
@@ -100,7 +123,93 @@ export class PromosService {
   async save(actor: Actor, shopId: string, input: Record<string, unknown>): Promise<void> {
     const id = await this.shop(actor, shopId);
     if (typeof input.on !== 'boolean') throw bad("Noto'g'ri qiymat.");
+    if (input.on) {
+      // Yoqilgan zahoti bot tekshiradi: chegaralar ishlashi uchun tannarx va qoldiq oldin borsin.
+      await this.sendGuards(actor, [shopId]);
+      await this.repo.setSetting(guardKey(actor.id), '0');
+    }
     await this.ask(actor, 'promo_save', { shop_id: id, on: input.on });
+  }
+
+  async setLimits(actor: Actor, shopId: string, input: Record<string, unknown>): Promise<void> {
+    const id = await this.shop(actor, shopId);
+    const read = (v: unknown) => {
+      if (v === null) return null;
+      if (!Number.isSafeInteger(v) || (v as number) < 0 || (v as number) > MAX_LIMIT) throw bad("Noto'g'ri qiymat.");
+      return v as number;
+    };
+    const limits: PromoLimits = { profit: read(input.profit), stock: read(input.stock) };
+    await this.sendGuards(actor, [shopId]);
+    await this.ask(actor, 'promo_limits', { shop_id: id, ...limits });
+  }
+
+  /** Uzumdan yangilangan sotuvchilarning tannarxi va qoldig'i botga boradi. Avtomatik o'tish yoqilmaganlar o'tkazib yuboriladi. */
+  async refreshGuards(userIds: string[], opts: { budgetMs?: number; concurrency?: number; now?: number } = {}): Promise<number> {
+    if (!this.bot) return 0;
+    const now = opts.now ?? Date.now();
+    const started = Date.now();
+    let sent = 0;
+    await eachLimit([...new Set(userIds)], opts.concurrency ?? 1, async (userId) => {
+      try {
+        const last = await this.repo.getSetting(guardKey(userId));
+        if (last === null || now - Number(last) < GUARD_MS) return;
+        const [user, shops] = await Promise.all([this.repo.getUser(userId), this.repo.listShops({ userId })]);
+        if (!user) return;
+        await this.sendGuards({ id: user.id, telegramId: user.telegramId, shops }, shops.map((s) => s.id));
+        await this.repo.setSetting(guardKey(userId), String(now));
+        sent += 1;
+      } catch (err) {
+        console.error(`Aksiya chegaralari (${userId.slice(0, 8)}):`, err instanceof Error ? err.message : err);
+      }
+    }, () => opts.budgetMs !== undefined && Date.now() - started > opts.budgetMs);
+    return sent;
+  }
+
+  private async sendGuards(actor: Actor, shopIds: string[]): Promise<void> {
+    const [owned, tax] = await Promise.all([this.owned(actor), this.inventory.getTaxRate(actor.id)]);
+    for (const shopId of shopIds) {
+      const id = owned.get(shopId);
+      if (id === undefined) continue;
+      const [products, uzumSkus] = await Promise.all([this.inventory.listProducts(shopId), this.repo.listUzumSkus({ uzumShopIds: [id] })]);
+      const variants = new Map(products.flatMap((p) => p.variants).flatMap((v) => (v.uzumSkuId === null ? [] : [[v.uzumSkuId, v] as const])));
+      const rows = new Map<number, GuardRow>();
+      for (const s of uzumSkus) {
+        if (s.archived) continue;
+        const row = rows.get(s.productId) ?? { id: s.productId, stock: 0, skus: [] };
+        rows.set(s.productId, row);
+        // Ilovadagi variantga bog'lanmagan SKU ham sotuvda: qoldig'i Uzumning o'zidan.
+        const v = variants.get(s.skuId);
+        row.stock += v ? onSale(v) : s.quantityActive;
+        const cost = v && promoCost(v.pricing, tax);
+        if (cost && row.skus.length < MAX_SKUS) row.skus.push({ sku: s.skuId, ...cost });
+      }
+      let part: GuardRow[] = [];
+      let size = 0;
+      const flush = async () => {
+        if (!part.length) return;
+        try {
+          await this.bot!.call('promo_guards', actor.telegramId, { shop_id: id, products: part });
+        } catch (err) {
+          // Slotbox xodim bo'lmagan do'kon — odatiy hol. Boshqa xatoda bot eski sonlar bilan ishlayveradi.
+          if (!(err instanceof SlotboxBotError)) throw err;
+          if (err.code !== 'not_connected') console.error(`Aksiya chegaralari yuborilmadi: ${err.code}`);
+          part = [];
+          throw err;
+        }
+        part = [];
+        size = 0;
+      };
+      try {
+        for (const row of rows.values()) {
+          if (part.length >= GUARD_PRODUCTS || size + row.skus.length > GUARD_SKUS) await flush();
+          part.push(row);
+          size += row.skus.length;
+        }
+        await flush();
+      } catch (err) {
+        if (!(err instanceof SlotboxBotError)) throw err;
+      }
+    }
   }
 
   async setProduct(actor: Actor, shopId: string, productId: number, on: unknown): Promise<void> {
@@ -118,7 +227,7 @@ export class PromosService {
     ]);
     const known = new Map(skus.map((s) => [s.skuId, s]));
     const image = new Map(skus.map((s) => [s.productId, uzumThumbUrl(s.image)]));
-    const { min_price, max_products, editable, ...sale } = r.sale;
+    const { min_price, max_products, editable, ...sale } = { ...r.sale, image: cover(r.sale.image), series: null };
     return {
       ...sale,
       minPrice: min_price,
@@ -190,8 +299,11 @@ export class PromosService {
   }
 }
 
+/** Muqova: 282×170 da chiziladi, faqat https. */
+const cover = (raw: string | null | undefined): string | null => (raw && /^https:\/\/images\.uzum\.uz\/[A-Za-z0-9_-]+\/?$/.test(raw) ? `${raw.replace(/\/$/, '')}/original.jpg` : raw && /^https:\/\//.test(raw) ? raw : null);
+
 function sku(s: BotSku, known: Map<number, UzumSku>): PromoSku {
   const own = known.get(s.id);
   const name = own ? variantLabel(parseCharacteristics(own.characteristics)) : '';
-  return { id: s.id, name: name || (own?.skuTitle ?? ''), image: uzumThumbUrl(own?.image), price: s.price, salePrice: s.sale_price ?? null, max: s.max, kept: s.kept ?? null };
+  return { id: s.id, name: name || (own?.skuTitle ?? ''), image: uzumThumbUrl(own?.image), price: s.price, salePrice: s.sale_price ?? null, max: s.max, min: s.min ?? null, kept: s.kept ?? null };
 }

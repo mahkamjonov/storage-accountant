@@ -538,6 +538,10 @@ export function createApp(deps: AppDeps) {
     await promos().save(await actor(c), shopOf(c), await readJson(c));
     return c.json({ ok: true });
   });
+  app.put('/promos/:shopId/limits', async (c) => {
+    await promos().setLimits(await actor(c), shopOf(c), await readJson(c));
+    return c.json({ ok: true });
+  });
   app.put('/promos/:shopId/products/:id', async (c) => {
     const id = Number(c.req.param('id'));
     if (!Number.isSafeInteger(id) || id <= 0) throw new AppError(404, 'NOT_FOUND', 'Tovar topilmadi.');

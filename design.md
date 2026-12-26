@@ -113,16 +113,20 @@ Bitta savol: **qancha topdim va nega?**
 - Uch bo'lim: **Avtojavob** (birinchi ochiladi) · Javobsiz · Xulosa.
 - **Xulosa** (`pages/reviews/Voice.tsx`, hisob `domain/voice.ts`): javob sarlavhaning o'zi, "Xaridorlar ko'proq o'lchamidan norozi". Sabab bosilsa — xaridorlarning o'z gapi, sababchi so'z belgilangan (`.voice__mark`), va bitta maslahat. Faqat sharhlarda bor so'z sanaladi: 1–3 baho matni va «Kamchiliklari». Sun'iy intellekt va taxmin yo'q, hisob brauzerda.
 - "Bahosi past tovarlar"ga faqat 3 ta va undan ko'p sharhi, 4,3 dan past o'rtachasi va kamida 2 ta past bahosi (1–3) bor tovar chiqadi; o'zgarish faqat ikkala davrda 10 tadan sharh bo'lsa.
-- **Javobsiz**: javob qatorning o'zida yoziladi, tayyor matn oldindan qo'yiladi.
+- **Javobsiz**: javob qatorning o'zida yoziladi, tayyor matn oldindan qo'yiladi. Ctrl+Enter yuboradi va keyingi sharh ochiladi.
+- **Yoqish tugmasi doim nom yonida**: chapda `.switch`, keyin do'kon nomi va holat belgisi (`.badge--ok` / `.badge--muted`). Qatorning ikki chetiga ajratilmaydi.
 - **Avtojavob**: botdagi xizmatning o'zi, sozlama, narx va balans bitta. Har do'kon alohida qator, `.switch` bilan yoqiladi; yechiladigan summa tasdiqlash oynasida va tugmada. Ostida tayyor javoblar. Yulduz rangi `--color-star`, faqat Sharhlarda.
 
 ## Aksiyalar (`/aksiyalar`)
 - Faqat egasiga. Bitta do'kon ko'rinadi; bir nechta bo'lsa, tepada do'kon nomlari (`.promo-shops`).
-- **Avtomatik o'tish tepada** (`.promo-auto`): o'chiq bo'lsa och binafsha blok, haqiqiy aksiyalar va tovar rasmlari bilan "bundan bunga o'tadi" yo'li va bitta tugma. Yoqilgach oq qatorga kichrayadi, ichida "N ta tovar o'tmadi" va "Avtomatik o'tganlari". Har aksiya ichida ham tugagach nima bo'lishi bir gap bilan yozilgan.
+- **Avtomatik qo'shish tepada** (`pages/promos/AutoPanel.tsx`): bitta oq blok. Yoqish tugmasi, holat bir gap, ostida cheklovlar bir gap ("O'zgartirish") va "Tarix" oynasi. Rasm-sxema va reklama yo'q.
+- **Qo'shilmagan tovarlar yashirilmaydi**: "N ta tovar qo'shilmadi" ro'yxati ochiq turadi, har birida belgi, sababi, "Narx qo'yish" va o'chirish tugmasi. Kutayotgan va o'chirilganlari yig'ilgan. Belgi rangi: yashil — aksiyada, binafsha — kutyapti, qizil — qo'shilmadi, kulrang — avtomatik emas.
+- **Narx oynasida saqlash tugmasi jim o'chib qolmaydi**: xato SKU bo'lsa, nechtaligi yoziladi va tugma o'sha qatorga olib boradi. "Hamma SKU'ga bir xil narx" Uzum chegarasidan oshsa, o'sha SKU'larga eng yuqori narxi qo'yiladi.
+- **Muqova** (`Cover.tsx`, 282×170): Uzumning o'z rasmi, ro'yxatda kichik, aksiya ichida katta. Rasm bo'lmasa foiz belgisi.
 - Chapda aksiyalar (Hozirgi, Keyingi), o'ngda tanlangani: Aksiyada · Qo'shish mumkin. Telefonda ro'yxat, bosilsa aksiyaning o'zi ochiladi (`?aksiya=`). Vaqt chizig'i yo'q, muddat so'z bilan.
 - Tovar qatori: aksiya narxi, chizilgan odatdagi narx, foiz va bitta sotuvdan qoladigan pul; "Narx" va "Olib tashlash".
 - **Narx oynasi** (`pages/promos/PriceDialog.tsx`): qo'shish ham, o'zgartirish ham shu. Bitta SKU'da katta son, ko'pida ro'yxat va "Hamma SKU'ga bir xil narx". Uzum ruxsat bergan eng yuqori narx yozilgan, chegaradan chiqsa yuborilmaydi. O'zgartirishda "Qaytarish", olib tashlashda tasdiqlash oynasi.
-- Avtomatik o'tganda narx o'zgarmaydi. Uzum arzonroq so'rasa, tovar o'tkazilmaydi, sababi va "Narx qo'yish" chiqadi.
+- Avtomatik qo'shganda narx o'zgarmaydi. Uzum arzonroq so'rasa yoki sotuvchining foyda va qoldiq chegarasidan o'tmasa, qo'shilmaydi, sababi chiqadi.
 
 ## Taklif qoldirish va Bog'lanish
 - Hammaga (xodimga ham) ochiq; menyuda pastda, telefonda "Yana"da, kichikroq. Asosiy bo'lim emas.
@@ -162,9 +166,9 @@ Bitta savol: **qancha topdim va nega?**
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
 
 ## To'lovlar kalendari
-- Ikki ustun (960+): chapda tanlangan to'lov (sana, summa, nimadan yig'ilgani), o'ngda oy va jadval tanlovi. Telefonda ustma-ust, kun bosilsa tafsilot ko'rinadigan joyga suriladi.
-- Kelayotgan to'lov kuni binafsha och fonda, o'tgani kulrang, tanlangani to'liq binafsha. Bugun — ingichka hoshiya. 480 px dan torda "11,8" va "mln" ikki qatorda.
-- Taxminiy summa doim "taxminan" so'zi bilan; aniq summa — "Hisobingizga o'tkazilgan".
+- Eng tepada butun kenglikda "Uzum pulni qanchada bir o'tkazadi?" tanlovi, ostida ikki ustun (960+): chapda tanlangan to'lov, o'ngda oy. Telefonda ustma-ust; 430 px dan torda tanlov ikki qator.
+- **Kutilayotgan pul yashil** (`--color-ok-day` / `--color-ok-ink`), o'tkazilgani kulrang; tanlangani to'liq yashil yoki to'liq kulrang. Bugun — ingichka hoshiya. Oy nomi ostida shu oyning ikki yig'indisi: "Kutilmoqda" va "O'tkazilgan".
+- Taxminiy summa oldida doim "≈"; aniq summa belgisiz. Izoh bitta, ikki gapdan oshmaydi. 480 px dan torda "11,8" va "mln" ikki qatorda.
 
 ## Profil sahifasi
 - Ikki ustun (960+): chapda ish — Uzum Market va Telegram hisoboti; o'ngda shaxsiy — hisob kartasi, Til, Ko'rinish. Telefonda ustma-ust.

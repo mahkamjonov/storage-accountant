@@ -74,7 +74,7 @@ export async function createContainer() {
     uzum,
     supply: new SupplyService(repo, uzum, bot, (apiKey) => new HttpUzumApi(apiKey, config.uzumApiUrl, config.slotboxTimeoutMs, 0), box, config.telegramBotUsername),
     reviews: new ReviewsService(repo, uzum, bot, config.telegramBotUsername),
-    promos: new PromosService(repo, uzum, bot),
+    promos: new PromosService(repo, uzum, bot, inventory),
     desk: new DeskService(bot, config.telegramBotUsername),
     auth: new RepositoryAuthProvider(repo),
     sessions: new SessionSigner(config.sessionSecret),

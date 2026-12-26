@@ -28,7 +28,7 @@ class FakeBot implements SlotboxBot {
     if (action === 'reviews') return { shops: { 7: { connected: true, enabled: true, forbidden: false, paid_until: 1, replied: 3, ratings: {} } }, phone: '+998', price: 25_000, balance: 5_000, every: 60 } as T;
     if (action === 'reviews_waiting') return { reviews: [{ id: 1, rating: 2, text: 'yomon', created: null, product_id: 70, product: 'Parda' }], more: false } as T;
     if (action === 'reviews_recent') return { reviews: [{ id: 1, rating: 2, text: 'kichik', cons: '', created: 5, product_id: 70, product: 'Parda', answered: true }], more: false } as T;
-    if (action === 'promos') return { phone: '+998', shops: { 7: { connected: true, problem: null, enabled: true, forbidden: false, checked: 9, sales: [{ id: 2, title: 'B', start: 20, finish: 30, involved: 0, suitable: 4 }, { id: 1, title: 'A', start: 1, finish: 10, involved: 1, suitable: 0 }], products: [{ id: 70, title: 'Parda', auto: true, state: 'in', reason: null, detail: null, sale: 'A', finish: 10 }], moves: [{ id: 3, product_id: 70, title: 'Parda', sale: 'A', price: 90, at: 4 }] }, 8: { connected: false } } } as T;
+    if (action === 'promos') return { phone: '+998', shops: { 7: { connected: true, problem: null, enabled: true, forbidden: false, checked: 9, sales: [{ id: 2, title: 'B', start: 20, finish: 30, involved: 0, suitable: 4 }, { id: 1, title: 'A', start: 1, finish: 10, involved: 1, suitable: 0 }], products: [{ id: 70, title: 'Parda', auto: true, state: 'in', reason: null, detail: null, sale: 'A', finish: 10 }], log: [{ id: 'm3', kind: 'joined', product_id: 70, title: 'Parda', sale: 'A', price: 90, at: 4 }] }, 8: { connected: false } } } as T;
     if (action === 'promo_sale') return { sale: { id: 1, title: 'A', start: 1, finish: 10, involved: 1, suitable: 0, min_price: 10, max_products: 50, editable: true }, products: [{ id: 70, title: 'Parda', skus: [{ id: 701, price: 100, sale_price: 90, max: 95 }] }], more: false } as T;
     if (action === 'promo_skus') return { skus: [{ id: 701, price: 100, max: 95, kept: null }] } as T;
     if (action.startsWith('contacts')) return { contacts: { telegram: 'slotbox', phone: 'javascript:x' }, admin: telegramId === OWNER } as T;
@@ -50,7 +50,7 @@ async function setup() {
       sessions: new SessionSigner('test-session-secret'),
       telegram: new TelegramLogin(repo, { botUsername: 'bot', linkSecret: 'test-secret-not-real' }),
       reviews: new ReviewsService(repo, uzum, bot, 'bot'),
-      promos: new PromosService(repo, uzum, bot),
+      promos: new PromosService(repo, uzum, bot, inventory),
       desk: new DeskService(bot, 'bot'),
       devLogin: { telegramId },
     });
@@ -224,7 +224,7 @@ describe('Sharhlar', () => {
 describe('Aksiyalar', () => {
   it("do'konlar bo'yicha, boshlanishi tartibida; ulanmagan do'kon ham ko'rinadi", async () => {
     const { json } = await t.owner('GET', '/promos');
-    expect(json.shops[0]).toMatchObject({ shopId: t.mira.id, enabled: true, sales: [{ id: 1 }, { id: 2 }], products: [{ id: 70, image: null }], moves: [{ productId: 70, price: 90 }] });
+    expect(json.shops[0]).toMatchObject({ shopId: t.mira.id, enabled: true, sales: [{ id: 1 }, { id: 2 }], products: [{ id: 70, image: null }], log: [{ productId: 70, price: 90 }] });
     expect(json.shops[1]).toMatchObject({ shopId: t.lola.id, connected: false, enabled: false, products: [] });
   });
 
@@ -253,7 +253,7 @@ describe('Aksiya ichidagi tovarlar', () => {
     expect((await t.owner('GET', at())).json).toMatchObject({ minPrice: 10, maxProducts: 50, editable: true, products: [{ id: 70, image: null, skus: [{ id: 701, salePrice: 90, max: 95, kept: null }] }] });
     await t.owner('GET', at('?suitable=1&page=2&q=%20oq%20'));
     expect(t.bot.calls.at(-1)!.body).toEqual({ shop_id: 7, sale_id: 1, suitable: true, page: 2, search: 'oq' });
-    expect((await t.owner('GET', at('/products/70'))).json).toEqual({ skus: [{ id: 701, name: '', image: null, price: 100, salePrice: null, max: 95, kept: null }] });
+    expect((await t.owner('GET', at('/products/70'))).json).toEqual({ skus: [{ id: 701, name: '', image: null, price: 100, salePrice: null, max: 95, min: null, kept: null }] });
   });
 
   it("qo'shish, narx va olib tashlash aynan so'ralgani bilan ketadi", async () => {

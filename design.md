@@ -64,11 +64,14 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
 
 ## Narx va foyda (`/narx`)
 Bitta savol: **qaysi tovarning narxi noto'g'ri?** Alohida sahifa (menyuda Ombordan keyin, telefonda "Narx"). Umumiy foyda bu yerda yo'q — u faqat Hisobotlarda, ikki xil son bo'lmasin.
-- Tepada soliq: birinchi marta savol (`.calc-todo`), keyin bitta qator va "O'zgartirish". Tugmalar: Hammasi · Zararga sotilyapti · Tannarxi yo'q.
-- Ro'yxat: Tannarxi · Sotuv narxi · Foyda (so'm va narxga nisbatan %). Odatdagi tartib — avval foydasi kami. "Yetkazish" emas, **"logistika"**.
-- Sotuv narxi Uzumdan olinadi va o'zgartirilmaydi; faqat Uzumda narxi yo'q SKU'da qo'lda yoziladi.
-- **"Narxni sinash"** — kartochka ichida hisob (`.slip`): narx yoziladi, foyda darrov qayta hisoblanadi. Hech narsa saqlanmaydi, shu ochiq aytiladi. "Zararsiz sotish uchun narx kamida…" doim ko'rinadi. Oxirgi 30 kundagi haqiqiy o'rtacha narx boshqacha bo'lsa — aytiladi.
-- **Tannarx joyida yoziladi va o'zi saqlanadi** (`.money-field`): "Saqlash" ham, "Bekor qilish" ham yo'q. SKU'niki — faqat o'shaniki; kartochkaniki — ichidagi hamma SKU'niki (yozilayotganda ustida "N ta SKU'ga"). Foyda yozish bilan o'zgaradi, Enter — tannarxi yo'q keyingisi, Esc — saqlanmagani bekor. Tannarxi yo'q kartochkada "N ta yo'q".
+- Tepada soliq: birinchi marta savol (`.calc-todo`), keyin bitta qator va "O'zgartirish". Tugmalar: Hammasi · Zararga sotilyapti · Tannarxini tekshiring (Uzumdan olingan) · Tannarxi yo'q.
+- **Har SKU'da hisob ko'rinib turadi va qo'shilib chiqadi**: Sotuv narxi − Uzum oladi − Tannarxi = Sizga qoladi. "Uzum oladi" — komissiya va logistika (soliq bo'lsa nomi "Uzum va soliq"); bosilsa qatorma-qator ochiladi (`.slip`): foizi, "zararsiz" narx, oxirgi 30 kundagi haqiqiy narx, qayerdan olingani. Telefonda 2 × 2, 600px dan bitta qator. "Yetkazish" emas, **"logistika"**.
+- **Taxminiy tannarx "zarar" demaydi.** Tannarx Uzumdan olingan bo'lsa: sariq "Tannarxini tekshiring", yakuniy son sariq, ostida "taxminan". Qizil faqat sotuvchining o'z tannarxida. Uzumdagisi to'g'ri bo'lsa, "To'g'ri" bir bosishda tasdiqlaydi.
+- Bir nechta SKU'li kartochkada oraliq ("−60 … 11 ming") yo'q: ish gap bilan aytiladi ("3 ta SKU tannarxini tekshiring, 2 tasiga kiriting"). Hamma tannarx aniq bo'lsagina "9 055 dan 15 475 gacha" chiqadi.
+- Bitta gap bir marta: SKU qatorida zarar yorlig'i yo'q, uni yakuniy sonning o'zi aytadi. Son o'rniga "yo'q" yozilmaydi, nima qilish kerakligi yoziladi ("Tannarxni kiriting").
+- Tartib — avval foydasi kami; taxminiy va noma'lumlari oxirida, ko'p sotilgani oldin.
+- Uzumdagi narx qalamcha bilan o'zgaradi (narx oynasi). Uzumda narxi yo'q SKU'da qo'lda yoziladi va ochilgan hisobda boshqa narxni sinab ko'rish mumkin.
+- **Tannarx joyida yoziladi va o'zi saqlanadi** (`.money-field`): "Saqlash" ham, "Bekor qilish" ham yo'q. SKU'niki — faqat o'shaniki; kartochkaniki — ichidagi hamma SKU'niki (yozilayotganda ustida "N ta SKU'ga"). Hisob yozish bilan o'zgaradi, Enter — tannarxi kiritilmagan keyingisi, Esc — saqlanmagani bekor.
 - Tannarx o'zgarsa — bugundan boshlab. Xabarda "Eski sotuvlarga ham" (xato tuzatish uchun) va "Qaytarish".
 - Noma'lum haq "noma'lum" deb yoziladi, taxmin qilinmaydi.
 
@@ -111,6 +114,7 @@ Bitta savol: **qancha topdim va nega?**
 - Oq guruhlar (`.slot-group`), shu tartibda: "Topildi" (yangi topilgani, ko'rib chiqilguncha), "Qidirilmoqda", ostida yonma-yon "Vaqti tanlanmagan" (qidiruvi topmay tugagani tepada, tugmasi bilan) va "Vaqti tayyor" (yaqini oldin). Qator nakladnoy sahifasini ochadi, orqaga tugmasi shu yerga qaytaradi.
 - **Qidiruv belgisi — harakatdagi lupa** (`HuntLens`, sana katagi o'rnida): binafsha halqa, sariq dasta, silliq aylanadi. Sahifadagi yagona harakat shu. Topilgach o'rniga odatiy sana katagi chiqadi. Yonida "5 soniya oldin tekshirildi" — botning haqiqiy yozuvi. Harakat kamaytirilgan bo'lsa, lupa qimirlamaydi. Rad etilgan: bosqichli kuzatuv, soatlar jadvali ("oshib ketdi"), sana ko'taradigan quti ("tushunarsiz").
 - Menyuda "Taymslotlar" yonida dumaloq son: och binafsha — nechta qidirilmoqda, yashil — nechta topildi. Yashili sahifa ko'rilgach o'chadi; telefonda bittasi ko'rinadi, topilgani ustun.
+- **Son bilan sahifa bir xil narsani aytadi.** Menyudagi son hamma do'konniki. Bitta do'kon tanlangan bo'lsa, sarlavha ostida qolgani yoziladi: "ecodom do'konida ham 1 ta qidirilmoqda · Ko'rish" (`.slot-elsewhere`, ko'pi bilan 3 ta do'kon). Do'kon tanlash oynasida ham har do'kon ostida nechta ekani turadi. Topilgani har do'kon bo'yicha alohida ko'rilgan bo'ladi.
 - So'rov har 20 soniyada, faqat Taymslotlar va Ta'minlashlarda, qidiruv ketayotganda, oyna ochiq va odam 10 daqiqa ichida nimadir qilgan bo'lsa (`searches.tsx`). Boshqa sahifalarda ochilganda va oynaga qaytilganda. Uzumga so'rov ketmaydi.
 
 ## Menyu

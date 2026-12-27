@@ -5,7 +5,7 @@ import { daysFor, onSale, SOON_DAYS, unitMoney, URGENT_DAYS, type ProductWithSto
 /** Qaysi sahifa: Ombor (nechta bor, dona) yoki Narx va foyda (so'm). */
 export type View = 'stock' | 'money';
 
-export type Group = 'all' | 'out' | 'low' | 'transit' | 'loss' | 'nocost';
+export type Group = 'all' | 'out' | 'low' | 'transit' | 'loss' | 'guess' | 'nocost';
 
 export { onSale };
 
@@ -25,11 +25,11 @@ export function daysOf(v: VariantWithStock, uzum: boolean): number | null {
 /** 1 dona foydasi (soliq ham ayirilgan); narx yoki tannarx yo'q — null. */
 export const profitOf = (v: VariantWithStock, taxRate: number | null) => unitMoney(v.pricing, taxRate)?.profit ?? null;
 
-/** Foyda narxning necha foizi (butun son); hisoblab bo'lmasa — null. */
-export function marginOf(v: VariantWithStock, taxRate: number | null): number | null {
-  const m = unitMoney(v.pricing, taxRate);
-  return m && m.price > 0 ? Math.round((m.profit / m.price) * 100) : null;
-}
+/** Tannarxi Uzumdan olingan: xato bo'lishi mumkin, shuning uchun foyda ham, zarar ham taxmin. */
+export const isGuess = (v: VariantWithStock) => v.pricing.costSource === 'uzum';
+
+/** Foyda faqat sotuvchining o'z tannarxi bo'yicha. Taxminiy tannarxda — null: tartib ham, "zarar" ham unga tayanmaydi. */
+export const sureProfitOf = (v: VariantWithStock, taxRate: number | null) => (isGuess(v) ? null : profitOf(v, taxRate));
 
 export function inGroup(v: VariantWithStock, group: Group, uzum: boolean, taxRate: number | null = null): boolean {
   switch (group) {
@@ -45,9 +45,11 @@ export function inGroup(v: VariantWithStock, group: Group, uzum: boolean, taxRat
     case 'transit':
       return v.incoming > 0;
     case 'loss':
-      return (profitOf(v, taxRate) ?? 0) < 0;
+      return (sureProfitOf(v, taxRate) ?? 0) < 0;
+    case 'guess':
+      return isGuess(v);
     case 'nocost':
-      return v.pricing.costSource !== 'own';
+      return v.pricing.cost === null;
   }
 }
 
@@ -57,7 +59,8 @@ export function groupsFor(view: View, uzum: boolean): { id: Group; label: string
     return [
       { id: 'all', label: tr`Hammasi` },
       { id: 'loss', label: tr`Zararga sotilyapti` },
-      { id: 'nocost', label: tr`Tannarxi kiritilmagan` },
+      { id: 'guess', label: tr`Tannarxini tekshiring` },
+      { id: 'nocost', label: tr`Tannarxi yo'q` },
     ];
   }
   const list: { id: Group; label: string }[] = [
@@ -68,9 +71,6 @@ export function groupsFor(view: View, uzum: boolean): { id: Group; label: string
   if (uzum) list.push({ id: 'transit', label: tr`Uzumga yo'lda` });
   return list;
 }
-
-/** Tannarxi hozircha Uzumdan olingan SKU'lar soni. */
-export const uzumCosts = (list: VariantWithStock[]) => list.filter((v) => v.pricing.costSource === 'uzum').length;
 
 export function activeVariants(p: ProductWithStock): VariantWithStock[] {
   return p.variants.filter((v) => !v.archived);
@@ -89,9 +89,8 @@ export interface Metrics {
   transit: number;
   cost: Range | null;
   price: Range | null;
+  /** Taxminiy tannarxlisi kirmaydi. */
   profit: Range | null;
-  /** Foydaning narxdagi ulushi, %. */
-  margin: Range | null;
 }
 
 function range(values: (number | null)[]): Range | null {
@@ -108,8 +107,7 @@ export function metricsOf(variants: VariantWithStock[], taxRate: number | null =
     transit: sum(variants, (v) => v.incoming),
     cost: range(variants.map((v) => v.pricing.cost)),
     price: range(variants.map((v) => v.pricing.price)),
-    profit: range(variants.map((v) => profitOf(v, taxRate))),
-    margin: range(variants.map((v) => marginOf(v, taxRate))),
+    profit: range(variants.map((v) => sureProfitOf(v, taxRate))),
   };
 }
 
@@ -159,7 +157,7 @@ export function sortBy<T>(list: T[], sort: SortId, of: (x: T) => { name: string;
       key = [days, -speed];
     } else if (sort === 'sold') key = [-sum(x.variants, (v) => v.forecast.sold), 0];
     else if (sort === 'profit-low' || sort === 'profit-high') {
-      // Foydasi noma'lum (tannarxi yo'q) — oxirida; teng bo'lsa ko'p sotilgani oldin.
+      // Foydasi noma'lum (tannarxi yo'q yoki Uzumning taxmini) — oxirida; teng bo'lsa ko'p sotilgani oldin.
       const r = metricsOf(x.variants, taxRate).profit;
       key = [r ? (sort === 'profit-low' ? r.min : -r.max) : Infinity, -sum(x.variants, (v) => v.forecast.sold)];
     } else if (sort === 'own') key = [-sum(x.variants, (v) => v.stock.own), 0];
@@ -179,11 +177,20 @@ export interface Status {
   label: string;
 }
 
-/** "Narx va foyda"da: faqat zararga sotilayotgani aytiladi. */
-export function lossStatus(variants: VariantWithStock[], taxRate: number | null): Status | null {
-  const n = variants.filter((v) => inGroup(v, 'loss', true, taxRate)).length;
-  if (n === 0) return null;
-  return { tone: 'danger', label: variants.length === 1 ? tr`Zararga sotilyapti` : tr`${n} ta SKU zararga sotilyapti` };
+/**
+ * "Narx va foyda"dagi belgilar: zarar (faqat o'z tannarxi bo'yicha) va tannarxi ish kutayotganlari.
+ * Bitta SKU'da zararning o'zi yakuniy sonda yozilgan, kiritilmagan tannarx esa sariq maydonda — takrorlanmaydi.
+ */
+export function moneyStatuses(variants: VariantWithStock[], taxRate: number | null): Status[] {
+  const count = (g: Group) => variants.filter((v) => inGroup(v, g, true, taxRate)).length;
+  const [loss, guess, none] = [count('loss'), count('guess'), count('nocost')];
+  if (variants.length === 1) return guess ? [{ tone: 'warn', label: tr`Tannarxini tekshiring` }] : [];
+  const list: Status[] = [];
+  if (loss) list.push({ tone: 'danger', label: tr`${loss} ta SKU zararga sotilyapti` });
+  if (guess || none) {
+    list.push({ tone: 'warn', label: guess && none ? tr`${guess} ta SKU tannarxini tekshiring, ${none} tasiga kiriting` : guess ? tr`${guess} ta SKU tannarxini tekshiring` : tr`${none} ta SKU'ga tannarx kiriting` });
+  }
+  return list;
 }
 
 /** Bitta SKU yoki kartochkaning holati oddiy gap bilan — faqat muammo bo'lsa. */

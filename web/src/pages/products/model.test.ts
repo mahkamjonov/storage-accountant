@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecentSales, VariantWithStock } from '../../../../domain/index.ts';
-import { groupsFor, inGroup, lossStatus, metricsOf, sortBy, statusOf } from './model.ts';
+import { groupsFor, inGroup, metricsOf, moneyStatuses, sortBy, statusOf } from './model.ts';
 
 function sku(x: { own?: number; sale?: number; transit?: number; incoming?: number; sold?: number; cost?: number | null; price?: number | null; low?: boolean; recent?: RecentSales | null; reported?: number | null; source?: 'uzum' }): VariantWithStock {
   const { own = 0, sale = 0, transit = 0, sold = 0, cost = null, price = null, low = false, recent = null, reported = null } = x;
@@ -76,19 +76,30 @@ describe('Ombor sahifasi: sonlar va tartib', () => {
     expect(inGroup(sku({ sale: 5, reported: 0 }), 'out', true)).toBe(true);
   });
 
-  it("foyda foizi — narxdan; tannarxi yo'q SKU oraliqqa kirmaydi", () => {
-    // 200 − 40 − 10 − 100 = 50 → 25%; 200 − 40 − 10 − 160 = −10 → −5%
-    expect(metricsOf([sku({ cost: 100, price: 200 }), sku({ cost: 160, price: 200 }), sku({ price: 200 })]).margin).toEqual({ min: -5, max: 25 });
-    expect(metricsOf([sku({ price: 200 })]).margin).toBeNull();
+  it("bitta donadan qoladigani: tannarxi yo'q va taxminiy tannarxli SKU oraliqqa kirmaydi", () => {
+    // 200 − 40 − 10 − 100 = 50; 200 − 40 − 10 − 160 = −10
+    expect(metricsOf([sku({ cost: 100, price: 200 }), sku({ cost: 160, price: 200 }), sku({ price: 200 }), sku({ cost: 900, price: 200, source: 'uzum' })]).profit).toEqual({ min: -10, max: 50 });
+    expect(metricsOf([sku({ price: 200 })]).profit).toBeNull();
   });
 
   it('zararga sotilayotgani soliqqa ham bog\'liq', () => {
     const v = sku({ cost: 145, price: 200 }); // 200 − 40 − 10 − 145 = 5
     expect([inGroup(v, 'loss', true, 1), inGroup(v, 'loss', true, 4), inGroup(sku({ price: 200 }), 'loss', true, 4)]).toEqual([false, true, false]);
-    expect(lossStatus([v, sku({ cost: 1, price: 200 })], 4)).toEqual({ tone: 'danger', label: '1 ta SKU zararga sotilyapti' });
-    expect(groupsFor('money', true).map((g) => g.id)).toEqual(['all', 'loss', 'nocost']);
-    // Uzumdan olingani ham "kiritilmagan": haqiqiysini faqat sotuvchi biladi.
-    expect([sku({}), sku({ cost: 90, source: 'uzum' }), sku({ cost: 90 })].map((v) => inGroup(v, 'nocost', true))).toEqual([true, true, false]);
+    expect(moneyStatuses([v, sku({ cost: 1, price: 200 })], 4)).toEqual([{ tone: 'danger', label: '1 ta SKU zararga sotilyapti' }]);
+    expect(groupsFor('money', true).map((g) => g.id)).toEqual(['all', 'loss', 'guess', 'nocost']);
+    const three = [sku({}), sku({ cost: 90, source: 'uzum' }), sku({ cost: 90 })];
+    expect(three.map((v) => inGroup(v, 'nocost', true))).toEqual([true, false, false]);
+    expect(three.map((v) => inGroup(v, 'guess', true))).toEqual([false, true, false]);
+  });
+
+  it('Uzumning taxminiy tannarxi "zarar" demaydi: tekshirish so\'raladi', () => {
+    const guess = sku({ cost: 190, price: 200, source: 'uzum' });
+    expect(inGroup(guess, 'loss', true)).toBe(false);
+    expect(moneyStatuses([guess], null)).toEqual([{ tone: 'warn', label: 'Tannarxini tekshiring' }]);
+    expect(moneyStatuses([guess, guess, sku({ price: 200 })], null)).toEqual([{ tone: 'warn', label: '2 ta SKU tannarxini tekshiring, 1 tasiga kiriting' }]);
+    expect(moneyStatuses([guess, sku({ cost: 190, price: 200 })], null).map((s) => s.tone)).toEqual(['danger', 'warn']);
+    // Bittasida zarar yakuniy sonning o'zida yozilgan.
+    expect(moneyStatuses([sku({ cost: 190, price: 200 })], null)).toEqual([]);
   });
 
   it("foyda bo'yicha tartib: kami tepada, foydasi noma'lumi doim oxirida", () => {
@@ -96,10 +107,11 @@ describe('Ombor sahifasi: sonlar va tartib', () => {
       { name: 'tannarxsiz', v: sku({ price: 200, sold: 99 }) },
       { name: 'foydali', v: sku({ cost: 10, price: 200 }) },
       { name: 'zarar', v: sku({ cost: 190, price: 200 }) },
+      { name: 'taxmin', v: sku({ cost: 900, price: 200, source: 'uzum' }) },
     ];
     const names = (sort: 'profit-low' | 'profit-high') => sortBy(rows, sort, (r) => ({ name: r.name, variants: [r.v], uzum: true })).map((r) => r.name);
-    expect(names('profit-low')).toEqual(['zarar', 'foydali', 'tannarxsiz']);
-    expect(names('profit-high')).toEqual(['foydali', 'zarar', 'tannarxsiz']);
+    expect(names('profit-low')).toEqual(['zarar', 'foydali', 'tannarxsiz', 'taxmin']);
+    expect(names('profit-high')).toEqual(['foydali', 'zarar', 'tannarxsiz', 'taxmin']);
   });
 
   it("tugaganlardan ko'p sotilgani tepada, sotilmayotgani oxirida", () => {

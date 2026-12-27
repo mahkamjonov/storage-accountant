@@ -3,7 +3,9 @@
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { ShopWithStats } from '../../../domain/index.ts';
+import { useShopCounts, type ShopCount } from '../searches.tsx';
 import { useShop } from '../shop.tsx';
+import { num } from '../format.ts';
 import { Icon } from './Icon.tsx';
 
 interface Marketplace {
@@ -28,6 +30,7 @@ export function marketplaceLogo(shop: ShopWithStats | null): string | null {
 
 export function ScopePicker() {
   const { shops, shop, select, allShops, setAllShops } = useShop();
+  const counts = useShopCounts();
   const [open, setOpen] = useState(false);
   const [market, setMarket] = useState<Marketplace['id']>('uzum');
   const ref = useRef<HTMLDialogElement>(null);
@@ -98,7 +101,7 @@ export function ScopePicker() {
             )}
             {list.map((s) => (
               <li key={s.id}>
-                <ScopeOption title={s.name} current={!allShops && s.id === shop.id} onClick={() => choose(s.id)} />
+                <ScopeOption title={s.name} note={slotNote(counts.get(s.id))} current={!allShops && s.id === shop.id} onClick={() => choose(s.id)} />
               </li>
             ))}
           </ul>
@@ -110,11 +113,18 @@ export function ScopePicker() {
   );
 }
 
-function ScopeOption({ title, current, onClick }: { title: string; current: boolean; onClick: () => void }) {
+const slotNote = (c?: ShopCount) =>
+  !c ? undefined
+  : c.active && c.found ? tr`Taymslot: ${num(c.active)} ta qidirilmoqda, ${num(c.found)} ta topildi`
+  : c.active ? tr`${num(c.active)} ta taymslot qidirilmoqda`
+  : tr`${num(c.found)} ta taymslot topildi`;
+
+function ScopeOption({ title, note, current, onClick }: { title: string; note?: string; current: boolean; onClick: () => void }) {
   return (
     <button type="button" className={`row row--button shop-option${current ? ' is-current' : ''}`} onClick={onClick} aria-current={current}>
       <span className="row__main">
         <span className="row__title">{title}</span>
+        {note && <span className="row__meta">{note}</span>}
       </span>
       {current && <Icon name="check" size={20} />}
     </button>

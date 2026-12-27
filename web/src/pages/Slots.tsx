@@ -9,7 +9,7 @@ import { ScopePicker } from '../components/ScopePicker.tsx';
 import { Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
-import { justFound, useSearches } from '../searches.tsx';
+import { justFound, useSearches, useShopCounts } from '../searches.tsx';
 import { useShop } from '../shop.tsx';
 import { goodsOf, Leaf, Photos } from './supply/bits.tsx';
 import { clock, dateOf, daysText, dayText, hours, until, weekName } from './supply/dates.ts';
@@ -17,7 +17,7 @@ import { Checked, HuntLens } from './supply/Hunt.tsx';
 import type { TimeState } from './supply/Time.tsx';
 
 export function SlotsPage() {
-  const { allShops, shop, shops } = useShop();
+  const { allShops, setAllShops, select, shop, shops } = useShop();
   const state = useAsync(() => api.supplies(), []);
   // Rasmlar uchun; kelmasa ham ro'yxat ko'rinadi.
   const products = useAsync(() => api.products({ all: true }), []);
@@ -39,18 +39,24 @@ export function SlotsPage() {
   useEffect(() => {
     if (stale) reload();
   }, [stale, live, reload]);
-  const shown = useRef(false);
-  shown.current = Boolean(state.data && live);
+  const scope = allShops ? null : (shop?.id ?? null);
+  /** Ro'yxati chindan ekranga chiqqan do'kon(lar). Do'kon almashganda ro'yxat bir lahza bo'sh turadi, oldingisi esda qoladi. */
+  const shown = useRef(new Set<string | null>());
+  if (state.data && live) shown.current.add(scope);
   // Sahifadan chiqilganda topilganlari ko'rilgan hisoblanadi: menyudagi yashil son o'chadi.
   // Ro'yxat chiqib ulgurmagan bo'lsa, hisoblanmaydi.
   useEffect(() => {
-    const leave = () => shown.current && markSeen();
+    const leave = () => shown.current.delete(scope) && markSeen(scope);
     window.addEventListener('pagehide', leave);
     return () => {
       window.removeEventListener('pagehide', leave);
       leave();
     };
-  }, [markSeen]);
+  }, [markSeen, scope]);
+
+  // Menyudagi son hamma do'konniki: shu yerda ko'rinmayotgani qaysi do'konda ekani aytiladi.
+  const counts = useShopCounts();
+  const elsewhere = allShops ? [] : shops.filter((s) => s.id !== shop?.id && counts.has(s.id)).map((s) => ({ ...counts.get(s.id)!, id: s.id, name: s.name }));
 
   const to = (s: Supply) => `/taminot/${s.shopId}/${s.id}`;
   const about = (s: Supply) => [`№ ${s.number}`, s.units !== null && tr`${num(s.units)} dona`, allShops && shops.find((x) => x.id === s.shopId)?.name].filter(Boolean).join(', ');
@@ -93,6 +99,28 @@ export function SlotsPage() {
           <ScopePicker />
         </div>
       </header>
+      {elsewhere.length > 0 && (
+        <ul className="slot-elsewhere" role="list">
+          {elsewhere.slice(0, 3).map((s) => (
+            <li key={s.id}>
+              <span>
+                {s.active > 0 && s.found > 0
+                  ? tr`${s.name} do'konida ${num(s.active)} ta qidirilmoqda, ${num(s.found)} ta topildi`
+                  : s.active > 0
+                    ? tr`${s.name} do'konida ham ${num(s.active)} ta qidirilmoqda`
+                    : tr`${s.name} do'konida ${num(s.found)} ta topildi`}
+              </span>
+              <button type="button" className="text-link" aria-label={tr`${s.name}: ko'rish`} onClick={() => select(s.id)}>{tr`Ko'rish`}</button>
+            </li>
+          ))}
+          {elsewhere.length > 3 && (
+            <li>
+              <span>{tr`Yana ${num(elsewhere.length - 3)} ta do'konda bor`}</span>
+              <button type="button" className="text-link" onClick={() => setAllShops(true)}>{tr`Barcha do'konlarni ko'rish`}</button>
+            </li>
+          )}
+        </ul>
+      )}
       {!state.data ? (
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={4} />
       ) : list.length === 0 ? (

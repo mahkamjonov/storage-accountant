@@ -334,9 +334,11 @@ button.when-day:active { transform: scale(0.97); }
 .price__result { display: flex; flex-direction: column; align-items: center; margin-top: var(--space-md); padding: var(--space-md); border-radius: var(--radius-lg); text-align: center; }
 .price__result.is-good { background: var(--color-ok-soft); }
 .price__result.is-danger { background: var(--color-danger-soft); }
+.price__result.is-guess { background: var(--color-warn-soft); }
 .price__result strong { font-size: var(--text-3xl); font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .price__result.is-good strong { color: var(--color-ok); }
 .price__result.is-danger strong { color: var(--color-danger); }
+.price__result.is-guess strong { color: var(--color-warn); }
 .price__result small { color: var(--color-ink-2); font-size: var(--text-md); }
 .price__why { margin-top: var(--space-xs); color: var(--color-ink-2); font-size: var(--text-md); text-align: center; text-wrap: balance; }
 .price__opts { display: flex; flex-direction: column; margin-top: var(--space-sm); }

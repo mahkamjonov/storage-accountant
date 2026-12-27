@@ -5,7 +5,18 @@ import { useLocation } from 'react-router-dom';
 import type { Supply, SupplySearches } from '../../domain/index.ts';
 import { api, dataChanged } from './api.ts';
 
-const SEEN = 'ombor.slotsSeen';
+/** Oxirgi ko'rilgani (ms): eskisi hamma do'konga bitta edi, endi har do'konniki alohida — ko'rinmagan do'kondagisi o'chib ketmasin. */
+const SEEN_ALL = 'ombor.slotsSeen';
+const SEEN = 'ombor.slotsSeenBy';
+type Seen = Record<string, number>;
+function readSeen(): Seen {
+  try {
+    return { all: Number(localStorage.getItem(SEEN_ALL)) || 0, ...(JSON.parse(localStorage.getItem(SEEN) ?? '{}') as Seen) };
+  } catch {
+    return { all: 0 };
+  }
+}
+const isNew = (seen: Seen, f: { shopId: string; at: number }) => f.at > Math.max(seen.all ?? 0, seen[f.shopId] ?? 0);
 const POLL = 20_000;
 /** Odam shuncha vaqt hech narsa bosmasa, so'rov to'xtaydi: ochiq qolgan oyna serverni bekorga band qilmaydi. */
 const IDLE = 10 * 60_000;
@@ -15,10 +26,30 @@ interface Searches {
   data: SupplySearches | null;
   /** Topilgan, lekin Taymslotlar sahifasida hali ko'rilmagan nakladnoylar. */
   fresh: ReadonlySet<number>;
-  markSeen: () => void;
+  /** Ro'yxati ko'rilgan do'kon; null — hammasi. */
+  markSeen: (shopId: string | null) => void;
 }
 const Context = createContext<Searches>({ data: null, fresh: new Set(), markSeen: () => {} });
 export const useSearches = () => useContext(Context);
+
+export interface ShopCount {
+  active: number;
+  found: number;
+}
+/** Har do'konda nechta qidirilmoqda va nechta yangi topilgan: do'kon tanlash oynasi va Taymslotlar sahifasi uchun. */
+export function useShopCounts(): Map<string, ShopCount> {
+  const { data, fresh } = useSearches();
+  return useMemo(() => {
+    const counts = new Map<string, ShopCount>();
+    const add = (id: string, key: keyof ShopCount) => {
+      const c = counts.get(id) ?? { active: 0, found: 0 };
+      counts.set(id, { ...c, [key]: c[key] + 1 });
+    };
+    for (const s of data?.active ?? []) add(s.shopId, 'active');
+    for (const s of data?.found ?? []) if (fresh.has(s.id)) add(s.shopId, 'found');
+    return counts;
+  }, [data, fresh]);
+}
 
 /** Shu vaqtni bot oxirgi bir kunda topgan. Keyin qo'lda o'zgartirilgan bo'lsa, bizniki emas. */
 export const justFound = (data: SupplySearches | null, s: Supply) =>
@@ -27,7 +58,7 @@ export const justFound = (data: SupplySearches | null, s: Supply) =>
 export function SearchesProvider({ on, children }: { on: boolean; children: ReactNode }) {
   const { pathname } = useLocation();
   const [data, setData] = useState<SupplySearches | null>(null);
-  const [seen, setSeen] = useState(() => Number(localStorage.getItem(SEEN)) || 0);
+  const [seen, setSeen] = useState(readSeen);
   const shown = useRef(data);
   shown.current = data;
   const last = useRef(0);
@@ -69,13 +100,16 @@ export function SearchesProvider({ on, children }: { on: boolean; children: Reac
     };
   }, [live, load]);
 
-  const markSeen = useCallback(() => {
+  const markSeen = useCallback((shopId: string | null) => {
     // Hozirgi vaqt emas, ro'yxatdagi eng oxirgisi: hali kelib ulgurmagan yangisi ko'rilgan bo'lib qolmaydi.
-    const latest = Math.max(0, ...(shown.current?.found ?? []).map((f) => f.at));
-    if (latest <= (Number(localStorage.getItem(SEEN)) || 0)) return;
-    localStorage.setItem(SEEN, String(latest));
-    setSeen(latest);
+    const next = readSeen();
+    const list = (shown.current?.found ?? []).filter((f) => (shopId === null || f.shopId === shopId) && isNew(next, f));
+    if (list.length === 0) return;
+    for (const f of list) next[f.shopId] = Math.max(next[f.shopId] ?? 0, f.at);
+    const { all: _all, ...by } = next;
+    localStorage.setItem(SEEN, JSON.stringify(by));
+    setSeen(next);
   }, []);
-  const value = useMemo(() => ({ data, fresh: new Set((data?.found ?? []).filter((f) => f.at > seen).map((f) => f.id)), markSeen }), [data, seen, markSeen]);
+  const value = useMemo(() => ({ data, fresh: new Set((data?.found ?? []).filter((f) => isNew(seen, f)).map((f) => f.id)), markSeen }), [data, seen, markSeen]);
   return <Context value={value}>{children}</Context>;
 }

@@ -86,14 +86,14 @@ export function PriceDialog({ product: p, variant: v, variants, taxRate, onClose
           </div>
 
           {m && (
-            <div className={`price__result ${m.profit < 0 ? 'is-danger' : 'is-good'}`} aria-live="polite">
+            <div className={`price__result ${v.pricing.costSource === 'uzum' ? 'is-guess' : m.profit < 0 ? 'is-danger' : 'is-good'}`} aria-live="polite">
               <span>{m.profit < 0 ? tr`Har sotuvda yo'qotasiz` : tr`Har sotuvdan sizga qoladi`}</span>
               <strong>{tr`${money(Math.abs(m.profit))} so'm`}</strong>
               <small>{diff === 0 ? tr`Hozirgi narxda` : diff > 0 ? tr`Hozirgidan ${money(diff)} so'm ko'p` : tr`Hozirgidan ${money(-diff)} so'm kam`}</small>
             </div>
           )}
           {m && (
-            <p className="price__why">{tr`Uzum oladi ${money(m.commission + m.logistics)}, tannarx ${money(m.cost)}`}{v.pricing.costSource === 'uzum' && tr` (Uzumdan)`}{m.tax > 0 && <>{tr`, soliq ${money(m.tax)}`}</>}.
+            <p className="price__why">{tr`Uzum oladi ${money(m.commission + m.logistics)}, tannarx ${money(m.cost)}`}{v.pricing.costSource === 'uzum' && tr` (Uzumdan, tekshiring)`}{m.tax > 0 && <>{tr`, soliq ${money(m.tax)}`}</>}.
               {unknown && <><br />{unknown}</>}
             </p>
           )}

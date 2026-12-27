@@ -8,7 +8,7 @@ import { taxText, type Tax } from '../../tax.ts';
 
 const som = (n: number) => tr`${n < 0 ? '−' : ''}${money(Math.abs(n))} so'm`;
 /** "Narx va foyda" sahifasi (kerak bo'lsa, faqat tannarxi yo'qlari). */
-const toMoney = (group?: 'nocost') => ({ to: '/narx', state: { group } });
+const toMoney = (group?: 'nocost' | 'guess') => ({ to: '/narx', state: { group } });
 
 export function MoneyFlow({ report: r, tax }: { report: SalesReport; tax: Tax }) {
   if (r.pricedUnits === 0 || !tax.loaded) return null;
@@ -62,7 +62,7 @@ export function MoneyFlow({ report: r, tax }: { report: SalesReport; tax: Tax })
           </Note>
         )}
         {m.uzumCostUnits > 0 && (
-          <Note action={!missing && <Link {...toMoney('nocost')} className="text-link">{tr`Tannarxni kiritish`}</Link>}>{tr`${num(m.uzumCostUnits)} dona sotuvning tannarxi Uzumdan olingan, xato bo'lishi mumkin.`}</Note>
+          <Note action={<Link {...toMoney('guess')} className="text-link">{tr`Tannarxni tekshirish`}</Link>}>{tr`${num(m.uzumCostUnits)} dona sotuvning tannarxi Uzumdan olingan, xato bo'lishi mumkin.`}</Note>
         )}
         {tax.rate === null && !tax.error && (
           <Note action={<Link {...toMoney()} className="text-link">{tr`Soliq foizini tanlash`}</Link>}>{tr`Soliq hali ayirilmagan.`}</Note>

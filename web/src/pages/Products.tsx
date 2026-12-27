@@ -7,7 +7,7 @@
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { todayIso, type ProductWithStock, type VariantWithStock } from '../../../domain/index.ts';
+import { todayIso, unitMoney, type ProductWithStock, type VariantWithStock } from '../../../domain/index.ts';
 import { api, ApiError, type PriceItem } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { PageHeader } from '../components/Layout.tsx';
@@ -34,12 +34,11 @@ import {
   badgesOf,
   groupsFor,
   inGroup,
-  lossStatus,
+  isGuess,
   metricsOf,
-  profitOf,
+  moneyStatuses,
   sortsFor,
   sortBy,
-  uzumCosts,
   type Group,
   type Range,
   type SortId,
@@ -83,14 +82,18 @@ export function ProductsPage({ view }: { view: View }) {
   // "Yo'lda" va "Uzumda tugagan" — Uzum do'konlarida (barcha do'konlar ko'rinishida — Uzum do'koni bo'lsa).
   const anyUzum = allShops ? uzumShops.size > 0 : uzumLinked;
   const groups = groupsFor(view, anyUzum);
-  const group = groups.some((g) => g.id === picked) ? picked : 'all';
   const variantsIn = (p: ProductWithStock, g: Group) => activeVariants(p).filter((v) => inGroup(v, g, isUzum(p), tax.rate));
+  // Boshqa sahifadan yoki Telegramdan kelgan: aytilgan ro'yxat bo'sh, chunki tannarxlar Uzumdan olingan — tekshiriladiganlari ochiladi.
+  const [asked, setAsked] = useState(view === 'money' && picked !== 'all');
+  const has = (g: Group) => products.some((p) => variantsIn(p, g).length > 0);
+  const group = asked && (picked === 'loss' || picked === 'nocost') && !has(picked) && has('guess') ? 'guess' : groups.some((g) => g.id === picked) ? picked : 'all';
 
   const listedIn = (p: ProductWithStock) => activeVariants(p).filter((v) => held.has(v.id) || inGroup(v, group, isUzum(p), tax.rate));
 
   function pick(g: Group) {
     setHeld(new Set());
     setPicked(g);
+    setAsked(false);
     setToggled(new Set());
   }
 
@@ -237,7 +240,7 @@ export function ProductsPage({ view }: { view: View }) {
 
           {visible.length === 0 ? (
             <Empty
-              title={searching ? tr`"${query}" bo'yicha hech narsa topilmadi` : group === 'nocost' ? tr`Hamma SKU'ning tannarxini o'zingiz kiritgansiz` : group === 'loss' ? tr`Zararga sotilayotgan mahsulot yo'q` : tr`Bunday mahsulot yo'q`}
+              title={searching ? tr`"${query}" bo'yicha hech narsa topilmadi` : group === 'guess' ? tr`Hamma tannarx o'zingizniki, tekshiradigani yo'q` : group === 'nocost' ? tr`Hamma SKU'ning tannarxi bor` : group === 'loss' ? tr`Zararga sotilayotgan mahsulot yo'q` : tr`Bunday mahsulot yo'q`}
               action={
                 <button
                   type="button"
@@ -255,9 +258,8 @@ export function ProductsPage({ view }: { view: View }) {
             <>
               {view === 'money' && (
                 <div className="stock-note">
-                  <p>{tr`Hammasi 1 dona uchun, so'mda. Saqlash va reklama ayirilmagan, umumiy foyda `}{can('hisobotlar') ? <Link to="/hisobotlar">{tr`Hisobotlarda`}</Link> : tr`Hisobotlarda`}.
-                  </p>
-                  {uzumCosts(visible.flatMap(activeVariants)) > 0 && <p>{tr`"Uzumdan" deb yozilgan tannarx xato bo'lishi mumkin. Haqiqiysini yozing, foyda aniq chiqadi.`}</p>}
+                  <p>{tr`1 dona uchun, so'mda. Saqlash va reklama ayirilmagan.`}</p>
+                  {visible.some((p) => activeVariants(p).some(isGuess)) && <p>{tr`Sariq: tannarx Uzumdan olingan. Haqiqiysini yozing yoki "To'g'ri"ni bosing.`}</p>}
                 </div>
               )}
               <ul className="stock-list" role="list">
@@ -374,7 +376,7 @@ function ProductCard({
   const toast = useToast();
   /** Kartochkaning o'zidagi tannarx yozilyapti: hamma SKU'niki o'zgaradi. */
   const [all, setAll] = useState(false);
-  /** "Narxni sinash" ochilgan SKU. */
+  /** Hisobi qatorma-qator ochilgan SKU. */
   const [why, setWhy] = useState<string | null>(null);
   /** Uzumdagi narxi o'zgartirilayotgan SKU. */
   const [pricing, setPricing] = useState<VariantWithStock | null>(null);
@@ -398,7 +400,7 @@ function ProductCard({
   const shown = !single && open;
   const list = variants.map(live);
   const stock = view === 'stock';
-  const status = stock ? badgesOf(active, uzum) : lossStatus(active, taxRate);
+  const status = stock ? badgesOf(active, uzum) : moneyStatuses(active, taxRate);
   const meta = [shopName, single ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') : tr`${active.length} ta SKU`]
     .filter(Boolean)
     .join(' · ');
@@ -478,7 +480,7 @@ function ProductCard({
         value={mixed ? null : values[0]!}
         own={f === 'cost' && of.some((v) => v.costPrice === null) ? null : mixed ? null : values[0]!}
         mixed={mixed}
-        placeholder={mixed ? (known.length < values.length ? tr`${num(values.length - known.length)} ta yo'q` : moneyRange(Math.min(...known), Math.max(...known))) : undefined}
+        placeholder={mixed ? (known.length < values.length ? tr`Har xil` : moneyRange(Math.min(...known), Math.max(...known))) : undefined}
         label={whole ? tr`${p.name}: hamma ${num(of.length)} ta SKU ${FIELD_NAME[f]}` : `${single ? p.name : variantName(of[0]!)}, ${FIELD_NAME[f]}`}
         onStart={() => {
           sessions.current.set(key, of.map((v) => ({ id: v.id, was: v[column] })));
@@ -542,20 +544,27 @@ function ProductCard({
     );
   }
 
-  function whyButton(v: VariantWithStock) {
-    const open = why === v.id;
-    return (
-      <button
-        type="button"
-        className="text-link stock-why"
-        aria-expanded={open}
-        aria-controls={`slip-${v.id}`}
-        aria-label={tr`${single ? p.name : variantName(v)}: hisobi va boshqa narxni sinab ko'rish`}
-        onClick={() => setWhy(open ? null : v.id)}
-      >
-        {open ? tr`Yopish` : tr`Narxni sinash`}
-      </button>
-    );
+  /** Uzumdan olingan tannarx to'g'ri ekan: bir bosishda sotuvchining o'ziniki bo'ladi. */
+  async function confirmCost(v: VariantWithStock) {
+    const n = v.pricing.cost!;
+    onHold([v.id]);
+    try {
+      await api.updatePrices([{ variantId: v.id, costPrice: n }]);
+    } catch (err) {
+      toast.show({ tone: 'error', message: tr`Saqlanmadi: ${err instanceof Error ? err.message : String(err)}` });
+      return;
+    }
+    toast.show({
+      tone: 'ok',
+      message: tr`Tannarx ${money(n)} so'm, tasdiqlandi`,
+      action: {
+        label: tr`Qaytarish`,
+        run: async () => {
+          await api.updatePrices([{ variantId: v.id, costPrice: null }]);
+          return tr`Avvalgi holatga qaytarildi`;
+        },
+      },
+    });
   }
   const priceButton = (v: VariantWithStock) => (
     <button type="button" className="stock-edit" aria-haspopup="dialog" aria-label={tr`${single ? p.name : variantName(v)}: narxi ${num(v.pricing.price ?? 0)}. O'zgartirish`} onClick={() => setPricing(v)}>
@@ -564,42 +573,76 @@ function ProductCard({
     </button>
   );
   const slip = (v: VariantWithStock | undefined) =>
-    view === 'money' && v && why === v.id && profitOf(v, taxRate) !== null && <ProfitSlip id={`slip-${v.id}`} variant={v} taxRate={taxRate} />;
+    view === 'money' && v && why === v.id && v.pricing.price !== null && <ProfitSlip id={`slip-${v.id}`} variant={v} taxRate={taxRate} />;
 
-  /** Uchta son — har birining ustida nomi. `v` berilsa, maydonli sonlar tahrirlanadi. */
-  function numbers(of: VariantWithStock[], v: VariantWithStock | null) {
-    const m = metricsOf(of, taxRate);
-    const loss = !!m.profit && m.profit.min < 0;
-    const guess = uzumCosts(of);
-    // Hech sotilmagan SKU'da logistika haqi noma'lum: foyda usiz hisoblangani yozib qo'yiladi.
-    const partial = !!m.profit && of.some((x) => x.uzumSkuId !== null && x.pricing.logistics === null && profitOf(x, taxRate) !== null);
+  /** Bitta SKU'ning hisobi: narx − Uzum oladi − tannarx = sizga qoladi. Sonlar chapdan o'ngga qo'shilib chiqadi. */
+  function equation(v: VariantWithStock) {
+    const { commission, logistics, cost, price } = v.pricing;
+    const name = single ? p.name : variantName(v);
+    const linked = v.uzumSkuId !== null;
+    const fees = unitMoney({ ...v.pricing, cost: cost ?? 0 }, taxRate);
+    const m = unitMoney(v.pricing, taxRate);
+    const guess = isGuess(v);
+    const unsure = linked && (commission === null || logistics === null);
+    const feeName = !fees?.tax ? tr`Uzum oladi` : linked ? tr`Uzum va soliq` : tr`Soliq`;
+    const loss = !!m && m.profit < 0;
+    const open = why === v.id;
     return (
-      <span className={`stock-nums stock-nums--${view}`}>
-        {view === 'stock' ? (
-          <>
-            <Num label={tr`Omborimda`} zero={!v && m.own === 0}>
-              {v ? ownField(v) : num(m.own)}
-            </Num>
-            <Num label={tr`Uzumda`} zero={m.sale === 0 && !uzum} danger={uzum && m.sale === 0}>
-              {num(m.sale)}
-            </Num>
-            {transit && (
-              <Num label={tr`Yo'lda`} zero={m.transit === 0}>
-                {num(m.transit)}
-              </Num>
-            )}
-          </>
-        ) : (
-          <>
-            <Num label={!v && all ? tr`${num(of.length)} ta SKU'ga` : tr`Tannarxi`} after={guess > 0 && <small className="stock-num__from">{guess === of.length ? tr`Uzumdan` : tr`${num(guess)} tasi Uzumdan`}</small>}>{moneyField('cost', of, !v)}</Num>
-            <Num label={tr`Sotuv narxi`} zero={!v && !m.price}>
-              {!v ? rangeText(m.price) : v.pricing.priceSource === 'uzum' ? priceButton(v) : moneyField('price', [v])}
-            </Num>
-            <Num label={loss && m.profit!.max < 0 ? tr`Zarar` : partial ? tr`Foyda, logistikasiz` : tr`Foyda`} zero={!m.profit} danger={loss} good={!!m.profit && m.profit.min > 0} after={v && v.pricing.priceSource !== 'uzum' && m.profit && whyButton(v)}>
-              {rangeText(m.profit)}
-              {m.margin && <small className={`stock-num__share${m.margin.min === m.margin.max ? '' : ' stock-num__share--range'}`}>{marginText(m.margin)}</small>}
-            </Num>
-          </>
+      <span className="stock-nums stock-nums--money">
+        <Num label={tr`Sotuv narxi`}>{v.pricing.priceSource === 'uzum' ? priceButton(v) : moneyField('price', [v])}</Num>
+        <Num op="−" label={feeName} after={fees && unsure && <small className="stock-num__from">{commission === null ? tr`komissiyasi noma'lum` : tr`logistikasiz`}</small>}>
+          {fees ? (
+            <button type="button" className="stock-edit stock-fee" aria-expanded={open} aria-controls={`slip-${v.id}`} aria-label={tr`${name}: ${feeName} ${money(fees.commission + fees.logistics + fees.tax)}. Hisobi`} onClick={() => setWhy(open ? null : v.id)}>
+              {money(fees.commission + fees.logistics + fees.tax)}
+              <Icon name="expand" size={15} className={open ? 'is-open' : undefined} />
+            </button>
+          ) : <span className="stock-num__need">{tr`noma'lum`}</span>}
+        </Num>
+        <Num op="−" label={tr`Tannarxi`} after={guess && (
+          <small className="stock-num__from">{tr`Uzumdan`}
+            <button type="button" className="text-link" aria-label={tr`${name}: tannarx ${money(cost!)}, to'g'ri`} onClick={() => confirmCost(v)}>{tr`To'g'ri`}</button>
+          </small>
+        )}>{moneyField('cost', [v])}</Num>
+        <Num op="=" label={loss ? tr`Zarar` : tr`Sizga qoladi`} after={m && (guess || unsure) && <small className="stock-num__from">{tr`taxminan`}</small>} tone={!m || (unsure && !loss && !guess) ? undefined : guess ? 'guess' : loss ? 'danger' : 'good'}>
+          {m ? money(m.profit) : <span className="stock-num__need">{price === null ? tr`Narxni kiriting` : tr`Tannarxni kiriting`}</span>}
+        </Num>
+      </span>
+    );
+  }
+
+  /** Bir nechta SKU'li kartochka: narx, hammasiga birdan tannarx va hamma tannarx aniq bo'lsagina bitta donadan qoladigani. */
+  function summary(of: VariantWithStock[]) {
+    const m = metricsOf(of, taxRate);
+    const profit = of.every((v) => !isGuess(v) && v.pricing.cost !== null && v.pricing.price !== null) ? m.profit : null;
+    return (
+      <span className="stock-nums stock-nums--money stock-nums--sum">
+        <Num label={tr`Sotuv narxi`} zero={!m.price}>{rangeText(m.price)}</Num>
+        <Num label={all ? tr`${num(of.length)} ta SKU'ga` : tr`Tannarxi`}>{moneyField('cost', of, true)}</Num>
+        {profit && (
+          <Num label={tr`Sizga qoladi`} tone={profit.min < 0 ? 'danger' : 'good'}>
+            {profit.min === profit.max ? money(profit.min) : <span className="stock-num__span"><span>{tr`${money(profit.min)} dan`}</span> <span>{tr`${money(profit.max)} gacha`}</span></span>}
+          </Num>
+        )}
+      </span>
+    );
+  }
+
+  /** Omborda uchta son — har birining ustida nomi. `v` berilsa, omborimdagi son tahrirlanadi. */
+  function numbers(of: VariantWithStock[], v: VariantWithStock | null) {
+    if (view === 'money') return v ? equation(v) : summary(of);
+    const m = metricsOf(of, taxRate);
+    return (
+      <span className="stock-nums stock-nums--stock">
+        <Num label={tr`Omborimda`} zero={!v && m.own === 0}>
+          {v ? ownField(v) : num(m.own)}
+        </Num>
+        <Num label={tr`Uzumda`} zero={m.sale === 0 && !uzum} tone={uzum && m.sale === 0 ? 'danger' : undefined}>
+          {num(m.sale)}
+        </Num>
+        {transit && (
+          <Num label={tr`Yo'lda`} zero={m.transit === 0}>
+            {num(m.transit)}
+          </Num>
         )}
       </span>
     );
@@ -655,7 +698,7 @@ function ProductCard({
                 </span>
                 <span className="stock-row__line">
                   {v.code && <span className="stock-row__meta">{v.code}</span>}
-                  <StatusText status={stock ? badgesOf([v], uzum) : lossStatus([v], taxRate)} />
+                  <StatusText status={stock ? badgesOf([v], uzum) : moneyStatuses([v], taxRate)} />
                 </span>
               </span>
               {numbers([v], v)}
@@ -668,12 +711,12 @@ function ProductCard({
   );
 }
 
-const marginText = ({ min, max }: Range) => (min === max ? `${num(min)}%` : `${num(min)}${min < 0 ? ' … ' : '–'}${num(max)}%`);
 const rangeText = (r: Range | null) => (r ? moneyRange(r.min, r.max) : tr`yo'q`);
 
-function Num({ label, zero, danger, good, after, children }: { label: string; zero?: boolean; danger?: boolean; good?: boolean; after?: ReactNode; children: ReactNode }) {
+/** `op` — hisobdagi oldingi belgi ("−", "="). */
+function Num({ label, zero, tone, op, after, children }: { label: string; zero?: boolean; tone?: 'danger' | 'good' | 'guess'; op?: '−' | '='; after?: ReactNode; children: ReactNode }) {
   return (
-    <span className={`stock-num${zero ? ' is-zero' : ''}${danger ? ' is-danger' : ''}${good ? ' is-good' : ''}`}>
+    <span className={`stock-num${zero ? ' is-zero' : ''}${tone ? ` is-${tone}` : ''}`} data-op={op}>
       <small>{label}</small>
       <span className="stock-num__value">{children}</span>
       {after}

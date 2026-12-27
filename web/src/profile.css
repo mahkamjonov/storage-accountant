@@ -43,8 +43,7 @@
 }
 
 @media (max-width: 389.98px) {
-  :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-nums { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xs); }
-  :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-nums--money .stock-num small { display: flex; align-items: flex-end; min-height: 2.8em; }
+  :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-nums--stock { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xs); }
   :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-num small { font-size: var(--text-xs); white-space: normal; }
   :root:is([lang='ru'], [lang='uz-Cyrl']) .segmented__option { padding-inline: var(--space-xs); }
   :root:is([lang='ru'], [lang='uz-Cyrl']) .period__mode { gap: var(--space-3xs); padding-inline: 0; font-size: var(--text-xs); }

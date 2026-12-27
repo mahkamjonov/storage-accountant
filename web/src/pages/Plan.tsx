@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DEFAULT_PLAN, MAX_SUPPLY_SKUS, readSupplyLink, todayIso, type PlanSettings } from '../../../domain/index.ts';
 import { api } from '../api.ts';
+import { BoxMark } from '../components/Brand.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { matchesVariant } from '../components/ProductPicker.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
@@ -16,9 +17,8 @@ import { useShop } from '../shop.tsx';
 import { InvoiceDialog } from './plan/InvoiceDialog.tsx';
 import { buildPlan, COVER_OPTIONS, findByCode, groupPlan, inView, isShort, qtyId, type Override, type PlanRow, type PlanView } from './plan/model.ts';
 import { PlanBlock } from './plan/PlanTable.tsx';
-import { Truck } from './plan/Truck.tsx';
 import { useBarcode } from './plan/useBarcode.ts';
-import { groupBy } from './supply/bits.tsx';
+import { groupBy, PhotoRow } from './supply/bits.tsx';
 import { CostDialog } from './supply/CostDialog.tsx';
 import { SupplyList } from './supply/SupplyList.tsx';
 import type { SupplyGroup, TimeState } from './supply/Time.tsx';
@@ -70,6 +70,8 @@ export function PlanPage() {
   // Uzum bilan aloqa bo'lmaganda vaqt sahifasidan "Excel faylini olish" shu yerga qaytaradi.
   const [invoice, setInvoice] = useState((useLocation().state as { excel?: boolean } | null)?.excel === true);
   const [asking, setAsking] = useState<PlanRow[] | null>(null);
+  /** Son yozilmasdan "Nakladnoy yaratish" bosildi. */
+  const [nudge, setNudge] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   const today = todayIso();
   const products = useMemo(() => state.data?.products ?? [], [state.data]);
@@ -202,6 +204,13 @@ export function PlanPage() {
     navigate('/taminot/vaqt', { state: { groups, total: groups.length, query: focus ? `?${query}` : undefined } satisfies TimeState });
   }
   function next() {
+    if (!ship.length) {
+      setNudge(true);
+      const el = document.querySelector<HTMLInputElement>('.plan-qty__input');
+      el?.scrollIntoView({ block: 'center' });
+      el?.focus({ preventScroll: true });
+      return;
+    }
     if (!supply) return setInvoice(true);
     const noCost = ship.filter((r) => !r.variant.pricing.cost);
     if (noCost.length) setAsking(noCost);
@@ -217,7 +226,7 @@ export function PlanPage() {
   );
 
   return (
-    <div className="page plan-page">
+    <div className="page plan-page sb">
       <header className="plan-header">
         <div className="plan-header__text">
           <h1 className="plan-header__title">{tr`Ta'minlashlar`}</h1>
@@ -256,22 +265,29 @@ export function PlanPage() {
                 <p>{tr`Tavsiya shu muddatga hisoblanadi.`}</p>
               </section>
             )}
-            {supply && <Truck units={plan.units} />}
-            <section className="plan-sum" aria-label={tr`Jami`}>
-              <p className="plan-sum__text" role="status">
-                <strong>{tr`${num(plan.units)} dona`}</strong>
-                <span>{ship.length ? tr`${num(ship.length)} ta SKU` : tr`Son yozing`}</span>
+            <section className={`plan-sum sb-night${ship.length ? ' is-ready' : ''}`} aria-label={tr`Nakladnoy`}>
+              <div className="plan-sum__head">
+                <h2>{supply ? tr`Nakladnoyni shu yerda yarating` : tr`Nakladnoy fayli`}</h2>
+                {supply && <p>{tr`Uzum kabinetiga kirish shart emas.`}</p>}
+              </div>
+              <PhotoRow images={ship.map((r) => r.variant.image ?? r.product.image)} max={5} />
+              <p className={`plan-sum__text${nudge && !ship.length ? ' is-nudge' : ''}`} role="status">
+                {ship.length ? (
+                  <><strong>{tr`${num(plan.units)} dona`}</strong><span>{tr`${num(ship.length)} ta SKU`}</span></>
+                ) : (
+                  <span>{nudge ? tr`Avval nechta jo'natishni yozing` : <><i>{tr`Nechta jo'natishni yozing, tovarlar shu yerda yig'iladi.`}</i><i>{supply ? tr`Uzum kabinetiga kirmasdan` : tr`Son yozing`}</i></>}</span>
+                )}
               </p>
-              <button type="button" className="btn btn--invoice plan-sum__go" disabled={!ship.length} onClick={next}>
-                {supply ? tr`Nakladnoy yaratish` : <><Icon name="download" size={18} />{tr`Nakladnoyni olish`}</>}
+              <button type="button" className="btn plan-sum__go" onClick={next}>
+                {supply ? <><BoxMark size={28} open={ship.length > 0} />{tr`Nakladnoy yaratish`}</> : <><Icon name="download" size={18} />{tr`Nakladnoyni olish`}</>}
               </button>
-              {supply && (
-                <button type="button" className="btn btn--secondary plan-sum__excel" aria-label={tr`Excel faylini olish`} title={tr`Excel faylini olish`} disabled={!ship.length} onClick={() => setInvoice(true)}>
+              {supply && <p className="plan-sum__note">{tr`Keyingi qadamda olib borish vaqtini tanlaysiz.`}</p>}
+              {supply && ship.length > 0 && (
+                <button type="button" className="btn plan-sum__excel" aria-label={tr`Excel faylini olish`} title={tr`Excel faylini olish`} onClick={() => setInvoice(true)}>
                   <Icon name="sheet" size={18} />
                   <span>{tr`Excel faylini olish`}</span>
                 </button>
               )}
-              {supply && <p className="plan-sum__note">{tr`Nakladnoy Uzum kabinetida ham o'zi yaratiladi.`}</p>}
             </section>
           </aside>
 
@@ -283,7 +299,7 @@ export function PlanPage() {
                 {noSales && <p>{tr`Oxirgi 30 kunda sotuv yo'q, shuning uchun tavsiya chiqmaydi. Nechta jo'natishni o'zingiz yozing.`}</p>}
                 {quietZero && (
                   <p>
-                    {tr`${num(plan.noOwn)} ta SKU omboringizda 0 ta deb turibdi. `}
+                    <span>{tr`${num(plan.noOwn)} ta SKU omboringizda 0 ta deb turibdi. `}</span>
                     {can('ombor') && <Link to="/mahsulotlar" state={{ receive: true }}>{tr`Qoldiqni kiritish`}</Link>}
                   </p>
                 )}
@@ -296,21 +312,21 @@ export function PlanPage() {
                   <div className="plan-views" role="group" aria-label={tr`Qaysi SKU'lar ko'rinsin`}>
                     {views.map((v) => (
                       <button key={v.id} type="button" className="plan-view" aria-pressed={!typing && shown === v.id} onClick={() => { setSearch(''); setLimit(SHOWN); setView(v.id); }}>
-                        {v.label} <b>{num(v.count)}</b>
+                        <span>{v.label}</span> <b className={v.id === 'short' && v.count ? 'is-warn' : undefined}>{tr`${num(v.count)} ta SKU`}</b>
                       </button>
                     ))}
                   </div>
-                ) : <span />}
-                {ship.length > 0 ? (
-                  <button type="button" className="plan-link" onClick={clearAll}>{tr`Sonlarni tozalash`}</button>
-                ) : advised.length > 1 ? (
-                  <button type="button" className="plan-link" onClick={adviseAll}>{tr`Hammasiga tavsiyani yozish`}</button>
                 ) : null}
               </div>
               <div className="plan-list__bar">
-                <div onKeyDown={onSearchKey}>
+                <div className="plan-list__search" onKeyDown={onSearchKey}>
                   <SearchInput value={search} onChange={setSearch} placeholder={tr`Nomi, artikul yoki shtrix-kod`} />
                 </div>
+                {ship.length > 0 ? (
+                  <button type="button" className="btn btn--ghost plan-link" onClick={clearAll}>{tr`Sonlarni tozalash`}</button>
+                ) : advised.length > 1 ? (
+                  <button type="button" className="btn plan-link plan-link--advise" onClick={adviseAll}><Icon name="check" size={18} />{tr`Hammasiga tavsiyani yozish`}</button>
+                ) : null}
               </div>
 
               {groups.length > 0 ? (

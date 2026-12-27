@@ -10,7 +10,7 @@ export interface SupplyLine {
   quantity: number;
 }
 
-/** Tayyorgarlik qadamlari: QR nakleyka, dalolatnoma, quti. */
+/** Tayyorgarlik qadamlari: QR nakleyka, dalolatnoma. 'box' endi ko'rsatilmaydi, eski yozuvlar uchun qoldirilgan. */
 export const SUPPLY_STEPS = ['qr', 'act', 'box'] as const;
 export type SupplyStep = (typeof SUPPLY_STEPS)[number];
 
@@ -23,6 +23,14 @@ export interface SupplySearch {
   until: number | null;
   /** Shu foydalanuvchi boshlaganmi. */
   mine: boolean;
+}
+
+/** Botning o'z yozuvidan (Uzumga so'rovsiz): faol qidiruvlar va oxirgi 7 kunda topilganlari. */
+export interface SupplySearches {
+  /** `checked` — bot oxirgi marta qachon qaragan, ms; hali qaramagan bo'lsa null. */
+  active: { id: number; shopId: string; checked: number | null }[];
+  /** `at` — bot vaqtni qachon band qilgan, `from` — o'sha vaqtning boshlanishi, ms. */
+  found: { id: number; shopId: string; at: number; from: number }[];
 }
 
 export interface SupplyStock {
@@ -50,6 +58,16 @@ export interface Supply {
   /** Ichidagi SKU'lar: ilovada topilganlari. Ma'lum bo'lmasa — null. */
   lines: SupplyLine[] | null;
   done: SupplyStep[];
+}
+
+/** Vaqti bor nakladnoyga boshqa vaqt qidirilsa, olib borishga shuncha soat qolganda to'xtaydi: tovar yo'lda bo'lishi mumkin (botda ham shunday). */
+export const MOVE_STOPS_BEFORE_HOURS = 12;
+
+/** Nakladnoyga taymslot qidirsa bo'ladigan soat: vaqti yo'q bo'lsa chegarasiz, bo'lsa o'sha vaqtigacha qolgani. 0 — qidirib bo'lmaydi. */
+export function searchRoom(s: Pick<Supply, 'hasTime' | 'slot' | 'updatesLeft'> | null, now: number): number {
+  if (!s?.hasTime) return Infinity;
+  if (!s.slot || s.updatesLeft === 0) return 0;
+  return Math.max(0, Math.floor((s.slot[0] - now) / 3_600_000) - MOVE_STOPS_BEFORE_HOURS);
 }
 
 /** Slotbox do'konda ishlay oladimi va taymslot qidirish narxi (botdagi bilan bitta). */

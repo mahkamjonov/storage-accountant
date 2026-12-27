@@ -50,7 +50,7 @@ describe('ruscha lug‘at', () => {
   });
 
   it("ruscha matnda o'zbekcha so'z qolmagan", () => {
-    const names = /Slotbox|slotbox\S*|Uzum|Market|Business|Telegram|Instagram|Excel|Google|Word|SKU|API|CSV|FBO|FBS|QR|ID|PDF|Neon|DATABASE_URL|ENCRYPTION_KEY|\S*Provider|HOODIE\S*|HOODIE|email|yordam\S*|Start|Kirish|\.?docx|\.?xlsx?|\.?csv|<[^>]*>/g;
+    const names = /Sellerbox|Slotbox|slotbox\S*|Uzum|Market|Business|Telegram|Instagram|Excel|Google|Word|SKU|API|CSV|FBO|FBS|QR|ID|PDF|Neon|DATABASE_URL|ENCRYPTION_KEY|\S*Provider|HOODIE\S*|HOODIE|email|yordam\S*|Start|Kirish|\.?docx|\.?xlsx?|\.?csv|<[^>]*>/g;
     expect(Object.entries(RU).filter(([, v]) => /[a-z]{2}/i.test(v.replace(names, ''))).map(([, v]) => v)).toEqual([]);
   });
 });

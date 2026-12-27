@@ -343,6 +343,18 @@ export function createApp(deps: AppDeps) {
     return c.json({ report: await lost(c) });
   });
 
+  /** Ariza fayli yuklab olindi: yuborilgani keyin so'raladi. */
+  app.put('/lost/file', async (c) => {
+    await c.get('inv').noteLostFile((await readJson(c)).items);
+    return c.json({ report: await lost(c) });
+  });
+
+  /** Uzumda narxi yo'q SKU uchun sotuvchi yozgan narx. */
+  app.put('/lost/prices', async (c) => {
+    await c.get('inv').setLostPrices((await readJson(c)).items);
+    return c.json({ report: await lost(c) });
+  });
+
   // Ariza uchun ism, INN va hisob raqami: faqat o'ziniki, bazada shifrlangan
   app.get('/settings/requisites', async (c) => c.json({ requisites: deps.requisites ? await deps.requisites.get(c.get('user').id) : null }));
 
@@ -486,6 +498,7 @@ export function createApp(deps: AppDeps) {
   // Xodimga yopiq (staffRules): balans egasiniki.
   app.get('/balance', async (c) => c.json(await supply().balance(await actor(c))));
   app.get('/supply', async (c) => c.json({ supplies: await supply().list(await actor(c)) }));
+  app.get('/supply/searches', async (c) => c.json(await supply().searches(await actor(c))));
   app.get('/supply/labels/types', async (c) => c.json({ types: await supply().labelTypes(await actor(c)) }));
   app.get('/supply/:shopId/access', async (c) => c.json(await supply().access(await actor(c), shopOf(c), c.req.query('fresh') === '1')));
   app.post('/supply/:shopId/slots', async (c) => c.json(await supply().slots(await actor(c), shopOf(c), await readJson(c))));

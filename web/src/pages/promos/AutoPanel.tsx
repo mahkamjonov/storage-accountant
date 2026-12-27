@@ -1,4 +1,4 @@
-// Avtomatik qayta qo'shish: yoqish, cheklovlar, o'tmagan tovarlar va tarix. Ishni Slotbox boti har soatda bajaradi.
+// Avtomatik qayta qo'shish: yoqish, cheklovlar, o'tmagan tovarlar va tarix. Ishni Sellerbox boti har soatda bajaradi.
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { promoReason, promoStatus, type Promo, type PromoLimits, type PromoLogEntry, type PromoProduct, type PromoTone, type ShopPromos } from '../../../../domain/index.ts';

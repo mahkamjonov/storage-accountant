@@ -65,7 +65,11 @@ export function Pic({ src }: { src: string | null }) {
 }
 
 export function Photos({ goods, max = 4 }: { goods: GoodsGroup[]; max?: number }) {
-  const all = [...new Set(goods.flatMap((p) => p.items.map((i) => i.image)))].filter((x) => x !== null);
+  return <PhotoRow images={goods.flatMap((p) => p.items.map((i) => i.image))} max={max} />;
+}
+
+export function PhotoRow({ images, max }: { images: (string | null)[]; max: number }) {
+  const all = [...new Set(images)].filter((x) => x !== null);
   const rest = all.length - max;
   if (!all.length) return null;
   return (
@@ -100,17 +104,5 @@ export function Sheet({ number }: { number: string }) {
       <span />
       <span><b>{tr`Yuborish dalolatnomasi`}</b><small>№ {number}</small><i /><i /><i /><u>{tr`Imzo`}</u></span>
     </span>
-  );
-}
-
-export function Box() {
-  return (
-    <svg className="carton" viewBox="0 0 96 80" aria-hidden="true">
-      <path className="carton__side" d="M14 30 48 42v34L14 63z" /><path className="carton__front" d="M82 30 48 42v34l34-13z" />
-      <path className="carton__in" d="M14 30 48 19l34 11-34 12z" />
-      <path className="carton__item" d="M28 29V13l12-4 12 4v18l-8 5zM46 34V17l11-4 11 4v14l-16 6z" />
-      <path className="carton__flap" d="M14 30 4 38l34 12 10-8zM82 30l10 8-34 12-10-8z" />
-      <path className="carton__paper" d="M56 53l16-6v13l-16 6z" />
-    </svg>
   );
 }

@@ -9,7 +9,11 @@ export function ReportCta({ lines, onClick }: { lines: ClaimLine[]; onClick: () 
     <button type="button" className="report-cta" onClick={onClick}>
       <span className="report-cta__text">
         <strong>{tr`Ariza uchun tayyor hisobot`}</strong>
-        <span>{tr`${num(lines.length)} ta SKU shtrix-kodi, soni va summasi bilan Uzum shabloniga yozib qo'yilgan. Qo'lda yozish shart emas.`}</span>
+        <span>
+          {lines.some((l) => l.unit === null)
+            ? tr`${num(lines.length)} ta SKU shtrix-kodi va soni bilan Uzum shabloniga yozib qo'yilgan. Narxi yo'qlarining summasi bo'sh qoladi.`
+            : tr`${num(lines.length)} ta SKU shtrix-kodi, soni va summasi bilan Uzum shabloniga yozib qo'yilgan. Qo'lda yozish shart emas.`}
+        </span>
         <span className="report-cta__go">
           <Icon name="download" size={20} />{tr`Hisobotni yuklab olish`}</span>
       </span>

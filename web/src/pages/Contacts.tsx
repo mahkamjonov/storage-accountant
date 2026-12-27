@@ -1,4 +1,4 @@
-// Bog'lanish: Slotbox kontaktlari. Admin shu sahifaning o'zida kiritadi va o'zgartiradi.
+// Bog'lanish: Sellerbox kontaktlari. Admin shu sahifaning o'zida kiritadi va o'zgartiradi.
 import { tr } from '../../../domain/i18n.ts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';

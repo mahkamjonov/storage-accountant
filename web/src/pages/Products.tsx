@@ -31,6 +31,7 @@ import { useDraft } from './receive/draft.ts';
 import { ReceiveDialog } from './receive/ReceiveDialog.tsx';
 import {
   activeVariants,
+  badgesOf,
   groupsFor,
   inGroup,
   lossStatus,
@@ -38,7 +39,6 @@ import {
   profitOf,
   sortsFor,
   sortBy,
-  statusOf,
   uzumCosts,
   type Group,
   type Range,
@@ -129,9 +129,21 @@ export function ProductsPage({ view }: { view: View }) {
   const loaded = !(state.loading && !state.data) && !state.error && tax.loaded;
   const uzumStatus = uzum.data;
   const busy = syncing || !!uzumStatus?.running;
+  const sorting = (
+    <label className="stock-sort">
+        <span>{tr`Tartibi`}</span>
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
+        {sortsFor(view).map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
-    <div className="page stock-page">
+    <div className={`page stock-page stock-page--new stock-page--${view}`}>
       <PageHeader
         title={view === 'money' ? tr`Narx va foyda` : tr`Ombor`}
         subtitle={
@@ -189,9 +201,9 @@ export function ProductsPage({ view }: { view: View }) {
         <>
           {view === 'money' && <TaxLine tax={tax} />}
           {/* Omborda qidiruv va ikki asosiy ish ro'yxat surilganda ham tepada turadi. */}
-          {view === 'stock' && (
-            <div className="stock-bar">
-              <SearchInput value={query} onChange={search} placeholder={tr`Mahsulot nomini yozing`} />
+          <div className="stock-bar">
+            <SearchInput value={query} onChange={search} placeholder={tr`Mahsulot nomini yozing`} />
+            {view === 'stock' && (
               <div className="stock-bar__actions">
                 {can('taminot') && (
                   <Link to="/taminot" className="btn btn--secondary">
@@ -201,8 +213,11 @@ export function ProductsPage({ view }: { view: View }) {
                   <Icon name="plus" size={18} />{tr`Omborga qo'shish`}{waiting > 0 && <span className="btn__badge">{num(waiting)}</span>}
                 </button>
               </div>
-            </div>
-          )}
+            )}
+          </div>
+          {view === 'stock' && <Total variants={visible.flatMap(filtered ? skusFor : activeVariants)} all={!filtered} uzum={anyUzum} />}
+          <div className="stock-body">
+          <div className="stock-head">
           <div className="stock-tiles" role="group" aria-label={tr`Qaysi mahsulotlar ko'rinsin`}>
             {groups.map((g) => {
               // Guruhlarda SKU sanaladi: 85 dona tovari bor mahsulotning bitta tugagan SKU'si uni "tugagan" qilib qo'ymasin.
@@ -211,18 +226,14 @@ export function ProductsPage({ view }: { view: View }) {
                 <button key={g.id} type="button" className={`stock-tile stock-tile--${g.id}${n ? '' : ' is-zero'}`} aria-pressed={group === g.id} onClick={() => pick(g.id)}>
                   <span className="stock-tile__name">{g.label}</span>
                   <span className="stock-tile__count">
-                    <strong>{num(n)}</strong>{g.id === 'all' ? tr` ta mahsulot` : tr` ta SKU`}</span>
+                    <strong>{num(n)}</strong><span>{g.id === 'all' ? tr` ta mahsulot` : tr` ta SKU`}</span>
+                  </span>
                 </button>
               );
             })}
           </div>
-
-          {/* Qidiruv ro'yxat surilganda tepada qoladi. */}
-          {view === 'money' && (
-            <div className="stock-toolbar">
-              <SearchInput value={query} onChange={search} placeholder={tr`Mahsulot nomini yozing`} />
-            </div>
-          )}
+          {sorting}
+          </div>
 
           {visible.length === 0 ? (
             <Empty
@@ -242,24 +253,12 @@ export function ProductsPage({ view }: { view: View }) {
             </Empty>
           ) : (
             <>
-              <div className="stock-summary">
-                {view === 'money' ? (
-                  <p className="stock-summary__text">{tr`Hammasi 1 dona uchun, so'mda. Saqlash va reklama ayirilmagan, umumiy foyda `}{can('hisobotlar') ? <Link to="/hisobotlar">{tr`Hisobotlarda`}</Link> : tr`Hisobotlarda`}.
+              {view === 'money' && (
+                <div className="stock-note">
+                  <p>{tr`Hammasi 1 dona uchun, so'mda. Saqlash va reklama ayirilmagan, umumiy foyda `}{can('hisobotlar') ? <Link to="/hisobotlar">{tr`Hisobotlarda`}</Link> : tr`Hisobotlarda`}.
                   </p>
-                ) : (
-                  <Summary variants={visible.flatMap(filtered ? skusFor : activeVariants)} all={!filtered} uzum={anyUzum} />
-                )}
-                <label className="stock-sort">{tr`Tartibi`}<select value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
-                    {sortsFor(view).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {view === 'money' && uzumCosts(visible.flatMap(activeVariants)) > 0 && (
-                <p className="notice notice--muted">{tr`"Uzumdan" deb yozilgan tannarx xato bo'lishi mumkin. Haqiqiysini yozing, foyda aniq chiqadi.`}</p>
+                  {uzumCosts(visible.flatMap(activeVariants)) > 0 && <p>{tr`"Uzumdan" deb yozilgan tannarx xato bo'lishi mumkin. Haqiqiysini yozing, foyda aniq chiqadi.`}</p>}
+                </div>
               )}
               <ul className="stock-list" role="list">
                 {visible.map((p) => {
@@ -290,6 +289,7 @@ export function ProductsPage({ view }: { view: View }) {
               </ul>
             </>
           )}
+          </div>
         </>
       )}
 
@@ -299,15 +299,32 @@ export function ProductsPage({ view }: { view: View }) {
   );
 }
 
-/** Jami — oddiy gap bilan. */
-function Summary({ variants, all, uzum }: { variants: VariantWithStock[]; all: boolean; uzum: boolean }) {
+/** Jami nechta va qayerda: bitta katta son, ostida ulushlar chizig'i. Filtr yoki qidiruvda — ko'rinib turgani. */
+function Total({ variants, all, uzum }: { variants: VariantWithStock[]; all: boolean; uzum: boolean }) {
   const m = metricsOf(variants);
+  const parts = [
+    { id: 'own', label: tr`Omborimda`, n: m.own },
+    { id: 'sale', label: tr`Uzumda`, n: m.sale },
+    ...(uzum ? [{ id: 'transit', label: tr`Yo'lda`, n: m.transit }] : []),
+  ];
   return (
-    <p className="stock-summary__text" aria-live="polite">{tr`${all ? tr`Hammasi` : tr`Ko'rinib turgani`}: omboringizda `}<b>{num(m.own)}</b>{tr` dona, Uzumda `}<b>{num(m.sale)}</b>{tr` dona`}{uzum && (
-        <>{tr`, yo'lda `}<b>{num(m.transit)}</b>{tr` dona`}</>
-      )}
-      .
-    </p>
+    <section className="stock-total" aria-live="polite">
+      <p className="stock-total__sum">
+        <strong>{num(parts.reduce((s, x) => s + x.n, 0))}</strong> <span>{all ? tr`dona, jami tovaringiz` : tr`dona, ko'rinib turgani`}</span>
+      </p>
+      <div className="stock-total__split">
+        <div className="stock-total__bar" aria-hidden="true">
+          {parts.map((x) => x.n > 0 && <i key={x.id} className={`is-${x.id}`} style={{ flexGrow: x.n }} />)}
+        </div>
+        <ul className="stock-total__legend" role="list">
+          {parts.map((x) => (
+            <li key={x.id} className={`is-${x.id}`}>
+              {x.label} <b>{num(x.n)}</b>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
 
@@ -380,7 +397,8 @@ function ProductCard({
   const only = active[0];
   const shown = !single && open;
   const list = variants.map(live);
-  const status = view === 'stock' ? statusOf(active, uzum) : lossStatus(active, taxRate);
+  const stock = view === 'stock';
+  const status = stock ? badgesOf(active, uzum) : lossStatus(active, taxRate);
   const meta = [shopName, single ? [only?.attributes.length ? variantName(only) : '', only?.code].filter(Boolean).join(' · ') : tr`${active.length} ta SKU`]
     .filter(Boolean)
     .join(' · ');
@@ -587,18 +605,25 @@ function ProductCard({
     );
   }
 
+  const chevron = (
+    <span className={`stock-row__chevron${shown ? ' is-open' : ''}`} aria-hidden="true">
+      {!single && <Icon name="expand" size={18} />}
+    </span>
+  );
   const head = (
     <>
-      <span className={`stock-row__chevron${shown ? ' is-open' : ''}`} aria-hidden="true">
-        {!single && <Icon name="expand" size={18} />}
-      </span>
       <Thumb src={p.image} />
       <span className="stock-row__text">
         <span className="stock-row__name clamp-2" title={p.name}>
           {p.name}
         </span>
-        <StatusText status={status} />
-        {meta && <span className="stock-row__meta">{meta}</span>}
+        <span className="stock-row__line">
+          <span className="stock-row__meta">
+            {meta}
+            {!single && chevron}
+          </span>
+          <StatusText status={status} />
+        </span>
       </span>
       {numbers(active, single && only ? only : null)}
     </>
@@ -623,14 +648,15 @@ function ProductCard({
         <ul className="stock-skus" role="list">
           {list.map((v) => (
             <li key={v.id} className="stock-row stock-row--sku">
-              <span className="stock-row__chevron" aria-hidden="true" />
               <Thumb src={v.image} />
               <span className="stock-row__text">
                 <span className="stock-row__name clamp-2" title={variantName(v)}>
                   {variantName(v)}
                 </span>
-                <StatusText status={view === 'stock' ? statusOf([v], uzum) : lossStatus([v], taxRate)} />
-                {v.code && <span className="stock-row__meta">{v.code}</span>}
+                <span className="stock-row__line">
+                  {v.code && <span className="stock-row__meta">{v.code}</span>}
+                  <StatusText status={stock ? badgesOf([v], uzum) : lossStatus([v], taxRate)} />
+                </span>
               </span>
               {numbers([v], v)}
               {slip(v)}
@@ -655,8 +681,12 @@ function Num({ label, zero, danger, good, after, children }: { label: string; ze
   );
 }
 
-function StatusText({ status }: { status: Status | null }) {
-  return status && <span className={`stock-row__status is-${status.tone}`}>{status.label}</span>;
+function StatusText({ status }: { status: Status | Status[] | null }) {
+  return [status ?? []].flat().map((s) => (
+    <span key={s.label} className={`stock-row__status is-${s.tone}`}>
+      {s.label}
+    </span>
+  ));
 }
 
 /** "Excel" tugmasi: ro'yxatni yuklab olish yoki fayldan yangilash. Menyu sahifa ustida (fixed) chiziladi. */

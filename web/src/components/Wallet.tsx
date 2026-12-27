@@ -1,4 +1,4 @@
-// Slotbox balansi. Pul botda turadi: sayt uni ko'rsatadi, to'ldirish oynasi Telegramda ochiladi.
+// Sellerbox balansi. Pul botda turadi: sayt uni ko'rsatadi, to'ldirish oynasi Telegramda ochiladi.
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useState } from 'react';
 import { api, dataChanged } from '../api.ts';

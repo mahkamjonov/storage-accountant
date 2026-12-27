@@ -1,9 +1,16 @@
-# Dizayn — Slotbox
+# Dizayn — Sellerbox (avvalgi Slotbox)
 
 Ilovaning yagona dizayn tizimi. Har bir yangi sahifa yoki komponent shu faylga va `web/src/tokens.css` ga tayanadi.
 Yangi rang yoki o'lcham kerak bo'lsa — avval `tokens.css` ga nomli token qo'shiladi, keyin ishlatiladi.
 
-Manba: brend fayllari «10 · Slotbox chipta, binafsha va sariq» (logotip, ranglar, shriftlar).
+Manba: `identity/` (logotip, ranglar, shriftlar, ikonkalar).
+
+## Brend (2026-12-27 dan hamma sahifada)
+- Hamma sahifa, kirish, taklif sahifasi, menyu va ilova belgisi (manifest) bitta uslubda. Ranglar `tokens.css` ning `:root` qismida; `.sb-night` — to'q yuzalar uchun. Yangi sahifa uslublari `sellerbox.css` da.
+- **Nom**: matnda "Sellerbox", bot haqida "Telegram botimiz" (bot nomi alohida o'zgaradi). `PAST_SALE_REASON` ichidagi eski nom bazada saqlangan, unga tegilmaydi.
+- **Ranglar**: binafsha `#6B0FC9` (asosiy tugma, faol holat), sariq `#FFDF1F`, "tun" `#24093F` (matn va menyu foni), och binafsha `#EBDDFB` (belgi va tanlangan), sahifa foni `#F6F4F9`. Kulranglar ham shu ohangda, toza kulrang yo'q.
+- **Yuza**: oq, ramkasiz, `--shadow-panel` ajratadi; ro'yxat ichida faqat ingichka gorizontal chiziq.
+- Gradient, nurli soya va bezak yo'q. Har bir son yonida nomi yoki birligi turadi.
 
 ## Janr va tuzilma
 - Janr: modern-minimal (ish quroli: tez, aniq, raqamlar ko'p).
@@ -12,17 +19,18 @@ Manba: brend fayllari «10 · Slotbox chipta, binafsha va sariq» (logotip, rang
 
 ## Ohang
 Sotuvchi o'zini katta kompaniya boshqaruv panelida his qilishi kerak: sokin neytral fon, to'q siyoh, rang — faqat ma'no uchun.
-Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda va fayl olish tugmalarida ("Nakladnoy yaratish", "Nakladnoyni olish", "Hisobotni yuklab olish"), binafsha — faol holat va fokusda.
+Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, "To'ldirish"da va to'q blokdagi bosh tugmada ("Nakladnoy yaratish", "Nakladnoyni olish", "Hisobotni yuklab olish"), binafsha — faol holat va fokusda.
 
 ## Ranglar
 | Token | Qayerda |
 |---|---|
 | `--color-paper` / `--color-surface` | sahifa foni (deyarli oq kulrang) / jadval va kartalar (oq) |
-| `--color-sunken` / `--color-hover` | jadval sarlavhasi, faol menyu, segment foni / qator ustiga kelganda |
+| `--color-sunken` / `--color-hover` | ichki och blok / qator ustiga kelganda |
+| `--color-track` | bo'lim tugmalari (segment) foni; tanlangani oq |
 | `--color-rule` | barcha chiziqlar |
 | `--color-ink` … `--color-ink-4` | matn darajalari; `ink-4` — nol qiymatlar (nollar ko'zga tashlanmaydi) |
-| `--color-primary` | asosiy tugma — brend "tun" rangi (to'q siyoh) |
-| `--color-accent` (#6C1DF5) | faol menyu ikonkasi, fokus halqasi, tahrirlanayotgan maydon |
+| `--color-primary` | asosiy tugma — binafsha |
+| `--color-accent` (#6B0FC9) | tanlangan holat, fokus halqasi, tahrirlanayotgan maydon |
 | `--color-brand-yellow` | logotip, "Nakladnoyni olish" va "Hisobotni yuklab olish" tugmalari |
 | `--color-brand-night` | kirish sahifasidagi brend bloki va "Ariza uchun tayyor hisobot" |
 | `--color-inverse` | toast |
@@ -32,17 +40,17 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda va fayl olish
 
 ## Shriftlar
 - Matn, tugma, jadval va kartochka sarlavhalari — **Inter**: sarlavhalar 600–650, matn 400–500, raqamlar `tabular-nums`.
-- **Outfit** (`--font-title`) — "Slotbox" yozuvi va sahifa nomi (`--text-title`, 600). Unda kirill harflari yo'q, shuning uchun ruscha va kirillchada o'rnini Inter oladi.
+- **Commissioner** (`--font-display`, 780, FLAR 100, VOLM 100) — sahifa nomi va sahifadagi bitta katta son. Kirillchada ham shu.
 - Sarlavhalar tik, kursiv yo'q.
 
 ## Ombor sahifasi (`/mahsulotlar`)
 Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi kerak: belgi o'rniga so'z, har bir sonning ustida nomi.
 1. Sarlavha: "Ombor", do'kon tanlash, "N daqiqa oldin yangilandi" (bosilsa — hozir yangilaydi); o'ngda Excel menyusi.
 2. Doim tepada turadigan qator (`.stock-bar`, surilganda ham qoladi): qidiruv, "Nakladnoy yaratish" (Ta'minlashlar sahifasiga o'tadi) va asosiy tugma "Omborga qo'shish". Tor ekranda tugmalar qidiruv ostida yonma-yon.
-3. To'rtta katta tugma — ham son, ham filtr: Hammasi · Uzumda tugagan · Tez tugaydi · Uzumga yo'lda. Uzumga ulanmagan do'konda — "Tugagan", yo'lda yo'q.
-4. Jami — oddiy gap bilan: "Hammasi: omboringizda 20 dona, Uzumda 161 dona, yo'lda 0 dona." Hisobga kirmagan narsa ochiq aytiladi. O'ngda "Tartibi" (odatda avval tugayotganlari: sotilib tugaganlari tepada, sotilmayotganlari oxirida).
-5. Kartochkalar alohida, ixcham (rasm 51×68, SKU'da 39×52; telefonda 48×64): rasm, nom, holat (gap bilan, faqat muammo bo'lsa), "do'kon · N ta SKU" va uchta son: Omborimda · Uzumda · Yo'lda. Nol — "0".
-   - SKU'larni ochish — chapdagi yozuvsiz strelka va butun qator. O'ngda alohida tugma yo'q (e'tibordan chetda qolardi). Hamma joyda "SKU" deyiladi, "tur" emas.
+3. **Jami** (`.stock-total`): katta son, "dona, jami tovaringiz", yonida ulushlar chizig'i va izohi: Omborimda · Uzumda · Yo'lda. Filtr yoki qidiruvda "dona, ko'rinib turgani". Kartochkadagi sonlar yig'indisiga doim teng.
+4. **Ro'yxat bitta oq yuzada** (`.stock-body`). Tepasida filtrlar: Hammasi · Uzumda tugagan · Tez tugaydi · Uzumga yo'lda (ulanmagan do'konda "Tugagan", yo'lda yo'q). 1300 px dan keng ekranda yorliq, undan torda to'rtta tugma (telefonda 2×2). O'ngda yoki ostida "Tartibi".
+5. Qatorlar (rasm 52×66, SKU'da 42×54, **SKU rasmi doim ko'rinadi**): rasm, nom, "do'kon · N ta SKU", holat belgisi (faqat muammo bo'lsa; tugagani qizil, tez tugaydigani sariq, ikkalasi bo'lsa ikkita belgi) va uchta son: Omborimda · Uzumda · Yo'lda. Nol — "0".
+   - SKU'larni ochish — butun qator, strelka "N ta SKU" yonida. Ochilgan SKU'lar och fonli blokda. Hamma joyda "SKU" deyiladi, "tur" emas.
    - Filtr yoki qidiruvda mos SKU'lar o'zi ochiq turadi.
    - "Omborimda" soni joyida yoziladi va o'zi saqlanadi (`.money-field`, `count`), xuddi tannarxdek: "Saqlash" ham, "Bekor qilish" ham yo'q. Bo'sh qoldirilsa avvalgi son turadi, Enter — keyingi maydon, Esc — saqlanmagani bekor. Maydondan chiqilgach xabarda "Qaytarish".
 6. "Uzumda" — Uzumning o'z soni (`uzumReported`), Hisobotlar va Ta'minlashlardagi bilan bir xil. "Tez tugaydi" — Uzumdagi son 14 kun ichida tugasa (7 kungacha qizil).
@@ -65,8 +73,10 @@ Bitta savol: **qaysi tovarning narxi noto'g'ri?** Alohida sahifa (menyuda Ombord
 - Noma'lum haq "noma'lum" deb yoziladi, taxmin qilinmaydi.
 
 ## Yo'qolgan tovarlar (`/yoqolgan`)
-- Sarlavha — javobning o'zi: "234 dona tovaringiz topilmadi". Ostida ikki tanlov: **FBO / FBS** (alohida hisob) va "Qachon yo'qolgan" (butun davr, 3 / 6 oy, 1 yil, sanadan boshlab). Davrga faqat o'sha kundan keyin yo'qolgani aniq donalar kiradi, qolgani ochiq aytiladi.
-- Kartochka: taxminiy summa, bosh harakat va hisob. Sonlarda minus belgisi yo'q: qatorlar nomi o'zi tushuntiradi.
+- Ro'yxat Ombor va Narx va foyda bilan bir xil: bitta oq yuza (`.stock-body`), tepasida bo'limlari.
+- Sarlavha — javobning o'zi: "234 dona tovaringiz topilmadi". Ostida **FBO / FBS** (alohida hisob; FBS'da yo'qolgani bo'lmasa, tanlov ko'rinmaydi) va "Qachon yo'qolgan" (butun davr, 3 / 6 oy, 1 yil, sanadan boshlab). Davrga faqat o'sha kundan keyin yo'qolgani aniq donalar kiradi, qolgani ochiq aytiladi.
+- Kartochka: taxminiy summa, bosh harakat va hisob. Sonlarda minus belgisi yo'q: qatorlar nomi o'zi tushuntiradi. Narxi yo'q dona bo'lsa, summaning tagida ochiq aytiladi ("Bu 24 donadan 12 tasi uchun"), "Narxini kiritish" esa shu kartochkada ochiladi (`PriceList`): yozilgani o'zi saqlanadi, summa va arizaga tushadi. Uzumning o'z narxi chiqsa, u ustun.
+- Ariza yuklab olingach, keyingi kirishda sariq qatorda "Arizani Uzumga yubordingizmi?" (30 kungacha). "Ha" — faqat o'sha fayldagi donalar "Da'vo yuborilgan"ga o'tadi, kartochkada yuborilgan kuni turadi. Uzum javobini bilmaymiz, shuning uchun "javob yo'q" deb yozilmaydi.
 - **"Ariza uchun tayyor hisobot"** (`.report-cta`) — sahifadagi yagona to'q blok (`--color-brand-night`), o'ngda haqiqiy arizaning bir bo'lagi, qatorlari ketma-ket yoziladi, ustiga kelganda varaq ko'tariladi. Bunday blok boshqa sahifada yo'q.
 - Oyna: chapda F.I.Sh., tashkilot, INN, hisob raqami, MFO (bir marta) va yuklab olish; o'ngda tayyor varaq, yozilgan sari to'ladi (`--color-doc`, `--font-doc` — faqat shu varaqda).
 - Holatlar uchta tugmada: Topilmagan · Da'vo yuborilgan · Hal bo'lgan. Belgilash darrov, "Qaytarish" bilan. Oldin hal bo'lgan da'volar — alohida oynada: eski da'vo fayli yoki sana; saqlashdan oldin nechta dona belgilanishi ko'rinadi.
@@ -87,18 +97,25 @@ Bitta savol: **qancha topdim va nega?**
 
 ## Nakladnoy yaratish (`/taminot/vaqt`, `/taminot/:do'kon/:raqam`)
 - Faqat bot serveri ulangan bo'lsa ishlaydi; bo'lmasa Excel fayl yo'li o'zgarmaydi.
-- **"Qachon olib borasiz?" surilmaydi**: hammasi bitta ekranda. Kun balandligi ekran balandligidan hisoblanadi (`--cell`, `--rest`), soatlar bitta qatorda. Telefonda hisob pastki panelga yig'iladi.
-- Bo'sh kun soatlarini ochadi. Binafsha kun band: bosilsa taymslot qidirishga qo'shiladi. Alohida bo'lim yo'q.
-- Nakladnoy sahifasi: vaqt va manzil, uchta ish (nakleyka, dalolatnoma, quti), ichidagi tovarlar. Kompyuterda bitta ekranga sig'adi.
-- Ruxsat oynasi faqat do'konda Slotbox xodimi yo'q bo'lsa chiqadi. Narx, bepul taymslot va balans botdan olinadi.
+- **"Qachon olib borasiz?" surilmaydi**: hammasi bitta ekranda. Kun balandligi ekran balandligidan hisoblanadi (`--cell`, `--rest`), soatlar ustma-ust, bitta ustunda (oltitadan oshsa ikkinchi ustun). Telefonda hisob pastki panelga yig'iladi.
+- **Hamma kun bir xil ko'rinadi**: faqat son, rang, belgi yoki "bo'sh" yozuvi yo'q, ajralib turadigani faqat tanlangani. Bo'sh vaqt bormi yoki taymslotni biz qidiramizmi, o'ngdagi blokda aytiladi (`.pick__state`: yashil belgi yoki lupa). "Band" so'zi va "3 ta vaqt" kabi sanoq yozilmaydi.
+- Kalendar eniga cho'zilmaydi (ko'pi bilan 448px): qator ko'z bilan oson o'qiladi. Soatlar yoki uch qadam uning o'ngida, telefonda ostida. O'chiq ko'rinadigani faqat o'tgan kunlar.
+- Bitta yaxlit kalendar, 5 hafta, shu haftadan boshlab (oylarga bo'linmaydi, eng yaqin vaqtlar kartalari yo'q: kalendarni takrorlardi). Eng yaqin ochiq vaqt oldindan tanlangan. Tanlangan kun bo'yicha: soatlar yoki uch qadam (nakladnoy yaratiladi → qidiramiz → band qilib yozamiz). Qidiruvga bir nechta kun belgilanadi; oxirgisi olib tashlansa, eng yaqin ochiq vaqtga qaytadi.
+- **Vaqti bor nakladnoyda** "Vaqtni o'zgartirish": bo'sh kun ham, qidiriladigan kun ham bosiladi. Qidiruv boshlangach **eski vaqt saytda hech qayerda yozilmaydi** (nakladnoy, ro'yxat, Taymslotlar): odam qidiruv boshlanmagan deb o'ylardi. Uzumda esa u joy topilguncha turadi; qidiruv to'xtatilsa yoki topmasa, yana ko'rinadi; hozirgi vaqtga 12 soat qolganda qidiruv to'xtaydi. Hozirgi vaqtning o'zi taklif qilinmaydi, oldindan hech narsa tanlanmaydi.
+- O'ngdagi blok Ta'minlashlardagi to'q nakladnoy blokining davomi: rasmlar, jami, qayerga, qachon, taymslot narxi "joy topilsa" degan izoh bilan, sariq tugma.
+- Uslub nomlari `.when-cal`, `.when-day`. `.cal`, `.month`, `.day` — To'lovlar kalendariniki.
+- Nakladnoy sahifasi: tepada to'q blokda (`.visit.sb-night`) vaqt va manzil (nusxalash tugmasi yo'q), ostida ikki ish (nakleyka, dalolatnoma; har birida binafsha tugma va "Tayyor" belgisi) va ichidagi tovarlar ("33 dona" birligi bilan). "Qutiga joylang" ko'rsatmasi yo'q (kerak emas). Vaqti tanlanmagan bo'lsa, sariq tugma "Vaqt tanlash". Kompyuterda bitta ekranga sig'adi.
+- Ruxsat oynasi faqat do'konda bizning xodim yo'q bo'lsa chiqadi. Narx, bepul taymslot va balans botdan olinadi.
 
 ## Taymslotlar (`/taymslotlar`)
-- Faqat vaqti yo'q nakladnoylar: "Taymslot qidirilmoqda" va "Vaqti tanlanmagan" (qidiruvi topmay tugagani tepada). Qator bosilsa nakladnoy sahifasi ochiladi, orqaga tugmasi shu yerga qaytaradi.
-- Qidiruv ketayotganda oynaga qaytilsa, ro'yxat yangilanadi. Doimiy so'rov yo'q.
+- Oq guruhlar (`.slot-group`), shu tartibda: "Topildi" (yangi topilgani, ko'rib chiqilguncha), "Qidirilmoqda", ostida yonma-yon "Vaqti tanlanmagan" (qidiruvi topmay tugagani tepada, tugmasi bilan) va "Vaqti tayyor" (yaqini oldin). Qator nakladnoy sahifasini ochadi, orqaga tugmasi shu yerga qaytaradi.
+- **Qidiruv belgisi — harakatdagi lupa** (`HuntLens`, sana katagi o'rnida): binafsha halqa, sariq dasta, silliq aylanadi. Sahifadagi yagona harakat shu. Topilgach o'rniga odatiy sana katagi chiqadi. Yonida "5 soniya oldin tekshirildi" — botning haqiqiy yozuvi. Harakat kamaytirilgan bo'lsa, lupa qimirlamaydi. Rad etilgan: bosqichli kuzatuv, soatlar jadvali ("oshib ketdi"), sana ko'taradigan quti ("tushunarsiz").
+- Menyuda "Taymslotlar" yonida dumaloq son: och binafsha — nechta qidirilmoqda, yashil — nechta topildi. Yashili sahifa ko'rilgach o'chadi; telefonda bittasi ko'rinadi, topilgani ustun.
+- So'rov har 20 soniyada, faqat Taymslotlar va Ta'minlashlarda, qidiruv ketayotganda, oyna ochiq va odam 10 daqiqa ichida nimadir qilgan bo'lsa (`searches.tsx`). Boshqa sahifalarda ochilganda va oynaga qaytilganda. Uzumga so'rov ketmaydi.
 
 ## Menyu
-- Uchta guruh, orasida bo'sh joy, sarlavhasiz: tovar (Ombor, Ta'minlashlar, Taymslotlar, Yo'qolgan tovarlar) · pul (Narx va foyda, Aksiyalar, Sharhlar, Hisobotlar) · qolgani (Xodimlar, Bog'lanish, Taklif qoldirish).
-- Nomlar Inter 400, siyoh rangida; faol band ham qalin emas, u fon va rang bilan ajraladi. "Yana" oynasida ham shu guruhlar.
+- Uchta guruh, sarlavhasiz: tovar (Ombor, Ta'minlashlar, Taymslotlar, Yo'qolgan tovarlar) · pul (Narx va foyda, Aksiyalar, Sharhlar, Hisobotlar) · qolgani (Xodimlar, Bog'lanish, Taklif qoldirish).
+- "Tun" fonida, guruhlar orasida ingichka chiziq. Nomlar Inter 400; faol band ham qalin emas: binafsha fon, oq yozuv, sariq ikonka. Menyuda yagona sariq tugma — "To'ldirish". Qator balandligi ekranga qarab (`--row`), aylantirish chiqmaydi. "Yana" oynasida ham shu guruhlar.
 
 ## Tillar
 - O'zbekcha (lotin), o'zbekcha (kirill), ruscha. Kirishda va Profilda tanlanadi (`LangPicker`).
@@ -106,7 +123,7 @@ Bitta savol: **qancha topdim va nega?**
 - Ruscha matn 20–30% uzunroq: yangi blok uchala tilda 320 px da tekshiriladi.
 
 ## Balans (`Wallet`)
-- Egasiga har sahifada ko'rinadi: kompyuterda chap menyu pastida, Profil ustida; telefonda sahifa tepasida, Profil tugmasi yonida. Nakladnoy yaratish oynalarida telefonda yashirin.
+- Egasiga har sahifada ko'rinadi: kompyuterda chap menyu pastida, Profil ustida; telefonda yuqori qatorda (`.topbar`), Profil tugmasi yonida. Nakladnoy yaratish oynalarida telefonda yashirin.
 - Butun blok bitta havola: botda to'ldirish oynasi ochiladi. Xodimga ko'rinmaydi.
 
 ## Sharhlar (`/sharhlar`)
@@ -140,20 +157,20 @@ Bitta savol: **qancha topdim va nega?**
 
 ## Ta'minlashlar (`/taminot`)
 - Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Chapda bitta yaxlit ro'yxat (`plan/PlanTable.tsx`, `plan.css`), o'ngda qotib turadigan blok (`.desk__side`). Eng tez tugaydigani tepada (7 kungacha qizil, 14 kungacha sariq).
-- **O'ngdagi blok**: "Tovar qancha vaqtga yetsin?" to'rtta katta tugmada (yashirin ro'yxat emas), mashina, jami, "Nakladnoy yaratish", Excel. Telefonda muddat sahifa tepasida, jami va tugma tablar ustida; mashina ko'rinmaydi.
-- Ustunlar: Tovar · Omborimda · Uzumda · Jo'natiladi. Yo'ldagi son va holat "Uzumda" ostida, yetmagani "Omborimda" ostida. Nomlar Ombor sahifasidagidek **har qatorda**, sonning ustida; alohida ustun sarlavhasi yo'q. Surilganda qidiruv tepada qoladi.
-- **Son bo'sh turadi, o'zidan-o'zi yozilmaydi.** Ostida "Tavsiya 8 dona": bosilsa yoziladi. Ko'pi uchun "Hammasiga tavsiyani yozish" va "Sonlarni tozalash", ikkalasida ham "Bekor qilish". Yagona istisno — Telegram xabaridan kelganda: u yerda "tayyorlab qo'ydik" deyilgan, shuning uchun son yozilgan holda ochiladi.
+- **O'ngdagi blok**: "Tovar qancha vaqtga yetsin?" to'rtta katta tugmada (yashirin ro'yxat emas), ostida alohida nakladnoy bloki. Telefonda muddat sahifa tepasida, nakladnoy bloki tablar ustidagi to'q qator.
+- Ustunlar: Tovar · Omborimda · Uzumda · Jo'natiladi. Holat ("Tugagan", "3 kunga yetadi") nom ostida belgi bo'lib turadi, son yozilsa yonida **"Jo'natsangiz, 36 kunga yetadi"**. Yo'ldagi son "Uzumda" ostida, yetmagani "Omborimda" ostida. Nomlar Ombor sahifasidagidek **har qatorda**, sonning ustida; alohida ustun sarlavhasi yo'q. Surilganda qidiruv tepada qoladi.
+- **Son bo'sh turadi, o'zidan-o'zi yozilmaydi.** Bo'sh maydonda "Nechta?" (0 emas: yozilgan songa o'xshardi). Ostida och binafsha tugma "Tavsiya 8 dona": bosilsa yoziladi. Ko'pi uchun qidiruv yonida "Hammasiga tavsiyani yozish" va "Sonlarni tozalash", ikkalasida ham "Bekor qilish". Yagona istisno — Telegram xabaridan kelganda: u yerda "tayyorlab qo'ydik" deyilgan, shuning uchun son yozilgan holda ochiladi.
 - Filtr: Kerak · Omborda yetmaydi · Hammasi. Muddat almashsa yozilgan son o'chmaydi, faqat tavsiya o'zgaradi. Yo'l kuni sozlanmaydi, hisobda doim 5 kun (`DEFAULT_PLAN.lead`).
 - **Klaviatura va skaner** (`plan/useBarcode.ts`): Enter va ↑ ↓ — keyingi son, Esc — bekor. Skaner kodi kursor qayerda bo'lsa ham ushlanadi va o'sha SKU'ning soniga olib boradi.
 - Omborimdagidan ko'p yozilsa: sariq maydon va ostida "Omboringizda 8 ta bor". To'xtatib qo'ymaydi: omborimdagi son ko'pincha kiritilmagan. Ro'yxatning yarmidan ko'pida 0 bo'lsa — tepada bitta umumiy izoh.
 - "?" — hisob oddiy gap bilan, o'zi boshqa son yozgan bo'lsa u necha kunga yetishi ham.
-- **Mashina** (`plan/Truck.tsx`, `truck.css`): ustida haqiqiy son; hali son yozilmagan bo'lsa turadi, yozilsa yuradi. Har bir harakatlanuvchi bo'lak alohida qatlam, faqat `transform`/`opacity`. SVG `mask` va SVG ichidagi animatsiya ishlatilmaydi.
+- **Nakladnoy bloki** (`.plan-sum.sb-night`): saytning eng kuchli ishi, shuning uchun sahifadagi yagona to'q yuza va yagona sariq tugma. Sarlavhasi — va'da: "Nakladnoyni shu yerda yarating. Uzum kabinetiga kirish shart emas." Son yozilgani sari tovar rasmlari shu yerda yig'iladi, tugmadagi quti (`BoxMark`) ochiladi. Tugma doim yorqin: son yozilmagan bo'lsa birinchi son maydoniga olib boradi va nima qilishni aytadi. Excel faqat son yozilganda, sokin. Yaltirash, gradient va cheksiz harakat yo'q.
 - **Nakladnoy fayli** — oyna, 4 qadam: faylni yuklab olish (har do'konga alohida) → Uzum kabinetida «Ta'minlashlar» → «fayldan» → tekshirib tasdiqlash. Tannarxi yo'q kartochkalarniki shu yerda so'raladi va saqlanadi; faylga kirmaydigan SKU'lar ochiq aytiladi.
 - "Nakladnoylaringiz"da ikkitasi ko'rinadi, qolgani tugma bilan: jadval pastga surilib ketmasin.
 
 ## Oraliq va shakl
 - 4 pt shkala: `--space-2xs` (4) … `--space-2xl` (48). Faqat tokenlar.
-- Burchaklar kichik: 4–14 px; tugmalar 8, jadval va kartalar 10, oynalar 14.
+- Burchaklar: tugma va maydon 11, ichki blok 14, katta yuza 18 px.
 - Bosiladigan joy kamida 44–48 px.
 
 ## Harakat
@@ -163,8 +180,8 @@ Bitta savol: **qancha topdim va nega?**
 ## Moslashuv
 - Ombor, telefon (< 600): uchta son rasm ostida, nomlari bilan; faqat qidiruv tepada yopishib turadi.
 - Sonlar nom yonida: 760–959 px va 1060 px dan keng ekranlarda — nomga yetarli joy bo'lganda.
-- 960+: chap menyu (oq, ingichka chegara bilan), pastida hisob → Profil.
-- 960 gacha: pastda to'rtta tab va "Yana" (qolgan bo'limlar pastdan chiqadigan oynada). Odamga ochiq bo'lim beshtadan oshmasa, hammasi tabda. Profil — yuqori o'ng burchakdagi dumaloq tugma; sarlavha unga joy qoldiradi.
+- 960+: chap menyu (256 px), pastida balans va hisob → Profil.
+- 960 gacha: pastda to'rtta tab va "Yana" (qolgan bo'limlar pastdan chiqadigan oynada). Odamga ochiq bo'lim beshtadan oshmasa, hammasi tabda. Tepada `.topbar`: logotip, balans, Profil; surilganda qolmaydi.
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
 
 ## To'lovlar kalendari

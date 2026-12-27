@@ -16,11 +16,3 @@ a.wallet:active { background: var(--color-sunken); }
   .wallet--side { display: flex; }
   .wallet--phone { display: none; }
 }
-
-/* Telefon: balans qatori Profil tugmasi yonida, shuning uchun sarlavha to'liq kenglikda */
-@media (max-width: 959.98px) {
-  .shell--wallet:not(.shell--focus) :is(.plan-header__title, .report-controls, .stock-page .page-header, .settings .page-header__title) { padding-right: 0; }
-}
-@media (max-width: 599.98px) {
-  .shell--wallet:not(.shell--focus) .stock-page :is(.page-header__sub, .stock-add) { margin-right: 0; }
-}

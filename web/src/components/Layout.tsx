@@ -5,10 +5,12 @@ import { USER_TEXT, type StaffSection } from '../../../domain/index.ts';
 import { SkeletonList } from './ui.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { useSession } from '../session.tsx';
+import { SearchesProvider, useSearches } from '../searches.tsx';
 import { useShop } from '../shop.tsx';
 import { Icon, type IconName } from './Icon.tsx';
-import { Logo } from './Logo.tsx';
+import { Brand } from './Brand.tsx';
 import { useBalance, Wallet } from './Wallet.tsx';
+import { num } from '../format.ts';
 
 interface NavItem {
   to: string;
@@ -16,7 +18,7 @@ interface NavItem {
   /** Telefondagi pastki tabda (tor joy). */
   short?: string;
   icon: IconName;
-  /** Xodimga shu bo'lim ochiq bo'lsa ko'rinadi; 'owner' — faqat egasiga, 'bot' — Slotbox boti ulangan bo'lsa hammaga. */
+  /** Xodimga shu bo'lim ochiq bo'lsa ko'rinadi; 'owner' — faqat egasiga, 'bot' — Sellerbox boti ulangan bo'lsa hammaga. */
   need: StaffSection | 'owner' | 'bot';
 }
 
@@ -65,8 +67,26 @@ export function initialOf(name: string): string {
   return name.trim().charAt(0).toUpperCase() || 'S';
 }
 
-/** Asosiy sahifalar: telefonda pastda tablar, kompyuterda chapda menyu. */
+/** Taymslotlar yonidagi son: nechta qidirilmoqda va (yashil) nechta topildi. Topilgani sahifa ko'rilgach o'chadi. */
+function SlotCount({ phone }: { phone?: boolean }) {
+  const { data, fresh } = useSearches();
+  const active = data?.active.length ?? 0;
+  if (!active && !fresh.size) return null;
+  return (
+    <span className="nav-counts">
+      {active > 0 && !(phone && fresh.size) && <i title={tr`${num(active)} ta taymslot qidirilmoqda`}><span aria-hidden="true">{num(active)}</span><span className="sr-only">{tr`${num(active)} ta taymslot qidirilmoqda`}</span></i>}
+      {fresh.size > 0 && <i className="is-found" title={tr`${num(fresh.size)} ta taymslot topildi`}><span aria-hidden="true">{num(fresh.size)}</span><span className="sr-only">{tr`${num(fresh.size)} ta taymslot topildi`}</span></i>}
+    </span>
+  );
+}
+
 export function Layout() {
+  const { can, supply } = useShop();
+  return <SearchesProvider on={supply && can('taminot')}><Shell /></SearchesProvider>;
+}
+
+/** Asosiy sahifalar: telefonda tepada logotip, balans va Profil, pastda tablar; kompyuterda chapda menyu. */
+function Shell() {
   const { pathname } = useLocation();
   const { user } = useSession();
   const { accounts, account, owner, supply } = useShop();
@@ -85,10 +105,9 @@ export function Layout() {
 
   return (
     <div className={`shell${focus ? ' shell--focus' : ''}${hasWallet ? ' shell--wallet' : ''}`}>
-      <aside className="sidebar" aria-label={tr`Asosiy menyu`}>
-        <Link to="/" className="brand" aria-label={tr`Slotbox — bosh sahifa`}>
-          <Logo size={32} />
-          <span className="brand__name">Slotbox</span>
+      <aside className="sidebar sb-night" aria-label={tr`Asosiy menyu`}>
+        <Link to="/" className="brand" aria-label={tr`Sellerbox — bosh sahifa`}>
+          <Brand />
         </Link>
         <nav className="sidebar__nav">
           {groups.map((g) => (
@@ -97,6 +116,7 @@ export function Layout() {
                 <NavLink key={n.to} to={n.to} className="sidebar__link">
                   <Icon name={n.icon} />
                   <span>{n.label}</span>
+                  {n.to === '/taymslotlar' && <SlotCount />}
                 </NavLink>
               ))}
             </div>
@@ -114,13 +134,21 @@ export function Layout() {
         </NavLink>
       </aside>
 
-      <main className="main">
-        {!focus && hasWallet && <Wallet state={wallet} phone />}
-        {!focus && (
-          <NavLink to={PROFILE.to} className="profile-btn" aria-label={PROFILE.label}>
-            <Icon name={PROFILE.icon} />
+      {!focus && (
+        <header className="topbar sb-night">
+          <Link to="/" className="brand" aria-label={tr`Sellerbox — bosh sahifa`}>
+            <Brand height={28} />
+          </Link>
+          {hasWallet && <Wallet state={wallet} phone />}
+          <NavLink to={PROFILE.to} className="topbar__profile" aria-label={PROFILE.label}>
+            <span className="avatar avatar--sm" aria-hidden="true">
+              {initialOf(name)}
+            </span>
           </NavLink>
-        )}
+        </header>
+      )}
+
+      <main className="main">
         <ErrorBoundary resetKey={pathname}>
           <Suspense fallback={<SkeletonList rows={5} />}>
             <Outlet />
@@ -128,11 +156,12 @@ export function Layout() {
         </ErrorBoundary>
       </main>
 
-      <nav className="tabbar" aria-label={tr`Asosiy menyu`}>
+      <nav className="tabbar sb" aria-label={tr`Asosiy menyu`}>
         {tabs.map((n) => (
           <NavLink key={n.to} to={n.to} className="tabbar__link">
             <span className="tabbar__icon">
               <Icon name={n.icon} />
+              {n.to === '/taymslotlar' && <SlotCount phone />}
             </span>
             <span>{n.short ?? n.label}</span>
           </NavLink>

@@ -586,6 +586,10 @@ describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olma
     expect((await t.b.call('PUT', '/lost/claims?all=1', { items }, { 'x-shop-id': t.aShop.id })).status).toBe(404);
     expect((await t.a.call('PUT', '/lost/claims', { items: 'x' })).status).toBe(400);
     expect((await t.a.call('PUT', '/lost/claims', { items })).json.report.skus[0].claim).toEqual({ sent: 4, done: 1 });
+    for (const [path, item] of [['/lost/file', { skuId: 5, units: 2 }], ['/lost/prices', { skuId: 5, price: 100 }]] as const) {
+      expect((await t.b.call('PUT', `${path}?all=1`, { items: [item] }, { 'x-shop-id': t.aShop.id })).status).toBe(404);
+      expect((await t.a.call('PUT', path, { items: [item] })).status).toBe(200);
+    }
     expect((await t.b.call('POST', '/lost/scan')).status).toBe(409);
   });
 

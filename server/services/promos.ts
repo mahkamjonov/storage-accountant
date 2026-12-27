@@ -1,4 +1,4 @@
-// Aksiyalar: tugagan aksiyadagi tovarlarni keyingisiga Slotbox boti o'tkazadi (timeslot_bot/monitor/promos.py).
+// Aksiyalar: tugagan aksiyadagi tovarlarni keyingisiga Sellerbox boti o'tkazadi (timeslot_bot/monitor/promos.py).
 // Avtomatik o'tkazganda narx o'zgarmaydi: har bir SKU oldingi aksiyadagi narxi bilan o'tadi. Qo'shish, narx va olib tashlash — faqat egasi tugma bossa.
 import { onSale, promoCost, uzumThumbUrl, variantLabel, type Promo, type PromoItem, type PromoLimits, type PromoLogEntry, type PromoProduct, type PromoSale, type PromoSku, type PromosOverview, type UzumSku } from '../../domain/index.ts';
 import { SlotboxBotError, type SlotboxBot } from '../integrations/slotbox/bot.ts';
@@ -60,9 +60,9 @@ const bad = (message: string) => new AppError(400, 'INVALID', message);
 function botError(err: SlotboxBotError): AppError {
   switch (err.code) {
     case 'not_connected':
-      return new AppError(409, 'PROMOS_ACCESS', "Slotbox bu do'konda hali xodim emas.");
+      return new AppError(409, 'PROMOS_ACCESS', "Sellerbox bu do'konda hali xodim emas.");
     case 'forbidden':
-      return new AppError(409, 'PROMOS_ROLE', "Uzum ruxsat bermadi. Kabinetda Slotbox xodimining rolini «Menejer»ga o'zgartiring.");
+      return new AppError(409, 'PROMOS_ROLE', "Uzum ruxsat bermadi. Kabinetda Sellerbox xodimining rolini «Menejer»ga o'zgartiring.");
     case 'refused':
       return new AppError(409, 'PROMOS_REFUSED', `Uzum qabul qilmadi: ${err.detail ?? "sababini aytmadi"}`);
     case 'sale_closed':
@@ -190,7 +190,7 @@ export class PromosService {
         try {
           await this.bot!.call('promo_guards', actor.telegramId, { shop_id: id, products: part });
         } catch (err) {
-          // Slotbox xodim bo'lmagan do'kon — odatiy hol. Boshqa xatoda bot eski sonlar bilan ishlayveradi.
+          // Sellerbox xodim bo'lmagan do'kon — odatiy hol. Boshqa xatoda bot eski sonlar bilan ishlayveradi.
           if (!(err instanceof SlotboxBotError)) throw err;
           if (err.code !== 'not_connected') console.error(`Aksiya chegaralari yuborilmadi: ${err.code}`);
           part = [];

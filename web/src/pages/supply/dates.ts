@@ -44,4 +44,4 @@ export const dateOf = (ms: number) => local(ms).slice(0, 10);
 export const clock = (ms: number) => local(ms).slice(11, 16);
 export const hours = ([from, to]: readonly [number, number]) => `${clock(from)}–${clock(to)}`;
 /** Olib borishga 48 soatdan kam qolgan: Uzum o'zgartirgani uchun jarima olishi mumkin. */
-export const isLate = (from: number) => from - Date.now() < 48 * 3_600_000;
+export const isLate = (from: number, after = 0) => from - Date.now() < (48 + after) * 3_600_000;

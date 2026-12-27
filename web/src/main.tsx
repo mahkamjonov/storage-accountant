@@ -1,15 +1,15 @@
-import '@fontsource-variable/outfit';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/commissioner/full.css';
 import './styles.css';
 import './supply.css';
 import './plan.css';
-import './truck.css';
 import './people.css';
 import './wallet.css';
 import './voice.css';
 import './promos.css';
 import './profile.css';
 import './payouts.css';
+import './sellerbox.css';
 import { tr } from '../../domain/i18n.ts';
 import { loadLang } from './lang.ts';
 

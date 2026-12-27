@@ -14,7 +14,7 @@ import {
   type RecordMovementInput,
   type VariantInput,
 } from './inventory.ts';
-import { lostReport, setLostClaims } from './lost.ts';
+import { lostReport, noteLostFile, setLostClaims, setLostPrices } from './lost.ts';
 import { readPayouts, savePayoutSchedule } from './payouts.ts';
 
 const NOT_FOUND: Record<OwnedKind | 'shop', () => AppError> = {
@@ -156,6 +156,14 @@ export class UserInventory {
 
   async setLostClaims(items: unknown) {
     await setLostClaims(this.repo, await this.myShops(), items);
+  }
+
+  async noteLostFile(items: unknown) {
+    await noteLostFile(this.repo, await this.myShops(), items);
+  }
+
+  async setLostPrices(items: unknown) {
+    await setLostPrices(this.repo, await this.myShops(), items);
   }
 
   private async lostShops(shopId: string | null): Promise<Shop[]> {

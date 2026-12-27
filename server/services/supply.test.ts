@@ -24,6 +24,7 @@ class FakeBot implements SlotboxBot {
     if (action === 'balance') return { balance: 20_000 } as T;
     if (action === 'slots') return { stock: this.invoice.stock, slots: [SLOT] } as T;
     if (action === 'invoices') return { invoices: [this.invoice, { ...this.invoice, id: 901 }, { ...this.invoice, id: 5, shop_id: 999 }] } as T;
+    if (action === 'searches') return { active: [{ id: 900, shop_id: 7, checked: 5 }, { id: 5, shop_id: 999, checked: null }], found: [{ id: 901, shop_id: 7, at: 9, from: SLOT[0] }] } as T;
     if (action === 'act') return { pdf: 'JVBERi0=' } as T;
     if (action === 'cancel') return {} as T;
     if (body.time_from) this.invoice = { ...this.invoice, slot: SLOT, has_time: true };
@@ -96,6 +97,14 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
     const t = await setup();
     expect(await t.service.balance({ ...t.actor, shops: [] })).toEqual({ balance: 20_000, topUpUrl: 'https://t.me/bot?start=balans' });
     expect(t.bot.calls).toEqual([{ action: 'balance', telegramId: 5001, body: {} }]);
+  });
+
+  it("faol va topilgan qidiruvlar: faqat o'z do'konlariniki, kaliti yo'q odamga so'rov ketmaydi", async () => {
+    const t = await setup();
+    expect(await t.service.searches(t.actor)).toEqual({ active: [{ id: 900, shopId: t.shop.id, checked: 5 }], found: [{ id: 901, shopId: t.shop.id, at: 9, from: SLOT[0] }] });
+    expect(t.bot.calls).toEqual([{ action: 'searches', telegramId: 5001, body: { owned: [7] } }]);
+    expect(await t.service.searches({ ...t.actor, shops: [] })).toEqual({ active: [], found: [] });
+    expect(t.bot.calls).toHaveLength(1);
   });
 
   it("nakladnoy yaratadi, omborimdan ayiradi va yo'lda deb yozadi; bekor qilinsa qaytaradi", async () => {

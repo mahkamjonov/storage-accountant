@@ -1,4 +1,4 @@
-// Sharhlar: avtojavobni yoqish, javobsiz sharhlarga qo'lda javob va tayyor javoblar. Hammasi Slotbox botidagi xizmatning o'zi:
+// Sharhlar: avtojavobni yoqish, javobsiz sharhlarga qo'lda javob va tayyor javoblar. Hammasi Telegram botimizdagi xizmatning o'zi:
 // sozlama, balans va narx botdagi bilan bitta.
 import { tr } from '../../../domain/i18n.ts';
 import { useRef, useState } from 'react';
@@ -100,7 +100,7 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
   const paid = s.paidUntil ? tr`${day(s.paidUntil).split(',')[0]!}gacha to'langan` : all.price ? tr`oyiga ${money(all.price)} so'm` : tr`bepul`;
   const meta = s.connected
     ? [owner && paid, s.replied > 0 && tr`${num(s.replied)} ta javob yozilgan`].filter(Boolean).join(', ')
-    : tr`Slotbox bu do'konda hali xodim emas`;
+    : tr`Sellerbox bu do'konda hali xodim emas`;
 
   return (
     <div className="reviews-shop">
@@ -118,7 +118,7 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
       </div>
       {s.connected && s.forbidden && (
         <p className="panel__alert" role="alert">
-          <span>{tr`Uzum javob yozishga ruxsat bermadi. Uzum kabinetida `}<a href="https://seller.uzum.uz/seller/employees" target="_blank" rel="noopener noreferrer">{tr`«Xodimlar»`}</a>{tr` bo'limida Slotbox raqamining rolini «Menejer»ga o'zgartiring.`}</span>
+          <span>{tr`Uzum javob yozishga ruxsat bermadi. Uzum kabinetida `}<a href="https://seller.uzum.uz/seller/employees" target="_blank" rel="noopener noreferrer">{tr`«Xodimlar»`}</a>{tr` bo'limida Sellerbox raqamining rolini «Menejer»ga o'zgartiring.`}</span>
         </p>
       )}
       {access && (
@@ -144,7 +144,7 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
           setPaying(false);
         }}
       >
-        <p>{tr`«${name}» uchun bir oyga ${money(cost)} so'm Slotbox balansingizdan yechiladi. Balansda ${money(all.balance)} so'm bor.`}</p>
+        <p>{tr`«${name}» uchun bir oyga ${money(cost)} so'm Sellerbox balansingizdan yechiladi. Balansda ${money(all.balance)} so'm bor.`}</p>
         <p>{tr`Balansda pul yetsa, har oy o'zi uzayadi. Istalgan payt o'chirasiz.`}</p>
       </ConfirmDialog>
       {paying && short > 0 && <ShortDialog cost={cost} balance={all.balance} short={short} topUpUrl={all.topUpUrl} onClose={() => setPaying(false)} />}
@@ -157,7 +157,7 @@ function ShortDialog({ cost, balance, short, topUpUrl, onClose }: { cost: number
     <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="dialog" onClose={onClose} aria-labelledby="short-title">
       <h2 id="short-title" className="dialog__title">{tr`Balansda ${money(short)} so'm yetmayapti`}</h2>
       <div className="dialog__body">
-        <p>{tr`Avtojavob oyiga ${money(cost)} so'm, balansingizda ${money(balance)} so'm bor. Balans Slotbox botida to'ldiriladi, keyin shu yerga qaytib yoqasiz.`}</p>
+        <p>{tr`Avtojavob oyiga ${money(cost)} so'm, balansingizda ${money(balance)} so'm bor. Balans Telegram botimizda to'ldiriladi, keyin shu yerga qaytib yoqasiz.`}</p>
       </div>
       <div className="dialog__actions">
         <button type="button" className="btn btn--secondary" onClick={onClose}>{tr`Yopish`}</button>
@@ -282,7 +282,7 @@ function Texts({ shops, onSaved }: { shops: ShopReviews[]; onSaved: () => void }
   return (
     <>
       <h2 className="voice__subtitle">{tr`Tayyor javoblar`}</h2>
-      <p className="reviews-hint">{tr`Slotbox xaridor tiliga qarab o'zbekcha yoki ruscha javobni tanlaydi. ${differ ? tr`Do'konlaringizda javoblar har xil: bu yerda saqlasangiz, hammasiga bir xil yoziladi.` : known.length > 1 ? tr`O'zgarish hamma do'konga yoziladi.` : ''}`}</p>
+      <p className="reviews-hint">{tr`Sellerbox xaridor tiliga qarab o'zbekcha yoki ruscha javobni tanlaydi. ${differ ? tr`Do'konlaringizda javoblar har xil: bu yerda saqlasangiz, hammasiga bir xil yoziladi.` : known.length > 1 ? tr`O'zgarish hamma do'konga yoziladi.` : ''}`}</p>
       <ul className="panel reply-list" role="list">
         {RATINGS.map((rating) => <ReplyRow key={rating} rating={rating} shops={known} open={open === rating} onOpen={(v) => setOpen(v ? rating : null)} onSaved={onSaved} />)}
       </ul>

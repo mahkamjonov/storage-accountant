@@ -200,7 +200,7 @@ function DailyReport() {
 
   return (
     <div className="panel">
-      <p className="profile-lead">{tr`Har kuni ${hh(s.hour)} da Slotbox botidan o'zi keladi: kechagi savdo va foyda, tugayotgan va zararga sotilayotgan tovarlar.`} {tr`Tovar tugay boshlasa, zararga sotilsa yoki nakladnoy holati o'zgarsa, kutmasdan alohida yozamiz.`}</p>
+      <p className="profile-lead">{tr`Har kuni ${hh(s.hour)} da Telegram botimizdan o'zi keladi: kechagi savdo va foyda, tugayotgan va zararga sotilayotgan tovarlar.`} {tr`Tovar tugay boshlasa, zararga sotilsa yoki nakladnoy holati o'zgarsa, kutmasdan alohida yozamiz.`}</p>
       {s.lastError && (
         <p className="panel__alert" role="alert">
           <Icon name="close" size={14} />
@@ -282,7 +282,7 @@ function UzumConnection() {
         {s.lastError && (
           <p className="panel__alert" role="alert">
             <Icon name="close" size={14} />
-            <span>{translate(s.lastError)}</span>
+            <span>{plainError(s.lastError)}</span>
           </p>
         )}
         <LinkedShops status={s} />
@@ -526,4 +526,10 @@ function ConnectForm({
       </div>
     </form>
   );
+}
+
+/** Uzum serverining xom javobi ("(500) — /v1/…{json}") o'rniga nima bo'lgani va nima qilish kerakligi. */
+function plainError(message: string): string {
+  const code = /^Uzum xato qaytardi \((\d+)\)/.exec(message)?.[1];
+  return code ? tr`Uzum hozir ma'lumot bermayapti (xato ${code}). Birozdan keyin o'zimiz yana urinamiz.` : translate(message);
 }

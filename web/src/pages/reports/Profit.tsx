@@ -48,7 +48,7 @@ export function MoneyFlow({ report: r, tax }: { report: SalesReport; tax: Tax })
   const tone = m.net < 0 ? 'is-danger' : 'is-good';
   return (
     <section className="report-card report-card--wide profit" aria-labelledby="report-profit">
-      <h2 className="report-card__title" id="report-profit">{tr`Pul qayerga ketdi`}</h2>
+      <h2 className="report-card__title" id="report-profit">{tr`Pul qayerga ketdi, so'mda`}</h2>
       <ul className="profit__lines" role="list">
         <Line name={tr`Sotuv`} note={tr`${num(m.units)} dona${missing ? tr`, tannarxi borlari` : ''}`} value={money(m.revenue)} width="100%" kind="is-sale" />
         {lines.map((l) => (

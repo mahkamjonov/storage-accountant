@@ -1,5 +1,5 @@
 // Saytning o'zidan Uzumga ta'minlash: nakladnoy yaratish, vaqtini tanlash, taymslot qidirish, dalolatnoma, QR nakleyka va narx.
-// Nakladnoy va vaqt — Slotbox boti orqali (Uzumning rasmiy API'sida yo'q), nakleyka va narx — sotuvchining o'z API kaliti bilan.
+// Nakladnoy va vaqt — Sellerbox boti orqali (Uzumning rasmiy API'sida yo'q), nakleyka va narx — sotuvchining o'z API kaliti bilan.
 import {
   MAX_LABELS,
   MAX_SUPPLY_SKUS,
@@ -10,6 +10,7 @@ import {
   type SupplyAccess,
   type SupplyLine,
   type SupplySearch,
+  type SupplySearches,
   type SupplySlot,
   type SupplyStep,
   type SupplyStock,
@@ -63,9 +64,9 @@ function botError(err: SlotboxBotError): AppError {
   const e = (status: AppError['status'], code: string, message: string) => new AppError(status, code, message);
   switch (err.code) {
     case 'not_connected':
-      return e(409, 'SUPPLY_ACCESS', "Slotbox bu do'konda hali xodim emas.");
+      return e(409, 'SUPPLY_ACCESS', "Sellerbox bu do'konda hali xodim emas.");
     case 'forbidden':
-      return e(409, 'SUPPLY_ROLE', "Uzum ruxsat bermadi. Kabinetda Slotbox xodimining rolini «Tovarlarni tayyorlash markazi xodimi»ga o'zgartiring.");
+      return e(409, 'SUPPLY_ROLE', "Uzum ruxsat bermadi. Kabinetda Sellerbox xodimining rolini «Tovarlarni tayyorlash markazi xodimi»ga o'zgartiring.");
     case 'slot_taken':
       return e(409, 'SLOT_TAKEN', 'Bu vaqtni hozirgina boshqa sotuvchi band qildi. Boshqasini tanlang.');
     case 'no_stock':
@@ -73,13 +74,15 @@ function botError(err: SlotboxBotError): AppError {
     case 'refused':
       return e(409, 'UZUM_REFUSED', `Uzum qabul qilmadi: ${err.detail ?? "sababini aytmadi"}`);
     case 'short':
-      return e(409, 'SHORT', "Balansingiz yetmaydi. Slotbox botida to'ldiring.");
+      return e(409, 'SHORT', "Balansingiz yetmaydi. Telegram botimizda to'ldiring.");
     case 'watched_by_other':
       return e(409, 'WATCHED', 'Bu nakladnoyga taymslotni boshqa odam qidiryapti.');
     case 'too_many_days':
       return e(409, 'TOO_MANY_DAYS', `Ko'pi bilan ${Number(err.extra.limit) || 60} ta kun tanlang.`);
     case 'has_time':
       return e(409, 'HAS_TIME', "Bu nakladnoyning vaqti bor. Uni bo'sh vaqtga o'zgartirishingiz mumkin.");
+    case 'too_late':
+      return e(409, 'TOO_LATE', "Olib borishga oz qoldi: boshqa vaqt qidirishga ulgurmaymiz. Ochiq vaqtlardan tanlang.");
     case 'closed':
     case 'not_found':
       return e(409, 'CLOSED', "Bu nakladnoyni endi o'zgartirib bo'lmaydi: Uzum uni qabul qilgan yoki u bekor qilingan.");
@@ -133,7 +136,7 @@ export class SupplyService {
     return { connected: s?.connected ?? false, free: s?.free ?? false, short: s?.short ?? 0, phone: r.phone, price: r.price, balance: r.balance, searchHours: r.search_hours, topUpUrl: topUpUrl(this.botUsername) };
   }
 
-  /** Slotbox balansi: botdagi bilan bitta, saytda faqat ko'rinadi. */
+  /** Sellerbox balansi: botdagi bilan bitta, saytda faqat ko'rinadi. */
   async balance(actor: Actor): Promise<{ balance: number; topUpUrl: string | null }> {
     const { balance } = await this.ask<{ balance: number }>(actor, 'balance', {});
     return { balance, topUpUrl: topUpUrl(this.botUsername) };
@@ -147,6 +150,17 @@ export class SupplyService {
     if (!owned.length) return [];
     const { invoices } = await this.ask<{ invoices: BotInvoice[] }>(actor, 'invoices', { owned });
     return this.toSupplies(actor, invoices);
+  }
+
+  /** Menyudagi son va "oxirgi tekshiruv" uchun: tez-tez so'raladi, shuning uchun Uzumga bormaydi. */
+  async searches(actor: Actor): Promise<SupplySearches> {
+    const owned = this.bot ? await this.owned(actor) : [];
+    if (!owned.length) return { active: [], found: [] };
+    type Row = { id: number; shop_id: number };
+    const r = await this.ask<{ active: (Row & { checked: number | null })[]; found: (Row & { at: number; from: number })[] }>(actor, 'searches', { owned });
+    const shops = new Map(actor.shops.map((s) => [s.uzumShopId, s.id]));
+    const mine = <T extends Row, U>(rows: T[], rest: (x: T) => U) => rows.flatMap((x) => (shops.has(x.shop_id) ? [{ id: x.id, shopId: shops.get(x.shop_id)!, ...rest(x) }] : []));
+    return { active: mine(r.active, (x) => ({ checked: x.checked })), found: mine(r.found, (x) => ({ at: x.at, from: x.from })) };
   }
 
   async one(actor: Actor, shopId: string, invoiceId: number): Promise<Supply> {

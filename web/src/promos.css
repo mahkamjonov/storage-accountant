@@ -1,4 +1,4 @@
-/* Hallmark · component: promotions, suggestion, contacts · genre: modern-minimal · theme: Slotbox (design.md)
+/* Hallmark · component: promotions, suggestion, contacts · genre: modern-minimal · theme: Sellerbox (design.md)
  * states: default · hover · focus · active · disabled · loading · error · success · contrast: pass
  * pre-emit critique: P4 H4 E4 S5 R5 V4 */
 .promos-page { gap: var(--space-lg); }
@@ -8,7 +8,8 @@
 .promo-shops .chip, .promo-cuts .chip { min-height: 40px; color: var(--color-ink-2); font-weight: 500; transition: background-color var(--dur-fast) var(--ease-out); }
 .promo-shops .chip:hover, .promo-cuts .chip:hover { background: var(--color-hover); color: var(--color-ink); }
 .promo-shops .chip:active, .promo-cuts .chip:active { background: var(--color-sunken); }
-.promo-shops .chip[aria-pressed='true'] { border-color: var(--color-ink); color: var(--color-ink); font-weight: 600; }
+.promo-shops .chip { border-color: transparent; box-shadow: var(--shadow-panel); }
+.promo-shops .chip[aria-pressed='true'] { background: var(--color-primary); color: var(--color-on-primary); font-weight: 600; }
 
 /* Avtomatik qo'shish: bitta ixcham blok, ostida qo'shilmaganlari */
 .promo-auto { margin: 0; }
@@ -149,7 +150,8 @@ p.promo-follow { justify-content: flex-start; }
 p.promo-follow svg { flex: none; color: var(--color-accent); }
 
 /* Taklif qoldirish va Bog'lanish */
-.desk-page { gap: var(--space-lg); max-width: 640px; }
+.desk-page { gap: var(--space-lg); }
+.desk-page > :not(.plan-header) { max-width: 640px; }
 .desk-form { display: flex; flex-direction: column; gap: var(--space-md); }
 .desk-form .btn[type='submit'] { align-self: flex-start; }
 .desk-kinds .segmented__option { min-height: var(--tap); padding-inline: var(--space-md); font-size: var(--text-md); }

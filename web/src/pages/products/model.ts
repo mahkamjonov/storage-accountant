@@ -203,3 +203,12 @@ export function statusOf(variants: VariantWithStock[], uzum: boolean): Status | 
   if (!parts.length) return null;
   return { tone: out.length || low.some(isUrgent) ? 'danger' : 'warn', label: parts.join(', ') };
 }
+
+/** Ombordagi belgilar: tugagani va tez tugaydigani alohida, har biri o'z rangida. */
+export function badgesOf(variants: VariantWithStock[], uzum: boolean): Status[] {
+  const out = variants.filter((v) => inGroup(v, 'out', uzum));
+  const low = variants.filter((v) => inGroup(v, 'low', uzum));
+  if (out.length && low.length) return [statusOf(out, uzum), statusOf(low, uzum)].map((s, i) => ({ tone: s!.tone, label: i === 0 ? tr`${out.length} ta SKU tugagan` : tr`${low.length} ta SKU tez tugaydi` }));
+  const one = statusOf(variants, uzum);
+  return one ? [one] : [];
+}

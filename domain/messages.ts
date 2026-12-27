@@ -95,10 +95,10 @@ export const USER_TEXT = {
 };
 
 export const AUTH_TEXT = {
-  title: 'Slotbox',
+  title: 'Sellerbox',
   subtitle: tr`Omborim va Uzumdagi qoldiq bir joyda`,
   heading: tr`Hisobingizga kiring`,
-  lead: tr`Parol kerak emas — Telegram'dagi Slotbox boti tasdiqlaydi.`,
+  lead: tr`Parol kerak emas — Telegram botimiz tasdiqlaydi.`,
   features: [
     tr`Yo'ldagi tovar nakladnoy bo'yicha o'zi hisoblanadi`,
     tr`Nakladnoy, sotuv va qaytarishlar Uzumdan o'zi yoziladi`,

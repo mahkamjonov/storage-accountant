@@ -192,7 +192,7 @@ function StaffDialog({ member, onClose, onChange }: { member: StaffMember | null
 
 function InviteLink({ link }: { link: string }) {
   const [copied, setCopied] = useState(false);
-  const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(tr`Slotbox'da do'konimga xodim bo'lib qo'shiling`)}`;
+  const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(tr`Sellerbox'da do'konimga xodim bo'lib qo'shiling`)}`;
   return (
     <>
       <p className="dialog__lead">{tr`Havola ${num(INVITE_DAYS)} kun ishlaydi va faqat bir kishi uchun. Uni boshqa hech kimga bermang.`}</p>

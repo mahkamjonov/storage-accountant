@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { LostSku, LostState } from '../../../../domain/index.ts';
 import { unzip, zipStore } from '../../xlsx.ts';
 import { claimLines, fillClaim, oldClaimRows } from './claimFile.ts';
-import { balanceOf, monthsAgo, move as moveView, productsIn as productsView, settleRows, settleUntil, sumOf, viewOf } from './model.ts';
+import { balanceOf, monthsAgo, move as moveView, pendingFile, priceless, productsIn as productsView, sendFile, sentSince, settleRows, settleUntil, sumOf, viewOf } from './model.ts';
 
 const sku = (skuId: number, lost: number, p: Partial<LostSku> = {}): LostSku => ({
   skuId, shopId: 's', uzumProductId: 1, productName: 'Kitob', label: `SKU${skuId}`, code: `K-${skuId}`, barcode: `100${skuId}`, image: null,
   scheme: 'fbo', mixed: 0, since: [['2026-01-01', lost]], accepted: 100, sold: 80 - lost, way: 5, returned: 4, defected: 1, active: 10, lost, price: { unit: 50_000, from: '30' }, claim: { sent: 0, done: 0 }, ...p,
 });
 
-const move = (l: LostSku[], from: LostState, to: LostState) => moveView(viewOf(l, 'fbo', null), from, to).map(({ scheme: _s, ...m }) => m);
+const move = (l: LostSku[], from: LostState, to: LostState) => moveView(viewOf(l, 'fbo', null), from, to, '2026-12-27').map(({ scheme: _s, ...m }) => m);
 const productsIn = (l: LostSku[], state: LostState) => productsView(viewOf(l, 'fbo', null), state);
 
 describe("Yo'qolgan tovarlar sahifasi", () => {
@@ -28,7 +28,7 @@ describe("Yo'qolgan tovarlar sahifasi", () => {
   });
 
   it("holatlar orasida o'tkazish", () => {
-    expect(move(list, 'open', 'sent')).toEqual([{ skuId: 1, sent: 9, done: 1 }, { skuId: 2, sent: 3, done: 0 }, { skuId: 3, sent: 7, done: 0 }]);
+    expect(move(list, 'open', 'sent')).toEqual([{ skuId: 1, sent: 9, done: 1 }, { skuId: 2, sent: 3, done: 0 }, { skuId: 3, sent: 7, done: 0 }].map((m) => ({ ...m, sentAt: '2026-12-27' })));
     expect(move(list, 'sent', 'done')).toEqual([{ skuId: 1, sent: 0, done: 5 }]);
     expect(move(list, 'done', 'open')).toEqual([{ skuId: 1, sent: 4, done: 0 }]);
   });
@@ -56,10 +56,36 @@ describe("Yo'qolgan tovarlar sahifasi", () => {
     const s = sku(1, 10, { since: [['2025-01-01', 6], ['2026-10-01', 4]], claim: { sent: 1, done: 5 } });
     const [v] = viewOf([s, sku(2, 3, { scheme: 'fbs' })], 'fbo', '2026-09-23');
     expect(v).toMatchObject({ lost: 4, claim: { sent: 0, done: 0 }, full: { sent: 1, done: 5, lost: 10 } });
-    expect(moveView([v!], 'open', 'sent')).toEqual([{ skuId: 1, scheme: 'fbo', sent: 5, done: 5 }]);
+    expect(moveView([v!], 'open', 'sent', '2026-12-27')).toEqual([{ skuId: 1, scheme: 'fbo', sent: 5, done: 5, sentAt: '2026-12-27' }]);
     expect(viewOf([s], 'fbs', null)).toEqual([]);
     expect(monthsAgo('2026-12-31', 3)).toBe('2026-09-30');
     expect(monthsAgo('2026-02-15', 6)).toBe('2025-08-15');
+  });
+
+  it("yuklab olingan ariza: oxirgisi so'raladi, faqat fayldagi dona yuborilgan bo'ladi, birinchi kun saqlanadi", () => {
+    const old = '2026-12-20T08:00:00.000Z';
+    const at = '2026-12-25T20:00:00.000Z';
+    const all = viewOf([
+      sku(1, 10, { claim: { sent: 2, done: 0, sentAt: '2026-12-01', file: { at, units: 5 } } }),
+      sku(2, 3, { claim: { sent: 0, done: 0, file: { at, units: 9 } } }),
+      sku(3, 4, { claim: { sent: 0, done: 0, file: { at: old, units: 4 } } }),
+      sku(4, 4, { claim: { sent: 4, done: 0, file: { at, units: 4 } } }),
+    ], 'fbo', null);
+    const f = pendingFile(all, '2026-12-27')!;
+    expect([f.at, f.units, f.skus.map((s) => s.skuId)]).toEqual([at, 8, [1, 2]]);
+    expect(sendFile(f, '2026-12-27')).toEqual([
+      { skuId: 1, scheme: 'fbo', sent: 7, done: 0, sentAt: '2026-12-01' },
+      { skuId: 2, scheme: 'fbo', sent: 3, done: 0, sentAt: '2026-12-27' },
+    ]);
+    expect(moveView([all[0]!], 'open', 'sent', '2026-12-27')[0]).not.toHaveProperty('file');
+    expect(pendingFile(all, '2027-02-01')).toBeNull();
+    expect(sentSince(all)).toBe('2026-12-01');
+    expect(sentSince([all[1]!])).toBeNull();
+  });
+
+  it("narxini sotuvchi yozadiganlar: narx yozilgach ham ro'yxatda va o'rnida qoladi", () => {
+    const l = [sku(1, 2, { price: null }), sku(2, 5), sku(3, 7, { price: { unit: 1000, from: 'own' } }), sku(4, 9, { price: null, claim: { sent: 9, done: 0 } })];
+    expect(priceless(viewOf(l, 'fbo', null), 'open').map((s) => s.skuId)).toEqual([3, 1]);
   });
 
   it("oldingi da'vo: sana yoki fayl bo'yicha hal bo'lgan, ortiqchasi yo'qolgan sondan oshmaydi", () => {

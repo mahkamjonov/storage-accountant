@@ -13,7 +13,7 @@ const preload: Plugin = {
       const files = Object.values(bundle ?? {});
       const app = files.find((f) => f.type === 'chunk' && f.facadeModuleId?.endsWith('app-root.tsx'));
       const js = app?.type === 'chunk' ? [app.fileName, ...app.imports] : [];
-      const fonts = files.map((f) => f.fileName).filter((f) => /(inter|outfit)-latin-wght-normal-[^/]*\.woff2$/.test(f));
+      const fonts = files.map((f) => f.fileName).filter((f) => /(inter-latin-wght|commissioner-latin-full)-normal-[^/]*\.woff2$/.test(f));
       return [
         ...js.map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${f}` }, injectTo: 'head' as const })),
         ...fonts.map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: true, href: `/${f}` }, injectTo: 'head' as const })),

@@ -1,4 +1,4 @@
-// Sharhlarga avtojavob. Hammasi Slotbox botida: sozlamalar, oylik to'lov va javob yozish. Sayt faqat ko'rsatadi va o'zgartiradi,
+// Sharhlarga avtojavob. Hammasi Telegram botimizda: sozlamalar, oylik to'lov va javob yozish. Sayt faqat ko'rsatadi va o'zgartiradi,
 // shuning uchun botda va saytda sozlama doim bitta.
 import { MAX_REPLY, RATINGS, uzumThumbUrl, type Rating, type RatingReply, type RecentReview, type ReviewsOverview, type WaitingReview } from '../../domain/index.ts';
 import { SlotboxBotError, type SlotboxBot } from '../integrations/slotbox/bot.ts';
@@ -21,11 +21,11 @@ const bad = (message: string) => new AppError(400, 'INVALID', message);
 function botError(err: SlotboxBotError): AppError {
   switch (err.code) {
     case 'not_connected':
-      return new AppError(409, 'REVIEWS_ACCESS', "Slotbox bu do'konda hali xodim emas.");
+      return new AppError(409, 'REVIEWS_ACCESS', "Sellerbox bu do'konda hali xodim emas.");
     case 'forbidden':
-      return new AppError(409, 'REVIEWS_ROLE', "Uzum ruxsat bermadi. Kabinetda Slotbox xodimining rolini «Menejer»ga o'zgartiring.");
+      return new AppError(409, 'REVIEWS_ROLE', "Uzum ruxsat bermadi. Kabinetda Sellerbox xodimining rolini «Menejer»ga o'zgartiring.");
     case 'short':
-      return new AppError(409, 'SHORT', "Balansingiz yetmaydi. Slotbox botida to'ldiring.");
+      return new AppError(409, 'SHORT', "Balansingiz yetmaydi. Telegram botimizda to'ldiring.");
     case 'price_changed':
       return new AppError(409, 'PRICE_CHANGED', "Narx yoki to'lov holati o'zgardi. Sahifani yangilab, qayta urinib ko'ring.");
     case 'wrong_language':

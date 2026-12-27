@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { STAFF_SECTION_TEXT } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
-import { Logo } from '../components/Logo.tsx';
+import { Brand } from '../components/Brand.tsx';
 import { Loading } from '../components/ui.tsx';
 import { useAsync } from '../hooks.ts';
 import { useSession } from '../session.tsx';
@@ -33,13 +33,13 @@ export function InvitePage() {
   return (
     <main className="invite">
       <div className="invite__card">
-        <Logo size={44} />
+        <Brand height={36} />
         {!invite ? (
           state.error ? (
             <>
               <h1 className="invite__title">{tr`Havola ishlamayapti`}</h1>
               <p className="invite__lead" role="alert">{state.error.message}</p>
-              <Link to="/" className="btn btn--secondary btn--block">{tr`Slotbox'ni ochish`}</Link>
+              <Link to="/" className="btn btn--secondary btn--block">{tr`Sellerbox'ni ochish`}</Link>
             </>
           ) : (
             <Loading />

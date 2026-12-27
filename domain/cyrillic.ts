@@ -1,7 +1,7 @@
 // O'zbek lotinidan kirilliga. Matnlar bizniki, shuning uchun istisnolar ro'yxati qisqa va testda tekshiriladi.
 
 /** Lotincha qoladigan nomlar; qo'shimchasi kirillda yoziladi: "Uzumga" → "Uzumга", "SKU'lar" → "SKUлар". */
-const KEEP = ['✅ Kirish', 'Slotbox', 'HOODIE-QORA-L', 'HOODIE', 'Hoodie', 'Marketplace', 'Sheets', 'Email', 'Word', 'ENCRYPTION_KEY', 'Uzum Market', 'Uzum', 'Telegram', 'Excel', 'Instagram', 'Google', 'Chrome', 'Netlify', 'Neon', 'Market', 'Sellers', 'Start', 'DATABASE_URL', 'SKU', 'API', 'FBO', 'FBS', 'DBS', 'PDF', 'QR', 'URL', 'ID', 'xlsx', 'xls', 'csv', 'docx', 'Ctrl', 'Enter', 'Esc'];
+const KEEP = ['✅ Kirish', 'Slotbox', 'Sellerbox', 'HOODIE-QORA-L', 'HOODIE', 'Hoodie', 'Marketplace', 'Sheets', 'Email', 'Word', 'ENCRYPTION_KEY', 'Uzum Market', 'Uzum', 'Telegram', 'Excel', 'Instagram', 'Google', 'Chrome', 'Netlify', 'Neon', 'Market', 'Sellers', 'Start', 'DATABASE_URL', 'SKU', 'API', 'FBO', 'FBS', 'DBS', 'PDF', 'QR', 'URL', 'ID', 'xlsx', 'xls', 'csv', 'docx', 'Ctrl', 'Enter', 'Esc'];
 
 /** Kirillda boshqacha yoziladigan o'zlashma so'zlar (o'zagi). */
 const WORDS: [RegExp, string][] = [

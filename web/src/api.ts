@@ -13,6 +13,7 @@ import type {
   SuggestionKind,
   Location,
   LabelType,
+  LostClaim,
   LostReport,
   LostScheme,
   Rating,
@@ -37,6 +38,7 @@ import type {
   ShopWithStats,
   Stock,
   Supply,
+  SupplySearches,
   SupplyAccess,
   SupplyLine,
   SupplySlot,
@@ -323,8 +325,13 @@ export const api = {
   lostScan: () => request<{ done: boolean }>('POST', '/lost/scan'),
   requisites: () => request<{ requisites: Requisites | null }>('GET', '/settings/requisites'),
   saveRequisites: (requisites: Requisites | null) => request<{ requisites: Requisites | null }>('PUT', '/settings/requisites', { requisites }),
-  setLostClaims: (items: { skuId: number; scheme: LostScheme; sent: number; done: number }[], opts: { all: boolean }) =>
+  setLostClaims: (items: ({ skuId: number; scheme: LostScheme } & LostClaim)[], opts: { all: boolean }) =>
     request<{ report: LostReport }>('PUT', `/lost/claims${opts.all ? '?all=1' : ''}`, { items }),
+  /** Ariza fayli yuklab olindi: ichidagi SKU va donalar. */
+  noteLostFile: (items: { skuId: number; scheme: LostScheme; units: number }[], opts: { all: boolean }) =>
+    request<{ report: LostReport }>('PUT', `/lost/file${opts.all ? '?all=1' : ''}`, { items }),
+  setLostPrices: (items: { skuId: number; scheme: LostScheme; price: number | null }[], opts: { all: boolean }) =>
+    request<{ report: LostReport }>('PUT', `/lost/prices${opts.all ? '?all=1' : ''}`, { items }),
   product: (productId: string) => request<{ product: ProductWithStock }>('GET', `/products/${id(productId)}`),
   createProduct: (input: ProductForm & { variants: VariantForm[] }) =>
     request<{ product: ProductWithStock }>('POST', '/products', input),
@@ -358,6 +365,7 @@ export const api = {
 
   // Uzumga ta'minlash: nakladnoy, vaqti, taymslot qidirish, nakleyka
   supplies: () => request<{ supplies: Supply[] }>('GET', '/supply'),
+  supplySearches: () => request<SupplySearches>('GET', '/supply/searches'),
   supply: (shopId: string, invoiceId: number | string) => request<{ supply: Supply }>('GET', supplyPath(shopId, invoiceId)),
   supplyAccess: (shopId: string, fresh = false) => request<SupplyAccess>('GET', `${supplyPath(shopId)}/access${fresh ? '?fresh=1' : ''}`),
   supplySlots: (shopId: string, q: { lines: SupplyLine[] } | { invoiceId: number }) =>

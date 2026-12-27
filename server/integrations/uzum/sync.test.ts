@@ -7,7 +7,7 @@ import { readInvoiceNews } from './invoiceNews.ts';
 import { UzumApiError, type RawExpense, type RawFbsOrder, type RawInvoice, type RawOrderItem, type RawProductCard, type RawReturn, type RawShop, type UzumApi } from './client.ts';
 import { invoiceEvents, mapCatalog, orderEvent, parseCharacteristics, parseUzumDate, returnEvents } from './mapping.ts';
 import { readClaims, readLost } from './lost.ts';
-import { lostReport, setLostClaims } from '../../services/lost.ts';
+import { lostReport, noteLostFile, setLostClaims, setLostPrices } from '../../services/lost.ts';
 import { UzumSyncService } from './sync.ts';
 
 /** Xotiradagi soxta Uzum: testda hujjatlarni qo'shib, sinxronlashni tekshiramiz. */
@@ -899,6 +899,25 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     await setLostClaims(repo, mine, [{ skuId: 11, sent: 10, done: 1 }, { skuId: 11, scheme: 'fbs', sent: 0, done: 2 }]);
     await expectAppError(setLostClaims(repo, mine, [{ skuId: 99, sent: 1, done: 0 }]), 'SKU_NOT_FOUND');
     await expectAppError(setLostClaims(repo, mine, [{ skuId: 11, sent: -1, done: 0 }]), 'INVALID_CLAIMS');
+
+    // Yuborilgan kun, yuklab olingan ariza va qo'lda yozilgan narx: bir-birini o'chirmaydi, xato qiymat o'tmaydi.
+    const at = '2026-08-20T10:00:00.000Z';
+    await setLostPrices(repo, mine, [{ skuId: 11, price: 5000 }]);
+    await noteLostFile(repo, mine, [{ skuId: 11, units: 3 }], new Date(at));
+    expect((await readClaims(repo, 7))[11]).toEqual({ sent: 10, done: 1, price: 5000, file: { at, units: 3 } });
+    expect((await lostReport(repo, mine)).skus[0]).toMatchObject({ price: { from: '30' }, claim: { file: { at, units: 3 } } });
+    await setLostClaims(repo, mine, [{ skuId: 11, sent: 10, done: 1, sentAt: '2026-08-21' }]);
+    expect((await readClaims(repo, 7))[11]).toEqual({ sent: 10, done: 1, price: 5000, sentAt: '2026-08-21' });
+    for (const bad of [{ sentAt: '2999-01-01' }, { sentAt: 'x' }, { file: { at: 'x', units: 1 } }]) await expectAppError(setLostClaims(repo, mine, [{ skuId: 11, sent: 1, done: 0, ...bad }]), 'INVALID_CLAIMS');
+    await expectAppError(setLostPrices(repo, mine, [{ skuId: 11, price: 0 }]), 'INVALID_PRICE');
+    await expectAppError(setLostPrices(repo, mine, [{ skuId: 99, price: 5 }]), 'SKU_NOT_FOUND');
+    // Uzumda narxi yo'q bo'lsa — yozilgani ishlaydi; o'chirilsa yana noma'lum.
+    const raw = JSON.parse((await repo.getSetting('uzum.lost.7'))!);
+    await repo.setSetting('uzum.lost.7', JSON.stringify({ ...raw, skus: raw.skus.map((s: object) => ({ ...s, price: null })) }));
+    expect((await lostReport(repo, mine)).skus.map((s) => s.price)).toEqual([{ unit: 5000, from: 'own' }, null]);
+    await setLostPrices(repo, mine, [{ skuId: 11, price: null }]);
+    expect((await lostReport(repo, mine)).skus[0]!.price).toBeNull();
+    await setLostClaims(repo, mine, [{ skuId: 11, sent: 10, done: 1 }]);
 
     // Uzum SKU'ni qaytarmasa — belgi o'chmaydi; 8 tasini topsa — belgi ham kamayadi.
     const cards = fake.cards;

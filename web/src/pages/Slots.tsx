@@ -1,42 +1,87 @@
-// Taymslotlar: vaqti hali yo'q nakladnoylar — joyi qidirilayotgani va vaqti tanlanmagani. Qator nakladnoy sahifasini ochadi.
+// Taymslotlar: tepada topilgani va qidirilayotganlari, ostida vaqti tanlanmagan va vaqti tayyor nakladnoylar. Qator nakladnoy sahifasini ochadi.
 import { tr } from '../../../domain/i18n.ts';
-import { useEffect } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Supply } from '../../../domain/index.ts';
 import { api } from '../api.ts';
+import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
+import { justFound, useSearches } from '../searches.tsx';
 import { useShop } from '../shop.tsx';
-import { SupplyRow } from './supply/SupplyList.tsx';
+import { goodsOf, Leaf, Photos } from './supply/bits.tsx';
+import { clock, dateOf, daysText, dayText, hours, until, weekName } from './supply/dates.ts';
+import { Checked, HuntLens } from './supply/Hunt.tsx';
+import type { TimeState } from './supply/Time.tsx';
 
 export function SlotsPage() {
   const { allShops, shop, shops } = useShop();
   const state = useAsync(() => api.supplies(), []);
   // Rasmlar uchun; kelmasa ham ro'yxat ko'rinadi.
   const products = useAsync(() => api.products({ all: true }), []);
-  const list = (state.data?.supplies ?? []).filter((s) => !s.hasTime && (allShops || s.shopId === shop?.id));
-  const searching = list.filter((s) => s.search?.state === 'active');
+  const { data: live, fresh, markSeen } = useSearches();
+  const all = state.data?.supplies ?? [];
+  const list = all.filter((s) => allShops || s.shopId === shop?.id);
+  const active = (s: Supply) => s.search?.state === 'active';
+  const ended = (s: Supply) => s.search?.state === 'timed_out';
+  const searching = list.filter(active);
   // Qidiruvi topmay tugaganlari tepada: ular sotuvchining qarorini kutyapti.
-  const waiting = list.filter((s) => s.search?.state !== 'active').sort((a, b) => Number(b.search?.state === 'timed_out') - Number(a.search?.state === 'timed_out'));
+  const waiting = list.filter((s) => !active(s) && !s.hasTime).sort((a, b) => Number(ended(b)) - Number(ended(a)));
+  // Yangi topilgani tepada, alohida guruhda turadi; ko'rib chiqilgach "Vaqti tayyor"ga o'tadi.
+  const found = list.filter((s) => !active(s) && fresh.has(s.id) && justFound(live, s));
+  const ready = list.filter((s) => !active(s) && s.hasTime && !found.includes(s)).sort((a, b) => (a.slot?.[0] ?? 0) - (b.slot?.[0] ?? 0));
 
-  // Oynaga qaytilganda joy topilgan bo'lishi mumkin. Doimiy so'rov yo'q.
-  const active = searching.length > 0;
+  // Bot qidiruvni tugatgan (joy topilgan yoki muddati chiqqan), ro'yxat esa eski: qayta o'qiladi.
+  const stale = Boolean(live) && all.some((s) => active(s) && !live!.active.some((a) => a.id === s.id));
+  const { reload } = state;
   useEffect(() => {
-    if (!active) return;
-    const f = () => document.visibilityState === 'visible' && state.reload();
-    document.addEventListener('visibilitychange', f);
-    return () => document.removeEventListener('visibilitychange', f);
-  }, [active, state.reload]);
+    if (stale) reload();
+  }, [stale, live, reload]);
+  const shown = useRef(false);
+  shown.current = Boolean(state.data && live);
+  // Sahifadan chiqilganda topilganlari ko'rilgan hisoblanadi: menyudagi yashil son o'chadi.
+  // Ro'yxat chiqib ulgurmagan bo'lsa, hisoblanmaydi.
+  useEffect(() => {
+    const leave = () => shown.current && markSeen();
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      leave();
+    };
+  }, [markSeen]);
 
-  const group = (id: string, title: string, rows: Supply[]) =>
+  const to = (s: Supply) => `/taminot/${s.shopId}/${s.id}`;
+  const about = (s: Supply) => [`№ ${s.number}`, s.units !== null && tr`${num(s.units)} dona`, allShops && shops.find((x) => x.id === s.shopId)?.name].filter(Boolean).join(', ');
+  const photos = (s: Supply) => s.lines && <Photos goods={goodsOf(products.data?.products ?? [], s.lines)} max={3} />;
+  const row = (s: Supply, leaf: ReactNode, title: string, note?: ReactNode, action?: ReactNode) => (
+    <li key={s.id} className="slot-row">
+      <Link to={to(s)} state={{ from: 'taymslot' }} className="slot-row__link">
+        {leaf}
+        <span className="slot-row__text"><strong>{title}</strong>{note}<small>{about(s)}</small></span>
+        {photos(s)}
+        {!action && <Icon name="chevron" size={20} />}
+      </Link>
+      {action}
+    </li>
+  );
+  const hunt = (s: Supply, box: ReactNode, title: string, live: ReactNode, till?: string | null) => (
+    <li key={s.id} className="slot-row is-hunt">
+      <Link to={to(s)} state={{ from: 'taymslot' }} className="slot-row__link">
+        {box}
+        <span className="slot-row__text"><strong>{title}</strong>{live}<small>{about(s)}</small>{till && <small>{till}</small>}</span>
+        {photos(s)}
+        <Icon name="chevron" size={20} />
+      </Link>
+    </li>
+  );
+  const group = (id: string, title: string, rows: ReactNode[], note?: string) =>
     rows.length > 0 && (
-      <section className="supply-list" aria-labelledby={id}>
-        <h2 id={id}>{title}{tr`: ${num(rows.length)} ta`}</h2>
-        <ul role="list">
-          {rows.map((s) => <SupplyRow key={s.id} s={s} from="taymslot" products={products.data?.products ?? []} shop={allShops ? shops.find((x) => x.id === s.shopId)?.name : undefined} />)}
-        </ul>
+      <section className="slot-group" aria-labelledby={id}>
+        <h2 id={id}>{title} <span>{num(rows.length)}</span></h2>
+        {note && <p>{note}</p>}
+        <ul role="list">{rows}</ul>
       </section>
     );
 
@@ -46,17 +91,27 @@ export function SlotsPage() {
         <div className="plan-header__text">
           <h1 className="plan-header__title">{tr`Taymslotlar`}</h1>
           <ScopePicker />
-          <p className="plan-header__sub">{tr`Olib borish vaqti hali yo'q nakladnoylar. Vaqtini tanlash yoki qidiruvni o'zgartirish uchun ustiga bosing.`}</p>
         </div>
       </header>
       {!state.data ? (
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={4} />
       ) : list.length === 0 ? (
-        <Empty title={tr`Vaqtsiz nakladnoy yo'q`} action={<Link to="/taminot" className="btn btn--secondary btn--sm">{tr`Ta'minlashlarga o'tish`}</Link>}>{tr`Taymslot qidirsangiz yoki nakladnoyni vaqtsiz yaratsangiz, shu yerda chiqadi.`}</Empty>
+        <Empty title={tr`Hozir ochiq nakladnoy yo'q`} action={<Link to="/taminot" className="btn btn--primary">{tr`Nakladnoy yaratish`}</Link>}>{tr`Nakladnoy yaratib, olib borish kunini tanlang. O'sha kuni bo'sh vaqt bo'lmasa, taymslotni biz qidiramiz va u shu yerda ko'rinadi.`}</Empty>
       ) : (
         <>
-          {group('slots-search', tr`Taymslot qidirilmoqda`, searching)}
-          {group('slots-none', tr`Vaqti tanlanmagan`, waiting)}
+          {group('slots-found', tr`Topildi`, found.map((s) => hunt(s, <Leaf small day={dateOf(s.slot![0])} />, tr`Joy topildi: ${dayText(dateOf(s.slot![0]))}, ${hours(s.slot!)}`, <span className="hunt-live">{tr`Vaqtni band qildik`}</span>)))}
+          {group('slots-hunt', tr`Qidirilmoqda`, searching.map((s) => hunt(s, <HuntLens small />, tr`${daysText(s.search!.days)}ga joy qidiryapmiz`, <Checked id={s.id} />,
+            s.search!.until ? tr`${dayText(dateOf(s.search!.until))} ${clock(s.search!.until)} gacha qidiriladi` : null)),
+            tr`Joy ochilishi bilan band qilib, Telegram'da yozamiz. Sahifani yopsangiz ham qidiruv to'xtamaydi.`)}
+          <div className="slot-groups">
+            {group('slots-none', tr`Vaqti tanlanmagan`, waiting.map((s) => row(s, <Leaf small icon="clock" tone="warn" />, ended(s) ? tr`Joy topilmadi` : tr`Vaqtini tanlang`, null,
+              <Link to={`${to(s)}/vaqt`} state={{ from: 'taymslot', search: ended(s) } satisfies TimeState} className="btn btn--secondary slot-row__go">{ended(s) ? tr`Davom ettirish` : tr`Vaqt tanlash`}</Link>)))}
+            {group('slots-ready', tr`Vaqti tayyor`, ready.map((s) => {
+              const day = s.slot && dateOf(s.slot[0]);
+              return row(s, <Leaf small day={day} />, s.slot ? `${hours(s.slot)}, ${weekName(day!)}` : tr`Vaqti tanlangan`,
+                ended(s) ? <span className="badge badge--muted">{tr`Boshqa vaqt topilmadi`}</span> : day && <span className="slot-row__until">{until(day)}</span>);
+            }))}
+          </div>
         </>
       )}
     </div>

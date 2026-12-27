@@ -25,15 +25,12 @@
 .login__lang { display: flex; justify-content: flex-end; }
 
 @media (min-width: 960px) {
-  .profile { max-width: 1040px; }
   .profile__grid { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
   .profile__grid--single { grid-template-columns: minmax(0, 480px); }
   .profile__side { grid-column: 2; grid-row: 1; }
   .profile__grid--single .profile__side { grid-column: 1; }
 }
 
-/* Kirill harflari Outfit shriftida yo'q: sarlavhalar Inter bilan chiqadi */
-:root[lang='ru'], :root[lang='uz-Cyrl'] { --font-title: var(--font-body); --sidebar-w: 256px; }
 :root[lang='ru'] .plan-cover { grid-template-columns: 1fr 1fr; }
 
 /* Rus va krill matni uzunroq: tor telefonda hech narsa chiqib ketmasin */

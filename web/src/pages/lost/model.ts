@@ -1,5 +1,5 @@
 // "Yo'qolgan tovarlar" sahifasining hisob-kitobi (sof funksiyalar). Balans va kompensatsiya qoidasi — domain/lost.ts.
-import { lostFrom, type LostClaim, type LostScheme, type LostSku, type LostState } from '../../../../domain/index.ts';
+import { addDays, FILE_ASK_DAYS, lostFrom, todayIso, type LostClaim, type LostScheme, type LostSku, type LostState } from '../../../../domain/index.ts';
 
 /** Ekrandagi SKU: tanlangan davrga tushgan donalar. `full` — butun davr bo'yicha belgilar va son (saqlashda shu yoziladi). */
 export interface LostView extends LostSku {
@@ -17,7 +17,7 @@ export function viewOf(skus: LostSku[], scheme: LostScheme, from: string | null)
       const lost = lostFrom(s.since, from);
       const open = Math.min(lost, s.lost - s.claim.sent - s.claim.done);
       const sent = Math.min(lost - open, s.claim.sent);
-      return { ...s, lost, claim: { sent, done: lost - open - sent }, full: { ...s.claim, lost: s.lost } };
+      return { ...s, lost, claim: { ...s.claim, sent, done: lost - open - sent }, full: { ...s.claim, lost: s.lost } };
     })
     .filter((s) => s.lost > 0);
 }
@@ -96,19 +96,17 @@ export function balanceOf(skus: LostSku[]) {
   return t;
 }
 
-export interface ClaimMark {
+export interface ClaimMark extends LostClaim {
   skuId: number;
   scheme: LostScheme;
-  sent: number;
-  done: number;
 }
 
-export const markOf = (s: LostSku): ClaimMark => ({ skuId: s.skuId, scheme: s.scheme, sent: s.claim.sent, done: s.claim.done });
+export const markOf = (s: LostSku): ClaimMark => ({ skuId: s.skuId, scheme: s.scheme, ...s.claim });
 /** Butun davr bo'yicha belgisi. */
-export const fullMark = (s: LostView): ClaimMark => ({ skuId: s.skuId, scheme: s.scheme, sent: s.full.sent, done: s.full.done });
+export const fullMark = (s: LostView): ClaimMark => ({ ...markOf(s), sent: s.full.sent, done: s.full.done });
 
-/** Donalarni bir holatdan boshqasiga o'tkazish. */
-export function move(skus: LostView[], from: LostState, to: LostState): ClaimMark[] {
+/** Donalarni bir holatdan boshqasiga o'tkazish. Yuborilgan kun eslab qolinadi; ariza yuborilgach, fayl haqida qayta so'ralmaydi. */
+export function move(skus: LostView[], from: LostState, to: LostState, today: string): ClaimMark[] {
   return skus
     .filter((s) => unitsIn(s, from) > 0)
     .map((s) => {
@@ -116,9 +114,47 @@ export function move(skus: LostView[], from: LostState, to: LostState): ClaimMar
       const m = fullMark(s);
       if (from !== 'open') m[from] -= n;
       if (to !== 'open') m[to] += n;
+      if (to === 'sent') m.sentAt ??= today;
+      if (from === 'open') delete m.file;
       return m;
     });
 }
+
+// ---------- Yuklab olingan ariza ----------
+
+export interface PendingFile {
+  /** Yuklab olingan payt (ISO). */
+  at: string;
+  units: number;
+  skus: LostView[];
+}
+
+/** Oxirgi yuklab olingan, lekin yuborilgani aytilmagan ariza. `skus` — butun davr (`viewOf(…, null)`). */
+export function pendingFile(skus: LostView[], today: string): PendingFile | null {
+  const since = addDays(today, -FILE_ASK_DAYS);
+  const waiting = skus.filter((s) => s.claim.file && todayIso(new Date(s.claim.file.at)) >= since && unitsIn(s, 'open') > 0);
+  const at = waiting.map((s) => s.claim.file!.at).sort().at(-1);
+  if (!at) return null;
+  const list = waiting.filter((s) => s.claim.file!.at === at);
+  return { at, skus: list, units: list.reduce((n, s) => n + fileUnits(s), 0) };
+}
+
+/** Faylga yozilgan, lekin hali ochiq dona: keyin yo'qolgani yuborilgan bo'lib qolmaydi. */
+const fileUnits = (s: LostView) => Math.min(s.claim.file!.units, unitsIn(s, 'open'));
+
+/** Ariza yuborildi: faqat o'sha fayldagi donalar o'tadi. */
+export const sendFile = (f: PendingFile, today: string): ClaimMark[] =>
+  f.skus.map((s) => {
+    const { file: _file, ...m } = fullMark(s);
+    return { ...m, sent: m.sent + fileUnits(s), sentAt: m.sentAt ?? today };
+  });
+
+/** Kartochkadagi eng birinchi yuborilgan kun; eski belgilarda sanasi yo'q. */
+export const sentSince = (skus: LostView[]): string | null => skus.map((s) => s.claim.sentAt).filter((d) => d !== undefined).sort()[0] ?? null;
+
+/** Narxini sotuvchi yozadigan SKU'lar: Uzumda narxi yo'q. Tartibi narxga bog'liq emas — yozayotganda qator sakramasin. */
+export const priceless = (skus: LostView[], state: LostState): LostView[] =>
+  skus.filter((s) => unitsIn(s, state) > 0 && (!s.price || s.price.from === 'own')).sort((a, b) => unitsIn(b, state) - unitsIn(a, state) || a.skuId - b.skuId);
 
 // ---------- Oldingi da'volar ----------
 

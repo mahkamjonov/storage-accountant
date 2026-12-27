@@ -124,12 +124,15 @@ export async function readLost(repo: Settings, uzumShopId: number): Promise<Stor
   return stored?.v === 2 ? stored : null;
 }
 
-export async function readClaims(repo: Settings, uzumShopId: number): Promise<Record<string, LostClaim>> {
+/** Saqlangan belgi. `price` — Uzumda narxi yo'q SKU uchun sotuvchi yozgani, 1 dona, so'm. */
+export type StoredClaim = LostClaim & { price?: number };
+
+export async function readClaims(repo: Settings, uzumShopId: number): Promise<Record<string, StoredClaim>> {
   return parse(await repo.getSetting(claimsKey(uzumShopId)), {});
 }
 
-export async function saveClaims(repo: Settings, uzumShopId: number, claims: Record<string, LostClaim>): Promise<void> {
-  const kept = Object.fromEntries(Object.entries(claims).filter(([, c]) => c.sent > 0 || c.done > 0));
+export async function saveClaims(repo: Settings, uzumShopId: number, claims: Record<string, StoredClaim>): Promise<void> {
+  const kept = Object.fromEntries(Object.entries(claims).filter(([, c]) => c.sent > 0 || c.done > 0 || c.file || c.price));
   await repo.setSetting(claimsKey(uzumShopId), JSON.stringify(kept));
 }
 
@@ -402,7 +405,7 @@ async function finish(repo: Repository, state: ScanState, shopIds: number[], at:
         const most = missing.get(id);
         if (most === undefined) continue;
         const done = Math.min(most, claim.done);
-        claims[id] = { done, sent: Math.min(most - done, claim.sent) };
+        claims[id] = { ...claim, done, sent: Math.min(most - done, claim.sent) };
       }
       if (Object.keys(claims).length) await saveClaims(tx, shopId, claims);
     }, lockOf.uzumShop(shopId));

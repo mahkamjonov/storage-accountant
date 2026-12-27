@@ -3,7 +3,7 @@
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { formatDateLabel, todayIso, type LostReport, type LostScheme, type LostState } from '../../../domain/index.ts';
+import { formatDateLabel, daysBetween, todayIso, type LostReport, type LostScheme, type LostState } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Calc } from '../components/Calc.tsx';
 import { Icon } from '../components/Icon.tsx';
@@ -16,7 +16,8 @@ import { useScan } from '../scan.ts';
 import { useShop } from '../shop.tsx';
 import { ClaimDialog } from './lost/ClaimDialog.tsx';
 import { claimLines } from './lost/claimFile.ts';
-import { balanceOf, fullMark, markOf, monthsAgo, move, productsIn, sumOf, unitsIn, viewOf, type ClaimMark, type LostProduct, type LostView } from './lost/model.ts';
+import { balanceOf, fullMark, markOf, monthsAgo, move, pendingFile, priceless, productsIn, sendFile, sentSince, sumOf, unitsIn, viewOf, type ClaimMark, type LostProduct, type LostView } from './lost/model.ts';
+import { PriceList } from './lost/PriceList.tsx';
 import { ReportCta } from './lost/ReportCta.tsx';
 import { SettledDialog } from './lost/SettledDialog.tsx';
 
@@ -60,11 +61,14 @@ export function LostPage() {
   const [all, setAll] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [scheme, setScheme] = useState<LostScheme>('fbo');
+  const [picked, setScheme] = useState<LostScheme>('fbo');
   const [period, setPeriod] = useState<Period>('all');
   const [fromDay, setFromDay] = useState('');
   const [settling, setSettling] = useState(false);
   const [noOld, setNoOld] = useState(readFlag);
+  const [pricing, setPricing] = useState(false);
+  /** "Hali yo'q" deyilgan ariza: sahifa qayta ochilguncha so'ralmaydi. */
+  const [notYet, setNotYet] = useState<string | null>(null);
   const today = todayIso();
   const report = state.data?.report;
 
@@ -100,29 +104,36 @@ export function LostPage() {
       setSaving(false);
     }
   }
-  const moveUnits = (skus: LostView[], from: LostState, to: LostState, message: string) => mark(move(skus, from, to), skus.map(fullMark), message);
+  const moveUnits = (skus: LostView[], from: LostState, to: LostState, message: string) => mark(move(skus, from, to, today), skus.map(fullMark), message);
 
   const ready = report?.at != null;
   const every = report?.skus ?? [];
+  /** FBS'da yo'qolgani bo'lmasa, tanlov ham ko'rinmaydi. */
+  const hasFbs = every.some((s) => s.scheme === 'fbs');
+  const scheme = hasFbs ? picked : 'fbo';
   const from = period === 'all' ? null : period === 'date' ? fromDay || null : monthsAgo(today, Number(period));
   const whole = viewOf(every, scheme, null);
   const skus = from ? viewOf(every, scheme, from) : whole;
   const otherUnits = sumOf(viewOf(every, scheme === 'fbo' ? 'fbs' : 'fbo', from), 'open').units;
   /** Davrdan oldin ham yo'qolgan bo'lishi mumkin — sanasi aniq emas. */
   const earlier = sumOf(whole, 'open').units - sumOf(skus, 'open').units;
-  const askOld = scheme === 'fbo' && !noOld && whole.length > 0 && every.every((s) => s.claim.done === 0);
+  const file = pendingFile(whole, today);
+  const askFile = file !== null && file.at !== notYet;
+  const askOld = !askFile && scheme === 'fbo' && !noOld && whole.length > 0 && every.every((s) => s.claim.done === 0);
   const total = balanceOf(whole);
   const sums = { open: sumOf(skus, 'open'), sent: sumOf(skus, 'sent'), done: sumOf(skus, 'done') };
   const missing = sums.open.units + sums.sent.units;
   const main = sums.open.units > 0 ? sums.open : sums.sent;
   /** Kartadagi summa va uning izohi bitta to'plamdan. */
   const shownSum = missing > 0 ? main : sums.done;
+  const shownState: LostState = sums.open.units > 0 ? 'open' : sums.sent.units > 0 ? 'sent' : 'done';
+  const noPrice = priceless(skus, shownState);
   const products = productsIn(skus, tab);
   const shown = all ? products : products.slice(0, FIRST);
   const shopName = allShops && shops.length > 1 ? new Map(shops.map((s) => [s.id, s.name])) : null;
 
   return (
-    <div className="page lost-page">
+    <div className="page lost-page stock-page--new">
       <header className="plan-header">
         <div className="plan-header__text">
           <h1 className="plan-header__title" aria-live="polite">
@@ -177,7 +188,7 @@ export function LostPage() {
       ) : (
         <>
           <div className="lost-filter">
-            <div className="segmented" role="radiogroup" aria-label={tr`Sotuv turi`}>
+            {hasFbs && <div className="segmented" role="radiogroup" aria-label={tr`Sotuv turi`}>
               {SCHEMES.map((s) => (
                 <button
                   key={s.id}
@@ -197,7 +208,7 @@ export function LostPage() {
                   {s.id !== scheme && otherUnits > 0 && <span className="segmented__count">{num(otherUnits)}</span>}
                 </button>
               ))}
-            </div>
+            </div>}
             <label className="lost-filter__period">
               <span>{tr`Qachon yo'qolgan`}</span>
               <select
@@ -220,6 +231,26 @@ export function LostPage() {
           </div>
           {from && earlier > 0 && (
             <p className="lost-note">{tr`${formatDateLabel(from, today)} kunidan keyin yo'qolgani aniq bo'lganlari ko'rsatilyapti. Yana ${num(earlier)} donasi undan oldin ham yo'qolgan bo'lishi mumkin: Uzum yo'qolgan kunni aytmaydi.`}</p>
+          )}
+
+          {askFile && (
+            <div className="calc-todo" role="status">
+              <p>
+                <strong>{tr`Arizani Uzumga yubordingizmi?`}</strong>{tr` Unda ${num(file.units)} dona bor, yuklab olingan: ${formatDateLabel(todayIso(new Date(file.at)), today).toLowerCase()}.`}</p>
+              <div className="lost-ask">
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  disabled={saving}
+                  onClick={() =>
+                    void mark(sendFile(file, today), file.skus.map(fullMark), tr`Da'vo yuborilgan deb belgilandi`)
+                      .then(() => setTab('sent'))
+                      .catch(() => {})
+                  }
+                >{tr`Ha, yubordim`}</button>
+                <button type="button" className="text-link" onClick={() => setNotYet(file.at)}>{tr`Hali yo'q`}</button>
+              </div>
+            </div>
           )}
 
           {askOld && (
@@ -251,9 +282,35 @@ export function LostPage() {
                   <h2 id="lost-money" className="calc-card__title">
                     {sums.open.units > 0 ? tr`Uzumdan so'rash mumkin, taxminan` : sums.sent.units > 0 ? tr`Da'vo yuborilgan, taxminan` : tr`Hal bo'lgan, taxminan`}
                   </h2>
-                  <strong className="calc-card__sum">{tr`${compactMoney(shownSum.money)} so'm`}</strong>
+                  <strong className="calc-card__sum">{shownSum.money > 0 ? tr`${compactMoney(shownSum.money)} so'm` : tr`Narxi noma'lum`}</strong>
+                  {shownSum.unpriced > 0 && (
+                    <p className="lost-part">
+                      {shownSum.money > 0
+                        ? tr`Bu ${num(shownSum.units)} donadan ${num(shownSum.units - shownSum.unpriced)} tasi uchun. Qolgan ${num(shownSum.unpriced)} donasining narxi Uzumda yo'q.`
+                        : tr`${num(shownSum.unpriced)} donaning narxi Uzumda yo'q.`}
+                    </p>
+                  )}
                 </div>
+                {noPrice.length > 0 && (
+                  <button type="button" className="btn btn--secondary" aria-expanded={pricing} aria-controls="lost-prices" onClick={() => setPricing(!pricing)}>
+                    {pricing ? tr`Yopish` : shownSum.unpriced > 0 ? tr`Narxini kiritish` : tr`Siz kiritgan narxlar`}
+                  </button>
+                )}
               </div>
+              {pricing && noPrice.length > 0 && (
+                <PriceList
+                  skus={noPrice}
+                  state={shownState}
+                  onSave={async (s, price) => {
+                    try {
+                      await api.setLostPrices([{ skuId: s.skuId, scheme: s.scheme, price }], { all: allShops });
+                    } catch (e) {
+                      toast.show({ tone: 'error', message: e instanceof Error ? e.message : String(e) });
+                      throw e;
+                    }
+                  }}
+                />
+              )}
               {sums.open.units > 0 && <ReportCta lines={claimLines(skus)} onClick={() => setDialog(true)} />}
               {/* Hisob butun davrniki: qabul va sotuv shundan tenglashadi. */}
               <Calc
@@ -273,14 +330,14 @@ export function LostPage() {
                   },
                 ]}
               />
-              <p className="calc-card__note">{tr`Uzumning o'z sonlaridan hisoblandi. Yo'qolganini Uzum omborni tekshirib tasdiqlaydi.`}{shownSum.unpriced > 0 && tr` ${num(shownSum.unpriced)} donaning narxi noma'lum, summaga kirmagan.`}
-              </p>
+              <p className="calc-card__note">{tr`Uzumning o'z sonlaridan hisoblandi. Yo'qolganini Uzum omborni tekshirib tasdiqlaydi.`}</p>
             </section>
           )}
 
           {skus.length > 0 && (
-            <>
-              <div className="lost-tiles" role="group" aria-label={tr`Holati`}>
+            <div className="stock-body">
+              <div className="stock-head">
+              <div className="stock-tiles" role="group" aria-label={tr`Holati`}>
                 {TABS.map((t) => (
                   <button
                     key={t.id}
@@ -299,6 +356,7 @@ export function LostPage() {
                   </button>
                 ))}
               </div>
+              </div>
 
               {products.length === 0 ? (
                 <p className="lost-empty">{TABS.find((t) => t.id === tab)!.empty}</p>
@@ -309,6 +367,7 @@ export function LostPage() {
                       key={p.key}
                       product={p}
                       state={tab}
+                      today={today}
                       shopName={shopName?.get(p.shopId)}
                       open={open === p.key}
                       busy={saving}
@@ -321,7 +380,7 @@ export function LostPage() {
               {products.length > shown.length && (
                 <button type="button" className="btn btn--secondary lost-more" onClick={() => setAll(true)}>{tr`Yana ${num(products.length - shown.length)} ta mahsulot`}</button>
               )}
-            </>
+            </div>
           )}
 
           {whole.length > 0 && !askOld && scheme === 'fbo' && (
@@ -344,6 +403,9 @@ export function LostPage() {
         skus={skus}
         scheme={scheme === 'fbo' ? 'FBO' : 'FBS'}
         date={today}
+        onDownloaded={async (items) => {
+          await api.noteLostFile(items, { all: allShops });
+        }}
         onClose={() => setDialog(false)}
         onSent={async () => {
           await moveUnits(skus, 'open', 'sent', tr`Da'vo yuborilgan deb belgilandi`);
@@ -369,6 +431,7 @@ export function LostPage() {
 function LostCard({
   product: p,
   state,
+  today,
   shopName,
   open,
   busy,
@@ -377,6 +440,7 @@ function LostCard({
 }: {
   product: LostProduct;
   state: LostState;
+  today: string;
   shopName?: string;
   open: boolean;
   busy: boolean;
@@ -384,20 +448,32 @@ function LostCard({
   onMove: (to: LostState, message: string, only?: LostView[]) => void;
 }) {
   const [why, setWhy] = useState<number | null>(null);
+  const since = state === 'sent' ? sentSince(p.skus) : null;
+  const days = since ? daysBetween(since, today) - 1 : 0;
   return (
     <li className="stock-card">
       <button type="button" className="stock-row stock-row--button lost-row" aria-expanded={open} onClick={onToggle}>
-        <span className={`stock-row__chevron${open ? ' is-open' : ''}`}>
-          <Icon name="expand" size={18} />
-        </span>
         <Thumb src={p.image} />
         <span className="stock-row__text">
           <span className="stock-row__name">{p.name}</span>
-          <span className="stock-row__meta">{[shopName, tr`${num(p.skus.length)} ta SKU`].filter(Boolean).join(' · ')}</span>
+          <span className="stock-row__line">
+            <span className="stock-row__meta">
+              {[shopName, tr`${num(p.skus.length)} ta SKU`].filter(Boolean).join(' · ')}
+              <span className={`stock-row__chevron${open ? ' is-open' : ''}`} aria-hidden="true">
+                <Icon name="expand" size={18} />
+              </span>
+            </span>
+          </span>
+          {since && (
+            <span className="lost-row__sent">
+              {days > 1 ? tr`Yuborilgan: ${formatDateLabel(since, today)}, ${num(days)} kun oldin` : tr`Yuborilgan: ${formatDateLabel(since, today).toLowerCase()}`}
+            </span>
+          )}
         </span>
         <span className="lost-row__sum">
           <strong>{tr`${num(p.sum.units)} dona`}</strong>
           <small>{p.sum.money > 0 ? about(p.sum.money) : tr`narxi noma'lum`}</small>
+          {p.sum.money > 0 && p.sum.unpriced > 0 && <small>{tr`${num(p.sum.unpriced)} donasi narxsiz`}</small>}
         </span>
       </button>
       {open && (
@@ -472,7 +548,7 @@ function Why({ sku: s }: { sku: LostView }) {
       <div className="slip__notes">
         {s.price ? (
           <p>
-            <strong>{tr`1 donasi uchun ${money(s.price.unit)} so'm.`}</strong>{tr` Bu ${PRICE_FROM[s.price.from]}, undan Uzum komissiyasi ayirilgan. Uzum shunday hisoblaydi.`}</p>
+            <strong>{tr`1 donasi uchun ${money(s.price.unit)} so'm.`}</strong>{s.price.from === 'own' ? tr` Bu narxni siz kiritgansiz.` : tr` Bu ${PRICE_FROM[s.price.from]}, undan Uzum komissiyasi ayirilgan. Uzum shunday hisoblaydi.`}</p>
         ) : (
           <p>{tr`Narxi noma'lum: bu SKU sotilmagan va Uzumda narxi yo'q.`}</p>
         )}

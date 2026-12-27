@@ -9,7 +9,8 @@ import { num } from '../../format.ts';
 import { useAsync } from '../../hooks.ts';
 import { useShop } from '../../shop.tsx';
 import { goodsOf, Leaf, Photos } from './bits.tsx';
-import { clock, dateOf, daysText, dayText, hours, until, weekName } from './dates.ts';
+import { HuntLens } from './Hunt.tsx';
+import { dateOf, daysText, hours, until, weekName } from './dates.ts';
 
 /** Ta'minlashlarda jadval pastga surilib ketmasin: shuncha nakladnoy ko'rinadi, qolgani tugma bilan. */
 const SHOWN = 2;
@@ -41,24 +42,18 @@ export function SupplyList({ products }: { products: ProductWithStock[] }) {
   );
 }
 
-export function SupplyRow({ s, products, shop, from }: { s: Supply; products: ProductWithStock[]; shop?: string; /** Qaysi sahifadan ochildi: nakladnoydan shu yerga qaytiladi. */ from?: 'taymslot' }) {
-  const day = s.slot ? dateOf(s.slot[0]) : null;
+function SupplyRow({ s, products, shop }: { s: Supply; products: ProductWithStock[]; shop?: string }) {
   const active = s.search?.state === 'active';
-  const what = s.slot ? `${hours(s.slot)}, ${weekName(day!)}` : active ? tr`Taymslot qidirilmoqda` : s.hasTime ? tr`Vaqti tanlangan` : s.search?.state === 'timed_out' ? tr`Joy topilmadi, davom ettiring` : tr`Vaqtini tanlang`;
+  // Qidiruv ketayotganda eski vaqti yozilmaydi: odam qidiruv boshlanmagan deb o'ylardi.
+  const slot = active ? null : s.slot;
+  const day = slot && dateOf(slot[0]);
+  const what = slot ? `${hours(slot)}, ${weekName(day!)}` : active ? tr`Taymslot qidirilmoqda` : s.hasTime ? tr`Vaqti tanlangan` : s.search?.state === 'timed_out' ? tr`Joy topilmadi, davom ettiring` : tr`Vaqtini tanlang`;
   const sub = [day ? until(day) : active ? daysText(s.search!.days) : `№ ${s.number}`, s.units !== null && tr`${num(s.units)} dona`, shop].filter(Boolean).join(', ');
-  // Taymslotlar sahifasida holat bo'lim nomida yozilgan: qatorda kunlar, raqam va qidiruv tugashi.
-  const ends = s.search?.until;
-  const rest = [s.units !== null && tr`${num(s.units)} dona`, shop];
-  const [title, note] = !from
-    ? [what, sub]
-    : active
-      ? [daysText(s.search!.days), [`№ ${s.number}`, ...rest, ends && tr`${dayText(dateOf(ends))} ${clock(ends)} gacha qidiriladi`].filter(Boolean).join(', ')]
-      : [s.search?.state === 'timed_out' ? tr`Joy topilmadi, davom ettiring` : `№ ${s.number}`, [s.search?.state === 'timed_out' && `№ ${s.number}`, ...rest].filter(Boolean).join(', ')];
   return (
     <li>
-      <Link to={`/taminot/${s.shopId}/${s.id}`} state={from && { from }} className="supply-row">
-        <Leaf small day={day} icon={active ? 'search' : 'clock'} tone={!s.hasTime && !active ? 'warn' : undefined} />
-        <span className="supply-row__when"><strong>{title}</strong><small>{note}</small></span>
+      <Link to={`/taminot/${s.shopId}/${s.id}`} className="supply-row">
+        {active ? <HuntLens small /> : <Leaf small day={day} tone={s.hasTime ? undefined : 'warn'} />}
+        <span className="supply-row__when"><strong>{what}</strong><small>{sub}</small></span>
         {s.lines && <Photos goods={goodsOf(products, s.lines)} max={3} />}
         <Icon name="chevron" size={20} />
       </Link>

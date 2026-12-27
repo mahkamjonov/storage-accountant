@@ -1,5 +1,5 @@
 // Oddiy service worker: ilova qobig'ini keshlaydi, ma'lumotlar (API) har doim tarmoqdan olinadi.
-const CACHE = 'slotbox-v2';
+const CACHE = 'sellerbox-v3';
 /** Har yangilanishda fayl nomlari o'zgaradi: eng eskilari o'chiriladi, telefon xotirasi to'lib bormaydi. */
 const MAX_ASSETS = 120;
 

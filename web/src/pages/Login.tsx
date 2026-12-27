@@ -1,4 +1,4 @@
-// Kirish: Telegram orqali (Slotbox boti tasdiqlaydi). Tugma botni ochadi, sahifa esa tasdiqni kutib turadi va o'zi kiradi.
+// Kirish: Telegram orqali (Sellerbox boti tasdiqlaydi). Tugma botni ochadi, sahifa esa tasdiqni kutib turadi va o'zi kiradi.
 // Kod sahifa ochilganda olinadi — tugma oddiy havola bo'ladi: telefonda Telegram ilovasi to'g'ridan-to'g'ri ochiladi
 // va brauzer oynalarni bloklamaydi.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,7 +7,7 @@ import { AUTH_TEXT } from '../../../domain/index.ts';
 import { api, type AuthOptions, type User } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
 import { LangPicker } from '../components/LangPicker.tsx';
-import { Logo } from '../components/Logo.tsx';
+import { Brand } from '../components/Brand.tsx';
 import { useSession } from '../session.tsx';
 
 type Phase = 'loading' | 'ready' | 'waiting' | 'expired' | 'error' | 'off';
@@ -212,11 +212,8 @@ export function LoginPage() {
 
   return (
     <div className="login">
-      <section className="login__brand" aria-label={AUTH_TEXT.title}>
-        <div className="login__brand-head">
-          <Logo size={56} />
-          <span className="login__wordmark">{AUTH_TEXT.title}</span>
-        </div>
+      <section className="login__brand sb-night" aria-label={AUTH_TEXT.title}>
+        <Brand height={44} />
         <p className="login__tagline">{AUTH_TEXT.subtitle}</p>
         <ul className="login__features" role="list">
           {AUTH_TEXT.features.map((f) => (

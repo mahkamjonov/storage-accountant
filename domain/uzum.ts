@@ -130,7 +130,7 @@ export const INCLUDED_IN_COUNT_REASON = tr`Sanab qo'yilgan qoldiqqa kirgan — q
 /** Eski (import paytidagi) sabab — ma'nosi o'sha. */
 export const LEGACY_INCLUDED_REASON = tr`Uzumdan import qilingan qoldiqqa kiritilgan`;
 
-/** Slotbox ulanishidan oldingi sotuv: ulangan kundagi songa kirgan, faqat hisobot va prognoz uchun saqlanadi. */
+/** Platforma ulanishidan oldingi sotuv: faqat hisobot va prognoz uchun. Bazada shu matn bilan saqlangan va solishtiriladi — nom o'zgarsa ham matnni o'zgartirmang. */
 export const PAST_SALE_REASON = tr`Slotbox ulanishidan oldingi sotuv`;
 
 /** Sotuv qoldiqqa yozilmagan, lekin haqiqatda bo'lgan holatlar sabablari (baza so'rovlari ham shundan foydalanadi). */

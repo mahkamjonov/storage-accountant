@@ -6,7 +6,7 @@ import type { PlanSettings } from '../../../../domain/index.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { Thumb } from '../../components/ui.tsx';
 import { num } from '../../format.ts';
-import { explain, leftFact, overWarning, ownNote, qtyId, skuLabel, stockTone, type PlanGroup, type PlanRow } from './model.ts';
+import { daysFact, explain, leftFact, overWarning, ownNote, qtyId, skuLabel, stockTone, type PlanGroup, type PlanRow } from './model.ts';
 
 const fullLabel = (r: PlanRow) => [r.product.name, skuLabel(r)].filter(Boolean).join(', ');
 
@@ -97,6 +97,10 @@ function PlanLine({
       <div className="plan-line__text">
         <span className="plan-line__name" title={name}>{name}</span>
         {sub && <span className="plan-line__sub" title={sub}>{sub}</span>}
+        <span className="plan-line__state">
+          <span className={tone ? `is-${tone}` : undefined}>{leftFact(r)}</span>
+          {r.qty > 0 && r.daysAfter !== null && <span className="plan-line__after">{tr`Jo'natsangiz, ${daysFact(r.daysAfter)}`}</span>}
+        </span>
       </div>
       <div className="plan-num">
         <small className="plan-num__label">{tr`Omborimda`}</small>
@@ -106,7 +110,6 @@ function PlanLine({
       <div className="plan-num">
         <small className="plan-num__label">{tr`Uzumda`}</small>
         <b className={r.onSale === 0 ? 'is-zero' : undefined}>{num(r.onSale)}</b>
-        <span className={tone ? `is-${tone}` : undefined}>{leftFact(r)}</span>
         {r.transit > 0 && <span>{tr`Yo'lda ${num(r.transit)} ta`}</span>}
       </div>
       <div className="plan-qty">
@@ -118,7 +121,7 @@ function PlanLine({
           inputMode="numeric"
           autoComplete="off"
           enterKeyHint="next"
-          placeholder="0"
+          placeholder={tr`Nechta?`}
           aria-label={tr`${fullLabel(r)}: nechta jo'natiladi`}
           aria-describedby={over ? `plan-over-${id}` : undefined}
           value={r.qty || ''}

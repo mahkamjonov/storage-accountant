@@ -40,7 +40,7 @@ export function ReportsPage() {
   const fresh = state.data?.key === key;
   const tax = useTax();
 
-  // Slotbox'dan oldingi sotuvlar hali yig'ilmagan bo'lsa — o'zi yig'adi, tugma bosish shart emas.
+  // Sellerbox'dan oldingi sotuvlar hali yig'ilmagan bo'lsa — o'zi yig'adi, tugma bosish shart emas.
   const past = useScan(api.collectPast, state.reload, { live: true });
   const collecting = report?.collecting ?? null;
   const started = useRef(false);
@@ -132,7 +132,7 @@ export function ReportsPage() {
   return (
     <div className="page report-page">
       <div className="report-controls">
-        <h1 className="report-page__name">{tr`Hisobotlar`}</h1>
+        <h1 className="plan-header__title">{tr`Hisobotlar`}</h1>
         <ScopePicker />
         {hasSales && (
           <button type="button" className="btn btn--secondary report-controls__export" onClick={exportExcel} disabled={!fresh}>

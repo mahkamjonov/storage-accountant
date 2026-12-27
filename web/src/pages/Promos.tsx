@@ -124,7 +124,7 @@ function ShopView({ s, name, phone, costs, wide, onChange }: { s: ShopPromos; na
     return (
       <>
         <Empty title={tr`«${name}» aksiyalarini boshqarish uchun ruxsat kerak`} action={<button type="button" className="btn btn--primary" onClick={() => setAccess(true)}>{tr`Ruxsat berish`}</button>}>
-          {tr`Slotbox bu do'konda hali xodim emas. Bir marta qo'shsangiz, tovarlarni aksiyaga shu yerdan qo'shasiz.`}
+          {tr`Sellerbox bu do'konda hali xodim emas. Bir marta qo'shsangiz, tovarlarni aksiyaga shu yerdan qo'shasiz.`}
         </Empty>
         {access && (
           <AccessDialog
@@ -146,7 +146,7 @@ function ShopView({ s, name, phone, costs, wide, onChange }: { s: ShopPromos; na
     <>
       {s.problem === 'forbidden' && (
         <p className="notice notice--error" role="alert">
-          {tr`Uzum aksiyalarni ochishga ruxsat bermadi. Uzum kabinetida `}<a href="https://seller.uzum.uz/seller/employees" target="_blank" rel="noopener noreferrer">{tr`«Xodimlar»`}</a>{tr` bo'limida Slotbox raqamining rolini «Menejer»ga o'zgartiring.`}
+          {tr`Uzum aksiyalarni ochishga ruxsat bermadi. Uzum kabinetida `}<a href="https://seller.uzum.uz/seller/employees" target="_blank" rel="noopener noreferrer">{tr`«Xodimlar»`}</a>{tr` bo'limida Sellerbox raqamining rolini «Menejer»ga o'zgartiring.`}
         </p>
       )}
       {s.problem === 'unavailable' && <p className="notice notice--error" role="alert">{tr`Uzumdan aksiyalar hozir olinmadi. Birozdan keyin sahifani yangilang.`}</p>}

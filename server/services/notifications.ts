@@ -200,7 +200,7 @@ export function formatDigest(d: Digest, opts: DigestOptions): string {
 }
 
 function digestText(d: Digest, opts: DigestOptions, maxLines: number): string {
-  const parts: string[] = [tr`<b>Slotbox · ombor hisoboti</b>`];
+  const parts: string[] = [tr`<b>Sellerbox · ombor hisoboti</b>`];
   const section = (title: string, lines: DigestLine[]) => {
     if (!lines.length) return;
     const shown = lines.slice(0, maxLines).map((l) => {
@@ -228,7 +228,7 @@ ${shown.join('\n')}${more}`);
     section(tr`Uzumga jo'nating`, d.restock);
     section(tr`${opts.days} kun ichida tugaydi`, d.soon);
   }
-  if (opts.appUrl) parts.push(`<a href="${escapeHtml(opts.appUrl)}/mahsulotlar">${tr`Slotbox'da ochish`}</a>`);
+  if (opts.appUrl) parts.push(`<a href="${escapeHtml(opts.appUrl)}/mahsulotlar">${tr`Sellerbox'da ochish`}</a>`);
   return parts.join('\n\n');
 }
 
@@ -388,7 +388,7 @@ export class NotificationService {
     } catch (err) {
       s.lastError =
         err instanceof TelegramError && err.blocked
-          ? tr`Bot xabar yubora olmadi: Telegram'da Slotbox botini oching va «Start»ni bosing.`
+          ? tr`Bot xabar yubora olmadi: Telegram'da botimizni oching va «Start»ni bosing.`
           : tr`Xabar yuborilmadi: ${err instanceof Error ? err.message.slice(0, 160) : String(err)}`;
       if (opts.force) {
         const { lastError } = s;

@@ -1,4 +1,4 @@
-// Bir marta: Slotbox raqamini Uzum kabinetida xodim qilib qo'shish. Parol so'ralmaydi. Do'konda Slotbox allaqachon bo'lsa, bu oyna chiqmaydi.
+// Bir marta: Sellerbox raqamini Uzum kabinetida xodim qilib qo'shish. Parol so'ralmaydi. Do'konda Sellerbox allaqachon bo'lsa, bu oyna chiqmaydi.
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api.ts';
@@ -17,7 +17,7 @@ export function AccessDialog({ shopId, shopName, phone, purpose, onReady, onClos
     try {
       const connected = purpose ? (await (purpose === 'reviews' ? api.reviews(true) : api.promos(true))).shops.find((s) => s.shopId === shopId)?.connected : (await api.supplyAccess(shopId, true)).connected;
       if (connected) return onReady();
-      setError(tr`Slotbox «${shopName}» do'konida hali ko'rinmayapti. Xodim saqlanganini tekshirib, bir daqiqadan keyin yana bosing.`);
+      setError(tr`Sellerbox «${shopName}» do'konida hali ko'rinmayapti. Xodim saqlanganini tekshirib, bir daqiqadan keyin yana bosing.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -27,10 +27,10 @@ export function AccessDialog({ shopId, shopName, phone, purpose, onReady, onClos
   return (
     <dialog ref={ref} className="dialog access" onClose={onClose} aria-labelledby="access-title">
       <div className="dialog__header">
-        <h2 id="access-title" className="dialog__title">{tr`Slotbox'ga bir marta ruxsat bering`}</h2>
+        <h2 id="access-title" className="dialog__title">{tr`Sellerbox'ga bir marta ruxsat bering`}</h2>
         <button type="button" className="icon-btn" onClick={() => ref.current?.close()} aria-label={tr`Yopish`}><Icon name="close" size={20} /></button>
       </div>
-      <p className="access__lead">{tr`${purpose === 'reviews' ? tr`Sharhlarga sizning nomingizdan javob yozish` : purpose === 'promos' ? tr`Tovarlaringizni keyingi aksiyaga o'tkazish` : tr`Nakladnoyni sizning nomingizdan yaratish`} uchun Slotbox «${shopName}» do'konida xodim bo'lishi kerak. Parolingiz so'ralmaydi.`}</p>
+      <p className="access__lead">{tr`${purpose === 'reviews' ? tr`Sharhlarga sizning nomingizdan javob yozish` : purpose === 'promos' ? tr`Tovarlaringizni keyingi aksiyaga o'tkazish` : tr`Nakladnoyni sizning nomingizdan yaratish`} uchun Sellerbox «${shopName}» do'konida xodim bo'lishi kerak. Parolingiz so'ralmaydi.`}</p>
       <ol className="invoice-steps">
         <li>
           <strong>{tr`Raqamni nusxalang`}</strong>
@@ -42,7 +42,7 @@ export function AccessDialog({ shopId, shopName, phone, purpose, onReady, onClos
               </button>
             </span>
           ) : (
-            <p>{tr`Raqam Slotbox botida: «Do'kon ulash» bo'limi.`}</p>
+            <p>{tr`Raqam Telegram botimizda: «Do'kon ulash» bo'limi.`}</p>
           )}
         </li>
         <li>

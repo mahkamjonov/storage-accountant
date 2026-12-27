@@ -1,5 +1,5 @@
 /* Hallmark · genre: modern-minimal · macrostructure: Workbench (app shell) · design-system: design.md · designed-as-app
- * theme: custom — Slotbox "boshqaruv paneli": neytral kulrang + tun siyohi, binafsha faqat urg'u · Inter (+ Outfit logotipda)
+ * theme: custom — Sellerbox "boshqaruv paneli": oq yuza va och binafsha fon, asosiy amal binafsha · Inter + Commissioner
  * pre-emit critique: P4 H5 E4 S5 R5 V4
  * Tokenlar: tokens.css. Bu faylda rang/shrift qiymati yozilmaydi — faqat tokenlar.
  */
@@ -110,12 +110,6 @@ fieldset {
 }
 
 /* ========== Logotip va avatar ========== */
-.logo {
-  display: block;
-  flex: none;
-  border-radius: 24%;
-}
-
 .avatar {
   display: inline-grid;
   place-items: center;
@@ -156,7 +150,7 @@ fieldset {
 }
 
 .page {
-  max-width: 1040px;
+  max-width: 1160px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -228,49 +222,6 @@ fieldset {
   background: var(--color-ink);
 }
 
-/* Telefon: Profil — yuqori o'ng burchakda (pastki tablarda oltita bo'lim) */
-.main {
-  position: relative;
-}
-
-.profile-btn {
-  position: absolute;
-  top: var(--space-md);
-  right: var(--gutter);
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border: 1px solid var(--color-rule-strong);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-ink);
-}
-
-.profile-btn:hover {
-  background: var(--color-hover);
-}
-
-.profile-btn.active {
-  border-color: var(--color-accent);
-  color: var(--color-accent-ink);
-}
-
-/* Sarlavha va uning yonidagi tugmalar Profil tugmasi ostiga kirmasin */
-@media (max-width: 959.98px) {
-  .shell:not(.shell--focus) :is(.plan-header__title, .report-controls, .stock-page .page-header, .profile .page-header__title) {
-    padding-right: calc(var(--tap) + var(--space-xs));
-  }
-
-}
-
-@media (max-width: 599.98px) {
-  .shell:not(.shell--focus) .stock-page .page-header__sub {
-    margin-right: calc(-1 * (var(--tap) + var(--space-xs)));
-  }
-}
-
 /* Oltita tab yonma-yon sig'sin */
 @media (max-width: 479.98px) {
   .tabbar__link {
@@ -295,8 +246,7 @@ fieldset {
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   }
 
-  .tabbar,
-  .profile-btn {
+  .tabbar {
     display: none;
   }
 
@@ -402,7 +352,7 @@ fieldset {
 }
 
 .brand__name {
-  font-family: var(--font-brand);
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: var(--text-lg);
   letter-spacing: -0.01em;
@@ -437,9 +387,10 @@ fieldset {
 .report-head__title {
   font-family: var(--font-title);
   font-size: var(--text-title);
-  font-weight: 600;
+  font-weight: var(--weight-display);
+  font-variation-settings: 'FLAR' 100, 'VOLM' 100;
   line-height: 1.15;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 
 .page-header__sub {
@@ -590,8 +541,8 @@ fieldset {
 /* ========== Yuzalar va ro'yxatlar ========== */
 .card {
   padding: var(--space-md);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
 }
 
@@ -609,8 +560,8 @@ fieldset {
 .list {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   overflow: hidden;
 }
@@ -805,9 +756,9 @@ fieldset {
   align-items: flex-start;
   gap: var(--space-sm);
   padding: var(--space-xl) var(--space-lg);
-  border: 1px dashed var(--color-rule-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
 }
 
 .empty__title {
@@ -827,9 +778,8 @@ fieldset {
 }
 
 .notice--error {
-  border-left: 4px solid var(--color-danger);
   background: var(--color-danger-soft);
-  color: var(--color-ink);
+  color: var(--color-danger);
 }
 
 .notice--muted {
@@ -856,9 +806,10 @@ fieldset {
   width: 100%;
   min-height: 48px;
   padding: 0 48px 0 46px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
   appearance: none;
   transition: border-color var(--dur-fast) var(--ease-out);
 }
@@ -1067,7 +1018,7 @@ textarea.input {
   flex-direction: column;
   gap: var(--space-xs);
   padding: var(--space-sm);
-  border: 1px solid var(--color-rule);
+  box-shadow: var(--shadow-panel);
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
@@ -1143,8 +1094,8 @@ textarea.input {
 .variant-editor {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   overflow: hidden;
 }
@@ -1321,8 +1272,8 @@ textarea.input {
   width: 100%;
   min-height: var(--tap);
   padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   text-align: left;
   transition: border-color var(--dur-fast) var(--ease-out);
@@ -1376,16 +1327,16 @@ textarea.input {
 .scope-btn {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2xs);
+  gap: var(--space-xs);
   align-self: flex-start;
   max-width: 100%;
-  min-height: 32px;
-  padding: 0 var(--space-xs) 0 var(--space-2xs);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-ink-2);
-  font-size: var(--text-xs);
+  min-height: var(--tap);
+  padding: 0 var(--space-sm) 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-size: var(--text-base);
   font-weight: 600;
   transition: border-color var(--dur-fast) var(--ease-out);
 }
@@ -1396,8 +1347,7 @@ textarea.input {
 }
 
 .scope-btn > svg:first-child {
-  margin-left: var(--space-2xs);
-  color: var(--color-primary);
+  color: var(--color-accent-ink);
   flex: none;
 }
 
@@ -1417,7 +1367,6 @@ textarea.input {
 
 .scope-btn__chevron {
   flex: none;
-  color: var(--color-ink-3);
 }
 
 .markets {
@@ -1434,7 +1383,7 @@ textarea.input {
   gap: var(--space-2xs);
   min-width: 0;
   padding: var(--space-sm) var(--space-2xs);
-  border: 1px solid var(--color-rule);
+  box-shadow: var(--shadow-panel);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-ink);
@@ -1613,7 +1562,7 @@ body:has(.shell--focus) .toast-region {
   z-index: 50;
   min-width: 210px;
   padding: var(--space-2xs);
-  border: 1px solid var(--color-rule);
+  box-shadow: var(--shadow-panel);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-float);
@@ -1660,11 +1609,6 @@ body:has(.shell--focus) .toast-region {
 .stock-meta .scope-btn,
 .plan-header .scope-btn {
   min-height: var(--tap);
-  padding: 0 var(--space-sm);
-  border-color: var(--color-rule-strong);
-  border-radius: var(--radius-md);
-  font-size: var(--text-md);
-  font-weight: 500;
 }
 
 .stock-meta__error {
@@ -1802,8 +1746,8 @@ body:has(.shell--focus) .toast-region {
   flex-direction: column;
   gap: var(--space-md);
   padding: var(--space-md);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
 }
 
@@ -1824,8 +1768,10 @@ body:has(.shell--focus) .toast-region {
 
 .calc-card__sum {
   display: block;
+  font-family: var(--font-display);
   font-size: var(--text-3xl);
-  font-weight: 650;
+  font-weight: var(--weight-display);
+  font-variation-settings: 'FLAR' 100, 'VOLM' 100;
   line-height: 1.25;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -2216,8 +2162,8 @@ button.tax-option:hover {
 }
 
 .stock-card {
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   /* clip — "Saqlash" qatori (sticky) ishlashi uchun hidden emas */
   overflow: clip;
@@ -2673,7 +2619,7 @@ button.tax-option:hover {
   max-width: 100%;
   padding: 3px;
   border-radius: var(--radius-md);
-  background: var(--color-sunken);
+  background: var(--color-track);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -3443,8 +3389,8 @@ button.tax-option:hover {
   flex-direction: column;
   gap: var(--space-sm);
   padding: var(--space-md);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
 }
 
@@ -3904,10 +3850,6 @@ button.tax-option:hover {
   transform: rotate(180deg);
 }
 
-.report-page__name {
-  font-size: var(--text-2xl);
-}
-
 /* Muddat va ro'yxat tanlash: hamma variant ko'rinib turadi, surish shart emas */
 .period {
   display: flex;
@@ -3923,7 +3865,7 @@ button.tax-option:hover {
   gap: var(--space-3xs);
   padding: 3px;
   border-radius: var(--radius-md);
-  background: var(--color-sunken);
+  background: var(--color-track);
 }
 
 .period__mode {
@@ -4093,14 +4035,16 @@ button.tax-option:hover {
 }
 
 .plan-header__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-md);
   min-width: 0;
 }
 
 /* Do'kon tanlash — sarlavha ostida, Ombor sahifasidagidek (o'ng burchakda ko'zga tashlanmasdi) */
 .plan-header .scope-btn {
-  display: flex;
   width: fit-content;
-  margin-top: var(--space-xs);
 }
 
 .plan-header__title,
@@ -4109,8 +4053,9 @@ button.tax-option:hover {
 }
 
 .plan-header__sub {
-  max-width: 68ch;
-  margin-top: var(--space-xs);
+  flex: 1 0 100%;
+  max-width: 100%;
+  padding-right: max(0px, calc(100% - 68ch));
   color: var(--color-ink-2);
   text-wrap: pretty;
 }
@@ -4172,21 +4117,10 @@ button.tax-option:hover {
   flex: none;
 }
 
-.lost-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-xs);
-}
-
-.lost-tiles .stock-tile {
-  grid-column: auto;
-  justify-content: space-between;
-}
-
 .lost-empty {
   padding: var(--space-lg) var(--space-md);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   color: var(--color-ink-2);
   text-align: center;
@@ -4198,7 +4132,7 @@ button.tax-option:hover {
 }
 
 .lost-page .lost-row {
-  grid-template-columns: var(--chevron) var(--photo) minmax(0, 1fr) auto;
+  grid-template-columns: var(--photo) minmax(0, 1fr) auto;
 }
 
 .lost-row__sum {
@@ -4384,7 +4318,7 @@ button.tax-option:hover {
   align-self: flex-start;
 }
 
-/* Hallmark · component: action card · genre: modern-minimal · theme: Slotbox (design.md)
+/* Hallmark · component: action card · genre: modern-minimal · theme: Sellerbox (design.md)
  * states: default · hover · focus · active · disabled · loading va error — ochilgan oynada · success — oynada
  * Sahifadagi yagona to'q blok: brend "tun" rangi, o'ngda haqiqiy arizaning bir bo'lagi. */
 .report-cta {
@@ -4910,15 +4844,15 @@ button.tax-option:hover {
 
   /* Nomga joy qolsin: son va summa uning ostida, bir qatorda */
   .lost-page .lost-row {
-    grid-template-columns: var(--chevron) var(--photo) minmax(0, 1fr);
+    grid-template-columns: var(--photo) minmax(0, 1fr);
   }
 
-  .lost-row :is(.stock-row__chevron, .thumb) {
+  .lost-row .thumb {
     grid-row: 1 / 3;
   }
 
   .lost-row__sum {
-    grid-column: 3;
+    grid-column: 2;
     flex-direction: row;
     align-items: baseline;
     gap: var(--space-xs);
@@ -4928,17 +4862,6 @@ button.tax-option:hover {
     font-size: var(--text-base);
   }
 
-  .lost-tiles .stock-tile {
-    padding-inline: var(--space-xs);
-  }
-
-  .lost-tiles .stock-tile__name {
-    font-size: var(--text-sm);
-  }
-
-  .lost-tiles .stock-tile__count strong {
-    font-size: var(--text-xl);
-  }
 }
 
 @media (min-width: 600px) {
@@ -5113,8 +5036,8 @@ button.tax-option:hover {
 
 /* Karta */
 .panel {
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   overflow: hidden;
 }
@@ -5629,20 +5552,6 @@ button.tax-option:hover {
   color: var(--color-on-brand-night);
 }
 
-.login__brand-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.login__wordmark {
-  font-family: var(--font-brand);
-  font-size: var(--text-3xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
 .login__tagline {
   max-width: 22ch;
   font-family: var(--font-body);
@@ -5663,7 +5572,7 @@ button.tax-option:hover {
   flex-direction: column;
   gap: var(--space-md);
   padding: var(--space-lg);
-  border: 1px solid var(--color-rule);
+  box-shadow: var(--shadow-panel);
   border-radius: var(--radius-xl);
   background: var(--color-surface);
   box-shadow: var(--shadow-raise);
@@ -5671,6 +5580,10 @@ button.tax-option:hover {
 
 .login__title {
   font-size: var(--text-2xl);
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  font-variation-settings: 'FLAR' 100, 'VOLM' 100;
+  letter-spacing: -0.02em;
 }
 
 .login__sub {
@@ -5741,18 +5654,13 @@ button.tax-option:hover {
     padding: var(--space-2xl) clamp(var(--space-2xl), 6vw, 6rem);
   }
 
-  .login__wordmark {
-    font-size: var(--text-display);
-  }
-
-  .login__brand .logo {
-    width: 72px;
-    height: 72px;
-  }
-
   .login__tagline {
-    font-size: var(--text-3xl);
-    font-weight: 600;
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    font-weight: var(--weight-display);
+    font-variation-settings: 'FLAR' 100, 'VOLM' 100;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
   }
 
   .login__features {

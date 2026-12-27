@@ -99,8 +99,8 @@ export function spreadSurplus<T extends LostBalance & { productId: number }>(row
   return rows;
 }
 
-/** Kompensatsiya narxi nimadan olingan: 30 yoki 90 kunlik o'rtacha, oxirgi sotuv, kabinetdagi hozirgi narx. */
-export type LostPriceFrom = '30' | '90' | 'last' | 'current';
+/** Kompensatsiya narxi nimadan olingan: 30 yoki 90 kunlik o'rtacha, oxirgi sotuv, kabinetdagi hozirgi narx yoki sotuvchi o'zi yozgani. */
+export type LostPriceFrom = '30' | '90' | 'last' | 'current' | 'own';
 
 export interface LostPrice {
   /** 1 dona uchun, so'm. */
@@ -168,7 +168,14 @@ export const MIN_CLAIM = 500_000;
 export interface LostClaim {
   sent: number;
   done: number;
+  /** Da'vo qaysi kuni yuborilgan (YYYY-MM-DD); bir necha marta bo'lsa — birinchisi. Eski belgilarda yo'q. */
+  sentAt?: string;
+  /** Ariza fayli yuklab olingan, lekin yuborilgani hali aytilmagan: qachon (ISO, bitta faylda hammasiniki bir xil) va nechta dona. */
+  file?: { at: string; units: number };
 }
+
+/** Yuklab olingan ariza haqida shuncha kun so'raladi. */
+export const FILE_ASK_DAYS = 30;
 
 export type LostState = 'open' | 'sent' | 'done';
 

@@ -1,7 +1,7 @@
 // "Ariza uchun tayyor hisobot" oynasi: chapda ma'lumotlar va yuklab olish, o'ngda tayyor varaqning o'zi.
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useId, useRef, useState } from 'react';
-import { cleanRequisites, EMPTY_REQUISITES, MIN_CLAIM, requisiteErrors, type Requisites } from '../../../../domain/index.ts';
+import { cleanRequisites, EMPTY_REQUISITES, MIN_CLAIM, requisiteErrors, type LostScheme, type Requisites } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { compactMoney, money, num } from '../../format.ts';
@@ -18,7 +18,7 @@ const FIELDS: { id: keyof Requisites; label: string; hint: string; numeric?: boo
   { id: 'mfo', label: 'MFO', hint: tr`5 ta raqam`, numeric: true, max: 8 },
 ];
 
-export function ClaimDialog({ open, skus, scheme, date, onSent, onClose }: { open: boolean; skus: LostView[]; scheme: string; date: string; onSent: () => Promise<void>; onClose: () => void }) {
+export function ClaimDialog({ open, skus, scheme, date, onDownloaded, onSent, onClose }: { open: boolean; skus: LostView[]; scheme: string; date: string; onDownloaded: (items: { skuId: number; scheme: LostScheme; units: number }[]) => Promise<void>; onSent: () => Promise<void>; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [saved, setSaved] = useState<Requisites | null>(null);
@@ -81,6 +81,8 @@ export function ClaimDialog({ open, skus, scheme, date, onSent, onClose }: { ope
     const { blob, filename } = await claimFile(skus, date, who);
     downloadBlob(blob, filename);
     setTaken(true);
+    // Fayl olindi; eslab qolinmasa ham xato emas — faqat keyin "Yubordingizmi?" deb so'ralmaydi.
+    await onDownloaded(skus.filter((s) => unitsIn(s, 'open') > 0).map((s) => ({ skuId: s.skuId, scheme: s.scheme, units: unitsIn(s, 'open') }))).catch(() => {});
   }
 
   function submit() {

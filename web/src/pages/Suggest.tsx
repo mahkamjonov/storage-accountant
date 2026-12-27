@@ -1,4 +1,4 @@
-// Taklif qoldirish: xabar Telegramda Slotbox adminlariga boradi, javobi ham o'sha yerda, yozgan odamning o'ziga keladi.
+// Taklif qoldirish: xabar Telegramda Sellerbox adminlariga boradi, javobi ham o'sha yerda, yozgan odamning o'ziga keladi.
 import { tr } from '../../../domain/i18n.ts';
 import { useState } from 'react';
 import { MAX_SUGGESTION, SUGGESTION_KINDS, type SuggestionKind } from '../../../domain/index.ts';
@@ -37,14 +37,14 @@ export function SuggestPage() {
       <header className="plan-header">
         <div className="plan-header__text">
           <h1 className="plan-header__title">{tr`Taklif qoldirish`}</h1>
-          <p className="plan-header__sub">{tr`Xabaringizni Slotbox jamoasi o'qiydi. Javob Telegram'ga, Slotbox botidan keladi.`}</p>
+          <p className="plan-header__sub">{tr`Xabaringizni Sellerbox jamoasi o'qiydi. Javob Telegram'ga, botimizdan keladi.`}</p>
         </div>
       </header>
       {sent ? (
         <div className="panel desk-done" role="status">
           <Icon name="check" size={32} />
           <h2>{tr`Xabaringiz yuborildi`}</h2>
-          <p>{tr`Rahmat! Javob yozilsa, Slotbox boti sizga yuboradi.`}</p>
+          <p>{tr`Rahmat! Javob yozilsa, Telegram botimiz sizga yuboradi.`}</p>
           <button type="button" className="btn btn--secondary" onClick={() => setSent(false)}>{tr`Yana yozish`}</button>
         </div>
       ) : (

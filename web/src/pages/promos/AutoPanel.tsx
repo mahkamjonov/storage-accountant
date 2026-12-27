@@ -1,13 +1,15 @@
 // Avtomatik qayta qo'shish: yoqish, cheklovlar, o'tmagan tovarlar va tarix. Ishni Sellerbox boti har soatda bajaradi.
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
-import { promoReason, promoStatus, type Promo, type PromoLimits, type PromoLogEntry, type PromoProduct, type PromoTone, type ShopPromos } from '../../../../domain/index.ts';
+import { promoReason, promoStatus, type Promo, type PromoItem, type PromoLimits, type PromoLogEntry, type PromoProduct, type PromoTone, type ShopPromos } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { useToast } from '../../components/Toast.tsx';
 import { ConfirmDialog, Thumb } from '../../components/ui.tsx';
 import { money, num, timeAgo } from '../../format.ts';
-import { day } from './model.ts';
+import { useMediaQuery } from '../../hooks.ts';
+import { Cover } from './Cover.tsx';
+import { day, type Leaving } from './model.ts';
 import { PromoPriceDialog, type Costs } from './PriceDialog.tsx';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -46,13 +48,46 @@ function limitsText({ profit, stock }: PromoLimits): string {
   return parts.length ? parts.map((p) => `${p!.replace(/\.$/, '')}.`).join(' ') : tr`Cheklov yo'q: foyda va qoldiq tekshirilmaydi.`;
 }
 
-export function AutoPanel({ s, name, joined, all, costs, asking, onAsk, onChange, onAuto, onJoined }: { s: ShopPromos; name: string; /** Shu yerda ochilgan aksiyalardagi tovarlar. */ joined: Set<number>; all: Promo[]; costs: Costs; asking: boolean; onAsk: (open: boolean) => void; onChange: () => void; onAuto: (id: number, on: boolean) => Promise<void>; onJoined: (saleId: number) => void }) {
+/** O'chiq holat: nima bo'lishi sarlavhada, ostida bitta aniq tugma. O'ngda (kompyuterda) aynan shu tovarlarning rasmlari; aksiyada tovar bo'lmasa, hozirgi aksiyalar muqovasi. */
+function AutoOffer({ soon, items, covers, onEnable, onLog }: { soon: Leaving | null; /** Chiqadigan tovarlar; hali olinmagan bo'lsa — null. */ items: { id: number; image: string | null }[] | null; covers: Promo[]; onEnable: () => void; onLog: (() => void) | null }) {
+  const wide = useMediaQuery('(min-width: 960px)');
+  const max = useMediaQuery('(min-width: 1200px)') ? 5 : 3;
+  const total = items?.length ?? soon?.count ?? 0;
+  const shown = Math.min(max, total);
+  return (
+    <section className="promo-offer sb-night" aria-labelledby="promo-offer-title">
+      <div className="promo-offer__text">
+        <h2 id="promo-offer-title">{soon ? tr`${day(soon.finish)}da ${num(soon.count)} ta tovaringiz aksiyadan chiqadi` : tr`Keyingi aksiyaga avtomatik qo'shish`}</h2>
+        <p>
+          {soon ? tr`Yoqsangiz, keyingi aksiyaga shu narx bilan avtomatik qo'shiladi.` : tr`Aksiya tugagach, tovarlaringiz keyingisiga shu narx bilan qo'shiladi. Hozir o'chiq.`}
+          {onLog && <> <button type="button" className="text-link" onClick={onLog}>{tr`Tarix`}</button></>}
+        </p>
+        <button type="button" className="btn promo-offer__on" onClick={onEnable}>{tr`Avtomatik qo'shishni yoqish`}</button>
+      </div>
+      {wide && (soon ? (
+        <div className="promo-offer__goods" aria-hidden="true">
+          {Array.from({ length: shown }, (_, i) => (
+            <span key={items?.[i]?.id ?? i}>
+              {items && <Thumb src={items[i]!.image} />}
+              {items && i === shown - 1 && total > shown && <em>+{num(total - shown + 1)}</em>}
+            </span>
+          ))}
+        </div>
+      ) : covers.length > 0 && (
+        <div className="promo-offer__covers" aria-hidden="true">{covers.slice(0, max === 5 ? 2 : 1).map((x) => <Cover key={x.id} src={x.image} large />)}</div>
+      ))}
+    </section>
+  );
+}
+
+export function AutoPanel({ s, name, joined, soon, items, all, costs, asking, onAsk, onChange, onAuto, onJoined }: { s: ShopPromos; name: string; /** Shu yerda ochilgan aksiyalardagi tovarlar. */ joined: Set<number>; soon: Leaving | null; items: PromoItem[] | null; all: Promo[]; costs: Costs; asking: boolean; onAsk: (open: boolean) => void; onChange: () => void; onAuto: (id: number, on: boolean) => Promise<void>; onJoined: (saleId: number) => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<'limits' | 'log' | null>(null);
   const [fixing, setFixing] = useState<PromoProduct | null>(null);
   const [allStuck, setAllStuck] = useState(false);
-  const inside = s.products.filter((p) => p.auto && (p.state === 'in' || joined.has(p.id))).length;
+  // Kuzatuvdagilar: aksiyadagisi ham, keyingisini kutayotgani ham.
+  const watched = s.products.filter((p) => p.auto && (p.state !== 'left' || joined.has(p.id))).length;
   const out = s.products.filter((p) => p.state !== 'in' && !joined.has(p.id)).map((p) => ({ p, status: promoStatus(p, day, money) }));
   const stuck = out.filter((x) => x.status.tone === 'problem');
   const rest = out.filter((x) => x.status.tone !== 'problem').sort((a, b) => Number(b.status.tone === 'wait') - Number(a.status.tone === 'wait'));
@@ -87,28 +122,24 @@ export function AutoPanel({ s, name, joined, all, costs, asking, onAsk, onChange
 
   return (
     <>
-      <section className="panel promo-auto" aria-labelledby="promo-auto-title">
-        <div className="promo-auto__main">
-          <button type="button" role="switch" aria-checked={s.enabled} aria-labelledby="promo-auto-title" className="switch" disabled={busy} onClick={() => (s.enabled ? void off() : onAsk(true))}><span className="switch__thumb" /></button>
-          <div className="promo-auto__text">
-            <h2 id="promo-auto-title">{tr`Keyingi aksiyaga avtomatik qo'shish`}</h2>
-            <p>
-              {!s.enabled
-                ? tr`Aksiya tugagach, tovarlaringiz keyingisiga shu narx bilan qo'shiladi. Hozir o'chiq.`
-                : s.checked === null
-                  ? tr`Tovarlar tekshirilmoqda…`
-                  : tr`${num(inside)} ta tovar kuzatuvda. ${timeAgo(new Date(s.checked).toISOString())} tekshirildi.`}
-            </p>
+      {!s.enabled ? (
+        <AutoOffer soon={soon} items={items} covers={all.filter((x) => x.image)} onEnable={() => onAsk(true)} onLog={s.log.length ? () => setDialog('log') : null} />
+      ) : (
+        <section className="panel promo-auto" aria-labelledby="promo-auto-title">
+          <div className="promo-auto__main">
+            <button type="button" role="switch" aria-checked aria-labelledby="promo-auto-title" className="switch" disabled={busy} onClick={() => void off()}><span className="switch__thumb" /></button>
+            <div className="promo-auto__text">
+              <h2 id="promo-auto-title">{tr`Keyingi aksiyaga avtomatik qo'shish`}</h2>
+              <p>{s.checked === null ? tr`Tovarlar tekshirilmoqda…` : tr`${num(watched)} ta tovar kuzatuvda. ${timeAgo(new Date(s.checked).toISOString())} tekshirildi.`}</p>
+            </div>
           </div>
-        </div>
-        {(s.enabled || s.log.length > 0) && (
           <div className="promo-auto__limits">
-            {s.enabled && <p>{limitsText(s.limits)}</p>}
-            {s.enabled && <button type="button" className="text-link" onClick={() => setDialog('limits')}>{tr`O'zgartirish`}</button>}
+            <p>{limitsText(s.limits)}</p>
+            <button type="button" className="text-link" onClick={() => setDialog('limits')}>{tr`O'zgartirish`}</button>
             <button type="button" className="text-link promo-auto__log" onClick={() => setDialog('log')}><Icon name="clock" size={16} />{tr`Tarix`}</button>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {s.enabled && stuck.length > 0 && (
         <section className="promo-stuck" aria-labelledby="promo-stuck-title">

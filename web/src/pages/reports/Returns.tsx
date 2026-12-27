@@ -1,10 +1,12 @@
 // Qaytarishlar: foizi, sabablari va qaysi SKU'lar qaytgani. Sabab bosilsa — shu sabab bilan qaytgan SKU'lar va nima qilish kerakligi.
 import { tr } from '../../../../domain/i18n.ts';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { RETURN_CAUSES, returnRate, type ReportSkuRow, type ReturnCause, type SalesReport } from '../../../../domain/index.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { Thumb } from '../../components/ui.tsx';
 import { num, variantName } from '../../format.ts';
+import { useShop } from '../../shop.tsx';
 
 export const CAUSE: Record<ReturnCause, { label: string; tip: string }> = {
   size: { label: tr`O'lchami to'g'ri kelmadi`, tip: tr`Kartochkadagi o'lchamlar jadvalini tovarning o'zi bilan solishtiring.` },
@@ -18,7 +20,6 @@ export const CAUSE: Record<ReturnCause, { label: string; tip: string }> = {
 };
 
 const percent = (n: number) => `${num(Math.round(n * 10) / 10)}%`;
-const SHORT = 5;
 const STEP = 20;
 
 /** Ko'p uchragani tepada; sababi aytilmagani doim oxirida — undan xulosa chiqmaydi. */
@@ -28,9 +29,10 @@ export function causeRows(causes: SalesReport['causes']): { id: ReturnCause; n: 
     .sort((a, b) => Number(a.id === 'none') - Number(b.id === 'none') || b.n - a.n);
 }
 
-export function Returns({ report: r }: { report: SalesReport }) {
+export function Returns({ report: r, short }: { report: SalesReport; short: number }) {
+  const { can } = useShop();
   const [picked, setPicked] = useState<ReturnCause | null>(null);
-  const [limit, setLimit] = useState(SHORT);
+  const [limit, setLimit] = useState(short);
   const rate = returnRate(r);
   const prev = r.previous && r.previous.missing === 0 ? returnRate(r.previous) : null;
   const causes = causeRows(r.causes);
@@ -48,7 +50,7 @@ export function Returns({ report: r }: { report: SalesReport }) {
         <p className="report-card__sub">
           {rate === null
             ? r.missing > 0
-              ? tr`Bu davr uchun qaytarish ma'lumoti hali yig'ilmagan. Uzum yangilangach, o'zi chiqadi.`
+              ? tr`Bu davr uchun qaytarish ma'lumoti hali yig'ilmagan. Uzum yangilangach, avtomatik chiqadi.`
               : tr`Xaridorga hali tovar berilmagan.`
             : tr`Xaridorlar olgan ${num(r.issued)} donadan bittasi ham qaytmagan.${r.missing > 0 ? tr` Ma'lumot hali to'liq yig'ilmagan.` : ''}`}
         </p>
@@ -57,8 +59,8 @@ export function Returns({ report: r }: { report: SalesReport }) {
   }
 
   return (
-    <section className="report-card report-card--wide returns" aria-labelledby="report-returns">
-      <div className="returns__side">
+    <section className="report-card--wide returns" aria-labelledby="report-returns">
+      <div className="report-card returns__side">
         <h2 className="report-card__title" id="report-returns">{tr`Qaytarishlar`}</h2>
         <p className="returns__rate">
           <strong>{percent(rate)}</strong>
@@ -81,7 +83,7 @@ export function Returns({ report: r }: { report: SalesReport }) {
                     aria-pressed={cause === c.id}
                     onClick={() => {
                       setPicked(cause === c.id ? null : c.id);
-                      setLimit(SHORT);
+                      setLimit(short);
                     }}
                   >
                     <span className="cause__name">{CAUSE[c.id].label}</span>
@@ -99,21 +101,21 @@ export function Returns({ report: r }: { report: SalesReport }) {
         {unknown > 0 && <p className="report-card__sub">{tr`${causes.length ? tr`Yana ${num(unknown)} tasining` : tr`Qaytish`} sababi Uzumdan olinyapti.`}</p>}
       </div>
 
-      <div className="returns__main">
+      <div className="report-card returns__main">
         <div className="returns__head">
           <h3 className="returns__label">{cause ? CAUSE[cause].label : tr`Eng ko'p qaytgan SKU'lar`}</h3>
           {cause && (
             <button type="button" className="text-link" onClick={() => setPicked(null)}>{tr`Hamma sabablar`}</button>
           )}
         </div>
-        {cause && <p className="returns__tip">{CAUSE[cause].tip}</p>}
+        {cause && <p className="returns__tip">{CAUSE[cause].tip}{(cause === 'quality' || cause === 'none') && can('sharhlar') && <> <Link to="/sharhlar?bolim=norozi" className="text-link">{tr`Sharhlardagi shikoyatlar`}</Link></>}</p>}
         <ol className="returns__skus" role="list">
           {rows.slice(0, limit).map((s) => (
             <Row key={s.sku} s={s} n={count(s)} cause={cause} average={rate} />
           ))}
         </ol>
-        {rows.length > SHORT && (
-          <button type="button" className="btn btn--secondary returns__more" onClick={() => setLimit(rest > 0 ? limit + STEP : SHORT)}>
+        {rows.length > short && (
+          <button type="button" className="btn btn--secondary returns__more" onClick={() => setLimit(rest > 0 ? limit + STEP : short)}>
             {rest > 0 ? tr`Yana ${num(Math.min(rest, STEP))} ta SKU` : tr`Kamroq ko'rsatish`}
             <Icon name="expand" size={18} className={rest > 0 ? undefined : 'is-up'} />
           </button>
@@ -132,11 +134,11 @@ function Row({ s, n, cause, average }: { s: ReportSkuRow; n: number; cause: Retu
     <li className="returns-sku">
       <Thumb src={s.image} />
       <div className="returns-sku__text">
-        <span className="returns-sku__name clamp-2" title={s.name}>
+        <span className="returns-sku__name clamp-1" title={s.name}>
           {s.name}
         </span>
-        {s.attributes.length > 0 && <span className="returns-sku__meta">{variantName(s)}</span>}
-        {!cause && why.length > 0 && <span className="returns-sku__meta">{why.slice(0, 2).map((c) => tr`${CAUSE[c.id].label}: ${num(c.n)} ta`).join(', ')}</span>}
+        {s.attributes.length > 0 && <span className="returns-sku__meta clamp-1">{variantName(s)}</span>}
+        {!cause && times === null && why.length > 0 && <span className="returns-sku__meta">{why.slice(0, 1).map((c) => tr`${CAUSE[c.id].label}: ${num(c.n)} ta`).join(', ')}</span>}
         {times !== null && <span className="returns-sku__alert">{tr`O'rtachadan ${num(Math.round(times * 10) / 10)} marta ko'p qaytadi`}</span>}
       </div>
       <div className="returns-sku__value">

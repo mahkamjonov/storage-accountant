@@ -3,69 +3,81 @@ import { tr } from '../../../../domain/i18n.ts';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { expenseSum, periodProfit, type SalesReport } from '../../../../domain/index.ts';
-import { money, num } from '../../format.ts';
+import { compactMoney, money, num } from '../../format.ts';
+import { useShop } from '../../shop.tsx';
 import { taxText, type Tax } from '../../tax.ts';
 
 const som = (n: number) => tr`${n < 0 ? '−' : ''}${money(Math.abs(n))} so'm`;
-/** "Narx va foyda" sahifasi (kerak bo'lsa, faqat tannarxi yo'qlari). */
-const toMoney = (group?: 'nocost' | 'guess') => ({ to: '/narx', state: { group } });
 
 export function MoneyFlow({ report: r, tax }: { report: SalesReport; tax: Tax }) {
+  const { can } = useShop();
   if (r.pricedUnits === 0 || !tax.loaded) return null;
   const m = periodProfit(r, tax.rate);
   const missing = m.noCostSkus > 0 && tr`${num(m.noCostSkus)} ta SKU'da tannarx yo'q`;
+  // Tannarx yoziladigan ro'yxat pastda turibdi; uni ko'ra olmaydigan xodimga sababi aytiladi.
   if (m.units === 0) {
-    return (
-      <section className="report-card report-card--wide" aria-labelledby="report-profit">
-        <div>
-          <h2 className="report-card__title" id="report-profit">{tr`Qancha foyda qoldi?`}</h2>
-          <p className="report-card__sub">{tr`Sotilgan SKU'larning tannarxini kiriting, foyda o'zi hisoblanadi.`}</p>
-        </div>
-        <Link {...toMoney('nocost')} className="btn btn--primary report-more">{tr`Tannarxni kiritish`}</Link>
-      </section>
+    return can('narx') ? null : (
+      <div className="report-card report-card--wide">
+        <h2 className="report-card__title">{tr`Pul qayerga ketdi`}</h2>
+        <p className="report-card__sub">{tr`Sotilgan SKU'larning tannarxini kiriting, foyda avtomatik hisoblanadi.`}</p>
+      </div>
     );
   }
   const e = m.expenses;
-  const lines: { name: string; note?: string; value: number }[] = [
-    { name: tr`Tovar tannarxi`, value: m.cost },
-    ...(m.split
-      ? [
-          { name: tr`Uzum komissiyasi`, value: m.split.commission },
-          { name: tr`Logistika`, note: tr`Uzum har bir sotilgan dona uchun oladi`, value: m.split.logistics },
-        ]
-      : [{ name: tr`Uzum komissiyasi va logistika`, value: m.fees }]),
-    ...(e
-      ? [
-          { name: tr`Saqlash`, note: tr`Uzum ombori uchun`, value: e.storage },
-          { name: tr`Reklama`, note: tr`Uzumdagi pullik ko'rsatish`, value: e.ads },
-          { name: tr`Haftalik pul yechish haqi`, value: e.withdrawal },
-          { name: tr`Boshqa Uzum xizmatlari`, value: e.other },
-        ].filter((l) => l.value !== 0)
-      : []),
-    ...(tax.rate ? [{ name: tr`Soliq, ${taxText(tax.rate)}`, value: m.tax }] : []),
+  const extra = e ? expenseSum(e) : 0;
+  const list = (items: [string, number][]) => items.filter(([, n]) => n !== 0).map(([name, n]) => `${name} ${compactMoney(n)}`).join(', ').replace(/^./, (x) => x.toUpperCase());
+  const parts: Part[] = [
+    { id: 'cost', name: tr`Tovar tannarxi`, value: m.cost },
+    { id: 'uzum', name: tr`Uzum oladi`, value: m.fees, note: m.split ? list([[tr`komissiya`, m.split.commission], [tr`logistika`, m.split.logistics]]) : tr`Komissiya va logistika` },
+    ...(e && extra !== 0 ? [{ id: 'extra' as const, name: tr`Uzum xizmatlari`, value: extra, note: list([[tr`saqlash`, e.storage], [tr`reklama`, e.ads], [tr`pul yechish haqi`, e.withdrawal], [tr`boshqa`, e.other]]) }] : []),
+    ...(tax.rate ? [{ id: 'tax' as const, name: tr`Soliq, ${taxText(tax.rate)}`, value: m.tax }] : []),
   ];
-  const width = (n: number) => `${Math.min(100, Math.max(1, (Math.abs(n) / Math.max(1, m.revenue)) * 100))}%`;
-  const tone = m.net < 0 ? 'is-danger' : 'is-good';
+  const loss = m.net < 0;
+  const tone = m.uzumCostUnits > 0 ? 'is-guess' : loss ? 'is-danger' : 'is-good';
+  const max = Math.max(1, ...parts.map((p) => p.value));
+  const share = (n: number) => tr`sotuvning ${num(Math.round((Math.abs(n) / Math.max(1, m.revenue)) * 100))}%`;
   return (
-    <section className="report-card report-card--wide profit" aria-labelledby="report-profit">
-      <h2 className="report-card__title" id="report-profit">{tr`Pul qayerga ketdi, so'mda`}</h2>
-      <ul className="profit__lines" role="list">
-        <Line name={tr`Sotuv`} note={tr`${num(m.units)} dona${missing ? tr`, tannarxi borlari` : ''}`} value={money(m.revenue)} width="100%" kind="is-sale" />
-        {lines.map((l) => (
-          <Line key={l.name} name={l.name} note={l.note} value={l.value < 0 ? `+${money(-l.value)}` : money(l.value)} width={width(l.value)} />
-        ))}
-        <Line name={m.net < 0 ? tr`Zarar` : tr`Sizga qoladi`} value={money(Math.abs(m.net))} width={width(m.net)} kind={`is-net ${tone}`} />
-      </ul>
+    <section className="report-card report-card--wide money" aria-labelledby="report-profit">
+      <h2 className="report-card__title" id="report-profit">{tr`Pul qayerga ketdi`}</h2>
+      {/* Bitta oddiy hisob: tushgani − ketgani = qolgani. Uchala son aniq qo'shilib chiqadi. */}
+      <dl className="money__sum">
+        <div>
+          <dt>{tr`Sotuvdan tushdi`}</dt>
+          <dd>{som(m.revenue)}</dd>
+          <dd>{tr`${num(m.units)} dona`}</dd>
+        </div>
+        <i aria-hidden="true">−</i>
+        <div>
+          <dt>{tr`Xarajatga ketdi`}</dt>
+          <dd>{som(m.revenue - m.net)}</dd>
+          <dd>{share(m.revenue - m.net)}</dd>
+        </div>
+        <i aria-hidden="true">=</i>
+        <div className={`money__net ${tone}`}>
+          <dt>{loss ? tr`Zarar` : tr`Sizga qoldi`}</dt>
+          <dd>{som(Math.abs(m.net))}</dd>
+          <dd>{loss ? tr`xarajat tushgan puldan ko'p` : share(m.net)}{m.uzumCostUnits > 0 && tr`, taxminan`}</dd>
+        </div>
+      </dl>
+      <div>
+        <h3 className="returns__label">{tr`Nimaga ketgan`}</h3>
+        <ul className="money__parts" role="list">
+          {parts.map((p) => (
+            <li key={p.id}>
+              <span className="money__name">{p.name}{p.note && <small>{p.note}</small>}</span>
+              <span className="money__bar" aria-hidden="true"><span style={{ width: `${(Math.max(0, p.value) / max) * 100}%` }} /></span>
+              <span className="money__value"><strong>{p.value < 0 ? tr`${money(-p.value)} so'm qaytgan` : som(p.value)}</strong><small>{share(p.value)}</small></span>
+            </li>
+          ))}
+        </ul>
+      </div>
       <div className="profit__notes">
         {missing && (
-          <Note action={<Link {...toMoney('nocost')} className="text-link">{tr`Tannarxni kiritish`}</Link>}>{tr`${missing}, ular bu hisobga qo'shilmagan (${num(m.noCostUnits)} dona sotuv).`}{!!e && expenseSum(e) > 0 && tr` Saqlash, reklama va boshqa xizmatlar esa butun do'kon uchun ayirilgan.`}
+          <Note>{tr`${missing}, ular bu hisobga qo'shilmagan (${num(m.noCostUnits)} dona sotuv).`}{!!e && expenseSum(e) > 0 && tr` Saqlash, reklama va boshqa xizmatlar esa butun do'kon uchun ayirilgan.`}
           </Note>
         )}
-        {m.uzumCostUnits > 0 && (
-          <Note action={<Link {...toMoney('guess')} className="text-link">{tr`Tannarxni tekshirish`}</Link>}>{tr`${num(m.uzumCostUnits)} dona sotuvning tannarxi Uzumdan olingan, xato bo'lishi mumkin.`}</Note>
-        )}
         {tax.rate === null && !tax.error && (
-          <Note action={<Link {...toMoney()} className="text-link">{tr`Soliq foizini tanlash`}</Link>}>{tr`Soliq hali ayirilmagan.`}</Note>
+          <Note action={<Link to="/narx" className="text-link">{tr`Soliq foizini tanlash`}</Link>}>{tr`Soliq hali ayirilmagan.`}</Note>
         )}
         {!e && <Note>{tr`Saqlash haqi va reklama ayirilmagan: Uzumdan bu davr uchun to'liq olinmagan.`}</Note>}
         {!!e && e.shared !== 0 && (
@@ -85,17 +97,10 @@ function Note({ children, action }: { children: ReactNode; action?: ReactNode })
   );
 }
 
-function Line({ name, note, value, width, kind = '' }: { name: string; note?: string; value: string; width: string; kind?: string }) {
-  return (
-    <li className={`profit__line ${kind}`}>
-      <span className="profit__name">
-        {name}
-        {note && <small>{note}</small>}
-      </span>
-      <span className="profit__value">{value}</span>
-      <span className="profit__bar" aria-hidden="true">
-        <span style={{ width }} />
-      </span>
-    </li>
-  );
+interface Part {
+  id: 'cost' | 'uzum' | 'extra' | 'tax';
+  name: string;
+  value: number;
+  /** Ichida nima borligi. */
+  note?: string;
 }

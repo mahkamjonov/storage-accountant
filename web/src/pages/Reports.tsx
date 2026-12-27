@@ -4,29 +4,30 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { addDays, chartBars, formatDateLabel, MONTHS, periodProfit, returnRate, salesProfit, todayIso, type ReportSkuRow, type SalesReport } from '../../../domain/index.ts';
 import { api } from '../api.ts';
-import { Calc, type CalcRow } from '../components/Calc.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { compactMoney, money, num, variantName } from '../format.ts';
-import { useAsync } from '../hooks.ts';
+import { useAsync, useMediaQuery } from '../hooks.ts';
 import { useScan } from '../scan.ts';
 import { useShop } from '../shop.tsx';
 import { useTax, type Tax } from '../tax.ts';
 import { downloadBlob, writeXlsx } from '../xlsx.ts';
-import { previousProfit } from './reports/model.ts';
+import { CostCheck } from './reports/CostCheck.tsx';
+import { netWithoutOdd, previousProfit } from './reports/model.ts';
 import { periodOf, rangeLabel, readChoice, writeChoice, type Choice } from './reports/period.ts';
 import { PeriodPicker } from './reports/PeriodPicker.tsx';
 import { MoneyFlow } from './reports/Profit.tsx';
 import { CAUSE, causeRows, Returns } from './reports/Returns.tsx';
 import { SkuBoard } from './reports/SkuBoard.tsx';
 
-const percent = (n: number) => `${num(Math.round(n * 10) / 10)}%`;
 const skuName = (s: ReportSkuRow) => (s.attributes.length ? variantName(s) : '');
 
 export function ReportsPage() {
-  const { allShops, shop } = useShop();
+  const { allShops, shop, can } = useShop();
+  const phone = useMediaQuery('(max-width: 759.98px)');
+  const short = phone ? 3 : 5;
   const toast = useToast();
   const today = todayIso();
   const [query, setQuery] = useSearchParams();
@@ -93,8 +94,8 @@ export function ReportsPage() {
         },
         {
           name: tr`Kunlar`,
-          columns: [{ header: tr`Sana`, width: 14 }, { header: tr`Sotildi, dona`, width: 14 }],
-          rows: report.days.map((n, i) => [addDays(report.from, i), n]),
+          columns: [{ header: tr`Sana`, width: 14 }, { header: tr`Sotildi, dona`, width: 14 }, { header: tr`Summa, so'm`, width: 16 }],
+          rows: report.days.map((n, i) => [addDays(report.from, i), n, report.pricedUnits > 0 ? report.dayRevenue[i]! : null]),
         },
         {
           name: tr`SKU'lar`,
@@ -120,7 +121,7 @@ export function ReportsPage() {
           }),
         },
       ]),
-      `slotbox-hisobot-${report.from}-${report.to}.xlsx`,
+      `sellerbox-hisobot-${report.from}-${report.to}.xlsx`,
     );
     toast.show({ tone: 'ok', message: tr`Hisobot yuklab olindi: jami, kunlar va hamma SKU'lar.` });
   }
@@ -129,15 +130,17 @@ export function ReportsPage() {
   const m = report && periodProfit(report, tax.rate);
   const label = report ? rangeLabel(report.from, report.to, today) : '';
 
+  const excel = hasSales && (
+    <button type="button" className="btn btn--secondary report-controls__export" onClick={exportExcel} disabled={!fresh}>
+      <Icon name="download" size={18} />{tr`Excelga yuklab olish`}</button>
+  );
+
   return (
     <div className="page report-page">
       <div className="report-controls">
         <h1 className="plan-header__title">{tr`Hisobotlar`}</h1>
         <ScopePicker />
-        {hasSales && (
-          <button type="button" className="btn btn--secondary report-controls__export" onClick={exportExcel} disabled={!fresh}>
-            <Icon name="download" size={18} />{tr`Excelga yuklab olish`}</button>
-        )}
+        {!phone && excel}
       </div>
       <PeriodPicker choice={choice} firstDate={report?.firstDate ?? null} today={today} onChange={choose} />
 
@@ -151,7 +154,7 @@ export function ReportsPage() {
               <span className="spinner" aria-hidden="true" />
               {collecting === 'expenses' || past.percent === 100
                 ? tr`Eski saqlash va reklama xarajatlari Uzumdan olinyapti. Foyda biroz o'zgarishi mumkin.`
-                : tr`Eski sotuvlar Uzumdan olinyapti${past.percent > 0 ? `: ${past.percent}%` : ''}. Sonlar o'zi ko'payadi.`}
+                : tr`Eski sotuvlar Uzumdan olinyapti${past.percent > 0 ? `: ${past.percent}%` : ''}. Sonlar avtomatik ko'payadi.`}
             </p>
           ) : (
             past.error && collecting && <ErrorBox error={past.error} onRetry={() => void scan()} />
@@ -172,11 +175,15 @@ export function ReportsPage() {
               </Empty>
             ) : (
               <>
-                <Answer report={report} tax={tax} label={label} today={today} />
+                <section className="report-card report-card--wide lead" aria-labelledby="report-answer">
+                  <Answer report={report} tax={tax} label={label} today={today} />
+                  <SalesChart report={report} today={today} picked={picked} onPick={setPicked} />
+                </section>
+                {can('narx') && <CostCheck key={`cost/${key}`} skus={report.skus} without={netWithoutOdd(m.net, report.skus, tax.rate)} short={phone ? 3 : 6} onSaved={state.reload} />}
                 <MoneyFlow report={report} tax={tax} />
-                <SalesChart report={report} today={today} picked={picked} onPick={setPicked} />
-                <SkuBoard key={key} report={report} tax={tax} />
-                <Returns report={report} />
+                <SkuBoard key={key} report={report} tax={tax} short={phone ? 3 : 6} />
+                <Returns report={report} short={short} />
+                {phone && excel}
               </>
             )}
           </div>
@@ -191,78 +198,89 @@ function Answer({ report: r, tax, label, today }: { report: SalesReport; tax: Ta
   const m = periodProfit(r, tax.rate);
   const known = m.units > 0;
   const loss = m.net < 0;
+  /** Tannarxning bir qismi Uzumdan: son taxminiy, qizil yoki yashil bilan tasdiqlanmaydi. */
+  const guess = m.uzumCostUnits > 0;
   const prev = r.previous;
   const prevLabel = prev ? rangeLabel(prev.from, prev.to, today) : '';
   const before = known ? previousProfit(r, tax.rate) : null;
-  const priced = r.pricedUnits > 0;
-  const share = m.revenue > 0 ? Math.round((m.net / m.revenue) * 1000) / 10 : 0;
   const than = (now: number, was: number, show: (n: number) => string) => {
     const gap = show(Math.abs(now - was));
     return now === was ? tr`teng` : now > was ? tr`${gap} ko'p` : tr`${gap} kam`;
   };
 
-  const rows: CalcRow[] = [
-    { name: tr`Sotildi`, value: tr`${num(r.units)} dona`, note: prev ? tr`${prevLabel}: ${num(prev.units)} dona` : tr`Bekor qilingan va qaytganlarsiz` },
-    {
-      name: tr`Sotuv summasi`,
-      value: priced ? tr`${money(r.revenue)} so'm` : tr`noma'lum`,
-      note: !priced ? tr`Uzumdan hali yig'ilmagan` : r.pricedUnits < r.units ? tr`${num(r.units - r.pricedUnits)} dona summasi noma'lum` : prev && prev.pricedUnits === prev.units ? tr`${prevLabel}: ${compactMoney(prev.revenue)} so'm` : tr`O'rtacha ${money(r.revenue / r.pricedUnits)} so'mdan`,
-    },
-  ];
-  if (known) rows.push({ name: loss ? tr`Zarar ulushi` : tr`Foyda ulushi`, value: percent(Math.abs(share)), note: tr`Har 100 so'mlik sotuvdan ${num(Math.abs(Math.round(share)))} so'm` });
-
   return (
-    <section className="calc-card report-card--wide" aria-labelledby="report-answer">
-      <div>
-        <h2 id="report-answer" className="calc-card__title">
-          {label[0]!.toUpperCase() + label.slice(1)}: {known ? (loss ? tr`zarar` : tr`sizga qoldi`) : tr`sotildi`}
-        </h2>
-        <strong className={`calc-card__sum report-answer__sum ${known ? (loss ? 'is-danger' : 'is-good') : ''}`} aria-live="polite">
-          {known ? tr`${money(Math.abs(m.net))} so'm` : tr`${num(r.units)} dona`}
-        </strong>
-        <p className="report-card__sub">
-          {before !== null
-            ? tr`Oldingi davrda (${prevLabel}) ${before < 0 ? tr`zarar ` : ''}${money(Math.abs(before))} so'm edi, hozir ${than(m.net, before, (n) => tr`${compactMoney(n)} so'm`)}.`
-            : prev
-              ? tr`Oldingi davrda (${prevLabel}) ${num(prev.units)} dona sotilgan, hozir ${than(r.units, prev.units, (n) => tr`${num(n)} dona`)}.`
-              : r.previousPartial
-                ? tr`Oldingi davr ma'lumoti to'liq emas, shuning uchun solishtirilmadi.`
-                : null}
-          {r.late && r.collecting !== 'sales' && tr` Birinchi sotuv: ${formatDateLabel(r.firstDate!, today)}, hisob shundan boshlanadi.`}
-        </p>
-      </div>
-      <Calc rows={rows} />
-    </section>
+    <div className="lead__answer">
+      <h2 id="report-answer" className="report-card__title">
+        {label[0]!.toUpperCase() + label.slice(1)}: {known ? (guess ? (loss ? tr`taxminan zarar` : tr`sizga taxminan qoldi`) : loss ? tr`zarar` : tr`sizga qoldi`) : tr`sotildi`}
+      </h2>
+      <p className="lead__sum" aria-live="polite">
+        <strong className={known ? (guess ? 'is-guess' : loss ? 'is-danger' : 'is-good') : undefined}>{num(Math.abs(known ? Math.round(m.net) : r.units))}</strong>
+        <span>{known ? tr`so'm` : tr`dona`}</span>
+      </p>
+      {known && guess && <p className="report-card__sub">{tr`${num(m.units)} donadan ${num(m.uzumCostUnits)} tasining tannarxi Uzumdan olingan, xato bo'lishi mumkin.`}</p>}
+      <p className="report-card__sub">
+        {before !== null
+          ? tr`Oldingi davrda (${prevLabel}) ${before < 0 ? tr`zarar ` : ''}${money(Math.abs(before))} so'm edi, hozir ${than(m.net, before, (n) => tr`${compactMoney(n)} so'm`)}.`
+          : prev
+            ? tr`Oldingi davrda (${prevLabel}) ${num(prev.units)} dona sotilgan, hozir ${than(r.units, prev.units, (n) => tr`${num(n)} dona`)}.`
+            : r.previousPartial
+              ? tr`Oldingi davr ma'lumoti to'liq emas, shuning uchun solishtirilmadi.`
+              : null}
+        {r.late && r.collecting !== 'sales' && tr` Birinchi sotuv: ${formatDateLabel(r.firstDate!, today)}, hisob shundan boshlanadi.`}
+      </p>
+    </div>
   );
 }
 
 function SalesChart({ report: r, today, picked, onPick }: { report: SalesReport; today: string; picked: number | null; onPick: (bar: number | null) => void }) {
-  const bars = chartBars(r.from, r.days);
-  if (bars.length < 2) return null;
+  const bars = chartBars(r.from, r.days, r.dayRevenue);
+  // Hamma sotuvning summasi ma'lum bo'lsa, ustunlar so'mda; bo'lmasa donada: chala summa kam sotilgandek ko'rinardi.
+  const canMoney = r.pricedUnits > 0 && r.pricedUnits === r.units && bars.some((b) => b.revenue > 0);
+  const [byUnits, setByUnits] = useState(false);
+  const inMoney = canMoney && !byUnits;
+  const size = (b: (typeof bars)[number]) => (inMoney ? b.revenue : b.units);
+  const text = (b: (typeof bars)[number]) => (inMoney ? tr`${compactMoney(b.revenue)} so'm, ${num(b.units)} dona` : tr`${num(b.units)} dona`);
+  const drawn = bars.length > 1;
   const step = bars.length === r.days.length ? 'day' : r.days.length <= 124 ? 'week' : 'month';
-  const max = Math.max(1, ...bars.map((b) => b.units));
-  const peak = bars.findIndex((b) => b.units === Math.max(...bars.map((x) => x.units)));
+  const max = Math.max(1, ...bars.map(size));
+  const peak = Math.max(0, bars.findIndex((b) => size(b) === max));
   const shown = picked !== null && picked < bars.length ? picked : peak;
   const name = (i: number) => rangeLabel(bars[i]!.from, bars[i]!.to, today);
   const short = (i: number) => (step === 'month' ? MONTHS[Number(bars[i]!.from.slice(5, 7)) - 1]!.slice(0, 3) : `${Number(bars[i]!.from.slice(8, 10))}.${bars[i]!.from.slice(5, 7)}`);
-  // O'q ostida ko'pi bilan 6 ta yozuv: birinchisi va teng oraliqda.
-  const every = Math.ceil(bars.length / 6);
+  // O'q ostida ko'pi bilan 5 ta yozuv: birinchisi va teng oraliqda.
+  const every = Math.ceil(bars.length / 5);
+  const partly = r.pricedUnits > 0 && r.pricedUnits < r.units;
   return (
-    <section className="report-card report-card--wide" aria-labelledby="report-days">
-      <div className="report-card__head">
-        <h2 className="report-card__title" id="report-days">
+    <>
+      {/* Ikki son — grafikning ikki ko'rinishi: bosilgani ustunlarda chiqadi. */}
+      <div className="lead__facts" role="group" aria-label={tr`Grafikda nima ko'rinsin`}>
+        <button type="button" className="lead-fact" aria-pressed={inMoney} disabled={!canMoney || !drawn} onClick={() => setByUnits(false)}>
+          <span>{tr`Sotuv summasi`}</span>
+          <strong>{r.pricedUnits > 0 ? tr`${money(r.revenue)} so'm` : tr`noma'lum`}</strong>
+          {partly && <span>{tr`${num(r.units - r.pricedUnits)} dona summasi noma'lum`}</span>}
+          {r.pricedUnits === 0 && <span>{tr`Uzumdan hali yig'ilmagan`}</span>}
+        </button>
+        <button type="button" className="lead-fact" aria-pressed={!inMoney} disabled={!canMoney || !drawn} onClick={() => setByUnits(true)}>
+          <span>{tr`Sotildi`}</span>
+          <strong>{tr`${num(r.units)} dona`}</strong>
+        </button>
+      </div>
+      {drawn && <div className="lead__chart" role="group" aria-labelledby="report-days">
+      <div className="lead__caption">
+        <h3 className="returns__label" id="report-days">
           {step === 'day' ? tr`Kunlar bo'yicha sotuv` : step === 'week' ? tr`Haftalar bo'yicha sotuv` : tr`Oylar bo'yicha sotuv`}
-        </h2>
-        <span className="report-card__sub">{tr`Eng ko'p: ${name(peak)}, ${num(bars[peak]!.units)} dona`}</span>
+        </h3>
+        <span className="report-card__sub">{tr`Eng ko'p: ${name(peak)}, ${text(bars[peak]!)}`}</span>
       </div>
       <div className="report-chart">
+
         <div className="report-chart__plot" onMouseLeave={() => onPick(null)} onBlur={() => onPick(null)}>
           {bars.map((b, i) => (
             <button
               key={b.from}
               type="button"
-              className={`report-chart__day${picked === i ? ' is-picked' : ''}`}
-              aria-label={tr`${name(i)}, ${num(b.units)} dona`}
+              className={`report-chart__day${picked === i ? ' is-picked' : ''}${i === peak ? ' is-peak' : ''}`}
+              aria-label={`${name(i)}, ${text(b)}`}
               tabIndex={i === shown ? 0 : -1}
               onMouseEnter={() => onPick(i)}
               onFocus={() => onPick(i)}
@@ -274,7 +292,7 @@ function SalesChart({ report: r, today, picked, onPick }: { report: SalesReport;
                 (e.currentTarget.parentElement!.children[to] as HTMLElement).focus();
               }}
             >
-              <span className="report-chart__bar" style={{ height: `${(b.units / max) * 100}%` }} />
+              <span className="report-chart__bar" style={{ height: `${(size(b) / max) * 100}%` }} />
             </button>
           ))}
           {/* Tanlangan ustun soni — tepasida; chetkilarida grafikdan chiqib ketmaydi. */}
@@ -282,14 +300,15 @@ function SalesChart({ report: r, today, picked, onPick }: { report: SalesReport;
             <span
               className="report-chart__tip"
               aria-hidden="true"
-              style={{ '--x': `${((picked + 0.5) / bars.length) * 100}%`, bottom: `calc(${(bars[picked]!.units / max) * 100}% + 6px)` } as CSSProperties}
+              style={{ '--x': `${((picked + 0.5) / bars.length) * 100}%`, bottom: `calc(${(size(bars[picked]!) / max) * 100}% + 6px)` } as CSSProperties}
             >
-              {name(picked)}: <b>{tr`${num(bars[picked]!.units)} dona`}</b>
+              {name(picked)}: <b>{text(bars[picked]!)}</b>
             </span>
           )}
         </div>
         <div className="report-chart__scale" aria-hidden="true">
-          <span>{num(max)}</span>
+          <span>{inMoney ? compactMoney(max) : num(max)}</span>
+          {(inMoney || max % 2 === 0) && <span>{inMoney ? compactMoney(max / 2) : num(max / 2)}</span>}
           <span>0</span>
         </div>
         <div className="report-chart__ticks" aria-hidden="true">
@@ -298,6 +317,7 @@ function SalesChart({ report: r, today, picked, onPick }: { report: SalesReport;
           ))}
         </div>
       </div>
-    </section>
+      </div>}
+    </>
   );
 }

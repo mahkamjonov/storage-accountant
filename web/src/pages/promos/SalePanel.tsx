@@ -1,6 +1,7 @@
 // Bitta aksiya: undagi tovarlar (narxini o'zgartirish, olib tashlash) va unga qo'shsa bo'ladiganlari.
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { Promo, PromoItem, PromoProduct, PromoSale, PromoSku } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
@@ -10,8 +11,8 @@ import { money, num } from '../../format.ts';
 import { normalizeSearch } from '../../hooks.ts';
 import { AutoSwitch } from './AutoPanel.tsx';
 import { Cover } from './Cover.tsx';
-import { period } from './model.ts';
-import { PromoPriceDialog, promoProfit, type Costs } from './PriceDialog.tsx';
+import { cutGroups, period } from './model.ts';
+import { isPromoGuess, PromoPriceDialog, promoProfit, type Costs } from './PriceDialog.tsx';
 
 const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
 /** Shundan ko'p bo'lsa, aksiyadagi tovarlar ichidan qidiriladi. */
@@ -31,7 +32,6 @@ export function SalePanel({
   costs,
   onEnable,
   onAuto,
-  onCount,
   onBack,
 }: {
   shopId: string;
@@ -46,7 +46,6 @@ export function SalePanel({
   costs: Costs;
   onEnable: () => void;
   onAuto: (productId: number, on: boolean) => Promise<void>;
-  onCount: (delta: number) => void;
   /** Telefonda aksiyalar ro'yxatiga qaytish. */
   onBack: (() => void) | null;
 }) {
@@ -101,7 +100,6 @@ export function SalePanel({
       });
     } else {
       change((l) => [{ ...item, skus }, ...l.filter((p) => p.id !== item.id)]);
-      onCount(1);
       toast.show({ tone: 'ok', message: tr`Tovar «${sale.title}» aksiyasiga qo'shildi` });
     }
   }
@@ -120,7 +118,12 @@ export function SalePanel({
         </div>
       </header>
 
-      {!enabled && onBack && <p className="promo-hint"><span>{tr`Tugagach tovarlaringiz aksiyadan chiqib qoladi.`} <button type="button" className="text-link" onClick={onEnable}>{tr`Avtomatik qo'shishni yoqish`}</button></span></p>}
+      {!enabled && onBack && sale.involved > 0 && (
+        <div className="promo-offer promo-offer--line sb-night">
+          <p>{tr`Tugagach keyingisiga avtomatik qo'shilsin`}</p>
+          <button type="button" className="btn promo-offer__on" aria-label={tr`Avtomatik qo'shishni yoqish`} onClick={onEnable}>{tr`Yoqish`}</button>
+        </div>
+      )}
 
       <div className="promo-tabs" role="group" aria-label={tr`Tovarlar`}>
         <button type="button" aria-pressed={shown === 'in'} onClick={() => setTab('in')}>{tr`Aksiyada`}<span>{num(data ? joined.length : sale.involved)}</span></button>
@@ -143,6 +146,7 @@ export function SalePanel({
       ) : (
         <>
           {joined.length >= SEARCH_FROM && <SearchInput value={query} onChange={setQuery} placeholder={tr`Aksiyadagi tovarni qidirish`} />}
+          <ProfitNote skus={joined.flatMap((p) => p.skus)} costs={costs} />
           <ul className="panel promo-list" role="list">
             {rows.map((p) => <JoinedRow key={p.id} p={p} costs={costs} auto={enabled && tracked.has(p.id) ? tracked.get(p.id)!.auto : null} onAuto={(on) => onAuto(p.id, on)} locked={locked} onPrice={() => setEditing({ item: p, skus: p.skus })} onRemove={() => setRemoving(p)} />)}
             {rows.length === 0 && <li className="promo-none">{tr`Bunday tovar topilmadi`}</li>}
@@ -173,7 +177,6 @@ export function SalePanel({
           await api.removePromo(shopId, sale.id, item.id);
           setRemoving(null);
           change((l) => l.filter((p) => p.id !== item.id));
-          onCount(-1);
           toast.show({ tone: 'ok', message: tr`Tovar aksiyadan olib tashlandi` });
         }}
       >
@@ -184,14 +187,30 @@ export function SalePanel({
   );
 }
 
+/** Foyda to'liq bo'lmasa, sababi bir marta, tuzatadigan joyi bilan. */
+function ProfitNote({ skus, costs }: { skus: PromoSku[]; costs: Costs }) {
+  const known = skus.filter((s) => promoProfit(costs, s.id, s.salePrice ?? 0) !== null);
+  const guess = known.some((s) => isPromoGuess(costs, s.id));
+  if (!known.length || (!costs.noTax && !guess)) return null;
+  return (
+    <div className="promo-note">
+      {costs.noTax && <p>{tr`Soliq hali ayirilmagan.`} <Link className="text-link" to="/narx">{tr`Soliq foizini tanlash`}</Link></p>}
+      {guess && <p>{tr`Sariq: tannarx Uzumdan olingan, foyda taxminiy.`} <Link className="text-link" to="/narx" state={{ group: 'guess' }}>{tr`Tannarxni tekshirish`}</Link></p>}
+    </div>
+  );
+}
+
+const minus = (cut: number) => (cut ? `−${cut}%` : '0%');
+
 function JoinedRow({ p, costs, auto, onAuto, locked, onPrice, onRemove }: { p: PromoItem; costs: Costs; /** Keyingisiga avtomatik qo'shiladimi; null — do'konda yoqilmagan yoki bot hali ko'rmagan. */ auto: boolean | null; onAuto: (on: boolean) => Promise<void>; locked: boolean; onPrice: () => void; onRemove: () => void }) {
   const sales = p.skus.flatMap((s) => (s.salePrice ? [s.salePrice] : []));
   const usual = p.skus.flatMap((s) => (s.price ? [s.price] : []));
-  const cuts = p.skus.flatMap((s) => (s.price && s.salePrice ? [Math.round((1 - s.salePrice / s.price) * 100)] : []));
-  const cut = cuts.length ? Math.max(...cuts) : 0;
+  const cuts = cutGroups(p.skus);
+  const [low, high] = [cuts[0], cuts.at(-1)];
   const profits = p.skus.map((s) => promoProfit(costs, s.id, s.salePrice ?? 0));
   const worst = profits.length && profits.every((n) => n !== null) ? Math.min(...(profits as number[])) : null;
   const same = new Set(profits).size === 1;
+  const guess = p.skus.some((s) => isPromoGuess(costs, s.id));
   return (
     <li className="promo-row">
       <Thumb src={p.image} />
@@ -201,8 +220,12 @@ function JoinedRow({ p, costs, auto, onAuto, locked, onPrice, onRemove }: { p: P
       </span>
       <span className="promo-row__price">
         {sales.length > 0 ? <strong>{tr`${range(sales)} so'm`}</strong> : <span>{tr`Narxi noma'lum`}</span>}
-        {cut > 0 && <span className="promo-row__old"><s>{range(usual)}</s><b>−{cut}%</b></span>}
-        {worst !== null && <small className={worst < 0 ? 'is-danger' : ''}>{worst < 0 ? tr`Har sotuvda ${money(-worst)} so'm zarar` : same ? tr`Sizga ${money(worst)} so'm qoladi` : tr`Sizga kamida ${money(worst)} so'm qoladi`}</small>}
+        {low && high && high.cut > 0 && (
+          <span className="promo-row__old">
+            {low === high ? <><s>{range(usual)}</s><b>{minus(high.cut)}</b></> : cuts.length === 2 ? tr`${num(low.count)} ta SKU ${minus(low.cut)}, ${num(high.count)} tasi ${minus(high.cut)}` : tr`SKU'ga qarab ${minus(low.cut)} dan ${minus(high.cut)} gacha`}
+          </span>
+        )}
+        {worst !== null && <small className={guess ? 'is-guess' : worst < 0 ? 'is-danger' : 'is-good'}>{worst < 0 ? tr`Har sotuvda ${money(-worst)} so'm zarar` : same ? tr`Sizga ${money(worst)} so'm qoladi` : tr`Sizga kamida ${money(worst)} so'm qoladi`}{guess && `, ${tr`taxminan`}`}</small>}
       </span>
       <span className="promo-row__acts">
         <button type="button" className="btn btn--secondary btn--sm" disabled={locked || p.skus.length === 0} onClick={onPrice}><Icon name="edit" size={16} />{tr`Narx`}</button>

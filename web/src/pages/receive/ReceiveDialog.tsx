@@ -182,7 +182,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
       [tr`Soni`, 10],
       ...(cost ? [[tr`Tannarx`, 12] as const] : []),
     ] as const;
-    downloadBlob(writeXlsx([{ name: tr`Kirim`, columns: columns.map(([header, width]) => ({ header, width })), rows }]), 'slotbox-kirim-namuna.xlsx');
+    downloadBlob(writeXlsx([{ name: tr`Kirim`, columns: columns.map(([header, width]) => ({ header, width })), rows }]), 'sellerbox-kirim-namuna.xlsx');
   }
 
   const row = (p: ProductWithStock, v: VariantWithStock, single: boolean) => (

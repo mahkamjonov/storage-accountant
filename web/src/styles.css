@@ -99,6 +99,12 @@ fieldset {
 }
 
 /* Uzumdagi uzun nomlar ikki qatordan oshmaydi. */
+.clamp-1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .clamp-2 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -654,6 +660,11 @@ fieldset {
 .badge--ok {
   background: var(--color-ok-day);
   color: var(--color-ok-ink);
+}
+
+.badge--warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
 }
 
 .badge--danger {
@@ -2005,15 +2016,11 @@ button.tax-option:hover {
   font-weight: 600;
 }
 
-.slip__end.is-good dd,
-.profit__line.is-good .profit__value,
-.report-sku .is-good {
+.slip__end.is-good dd {
   color: var(--color-ok);
 }
 
-.slip__end.is-danger dd,
-.profit__line.is-danger .profit__value,
-.report-sku .is-danger {
+.slip__end.is-danger dd {
   color: var(--color-danger);
 }
 
@@ -3495,168 +3502,6 @@ button.tax-option:hover {
   justify-content: center;
 }
 
-.report-more {
-  align-self: flex-start;
-}
-
-/* SKU'lar: rasm bilan. Telefonda — qatorlar, kengroq ekranda — kartochkalar. */
-.report-skus {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.report-sku {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  padding: var(--space-sm) 0;
-  border-top: 1px solid var(--color-rule);
-}
-
-.report-sku .thumb {
-  width: 72px;
-  height: auto;
-  aspect-ratio: 3 / 4;
-  border-radius: var(--radius-md);
-}
-
-.report-sku__text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  color: var(--color-ink-2);
-  font-size: var(--text-md);
-  line-height: 1.4;
-}
-
-.report-sku__text strong {
-  color: var(--color-ink);
-  font-size: var(--text-xl);
-  font-weight: 650;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-
-.report-sku__name {
-  color: var(--color-ink);
-  font-size: var(--text-base);
-  font-weight: 500;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.report-sku__out {
-  color: var(--color-danger);
-  font-weight: 600;
-}
-
-@media (min-width: 600px) {
-  .report-skus {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 20px var(--space-md);
-  }
-
-  .report-sku {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 0;
-    border-top: 0;
-  }
-
-  .report-sku .thumb {
-    width: 100%;
-  }
-
-  .report-sku__text {
-    flex: none;
-  }
-}
-
-/* Pul qayerga ketdi: har bir qator — nomi, chizig'i, summasi */
-.profit__lines {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.profit__line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px var(--space-md);
-  padding: 10px 0;
-}
-
-.profit__name small {
-  display: block;
-  color: var(--color-ink-3);
-  font-size: var(--text-sm);
-}
-
-.profit__value {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.profit__bar {
-  grid-column: 1 / -1;
-}
-
-.profit__bar span {
-  display: block;
-  height: 10px;
-  border-radius: 0 4px 4px 0;
-  background: var(--color-ink-4);
-}
-
-.profit__line.is-sale .profit__bar span {
-  background: var(--color-accent);
-}
-
-.profit__line.is-net {
-  margin-top: var(--space-2xs);
-  padding-top: 14px;
-  border-top: 1px solid var(--color-rule-strong);
-  font-weight: 600;
-}
-
-.profit__line.is-good .profit__bar span {
-  background: var(--color-ok);
-}
-
-.profit__line.is-danger .profit__bar span {
-  background: var(--color-danger);
-}
-
-.profit__notes {
-  color: var(--color-ink-2);
-  font-size: var(--text-md);
-  text-wrap: pretty;
-}
-
-@media (min-width: 600px) {
-  .profit__line {
-    grid-template-columns: minmax(0, 240px) minmax(0, 1fr) 130px;
-    gap: var(--space-md);
-  }
-
-  .profit__bar {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .profit__value {
-    grid-column: 3;
-  }
-}
-
 /* Qaytarishlar: chapda foiz va sabablar, o'ngda qaysi SKU'lar. Sabab bosilsa, o'ngdagi ro'yxat shunga almashadi. */
 .returns {
   gap: var(--space-lg);
@@ -3919,14 +3764,6 @@ button.tax-option:hover {
   padding-block: 0;
 }
 
-.report-sku__nb {
-  white-space: nowrap;
-}
-
-.board__tabs {
-  align-self: flex-start;
-}
-
 .board__more {
   display: flex;
   flex-wrap: wrap;
@@ -3964,10 +3801,6 @@ button.tax-option:hover {
 
   .period__mode:nth-child(7) {
     grid-column: span 2;
-  }
-
-  .board__tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .period__dates {

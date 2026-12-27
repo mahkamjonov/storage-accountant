@@ -82,7 +82,7 @@ export function exportProducts(products: ProductWithStock[], shopName?: (p: Prod
       rows,
     },
   ]);
-  return { blob, filename: `slotbox-mahsulotlar-${todayIso()}.xlsx` };
+  return { blob, filename: `sellerbox-mahsulotlar-${todayIso()}.xlsx` };
 }
 
 export interface ImportRow {

@@ -100,6 +100,8 @@ export interface PeriodReport extends SalesTotals {
   current: boolean;
   /** Har bir kundagi sotuv, `from` dan `to` gacha. */
   days: number[];
+  /** Har bir kundagi sotuv summasi, so'm (summasi ma'lum sotuvlardan). */
+  dayRevenue: number[];
   skus: (SalesTotals & { sku: string })[];
   previous: PreviousPeriod | null;
   /** Birinchi sotuv sanasi (hisobot shundan boshlanadi). */
@@ -224,12 +226,14 @@ export function periodReport(lines: readonly SaleLine[], period: Period, today: 
   const before = emptySales();
   const costed = { units: 0, revenue: 0, payout: 0, costSum: 0 };
   const days = Array.from({ length }, () => 0);
+  const dayRevenue = Array.from({ length }, () => 0);
   const skus = new Map<string, SalesTotals>();
   const start = dayNumber(from);
   for (const l of lines) {
     if (l.date >= from && l.date <= to) {
       add(total, l);
       days[dayNumber(l.date) - start]! += l.units;
+      if (l.sale && l.sale.revenue !== null && l.sale.payout !== null) dayRevenue[dayNumber(l.date) - start]! += l.sale.revenue;
       let s = skus.get(l.sku);
       if (!s) skus.set(l.sku, (s = emptySales()));
       add(s, l);
@@ -252,6 +256,7 @@ export function periodReport(lines: readonly SaleLine[], period: Period, today: 
     to,
     current: to === today,
     days,
+    dayRevenue,
     skus: [...skus].map(([sku, t]) => ({ sku, ...t })),
     previous: hasPrev && !previousPartial ? { ...prev!, ...before, costed, expenses: null } : null,
     firstDate,
@@ -264,12 +269,14 @@ export interface ChartBar {
   from: string;
   to: string;
   units: number;
+  revenue: number;
 }
 
 /** Grafik ustunlari: 31 kungacha — har kun, 4 oygacha — haftalar (oxirgisi to'liq bo'lsin deb oxiridan), undan uzuni — oylar. */
-export function chartBars(from: string, days: readonly number[]): ChartBar[] {
+export function chartBars(from: string, days: readonly number[], money: readonly number[] = []): ChartBar[] {
   const n = days.length;
-  const sum = (a: number, b: number): ChartBar => ({ from: addDays(from, a), to: addDays(from, b - 1), units: days.slice(a, b).reduce((x, y) => x + y, 0) });
+  const total = (list: readonly number[], a: number, b: number) => list.slice(a, b).reduce((x, y) => x + y, 0);
+  const sum = (a: number, b: number): ChartBar => ({ from: addDays(from, a), to: addDays(from, b - 1), units: total(days, a, b), revenue: total(money, a, b) });
   const cuts: number[] = [];
   if (n <= 31) for (let i = 0; i < n; i++) cuts.push(i);
   else if (n <= 124) {

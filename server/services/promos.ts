@@ -83,6 +83,9 @@ function botError(err: SlotboxBotError): AppError {
   }
 }
 
+/** Uzumning "mos" soniga aksiyadagilar ham kiradi (7 tasi qo'shilgan bo'lsa ham 7 deydi): sotuvchiga faqat qo'shsa bo'ladiganlari kerak. */
+const addable = (s: { involved: number; suitable: number }) => Math.max(0, s.suitable - s.involved);
+
 export class PromosService {
   constructor(
     private readonly repo: Pick<Repository, 'listUzumSkus' | 'getSetting' | 'setSetting' | 'getUser' | 'listShops'>,
@@ -111,7 +114,7 @@ export class PromosService {
           problem: s?.forbidden ? 'forbidden' : (s?.problem ?? null),
           enabled: s?.enabled ?? false,
           checked: s?.checked ?? null,
-          sales: (s?.sales ?? []).map((x) => ({ ...x, image: cover(x.image), series: x.series ?? null })).sort((a, b) => a.start - b.start),
+          sales: (s?.sales ?? []).map((x) => ({ ...x, suitable: addable(x), image: cover(x.image), series: x.series ?? null })).sort((a, b) => a.start - b.start),
           products: (s?.products ?? []).map((p) => ({ id: p.id, title: p.title, image: image.get(p.id) ?? null, auto: p.auto, state: p.state, reason: p.reason, detail: p.detail, sale: p.sale, finish: p.finish, saleId: p.sale_id ?? null, tried: p.tried ?? null })),
           limits: s?.limits ?? NO_LIMITS,
           log: (s?.log ?? []).map(({ product_id, ...e }) => ({ ...e, title: e.title || (product_id === null ? '' : (title.get(product_id) ?? '')), productId: product_id })),
@@ -227,7 +230,7 @@ export class PromosService {
     ]);
     const known = new Map(skus.map((s) => [s.skuId, s]));
     const image = new Map(skus.map((s) => [s.productId, uzumThumbUrl(s.image)]));
-    const { min_price, max_products, editable, ...sale } = { ...r.sale, image: cover(r.sale.image), series: null };
+    const { min_price, max_products, editable, ...sale } = { ...r.sale, suitable: addable(r.sale), image: cover(r.sale.image), series: null };
     return {
       ...sale,
       minPrice: min_price,

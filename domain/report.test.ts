@@ -97,6 +97,7 @@ describe('Davr hisoboti', () => {
       }
       expect(sum(r.days)).toBe(r.units);
       expect(sum(chartBars(r.from, r.days).map((b) => b.units))).toBe(r.units);
+      expect(sum(chartBars(r.from, r.days, r.dayRevenue).map((b) => b.revenue))).toBe(r.revenue);
       const skus = r.skus.map((s) => ({ ...s, shopId: '', name: '', attributes: [], code: null, now: 0, image: null, cost: 1, uzumCost: false }));
       const m = periodProfit({ skus, expenses: { storage: 700, ads: 300, withdrawal: 0, other: -50, shared: 0 } }, 4);
       expect(m.units).toBe(r.pricedUnits);
@@ -122,6 +123,6 @@ describe('Davr hisoboti', () => {
       expect(sum(b.map((x) => x.units))).toBe(sum(days));
       for (let i = 1; i < b.length; i++) expect(Date.parse(b[i]!.from) - Date.parse(b[i - 1]!.to)).toBe(86_400_000);
     }
-    expect(chartBars('2026-10-01', Array(84).fill(1)).at(-1)).toEqual({ from: '2026-12-17', to: '2026-12-23', units: 7 });
+    expect(chartBars('2026-10-01', Array(84).fill(1)).at(-1)).toEqual({ from: '2026-12-17', to: '2026-12-23', units: 7, revenue: 0 });
   });
 });

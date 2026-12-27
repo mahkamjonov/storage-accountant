@@ -64,6 +64,8 @@ export interface VoiceProduct {
   average: number;
   /** 1–3 baho qo'yganlar. */
   low: number;
+  /** Shu past baholi sharhlar, eng yangisi birinchi. */
+  reviews: RecentReview[];
 }
 
 export interface VoiceTopic {
@@ -139,7 +141,7 @@ export function reviewVoice(input: readonly RecentReview[], now = Date.now()): V
   const average = mean(rows);
   const drags = [...products]
     .filter(([, list]) => list.length >= DRAG_MIN && mean(list) < DRAG_BELOW && lowCount(list) >= DRAG_LOW)
-    .map(([id, list]) => ({ id, title: list[0]!.product ?? '', image: list[0]!.image, count: list.length, average: mean(list), low: lowCount(list) }))
+    .map(([id, list]) => ({ id, title: list[0]!.product ?? '', image: list[0]!.image, count: list.length, average: mean(list), low: lowCount(list), reviews: list.filter((r) => r.rating <= 3) }))
     .sort((a, b) => b.low - a.low || a.average - b.average)
     .slice(0, 3);
 

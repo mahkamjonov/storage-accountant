@@ -19,7 +19,7 @@ Manba: `identity/` (logotip, ranglar, shriftlar, ikonkalar).
 
 ## Ohang
 Sotuvchi o'zini katta kompaniya boshqaruv panelida his qilishi kerak: sokin neytral fon, to'q siyoh, rang — faqat ma'no uchun.
-Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, "To'ldirish"da va to'q blokdagi bosh tugmada ("Nakladnoy yaratish", "Nakladnoyni olish", "Hisobotni yuklab olish"), binafsha — faol holat va fokusda.
+Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, "To'ldirish"da va to'q blokdagi bosh tugmada ("Nakladnoy yaratish", "Nakladnoyni olish", "Hisobotni yuklab olish", "Avtomatik qo'shishni yoqish"), binafsha — faol holat va fokusda.
 
 ## Ranglar
 | Token | Qayerda |
@@ -87,12 +87,14 @@ Bitta savol: **qaysi tovarning narxi noto'g'ri?** Alohida sahifa (menyuda Ombord
 
 ## Hisobotlar (`/hisobotlar`)
 Bitta savol: **qancha topdim va nega?**
+**Har bo'lim savoliga mos shaklda, hammasi oq va sokin.** Rad etilgan: zich qatorlar ("Excelga o'xshaydi"); binafsha blok, bo'lingan chiziq va katta rasmli vitrina; hamma bo'limni Qaytarishlarga o'xshatish (bir xil bo'lib qoldi). Qaytarishlarning o'zi yoqqan, unga tegilmaydi.
 1. Do'kon tanlash, "Excelga yuklab olish" (telefonda sahifa oxirida).
 2. **Muddat** (`PeriodPicker`): 7 kun · 30 kun · Oy · 3 oy · Yil · Hammasi · Sana tanlash — hammasi ko'rinib turadi (telefonda 2 qator), yonida ‹ davr ›. Tanlov manzilda saqlanadi.
-3. Javob: "1–23-dekabr: sizga qoldi" + katta son, bitta solishtirish gapi (aniq sanalar bilan), Sotildi · Sotuv summasi · Foyda ulushi. Solishtirib bo'lmasa — sababi aytiladi. Tannarx yo'q bo'lsa katta son — sotilgan dona.
-4. **Pul qayerga ketdi**: nomi, ingichka chiziq, summa; minus belgisi yo'q. Yashil va qizil faqat yakuniy foyda/zararda.
-5. Grafik: 31 kungacha kunlar, 124 kungacha haftalar, undan ko'pi oylar. Tegish, sichqoncha va ← → ishlaydi.
-6. **SKU'lar** — bitta ro'yxat: Ko'p foyda · Zarar · Ko'p sotilgan · Sotilmagan. Rasmi bilan, 5 tadan, tugma bilan 20 tagacha.
+3. **Javob va katta grafik** bitta blokda (`.lead`): "1–23-dekabr: sizga qoldi" + sahifadagi eng katta son, bitta solishtirish gapi (aniq sanalar bilan). O'ngda ikki tugma: Sotuv summasi · Sotildi, bosilgani grafikda chiqadi. Solishtirib bo'lmasa — sababi aytiladi. Tannarx yo'q bo'lsa katta son — sotilgan dona. **Hisobga kirgan tannarxning bir qismi Uzumdan bo'lsa, son "taxminan" deyiladi va sariq (`is-guess`), qizil ham, yashil ham emas**; nechta donaniki Uzumdan ekani shu yerda.
+   - **Tannarxini tekshiring** (`CostCheck`, faqat "Narx va foyda"ga ruxsati borlarga): yig'ilgan turadi — nechta SKU, shubhalilarsiz qancha chiqishi, chapda "Tannarxini tekshirish", o'ngda tovarlar rasmi. Ochilsa, SKU'lar ikki ustunda, maydon qatorning o'zida yoki "To'g'ri". Tartib: sotuv narxidan katta → tannarxi yo'q → Uzumdan olingan. Foyda darrov qayta hisoblanadi. Hammasi aniq bo'lsa, blok yo'qoladi.
+4. **Pul qayerga ketdi**: bitta oddiy hisob, Sotuvdan tushdi − Xarajatga ketdi = Sizga qoldi (yoki Zarar), ostida "Nimaga ketgan": har xarajat nomi, bir joydan boshlanadigan chizig'i, summa va sotuvning necha foizi. Yashil, qizil yoki sariq (taxminan) faqat natijada. Rad etilgan: pog'onali grafik ("tushunarsiz"), bo'lingan bitta chiziq.
+5. Grafik: 31 kungacha kunlar, 124 kungacha haftalar, undan ko'pi oylar. Ustunlar och binafsha, eng ko'p sotilgani to'q. So'mda yoki donada (bir qism sotuv summasi noma'lum bo'lsa — faqat donada). Tegish, sichqoncha va ← → ishlaydi.
+6. **SKU'lar** — bitta ro'yxat: Ko'p foyda · Zarar · Ko'p sotilgan · Sotilmagan. Rasmli bloklar (`.sku-cell`), kompyuterda ikki ustunda, asosiy son nomning ostida; 6 tadan (telefonda 3), tugma bilan yana 20 tadan. "Zarar"ga faqat tannarxi sotuvchidan bo'lgani tushadi (Narx va foydadagi qoida), taxminiy foyda "taxminan" deb yoziladi.
 7. Qaytarishlar (`.returns`): chapda foiz va "Nega qaytgan" (sabablar, bitta rangli ustunchalar; sababi aytilmagani kulrang va oxirida), o'ngda SKU'lar. Sabab bosilsa — shu sabab bilan qaytgan SKU'lar va bitta maslahat. O'rtachadan 1,5 marta ko'p qaytgani (kamida 10 dona olingan, 3 tasi qaytgan) qizil yozuv bilan. Ma'lumot yo'q bo'lsa 0% emas, "hali yig'ilmagan".
 
 ## Uzumdagi narx oynasi
@@ -131,22 +133,29 @@ Bitta savol: **qancha topdim va nega?**
 - Butun blok bitta havola: botda to'ldirish oynasi ochiladi. Xodimga ko'rinmaydi.
 
 ## Sharhlar (`/sharhlar`)
-- Uch bo'lim: **Avtojavob** (birinchi ochiladi) · Javobsiz · Xulosa.
-- **Xulosa** (`pages/reviews/Voice.tsx`, hisob `domain/voice.ts`): javob sarlavhaning o'zi, "Xaridorlar ko'proq o'lchamidan norozi". Sabab bosilsa — xaridorlarning o'z gapi, sababchi so'z belgilangan (`.voice__mark`), va bitta maslahat. Faqat sharhlarda bor so'z sanaladi: 1–3 baho matni va «Kamchiliklari». Sun'iy intellekt va taxmin yo'q, hisob brauzerda.
+- Uch bo'lim: **Avtojavob** (birinchi ochiladi) · Javobsiz (yonida soni) · Nimadan norozi. Ochiq bo'lim manzilda (`?bolim=`).
+- **Xulosa bo'limlar tepasida ham turadi** (`VoiceLead`): och binafsha blok, chapda topilgan gap, soni va "Shikoyatlarni o'qish", o'ngda (kompyuterda) xaridorning o'z gapi. Faqat bo'lim nomi bo'lib turganda ko'pchilik o'tkazib yuborardi. "Nimadan norozi" ochiqligida yashirin.
+- **Uch bo'limda bitta tartib** (`.reviews-split`, 1100px dan): chapda ro'yxat, o'ngda tanlangani. Avtojavob: do'konlar | tayyor javoblar. Javobsiz: sharhlar | ochiq sharh va javob maydoni (ekranda qotib turadi). Nimadan norozi: sabablar | xaridorlar so'zi, ostida baho | bahosi past tovarlar. Torroq ekranda ustma-ust, javob qator ichida ochiladi.
+- **Nimadan norozi** (`pages/reviews/Voice.tsx`, hisob `domain/voice.ts`): javob sarlavhaning o'zi, "Xaridorlar ko'proq o'lchamidan norozi". Sabab bosilsa — xaridorlarning o'z gapi, sababchi so'z belgilangan (`.voice__mark`), va bitta maslahat. Faqat sharhlarda bor so'z sanaladi: 1–3 baho matni va «Kamchiliklari». Sun'iy intellekt va taxmin yo'q, hisob brauzerda.
 - "Bahosi past tovarlar"ga faqat 3 ta va undan ko'p sharhi, 4,3 dan past o'rtachasi va kamida 2 ta past bahosi (1–3) bor tovar chiqadi; o'zgarish faqat ikkala davrda 10 tadan sharh bo'lsa.
-- **Javobsiz**: javob qatorning o'zida yoziladi, tayyor matn oldindan qo'yiladi. Ctrl+Enter yuboradi va keyingi sharh ochiladi.
-- **Yoqish tugmasi doim nom yonida**: chapda `.switch`, keyin do'kon nomi va holat belgisi (`.badge--ok` / `.badge--muted`). Qatorning ikki chetiga ajratilmaydi.
+- Shikoyat ostida ham, past baholi tovar ichida ham "Javob yozish" bor (`ReplyForm`), lekin faqat Javobsiz ro'yxatidagi sharhda: bot boshqasini qabul qilmaydi. Tovar bosilsa, past baholi sharhlari shu yerda ochiladi.
+- **Javobsiz**: past baholilari (1–3) tepada, keyin yangisi; javob qatorning o'zida yoziladi, tayyor matn oldindan qo'yiladi. Ctrl+Enter yuboradi va keyingi sharh ochiladi.
+- **Yoqish tugmasi doim nom yonida**: chapda `.switch`, keyin do'kon nomi. Belgi faqat yoqilganida (`.badge--ok`) va puli to'langan, lekin o'chiq bo'lsa (`.badge--warn`). Qatorning ikki chetiga ajratilmaydi.
 - **Avtojavob**: botdagi xizmatning o'zi, sozlama, narx va balans bitta. Har do'kon alohida qator, `.switch` bilan yoqiladi; yechiladigan summa tasdiqlash oynasida va tugmada. Ostida tayyor javoblar. Yulduz rangi `--color-star`, faqat Sharhlarda.
 
 ## Aksiyalar (`/aksiyalar`)
 - Faqat egasiga. Bitta do'kon ko'rinadi; bir nechta bo'lsa, tepada do'kon nomlari (`.promo-shops`).
-- **Avtomatik qo'shish tepada** (`pages/promos/AutoPanel.tsx`): bitta oq blok. Yoqish tugmasi, holat bir gap, ostida cheklovlar bir gap ("O'zgartirish") va "Tarix" oynasi. Rasm-sxema va reklama yo'q.
+- **Avtomatik qo'shish tepada** (`pages/promos/AutoPanel.tsx`): yoqilgan bo'lsa bitta oq blok: surgich, holat bir gap, ostida cheklovlar bir gap ("O'zgartirish") va "Tarix" oynasi. Rasm-sxema va reklama yo'q.
+- **O'chiq bo'lsa, to'q blok va sariq tugma** (`AutoOffer`): sarlavhada qaysi kuni nechta tovar aksiyadan chiqishi, ostida chapda "Avtomatik qo'shishni yoqish" (o'ng chekkada ko'rinmay qolgan edi). O'ngda, kompyuterda, aynan shu tovarlarning rasmlari (5 ta, ortig'i "+3"); aksiyada tovar bo'lmasa, aksiyalar muqovasi. Oq blokdagi binafsha tugma tanlangan do'kon bilan aralashib, ko'rinmay qolgan edi. Telefonda aksiya ichida shu taklif bitta ixcham qator.
 - **Qo'shilmagan tovarlar yashirilmaydi**: "N ta tovar qo'shilmadi" ro'yxati ochiq turadi, har birida belgi, sababi, "Narx qo'yish" va o'chirish tugmasi. Kutayotgan va o'chirilganlari yig'ilgan. Belgi rangi: yashil — aksiyada, binafsha — kutyapti, qizil — qo'shilmadi, kulrang — avtomatik emas.
 - **Narx oynasida saqlash tugmasi jim o'chib qolmaydi**: xato SKU bo'lsa, nechtaligi yoziladi va tugma o'sha qatorga olib boradi. "Hamma SKU'ga bir xil narx" Uzum chegarasidan oshsa, o'sha SKU'larga eng yuqori narxi qo'yiladi.
 - **Muqova** (`Cover.tsx`, 282×170): Uzumning o'z rasmi, ro'yxatda kichik, aksiya ichida katta. Rasm bo'lmasa foiz belgisi.
 - Chapda aksiyalar (Hozirgi, Keyingi), o'ngda tanlangani: Aksiyada · Qo'shish mumkin. Telefonda ro'yxat, bosilsa aksiyaning o'zi ochiladi (`?aksiya=`). Vaqt chizig'i yo'q, muddat so'z bilan.
-- Tovar qatori: aksiya narxi, chizilgan odatdagi narx, foiz va bitta sotuvdan qoladigan pul; "Narx" va "Olib tashlash".
-- **Narx oynasi** (`pages/promos/PriceDialog.tsx`): qo'shish ham, o'zgartirish ham shu. Bitta SKU'da katta son, ko'pida ro'yxat va "Hamma SKU'ga bir xil narx". Uzum ruxsat bergan eng yuqori narx yozilgan, chegaradan chiqsa yuborilmaydi. O'zgartirishda "Qaytarish", olib tashlashda tasdiqlash oynasi.
+- **"Qo'shish mumkin" faqat qo'shsa bo'ladiganlari**: Uzum soniga aksiyadagilar ham kiradi, server ayirib beradi. Mos tovari yo'q aksiya ro'yxatda xiraroq va pastroq.
+- **Chegirma rostini aytadi**: hamma SKU'da bir xil bo'lsa chizilgan narx va foiz, har xil bo'lsa "9 ta SKU −1%, 2 tasi −72%"; eng kattasi yolg'iz yozilmaydi.
+- **Foyda to'liq bo'lmasa, aytiladi**: soliq tanlanmagan yoki tannarx Uzumdan bo'lsa, ro'yxat ustida bir gap va tuzatadigan havola; taxminiysi sariq, "taxminan".
+- Tovar qatori: aksiya narxi, chegirma va bitta sotuvdan qoladigan pul (qalin); "Narx" va "Olib tashlash".
+- **Narx oynasi** (`pages/promos/PriceDialog.tsx`): qo'shish ham, o'zgartirish ham shu. Bitta SKU'da katta son, ko'pida ro'yxat va "Hamma SKU'ga bir xil narx". Hamma SKU'da takrorlanadigan so'z tepada bir marta, qatorda farqi (rangi); chegarasi bir xil SKU'lar bitta guruhda. Uzum ruxsat bergan eng yuqori narx yozilgan, chegaradan chiqsa yuborilmaydi. O'zgartirishda "Qaytarish", olib tashlashda tasdiqlash oynasi.
 - Avtomatik qo'shganda narx o'zgarmaydi. Uzum arzonroq so'rasa yoki sotuvchining foyda va qoldiq chegarasidan o'tmasa, qo'shilmaydi, sababi chiqadi.
 
 ## Taklif qoldirish va Bog'lanish

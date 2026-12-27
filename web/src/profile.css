@@ -38,10 +38,6 @@
 .stock-sort select { flex: 0 1 auto; max-width: 100%; text-overflow: ellipsis; }
 .returns-sku__meta, .returns-sku__alert, .stock-tile__name { overflow-wrap: anywhere; }
 
-@media (max-width: 599.98px) {
-  :root[lang='ru'] .board__tabs .period__mode:last-child:nth-child(odd) { grid-column: 1 / -1; }
-}
-
 @media (max-width: 389.98px) {
   :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-nums--stock { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xs); }
   :root:is([lang='ru'], [lang='uz-Cyrl']) .stock-num small { font-size: var(--text-xs); white-space: normal; }

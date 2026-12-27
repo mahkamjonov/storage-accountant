@@ -85,6 +85,13 @@ describe.each(adapters)('Aksiya chegaralari (%s)', (_name, make) => {
     expect(s.log).toEqual([{ id: 'm1', kind: 'joined', productId: 70, title: 'T70', sale: 'Haftalik', price: 5, reason: null, detail: null, at: 1 }]);
   });
 
+  it("qo'shish mumkin: Uzum soniga kirgan aksiyadagilar ayiriladi", async () => {
+    const t = await setup();
+    const sale = { id: 1, title: 'Haftalik', start: 1, finish: 2, series: null, image: null };
+    t.bot.shop = { sales: [{ ...sale, involved: 7, suitable: 7 }, { ...sale, id: 2, start: 2, involved: 3, suitable: 10 }, { ...sale, id: 3, start: 3, involved: 2, suitable: 0 }] };
+    expect((await t.service.overview(t.actor, true)).shops[0]!.sales.map((x) => x.suitable)).toEqual([0, 7, 0]);
+  });
+
   it("bot ishlamasa ham yangilash to'xtamaydi", async () => {
     const t = await setup();
     await t.service.save(t.actor, t.shop.id, { on: true });

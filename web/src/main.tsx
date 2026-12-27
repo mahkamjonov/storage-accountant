@@ -10,6 +10,7 @@ import './promos.css';
 import './profile.css';
 import './payouts.css';
 import './sellerbox.css';
+import './reports.css';
 import { tr } from '../../domain/i18n.ts';
 import { loadLang } from './lang.ts';
 

@@ -17,6 +17,22 @@
 .promo-auto__text { flex: 0 1 auto; min-width: 0; }
 .promo-auto h2, .promo-stuck h2 { font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
 .promo-auto p { color: var(--color-ink-2); text-wrap: pretty; }
+.promo-offer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); padding: var(--space-lg); border-radius: var(--radius-lg); }
+.promo-offer__text { flex: 1 1 280px; min-width: 0; }
+.promo-offer h2 { font-size: var(--text-xl); font-weight: 650; line-height: 1.3; text-wrap: balance; }
+.promo-offer p { margin-top: var(--space-3xs); color: var(--color-ink-2); text-wrap: pretty; }
+.promo-offer .promo-offer__on { flex: none; margin-top: var(--space-md); min-height: 50px; padding: 0 var(--space-lg); border-color: transparent; background: var(--color-brand-yellow); color: var(--color-on-yellow); font-weight: 650; white-space: nowrap; }
+.promo-offer .promo-offer__on:hover:not(:disabled) { background: var(--color-ink); box-shadow: none; }
+.promo-offer .promo-offer__on:active:not(:disabled) { background: var(--color-ink-2); }
+.promo-offer.promo-offer--line { flex-wrap: nowrap; justify-content: space-between; gap: var(--space-sm); padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md); }
+.promo-offer--line p { margin: 0; color: var(--color-ink); font-weight: 500; line-height: 1.35; }
+.promo-offer.promo-offer--line .promo-offer__on { min-height: var(--tap); margin-top: 0; }
+.promo-offer__goods, .promo-offer__covers { display: flex; flex: none; gap: var(--space-xs); }
+.promo-offer__goods > span { position: relative; width: 84px; height: 112px; overflow: hidden; border-radius: var(--radius-md); background: var(--color-sunken); }
+.promo-offer__goods .thumb { width: 100%; height: 100%; border-radius: 0; }
+.promo-offer__goods em { position: absolute; inset: 0; display: grid; place-items: center; background: var(--color-photo-more); color: var(--color-doc); font-size: var(--text-lg); font-style: normal; font-weight: 600; }
+.promo-offer__covers .promo-cover--lg { width: 186px; }
+.promo-offer .text-link { min-height: 24px; color: inherit; }
 .promo-auto__limits { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-sm); padding: var(--space-2xs) var(--space-md); }
 .promo-auto__limits .text-link { min-height: 40px; }
 .promo-auto__log { display: inline-flex; align-items: center; gap: var(--space-2xs); margin-left: auto; }
@@ -62,6 +78,8 @@
 .promo-pick strong { font-weight: 600; line-height: 1.35; }
 .promo-pick span span, .promo-pick small { color: var(--color-ink-3); font-size: var(--text-sm); }
 .promo-pick small.is-in { color: var(--color-ok); font-weight: 600; }
+.promo-pick.is-none strong { color: var(--color-ink-2); font-weight: 500; }
+.promo-pick.is-none .promo-cover { opacity: 0.55; }
 .promo-pick > svg { flex: none; color: var(--color-ink-3); }
 .promo-sale { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
 .promo-sale .panel, .promo-sale .notice { margin: 0; }
@@ -85,10 +103,14 @@
 .promo-row__price { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; text-align: right; }
 .promo-row__price strong { font-size: var(--text-lg); font-weight: 650; white-space: nowrap; }
 .promo-row__price > * { font-size: var(--text-sm); }
-.promo-row__price small { color: var(--color-ink-2); }
+.promo-row__price small { font-size: var(--text-md); font-weight: 600; }
+:is(.promo-row, .promo-sku) .is-good { color: var(--color-ok); }
+:is(.promo-row, .promo-sku) .is-guess { color: var(--color-warn); }
+.promo-note { color: var(--color-ink-2); font-size: var(--text-sm); }
+.promo-note .text-link { min-height: 24px; }
 .promo-row__old { display: inline-flex; gap: var(--space-xs); color: var(--color-ink-3); white-space: nowrap; }
 .promo-row__old b { color: var(--color-ink-2); font-weight: 600; }
-.promo-row__acts { display: flex; grid-column: 2 / -1; gap: var(--space-xs); }
+.promo-row__acts { display: flex; flex-wrap: wrap; grid-column: 2 / -1; gap: var(--space-xs); }
 .promo-row__acts .btn { gap: var(--space-2xs); }
 .promo-row__auto { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 40px; margin-left: var(--space-xs); color: var(--color-ink-2); font-size: var(--text-sm); }
 .promo-row__out { color: var(--color-ink-2); }
@@ -108,21 +130,31 @@
 @media (max-width: 959.98px) {
   /* Telefonda aksiya ochilsa, faqat o'zi qoladi */
   .promos-page.is-sale :is(.promo-nav, .promo-auto, .promo-stuck, .promo-rest, .promo-shops, .plan-header) { display: none; }
-  .promo-sale__head { padding-right: var(--tap); }
+  .promos-page.is-sale > .promo-offer { display: none; }
+  .promo-offer:not(.promo-offer--line) .promo-offer__on { width: 100%; }
   .promo-sale__head .icon-btn { margin-left: calc(-1 * var(--space-xs)); }
 }
-@media (max-width: 599.98px) {
-  .promo-row:not(.is-fit) { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding-inline: var(--space-sm); }
+/* Tor joyda (telefon, menyuli kichik kompyuter) narx nomning ostida: nom siqilmaydi */
+@media (max-width: 599.98px), (min-width: 960px) and (max-width: 1199.98px) {
+  .promo-row:not(.is-fit) { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .promo-row__price { grid-column: 2; align-items: flex-start; text-align: left; }
+}
+@media (min-width: 960px) and (max-width: 1199.98px) { .promo-view { grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-lg); } }
+@media (max-width: 599.98px) {
+  .promo-row:not(.is-fit) { padding-inline: var(--space-sm); }
   .promo-row__acts { grid-column: 1 / -1; }
-  .promo-row__acts { flex-wrap: wrap; }
   .promo-row__acts .btn { flex: 1; padding-inline: var(--space-xs); }
   .promo-row__auto { flex-basis: 100%; margin: 0; }
   .promo-wait { padding-inline: var(--space-sm); }
   .promo-wait:has(.btn) { grid-template-columns: auto minmax(0, 1fr); }
   .promo-wait:has(.btn) .promo-wait__acts { grid-column: 2; justify-content: space-between; }
-  .promo-sale__head { flex-wrap: wrap; gap: var(--space-sm); }
-  .promo-sale__head > div { flex: 1 1 100%; }
+  /* Muqova kichik: tovarlar birinchi ekranda ko'rinsin */
+  .promo-sale__head { gap: var(--space-xs); }
+  .promo-sale__head .promo-cover--lg { width: 72px; margin-top: 2px; border-radius: var(--radius-sm); }
+  .promo-sale__head h2 { font-size: var(--text-lg); }
+  .promo-offer { padding: var(--space-md); }
+  .promo-cuts { gap: var(--space-2xs); }
+  .promo-cuts .chip { padding-inline: var(--space-xs); white-space: nowrap; }
 }
 
 /* Aksiya narxi oynasi (asosi — supply.css dagi .price) */
@@ -137,14 +169,19 @@
 .promo-price__wrong { margin-top: var(--space-sm); font-size: var(--text-sm); text-align: center; }
 .promo-same + .promo-skus { margin-top: var(--space-sm); }
 .promo-skus { max-height: min(46dvh, 420px); margin-top: var(--space-md); overflow-y: auto; border-block: 1px solid var(--color-rule); }
-.promo-sku { display: grid; grid-template-columns: minmax(0, 1fr) 128px; align-items: center; gap: var(--space-3xs) var(--space-sm); padding: var(--space-sm) var(--space-3xs); }
+.promo-sku { display: grid; grid-template-columns: minmax(0, 1fr) 128px; align-items: center; column-gap: var(--space-sm); padding: var(--space-xs) var(--space-3xs); }
 .promo-sku + .promo-sku { border-top: 1px solid var(--color-rule); }
-.promo-sku__name { font-weight: 500; overflow-wrap: anywhere; }
+.promo-sku__name { align-self: end; font-weight: 500; overflow-wrap: anywhere; }
+.promo-sku input { grid-area: 1 / 2 / span 2; }
+.promo-skus__head { padding: var(--space-xs) var(--space-3xs); background: var(--color-sunken); color: var(--color-ink-2); font-size: var(--text-sm); }
+.promo-skus__head b { margin-right: var(--space-xs); color: var(--color-ink); font-weight: 600; }
+.promo-price__shared { color: var(--color-ink-3); font-size: var(--text-sm); }
+.promo-price__tax { margin-top: var(--space-xs); color: var(--color-ink-2); font-size: var(--text-sm); }
 .promo-sku__name small { display: block; color: var(--color-ink-3); font-size: var(--text-sm); font-weight: 400; }
 :is(.promo-sku, .promo-same) input { width: 100%; height: var(--tap); padding: 0 var(--space-sm); border: 1px solid var(--color-rule-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-ink); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 :is(.promo-sku, .promo-same) input:hover { border-color: var(--color-ink-3); }
 :is(.promo-sku, .promo-same) input:focus-visible { border-color: var(--color-accent); outline: 2px solid var(--color-focus); outline-offset: 1px; }
-.promo-sku__note { grid-column: 1 / -1; color: var(--color-ink-2); font-size: var(--text-sm); text-align: right; }
+.promo-sku__note { grid-column: 1; align-self: start; color: var(--color-ink-2); font-size: var(--text-sm); }
 .promo-follow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: var(--tap); margin-top: var(--space-sm); color: var(--color-ink-2); text-wrap: pretty; }
 p.promo-follow { justify-content: flex-start; }
 p.promo-follow svg { flex: none; color: var(--color-accent); }

@@ -14,7 +14,7 @@ import { useShop } from '../shop.tsx';
 import { useTax } from '../tax.ts';
 import { AutoPanel } from './promos/AutoPanel.tsx';
 import { Cover } from './promos/Cover.tsx';
-import { nextSale, period, splitSales } from './promos/model.ts';
+import { leaving, nextSale, period, splitSales } from './promos/model.ts';
 import { type Costs } from './promos/PriceDialog.tsx';
 import { SalePanel } from './promos/SalePanel.tsx';
 import { AccessDialog } from './supply/AccessDialog.tsx';
@@ -29,8 +29,8 @@ export function PromosPage() {
   const costs = useMemo((): Costs => {
     const pricing = new Map<number, Pricing>();
     for (const p of stock.data?.products ?? []) for (const v of p.variants) if (v.uzumSkuId !== null) pricing.set(v.uzumSkuId, v.pricing);
-    return { pricing, tax: tax.rate };
-  }, [stock.data, tax.rate]);
+    return { pricing, tax: tax.rate, noTax: tax.loaded && !tax.error && tax.rate === null };
+  }, [stock.data, tax.rate, tax.loaded, tax.error]);
 
   const list = (state.data?.shops ?? []).filter((s) => (allShops ? shops.some((x) => x.id === s.shopId) : s.shopId === shop?.id));
   const current = list.find((s) => s.shopId === params.get('dokon')) ?? list[0];
@@ -96,10 +96,12 @@ function ShopView({ s, name, phone, costs, wide, onChange }: { s: ShopPromos; na
   const [access, setAccess] = useState(false);
   /** Ochilgan aksiyalar: qayta bosilganda darrov ko'rinadi. */
   const [cache, setCache] = useState<Record<number, PromoSale>>({});
-  /** Shu yerda qo'shilgan va olib tashlanganlar: Uzumning o'z sanog'i kechikadi. */
-  const [moved, setMoved] = useState<Record<number, number>>({});
 
-  const sales = useMemo(() => s.sales.map((x) => ({ ...x, involved: cache[x.id]?.products.length ?? x.involved, suitable: Math.max(0, x.suitable - (moved[x.id] ?? 0)) })), [s.sales, cache, moved]);
+  // Ochilgan aksiyada aniq son bor: Uzumning o'z sanog'i kechikadi. Qo'shilgani "qo'shish mumkin"dan chiqadi, olib tashlangani qaytadi.
+  const sales = useMemo(() => s.sales.map((x) => {
+    const involved = cache[x.id]?.products.length ?? x.involved;
+    return { ...x, involved, suitable: Math.max(0, x.suitable + x.involved - involved) };
+  }), [s.sales, cache]);
   const { live, next } = splitSales(sales);
   const all = [...live, ...next];
   const picked = all.find((x) => x.id === Number(params.get('aksiya'))) ?? (wide ? all[0] : undefined);
@@ -114,6 +116,20 @@ function ShopView({ s, name, phone, costs, wide, onChange }: { s: ShopPromos; na
 
   /** Shu yerda ochilgan aksiyalardagi tovarlar: botning ro'yxati bir soatgacha eski bo'lishi mumkin. */
   const joined = useMemo(() => new Set(Object.values(cache).flatMap((c) => c.products.map((p) => p.id))), [cache]);
+
+  // To'q blokdagi rasmlar: chiqadigan tovarlar. Odatda ochiq turgan aksiyaning o'zi; boshqasi ochilgan bo'lsa, alohida olinadi.
+  const soon = useMemo(() => (s.enabled ? null : leaving(sales)), [s.enabled, sales]);
+  const leavers = soon?.sales.every((id) => cache[id]) ? soon.sales.flatMap((id) => cache[id]!.products) : null;
+  const absent = wide ? soon?.sales.find((id) => !cache[id] && id !== picked?.id) : undefined;
+  useEffect(() => {
+    if (absent === undefined) return;
+    let alive = true;
+    // Olinmasa, rasm o'rni bo'sh turadi: matn va tugma baribir ishlaydi.
+    api.promoSale(s.shopId, absent).then((d) => alive && setCache((c) => ({ ...c, [absent]: d })), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [absent, s.shopId]);
 
   async function setAuto(productId: number, on: boolean) {
     await api.setPromoProduct(s.shopId, productId, on);
@@ -155,6 +171,8 @@ function ShopView({ s, name, phone, costs, wide, onChange }: { s: ShopPromos; na
         s={s}
         name={name}
         joined={joined}
+        soon={soon}
+        items={leavers}
         all={all}
         costs={costs}
         asking={asking}
@@ -188,7 +206,6 @@ function ShopView({ s, name, phone, costs, wide, onChange }: { s: ShopPromos; na
               costs={costs}
               onEnable={() => setAsking(true)}
               onAuto={setAuto}
-              onCount={(d) => setMoved((m) => ({ ...m, [picked.id]: (m[picked.id] ?? 0) + d }))}
               onBack={wide ? null : () => open(null)}
             />
           )}
@@ -206,7 +223,7 @@ function SaleList({ title, list, picked, onPick }: { title: string; list: Promo[
       <ul className="panel" role="list">
         {list.map((x) => (
           <li key={x.id}>
-            <button type="button" className="promo-pick" aria-current={x.id === picked || undefined} onClick={() => onPick(x.id)}>
+            <button type="button" className={`promo-pick${x.involved || x.suitable ? '' : ' is-none'}`} aria-current={x.id === picked || undefined} onClick={() => onPick(x.id)}>
               <Cover src={x.image} />
               <span className="promo-pick__text">
                 <strong>{x.title}</strong>

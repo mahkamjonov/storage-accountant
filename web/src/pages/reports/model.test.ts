@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptySales, type ReportSkuRow, type SalesReport } from '../../../../domain/index.ts';
-import { boardRows, previousProfit } from './model.ts';
+import { boardRows, costChecks, netWithoutOdd, previousProfit } from './model.ts';
 
 const row = (sku: string, p: Partial<ReportSkuRow>): ReportSkuRow => ({ sku, shopId: 's', name: sku, attributes: [], code: null, now: 0, image: null, cost: 10, uzumCost: false, ...emptySales(), ...p });
 const sold = (sku: string, units: number, payout: number, p: Partial<ReportSkuRow> = {}) => row(sku, { units, pricedUnits: units, revenue: payout, payout, costSum: units * 10, ...p });
@@ -13,6 +13,25 @@ describe("Hisobotlar: SKU ro'yxati", () => {
     expect(names('loss')).toEqual(['zarar']);
     expect(names('sold')).toEqual(['tannarxsiz', 'zarar', 'foyda', 'katta foyda']);
     expect(names('idle')).toEqual(["ko'p yotibdi", 'yotibdi']);
+  });
+});
+
+describe('Hisobotlar: tannarxni tekshirish', () => {
+  const skus = [
+    sold('aniq', 5, 20),
+    sold('uzumdan', 2, 100, { uzumCost: true }),
+    sold('quti narxi', 3, 30, { uzumCost: true, cost: 120, costSum: 360 }),
+    sold('yo\'q', 4, 400, { cost: null, costSum: 0 }),
+    sold('uzum:1:X', 4, 400, { cost: null, costSum: 0 }),
+    row('sotilmagan', { uzumCost: true, now: 3 }),
+  ];
+  it("shubhalisi tepada; aniq, sotilmagan va ilovada yo'g'i chiqmaydi", () => {
+    expect(costChecks(skus).map((r) => [r.s.sku, r.kind])).toEqual([['quti narxi', 'odd'], ["yo'q", 'none'], ['uzumdan', 'guess']]);
+  });
+  it("shubhalisiz qoladigan pul; taxminiy tannarx zarar ro'yxatiga tushmaydi", () => {
+    // aniq −30, uzumdan +80, quti narxi −330
+    expect(netWithoutOdd(-280, skus, null)).toBe(50);
+    expect(boardRows(skus, 'loss', null).map((r) => r.s.sku)).toEqual(['aniq']);
   });
 });
 

@@ -6,12 +6,18 @@ import { api } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { Thumb } from '../../components/ui.tsx';
 import { money, num } from '../../format.ts';
+import { limitGroups, splitNames } from './model.ts';
 
 /** Foydani hisoblash uchun: SKU → narx tarkibi (tannarx, komissiya, logistika), soliq. */
 export interface Costs {
   pricing: Map<number, Pricing>;
   tax: number | null;
+  /** Soliq foizi hali tanlanmagan: foyda soliqsiz. */
+  noTax: boolean;
 }
+
+/** Tannarxi sotuvchiniki emas, Uzumdan olingan: foydasi taxminiy. */
+export const isPromoGuess = (costs: Costs, skuId: number) => costs.pricing.get(skuId)?.costSource === 'uzum';
 
 /** Shu narxda bitta sotuvdan qoladigani; tannarxi yoki komissiyasi noma'lum bo'lsa — null. */
 export function promoProfit(costs: Costs, skuId: number, price: number): number | null {
@@ -80,7 +86,12 @@ export function PromoPriceDialog({
   const [all, setAllPrice] = useState<number | null>(null);
   const floor = (s: PromoSku) => s.min ?? sale.minPrice;
   const issue = (s: PromoSku) => promoPriceIssue(prices[s.id] ?? 0, floor(s), s.max);
-  const wrongs = (skus ?? []).filter((s) => issue(s) !== null);
+  const groups = limitGroups(skus ?? []);
+  const grouped = groups.length < (skus?.length ?? 0);
+  const names = splitNames((skus ?? []).map((s) => s.name || num(s.id)));
+  const nameOf = new Map((skus ?? []).map((s, i) => [s.id, names.own[i]!]));
+  // Ekrandagi tartibda: tugma eng tepadagi xato qatorga olib boradi.
+  const wrongs = groups.flat().filter((s) => issue(s) !== null);
   const capped = all && skus ? promoSamePrice(skus, all).capped : 0;
   const changed = adding || (skus ?? []).some((s) => prices[s.id] !== s.salePrice);
   const setAll = (of: (s: PromoSku) => number) => {
@@ -133,6 +144,7 @@ export function PromoPriceDialog({
         <div>
           <h2 id="promo-price-title">{adding ? tr`Aksiyaga qo'shish` : tr`Aksiyadagi narx`}</h2>
           <p className="clamp-2">{product.title}</p>
+          {names.shared && <p className="promo-price__shared">{names.shared}</p>}
         </div>
         <button type="button" className="icon-btn" onClick={() => ref.current?.close()} aria-label={tr`Yopish`}><Icon name="close" size={20} /></button>
       </div>
@@ -162,28 +174,32 @@ export function PromoPriceDialog({
           {!one && (
             <div className="promo-same">
               <label htmlFor="promo-same">{tr`Hamma SKU'ga bir xil narx`}</label>
-              <PriceInput id="promo-same" value={same} invalid={false} onChange={setSame} />
+              <PriceInput id="promo-same" value={same} invalid={false} placeholder={tr`Har xil`} onChange={setSame} />
               {capped > 0 && <p role="status">{tr`${num(capped)} ta SKU'da Uzum bunga ruxsat bermaydi, ularga eng yuqori narxi qo'yildi.`}</p>}
             </div>
           )}
           {one ? (
-            <One s={one} price={prices[one.id] ?? 0} issue={issue(one)} min={floor(one)} profit={promoProfit(costs, one.id, prices[one.id] ?? 0)} onChange={(n) => set(one.id, n)} />
+            <One s={one} price={prices[one.id] ?? 0} issue={issue(one)} min={floor(one)} profit={promoProfit(costs, one.id, prices[one.id] ?? 0)} guess={isPromoGuess(costs, one.id)} onChange={(n) => set(one.id, n)} />
           ) : (
             <ul className="promo-skus" role="list">
-              {skus.map((s) => {
+              {groups.map((g) => [
+                grouped && limits(g[0]!) && <li key={`g${g[0]!.id}`} className="promo-skus__head">{groups.length > 1 && <b>{tr`${num(g.length)} ta SKU`}</b>}{limits(g[0]!)}</li>,
+                ...g.map((s) => {
                 const price = prices[s.id] ?? 0;
                 const wrong = issue(s);
                 return (
                   <li key={s.id} className="promo-sku">
-                    <label className="promo-sku__name" htmlFor={`promo-sku-${s.id}`}>{s.name || num(s.id)}<small>{limits(s)}</small></label>
+                    <label className="promo-sku__name" htmlFor={`promo-sku-${s.id}`}>{nameOf.get(s.id)}{!grouped && <small>{limits(s)}</small>}</label>
                     <PriceInput id={`promo-sku-${s.id}`} value={price} invalid={wrong !== null} onChange={(n) => set(s.id, n)} />
-                    <span className="promo-sku__note">{wrong ? <span className="is-danger">{issueText(wrong, floor(s), s.max)}</span> : <Profit n={promoProfit(costs, s.id, price)} />}</span>
+                    <span className="promo-sku__note">{wrong ? <span className="is-danger">{issueText(wrong, floor(s), s.max)}</span> : <Profit n={promoProfit(costs, s.id, price)} guess={isPromoGuess(costs, s.id)} />}</span>
                   </li>
                 );
-              })}
+                }),
+              ])}
             </ul>
           )}
 
+          {costs.noTax && skus.some((s) => promoProfit(costs, s.id, prices[s.id] ?? 0) !== null) && <p className="promo-price__tax">{tr`Soliq hali ayirilmagan.`}</p>}
           {auto.shop && (auto.flip ? (
             <div className="promo-follow">
               <span>{tr`Aksiya tugagach keyingisiga shu narx bilan avtomatik o'tsin`}</span>
@@ -230,19 +246,19 @@ function issueText(issue: NonNullable<ReturnType<typeof promoPriceIssue>>, min: 
   }
 }
 
-function Profit({ n }: { n: number | null }) {
+function Profit({ n, guess }: { n: number | null; guess: boolean }) {
   if (n === null) return null;
-  return n < 0 ? <span className="is-danger">{tr`${money(-n)} so'm zarar`}</span> : <span>{tr`Sizga ${money(n)} so'm qoladi`}</span>;
+  return <span className={guess ? 'is-guess' : n < 0 ? 'is-danger' : 'is-good'}>{n < 0 ? tr`${money(-n)} so'm zarar` : tr`Sizga ${money(n)} so'm qoladi`}{guess && `, ${tr`taxminan`}`}</span>;
 }
 
-function PriceInput({ id, value, invalid, onChange }: { id: string; value: number; invalid: boolean; onChange: (n: number) => void }) {
+function PriceInput({ id, value, invalid, placeholder, onChange }: { id: string; value: number; invalid: boolean; placeholder?: string; onChange: (n: number) => void }) {
   return (
-    <input id={id} type="text" inputMode="numeric" autoComplete="off" aria-invalid={invalid || undefined} value={value ? money(value) : ''} onFocus={(e) => e.currentTarget.select()} onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, '').slice(0, 9)))} />
+    <input id={id} type="text" inputMode="numeric" autoComplete="off" placeholder={placeholder} aria-invalid={invalid || undefined} value={value ? money(value) : ''} onFocus={(e) => e.currentTarget.select()} onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, '').slice(0, 9)))} />
   );
 }
 
 /** Bitta SKU: bitta katta son. */
-function One({ s, price, issue, min, profit, onChange }: { s: PromoSku; price: number; issue: ReturnType<typeof promoPriceIssue>; min: number; profit: number | null; onChange: (n: number) => void }) {
+function One({ s, price, issue, min, profit, guess, onChange }: { s: PromoSku; price: number; issue: ReturnType<typeof promoPriceIssue>; min: number; profit: number | null; guess: boolean; onChange: (n: number) => void }) {
   const step = 1000;
   return (
     <>
@@ -256,8 +272,8 @@ function One({ s, price, issue, min, profit, onChange }: { s: PromoSku; price: n
       </div>
       <p className={`price__why${issue ? ' is-danger' : ''}`} aria-live="polite">{issue ? issueText(issue, min, s.max) : limits(s)}</p>
       {profit !== null && (
-        <div className={`price__result ${profit < 0 ? 'is-danger' : 'is-good'}`} aria-live="polite">
-          <span>{profit < 0 ? tr`Har sotuvda yo'qotasiz` : tr`Har sotuvdan sizga qoladi`}</span>
+        <div className={`price__result ${guess ? 'is-guess' : profit < 0 ? 'is-danger' : 'is-good'}`} aria-live="polite">
+          <span>{profit < 0 ? tr`Har sotuvda yo'qotasiz` : tr`Har sotuvdan sizga qoladi`}{guess && `, ${tr`taxminan`}`}</span>
           <strong>{tr`${money(Math.abs(profit))} so'm`}</strong>
         </div>
       )}

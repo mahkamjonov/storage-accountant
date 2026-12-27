@@ -56,6 +56,7 @@ describe('reviewVoice', () => {
   it('bahoni pastga tortayotgan tovar', () => {
     const v = reviewVoice([review(1), review(3), review(5), ...Array.from({ length: 9 }, () => review(5, '', { productId: 2 }))], NOW)!;
     expect(v.drags).toMatchObject([{ id: 1, count: 3, average: 3, low: 2 }]);
+    expect(v.drags[0]!.reviews.map((r) => r.rating)).toEqual([1, 3]);
     expect(voiceHeadline(v)).toBe('12 ta sharhdan 10 tasi 4 yoki 5 baho');
   });
 

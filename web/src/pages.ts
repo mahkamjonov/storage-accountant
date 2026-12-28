@@ -20,7 +20,8 @@ function page(path: RegExp, load: Load) {
 }
 
 export const LandingPage = page(/^\/$/, () => import('./pages/Landing.tsx').then((m) => ({ default: m.LandingPage })));
-export const PlanPage = page(/^\/taminot$/, () => import('./pages/Plan.tsx').then((m) => ({ default: m.PlanPage })));
+export const PlanPage = page(/^\/taminot\/yangi/, () => import('./pages/Plan.tsx').then((m) => ({ default: m.PlanPage })));
+export const SuppliesPage = page(/^\/taminot$/, () => import('./pages/supply/SupplyList.tsx').then((m) => ({ default: m.SuppliesPage })));
 export const TimePage = page(/^\/taminot\/.*vaqt$/, () => import('./pages/supply/Time.tsx').then((m) => ({ default: m.TimePage })));
 export const SupplyPage = page(/^\/taminot\/[^/]+\/[^/]+$/, () => import('./pages/supply/Supply.tsx').then((m) => ({ default: m.SupplyPage })));
 export const SlotsPage = page(/^\/taymslotlar/, () => import('./pages/Slots.tsx').then((m) => ({ default: m.SlotsPage })));

@@ -178,17 +178,20 @@ Bitta savol: **qancha topdim va nega?**
 - `/taklif/...` — menyusiz bitta karta: kim qo'shyapti, qaysi do'kon, nimalar ochiladi, "Qo'shilish".
 
 ## Ta'minlashlar (`/taminot`)
-- Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Chapda bitta yaxlit ro'yxat (`plan/PlanTable.tsx`, `plan.css`), o'ngda qotib turadigan blok (`.desk__side`). Eng tez tugaydigani tepada (7 kungacha qizil, 14 kungacha sariq).
+- Faqat hamma ochiq nakladnoylar (`supply/SupplyList.tsx`), **hamma do'konniki birga**, yangisi tepada, soni yozilgan, hech biri yashirilmaydi. Sarlavha yonida "Nakladnoy yaratish". Vaqti yo'q qatorda "Vaqt tanlash" yoki "Davom ettirish".
+- "Nakladnoyni bekor qilish" nakladnoy sahifasining tepasida, raqam yonida (telefonda "Bekor qilish"). Pastda ko'rinmay qolgan edi.
+
+## Nakladnoy yaratish: jo'natish ro'yxati (`/taminot/yangi`)
+- Tugma bosilganda ochiladi (Telegram xabaridagi `/taminot?tovar=` ham shu yerga o'tadi). Bitta savolga javob: Uzumga nimadan nechta jo'natish kerak. Chapda bitta yaxlit ro'yxat (`plan/PlanTable.tsx`, `plan.css`), o'ngda qotib turadigan blok (`.desk__side`). Eng tez tugaydigani tepada (7 kungacha qizil, 14 kungacha sariq).
 - **O'ngdagi blok**: "Tovar qancha vaqtga yetsin?" to'rtta katta tugmada (yashirin ro'yxat emas), ostida alohida nakladnoy bloki. Telefonda muddat sahifa tepasida, nakladnoy bloki tablar ustidagi to'q qator.
 - Ustunlar: Tovar · Omborimda · Uzumda · Jo'natiladi. Holat ("Tugagan", "3 kunga yetadi") nom ostida belgi bo'lib turadi, son yozilsa yonida **"Jo'natsangiz, 36 kunga yetadi"**. Yo'ldagi son "Uzumda" ostida, yetmagani "Omborimda" ostida. Nomlar Ombor sahifasidagidek **har qatorda**, sonning ustida; alohida ustun sarlavhasi yo'q. Surilganda qidiruv tepada qoladi.
-- **Son bo'sh turadi, o'zidan-o'zi yozilmaydi.** Bo'sh maydonda "Nechta?" (0 emas: yozilgan songa o'xshardi). Ostida och binafsha tugma "Tavsiya 8 dona": bosilsa yoziladi. Ko'pi uchun qidiruv yonida "Hammasiga tavsiyani yozish" va "Sonlarni tozalash", ikkalasida ham "Bekor qilish". Yagona istisno — Telegram xabaridan kelganda: u yerda "tayyorlab qo'ydik" deyilgan, shuning uchun son yozilgan holda ochiladi.
-- Filtr: Kerak · Omborda yetmaydi · Hammasi. Muddat almashsa yozilgan son o'chmaydi, faqat tavsiya o'zgaradi. Yo'l kuni sozlanmaydi, hisobda doim 5 kun (`DEFAULT_PLAN.lead`).
+- **Son bo'sh turadi, o'zidan-o'zi yozilmaydi.** Bo'sh maydonda "Nechta?" (0 emas: yozilgan songa o'xshardi). Ostida och binafsha tugma "Tavsiya 8 dona": bosilsa yoziladi. Ko'pi uchun qidiruv ostidagi doimiy qatorda (`.plan-fill`) nima bo'lishi gap bilan aytiladi: "1 oyga yetishi uchun 63 ta SKU'dan jami 1 296 dona jo'natish kerak" va "Sonlarni avtomatik yozish"; yozilgach "Sonlarni tozalash". Ikkalasida ham "Bekor qilish". Yagona istisno — Telegram xabaridan kelganda: u yerda "tayyorlab qo'ydik" deyilgan, shuning uchun son yozilgan holda ochiladi.
+- Filtr: Hammasi (odatiy) · Kerak · Omborda yetmaydi. Muddat almashsa yozilgan son o'chmaydi, faqat tavsiya o'zgaradi. Yo'l kuni sozlanmaydi, hisobda doim 5 kun (`DEFAULT_PLAN.lead`).
 - **Klaviatura va skaner** (`plan/useBarcode.ts`): Enter va ↑ ↓ — keyingi son, Esc — bekor. Skaner kodi kursor qayerda bo'lsa ham ushlanadi va o'sha SKU'ning soniga olib boradi.
 - Omborimdagidan ko'p yozilsa: sariq maydon va ostida "Omboringizda 8 ta bor". To'xtatib qo'ymaydi: omborimdagi son ko'pincha kiritilmagan. Ro'yxatning yarmidan ko'pida 0 bo'lsa — tepada bitta umumiy izoh.
 - "?" — hisob oddiy gap bilan, o'zi boshqa son yozgan bo'lsa u necha kunga yetishi ham.
 - **Nakladnoy bloki** (`.plan-sum.sb-night`): saytning eng kuchli ishi, shuning uchun sahifadagi yagona to'q yuza va yagona sariq tugma. Sarlavhasi — va'da: "Nakladnoyni shu yerda yarating. Uzum kabinetiga kirish shart emas." Son yozilgani sari tovar rasmlari shu yerda yig'iladi, tugmadagi quti (`BoxMark`) ochiladi. Tugma doim yorqin: son yozilmagan bo'lsa birinchi son maydoniga olib boradi va nima qilishni aytadi. Excel faqat son yozilganda, sokin. Yaltirash, gradient va cheksiz harakat yo'q.
 - **Nakladnoy fayli** — oyna, 4 qadam: faylni yuklab olish (har do'konga alohida) → Uzum kabinetida «Ta'minlashlar» → «fayldan» → tekshirib tasdiqlash. Tannarxi yo'q kartochkalarniki shu yerda so'raladi va saqlanadi; faylga kirmaydigan SKU'lar ochiq aytiladi.
-- "Nakladnoylaringiz"da ikkitasi ko'rinadi, qolgani tugma bilan: jadval pastga surilib ketmasin.
 
 ## Bosh sahifa (`/`, faqat kirmagan odamga)
 - Asosiy gap bitta: **o'z omboridagi va Uzumdagi tovar bitta ro'yxatda, nakladnoy ham shu yerda yaratiladi**. Birinchi ekranda ishlaydigan ro'yxat turadi. Keyin tartib: muammo (uch joydagi yozuv) → bitta ro'yxat (ombor, muddat, nakladnoy) → tunda taymslot → imkoniyatlar → qanday ishlaydi → narxlar → savollar → tong.

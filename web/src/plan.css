@@ -4,7 +4,6 @@
 
 /* ========== Ta'minlashlar: chapda ro'yxat, o'ngda muddat, jami va tugma ========== */
 .plan-page { max-width: 1160px; gap: 20px; padding-bottom: 84px; } /* pastki jami paneli ro'yxat oxirini yopmasin */
-.supply-list__more { min-height: var(--tap); }
 
 .desk { display: flex; flex-direction: column; gap: 20px; }
 .desk__main { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
@@ -61,7 +60,9 @@
 /* Tor joyda faqat qidiruv qotib turadi, keng joyda tavsiya tugmasi ham yonida */
 .plan-list__bar { display: contents; }
 .plan-list__search { position: sticky; top: 0; z-index: 2; padding: var(--space-xs); background: var(--color-surface); }
-.plan-list__bar .plan-link { display: flex; width: calc(100% - 2 * var(--space-xs)); margin: 0 auto var(--space-xs); }
+.plan-fill { display: flex; flex-wrap: wrap; align-content: center; min-height: 112px; align-items: center; gap: var(--space-xs) var(--space-md); padding: 0 var(--space-md) var(--space-sm); font-size: var(--text-base); font-variant-numeric: tabular-nums; text-wrap: pretty; }
+.plan-fill .plan-link { min-height: 48px; }
+.plan-fill .btn--ghost { padding-inline: var(--space-xs); }
 .plan-list__bar ~ .plan-block:first-of-type { border-top: 1px solid var(--color-rule); }
 .plan-list__bar .search input { border-color: transparent; background: var(--color-field); font-size: 1rem; }
 .plan-list__bar .search input:hover { border-color: var(--color-rule-strong); }
@@ -138,7 +139,7 @@
   .plan-view b.is-warn { background: var(--color-warn-soft); color: var(--color-warn); }
   .plan-list__bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); border-block: 1px solid var(--color-rule); background: var(--color-surface); }
   .plan-list__search { position: static; flex: 1; min-width: 0; padding: 0; }
-  .plan-list__bar .plan-link { flex: none; width: auto; min-height: 48px; margin: 0; }
+  .plan-fill { min-height: 73px; padding-block: var(--space-sm); border-bottom: 1px solid var(--color-rule); }
   .plan-list__bar ~ .plan-block:first-of-type { border-top: 0; }
 }
 
@@ -161,6 +162,7 @@
 }
 
 @media (max-width: 959.98px) {
+  .shell--focus .plan-sum { bottom: 0; padding-bottom: calc(var(--space-xs) + env(safe-area-inset-bottom)); }
   body:has(.plan-sum) .toast-region { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 76px); }
 }
 

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation } from 'react-router-dom';
 import type { Supply, SupplySearches } from '../../domain/index.ts';
 import { api, dataChanged } from './api.ts';
+import { useAsync } from './hooks.ts';
 
 /** Oxirgi ko'rilgani (ms): eskisi hamma do'konga bitta edi, endi har do'konniki alohida — ko'rinmagan do'kondagisi o'chib ketmasin. */
 const SEEN_ALL = 'ombor.slotsSeen';
@@ -49,6 +50,18 @@ export function useShopCounts(): Map<string, ShopCount> {
     for (const s of data?.found ?? []) if (fresh.has(s.id)) add(s.shopId, 'found');
     return counts;
   }, [data, fresh]);
+}
+
+/** Ochiq nakladnoylar. Bot qidiruvni tugatgan (joy topilgan yoki muddati chiqqan), ro'yxat esa eski bo'lsa, qayta o'qiladi. */
+export function useSupplies() {
+  const state = useAsync(() => api.supplies(), []);
+  const { data: live } = useSearches();
+  const stale = Boolean(live) && (state.data?.supplies ?? []).some((s) => s.search?.state === 'active' && !live!.active.some((a) => a.id === s.id));
+  const { reload } = state;
+  useEffect(() => {
+    if (stale) reload();
+  }, [stale, live, reload]);
+  return state;
 }
 
 /** Shu vaqtni bot oxirgi bir kunda topgan. Keyin qo'lda o'zgartirilgan bo'lsa, bizniki emas. */

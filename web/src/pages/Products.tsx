@@ -209,7 +209,7 @@ export function ProductsPage({ view }: { view: View }) {
             {view === 'stock' && (
               <div className="stock-bar__actions">
                 {can('taminot') && (
-                  <Link to="/taminot" className="btn btn--secondary">
+                  <Link to="/taminot/yangi" className="btn btn--secondary">
                     <Icon name="truck" size={18} />{tr`Nakladnoy yaratish`}</Link>
                 )}
                 <button type="button" className="btn btn--primary" onClick={() => setReceiving(true)} title={waiting ? tr`Saqlanmagan kirim bor — davom ettirish` : undefined}>

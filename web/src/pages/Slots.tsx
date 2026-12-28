@@ -9,7 +9,7 @@ import { ScopePicker } from '../components/ScopePicker.tsx';
 import { Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
-import { justFound, useSearches, useShopCounts } from '../searches.tsx';
+import { justFound, useSearches, useShopCounts, useSupplies } from '../searches.tsx';
 import { useShop } from '../shop.tsx';
 import { goodsOf, Leaf, Photos } from './supply/bits.tsx';
 import { clock, dateOf, daysText, dayText, hours, until, weekName } from './supply/dates.ts';
@@ -18,7 +18,7 @@ import type { TimeState } from './supply/Time.tsx';
 
 export function SlotsPage() {
   const { allShops, setAllShops, select, shop, shops } = useShop();
-  const state = useAsync(() => api.supplies(), []);
+  const state = useSupplies();
   // Rasmlar uchun; kelmasa ham ro'yxat ko'rinadi.
   const products = useAsync(() => api.products({ all: true }), []);
   const { data: live, fresh, markSeen } = useSearches();
@@ -33,12 +33,6 @@ export function SlotsPage() {
   const found = list.filter((s) => !active(s) && fresh.has(s.id) && justFound(live, s));
   const ready = list.filter((s) => !active(s) && s.hasTime && !found.includes(s)).sort((a, b) => (a.slot?.[0] ?? 0) - (b.slot?.[0] ?? 0));
 
-  // Bot qidiruvni tugatgan (joy topilgan yoki muddati chiqqan), ro'yxat esa eski: qayta o'qiladi.
-  const stale = Boolean(live) && all.some((s) => active(s) && !live!.active.some((a) => a.id === s.id));
-  const { reload } = state;
-  useEffect(() => {
-    if (stale) reload();
-  }, [stale, live, reload]);
   const scope = allShops ? null : (shop?.id ?? null);
   /** Ro'yxati chindan ekranga chiqqan do'kon(lar). Do'kon almashganda ro'yxat bir lahza bo'sh turadi, oldingisi esda qoladi. */
   const shown = useRef(new Set<string | null>());
@@ -124,7 +118,7 @@ export function SlotsPage() {
       {!state.data ? (
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={4} />
       ) : list.length === 0 ? (
-        <Empty title={tr`Hozir ochiq nakladnoy yo'q`} action={<Link to="/taminot" className="btn btn--primary">{tr`Nakladnoy yaratish`}</Link>}>{tr`Nakladnoy yaratib, olib borish kunini tanlang. O'sha kuni bo'sh vaqt bo'lmasa, taymslotni biz qidiramiz va u shu yerda ko'rinadi.`}</Empty>
+        <Empty title={tr`Hozir ochiq nakladnoy yo'q`} action={<Link to="/taminot/yangi" className="btn btn--primary">{tr`Nakladnoy yaratish`}</Link>}>{tr`Nakladnoy yaratib, olib borish kunini tanlang. O'sha kuni bo'sh vaqt bo'lmasa, taymslotni biz qidiramiz va u shu yerda ko'rinadi.`}</Empty>
       ) : (
         <>
           {group('slots-found', tr`Topildi`, found.map((s) => hunt(s, <Leaf small day={dateOf(s.slot![0])} />, tr`Joy topildi: ${dayText(dateOf(s.slot![0]))}, ${hours(s.slot!)}`, <span className="hunt-live">{tr`Vaqtni band qildik`}</span>)))}

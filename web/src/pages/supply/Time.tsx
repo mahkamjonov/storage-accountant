@@ -56,7 +56,7 @@ function Loader({ shopId, id, state }: { shopId: string; id?: string; state: Tim
     const supply = id ? (await api.supply(shopId, id)).supply : null;
     return { access, supply, slots: await api.supplySlots(shopId, supply ? { invoiceId: supply.id } : { lines: lines! }) };
   }, []);
-  const back = () => (id ? navigate(`/taminot/${shopId}/${id}`, { replace: true, state: { from: state.from } }) : navigate(`/taminot${state.query ?? ''}`));
+  const back = () => (id ? navigate(`/taminot/${shopId}/${id}`, { replace: true, state: { from: state.from } }) : navigate(`/taminot/yangi${state.query ?? ''}`));
   const d = data.data;
   const shopName = shops.find((s) => s.id === shopId)?.name ?? tr`Do'kon`;
 
@@ -71,7 +71,7 @@ function Loader({ shopId, id, state }: { shopId: string; id?: string; state: Tim
       {data.error ? (
         <div className="when__error">
           <ErrorBox error={data.error} onRetry={data.reload} />
-          {!id && <button type="button" className="btn btn--secondary" onClick={() => navigate(`/taminot${state.query ?? ''}`, { state: { excel: true } })}><Icon name="download" size={18} />{tr`Excel faylini olish`}</button>}
+          {!id && <button type="button" className="btn btn--secondary" onClick={() => navigate(`/taminot/yangi${state.query ?? ''}`, { state: { excel: true } })}><Icon name="download" size={18} />{tr`Excel faylini olish`}</button>}
         </div>
       ) : !d ? (
         <SkeletonList rows={6} />

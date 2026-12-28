@@ -20,7 +20,6 @@ import { PlanBlock } from './plan/PlanTable.tsx';
 import { useBarcode } from './plan/useBarcode.ts';
 import { groupBy, PhotoRow } from './supply/bits.tsx';
 import { CostDialog } from './supply/CostDialog.tsx';
-import { SupplyList } from './supply/SupplyList.tsx';
 import type { SupplyGroup, TimeState } from './supply/Time.tsx';
 
 const KEY = 'slotbox.plan';
@@ -63,7 +62,7 @@ export function PlanPage() {
   const state = useAsync(() => api.products({ all: wide }), [wide]);
   const [stored, setStored] = useState<Stored>(() => ({ ...readStored(), ...pick?.settings }));
   const [openWhy, setOpenWhy] = useState<string | null>(null);
-  const [view, setView] = useState<PlanView>('need');
+  const [view, setView] = useState<PlanView>('all');
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(SHOWN);
   const [done, setDone] = useState(false);
@@ -132,7 +131,7 @@ export function PlanPage() {
   function adviseAll() {
     const before = latest.current.overrides;
     save({ overrides: Object.fromEntries(advised.map((r) => [r.variant.id, { qty: r.suggested, transit: r.transit, date: today }])) });
-    toast.show({ tone: 'ok', message: tr`${num(advised.length)} ta SKU'ga tavsiya yozildi`, action: { label: tr`Bekor qilish`, run: async () => save({ overrides: before }) } });
+    toast.show({ tone: 'ok', message: tr`${num(advised.length)} ta SKU'ga son yozildi`, action: { label: tr`Bekor qilish`, run: async () => save({ overrides: before }) } });
   }
   function clearAll() {
     const before = latest.current.overrides;
@@ -188,9 +187,9 @@ export function PlanPage() {
   const typing = search.trim() !== '';
   const groups = groupPlan(plan.rows.filter((r) => (typing ? matchesVariant(r.product, r.variant, search) : inView(r, shown))));
   const views: { id: PlanView; label: string; count: number }[] = [
+    { id: 'all', label: tr`Hammasi`, count: plan.rows.length },
     { id: 'need', label: tr`Kerak`, count: listed.length },
     { id: 'short', label: tr`Omborda yetmaydi`, count: plan.rows.filter(isShort).length },
-    { id: 'all', label: tr`Hammasi`, count: plan.rows.length },
   ];
 
   /** Vaqt tanlashga: har do'konga, har 100 ta SKU'ga bittadan nakladnoy. */
@@ -229,7 +228,8 @@ export function PlanPage() {
     <div className="page plan-page sb">
       <header className="plan-header">
         <div className="plan-header__text">
-          <h1 className="plan-header__title">{tr`Ta'minlashlar`}</h1>
+          {supply && <button type="button" className="icon-btn" aria-label={tr`Ta'minlashlarga qaytish`} onClick={() => navigate('/taminot')}><Icon name="back" size={20} /></button>}
+          <h1 className="plan-header__title">{supply ? tr`Nakladnoy yaratish` : tr`Ta'minlashlar`}</h1>
           {!pick && <ScopePicker />}
           {focus && (
             <p className="plan-header__sub">
@@ -293,16 +293,12 @@ export function PlanPage() {
 
           <div className="desk__main">
             {doneNote}
-            {supply && <SupplyList products={products} />}
-            {(noSales || quietZero) && (
+            {quietZero && (
               <div className="plan-notes">
-                {noSales && <p>{tr`Oxirgi 30 kunda sotuv yo'q, shuning uchun tavsiya chiqmaydi. Nechta jo'natishni o'zingiz yozing.`}</p>}
-                {quietZero && (
-                  <p>
-                    <span>{tr`${num(plan.noOwn)} ta SKU omboringizda 0 ta deb turibdi. `}</span>
-                    {can('ombor') && <Link to="/mahsulotlar" state={{ receive: true }}>{tr`Qoldiqni kiritish`}</Link>}
-                  </p>
-                )}
+                <p>
+                  <span>{tr`${num(plan.noOwn)} ta SKU omboringizda 0 ta deb turibdi. `}</span>
+                  {can('ombor') && <Link to="/mahsulotlar" state={{ receive: true }}>{tr`Qoldiqni kiritish`}</Link>}
+                </p>
               </div>
             )}
 
@@ -322,11 +318,16 @@ export function PlanPage() {
                 <div className="plan-list__search" onKeyDown={onSearchKey}>
                   <SearchInput value={search} onChange={setSearch} placeholder={tr`Nomi, artikul yoki shtrix-kod`} />
                 </div>
+              </div>
+              {/* Doim shu yerda turadi: birinchi son yozilganda ro'yxat sakramasin. */}
+              <div className="plan-fill">
                 {ship.length > 0 ? (
-                  <button type="button" className="btn btn--ghost plan-link" onClick={clearAll}>{tr`Sonlarni tozalash`}</button>
-                ) : advised.length > 1 ? (
-                  <button type="button" className="btn plan-link plan-link--advise" onClick={adviseAll}><Icon name="check" size={18} />{tr`Hammasiga tavsiyani yozish`}</button>
-                ) : null}
+                  <><p>{tr`${num(ship.length)} ta SKU'ga jami ${num(plan.units)} dona yozildi.`}</p><button type="button" className="btn btn--ghost plan-link" onClick={clearAll}>{tr`Sonlarni tozalash`}</button></>
+                ) : advised.length > 0 ? (
+                  <><p>{tr`${COVER_OPTIONS.find((c) => c.days === stored.cover)?.label ?? tr`${num(stored.cover)} kun`}ga yetishi uchun ${num(advised.length)} ta SKU'dan jami ${num(advised.reduce((n, r) => n + r.suggested, 0))} dona jo'natish kerak.`}</p><button type="button" className="btn plan-link plan-link--advise" onClick={adviseAll}>{tr`Sonlarni avtomatik yozish`}</button></>
+                ) : (
+                  <p>{noSales ? tr`Oxirgi 30 kunda sotuv yo'q, shuning uchun tavsiya chiqmaydi. Nechta jo'natishni o'zingiz yozing.` : tr`Uzumdagi tovaringiz yetarli. Baribir jo'natmoqchi bo'lsangiz, sonini yozing.`}</p>
+                )}
               </div>
 
               {groups.length > 0 ? (

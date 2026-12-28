@@ -2102,4 +2102,11 @@ export const RU: Record<string, string> = {
   "Nakladnoy yaratildi, lekin Uzum uni hali ko'rsatmayapti. Bir daqiqadan keyin nakladnoylar ro'yxatida chiqadi, qayta yaratmang.": "Накладная создана, но Uzum её пока не показывает. Через минуту она появится в списке накладных, не создавайте её повторно.",
   "Uzum dalolatnomani vaqti tanlangan nakladnoyga beradi. Avval vaqtini tanlang.": "Uzum выдаёт акт только для накладной с выбранным временем. Сначала выберите время.",
   "Profilga o'tish": "Перейти в профиль",
+  "Nakladnoylarni ko'rsatib bo'lmayapti": "Не удаётся показать накладные",
+  "Nimadan nechta jo'natishni tanlaysiz, nakladnoyni Uzumda biz yaratamiz.": "Вы выбираете, что и сколько отправить, а накладную в Uzum создаём мы.",
+  "{0} ta SKU'ga jami {1} dona yozildi.": "Указано {1} шт. по {0} SKU.",
+  "{0}ga yetishi uchun {1} ta SKU'dan jami {2} dona jo'natish kerak.": "Чтобы товара хватило на {0}, нужно отправить {2} шт. по {1} SKU.",
+  "Sonlarni avtomatik yozish": "Заполнить автоматически",
+  "Uzumdagi tovaringiz yetarli. Baribir jo'natmoqchi bo'lsangiz, sonini yozing.": "Товара в Uzum достаточно. Если всё же хотите отправить, укажите количество.",
+  "{0} ta SKU'ga son yozildi": "Количество указано для {0} SKU",
 };

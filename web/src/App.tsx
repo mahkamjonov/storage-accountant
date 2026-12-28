@@ -5,7 +5,7 @@ import { Layout, useNav } from './components/Layout.tsx';
 import { ErrorBox, Loading } from './components/ui.tsx';
 import { ClosedPage } from './pages/Closed.tsx';
 import { ProductsPage } from './pages/Products.tsx';
-import { AdminPage, ContactsPage, InvitePage, LandingPage, LoginPage, LostPage, NewProductPage, PayoutsPage, PlanPage, ProfilePage, PromosPage, ReportsPage, ReviewsPage, OfferPage, SlotsPage, StaffPage, SuggestPage, SupplyPage, TariffsPage, TimePage } from './pages.ts';
+import { AdminPage, ContactsPage, InvitePage, LandingPage, LoginPage, LostPage, NewProductPage, PayoutsPage, PlanPage, ProfilePage, PromosPage, ReportsPage, ReviewsPage, OfferPage, SlotsPage, StaffPage, SuggestPage, SuppliesPage, SupplyPage, TariffsPage, TimePage } from './pages.ts';
 import { PublicShell } from './components/PublicShell.tsx';
 import { wasSigned } from './boot.ts';
 import { useSession } from './session.tsx';
@@ -70,7 +70,8 @@ export function App() {
         <Route path="narx" element={<Need page="narx" section="narx"><ProductsPage key="money" view="money" /></Need>} />
         <Route path="mahsulotlar/yangi" element={<Need section="owner"><NewProductPage /></Need>} />
         <Route path="mahsulotlar/kirim" element={<Navigate to="/mahsulotlar" replace state={{ receive: true }} />} />
-        <Route path="taminot" element={<Need page="taminot" section="taminot"><PlanPage /></Need>} />
+        <Route path="taminot" element={<Need page="taminot" section="taminot"><SuppliesPage /></Need>} />
+        <Route path="taminot/yangi" element={<Need page="taminot" section="taminot"><PlanPage /></Need>} />
         <Route path="taminot/vaqt" element={<Need page="taminot" section="taminot"><TimePage /></Need>} />
         <Route path="taminot/:shopId/:id" element={<Need section="taminot"><SupplyPage /></Need>} />
         <Route path="taminot/:shopId/:id/vaqt" element={<Need section="taminot"><TimePage /></Need>} />

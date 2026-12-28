@@ -52,6 +52,7 @@ export function SupplyPage() {
       <button type="button" className="icon-btn" aria-label={from?.from ? tr`Taymslotlarga qaytish` : tr`Ta'minlashlarga qaytish`} onClick={() => navigate(home)}><Icon name="back" size={20} /></button>
       <h1 className="plan-header__title">{from?.fresh ? tr`Nakladnoy yaratildi` : tr`Nakladnoy`}</h1>
       {s && <p>№ {s.number}, {shopName}</p>}
+      {s?.status === 'CREATED' && <button type="button" className="btn btn--secondary supply__cancel" aria-label={tr`Nakladnoyni bekor qilish`} onClick={() => setAsking(true)}><Icon name="close" size={18} /><span>{tr`Nakladnoyni bekor qilish`}</span><span>{tr`Bekor qilish`}</span></button>}
     </header>
   );
   if (!s) return <div className="page supply sb">{head}{state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={5} />}</div>;
@@ -194,8 +195,6 @@ export function SupplyPage() {
           )}
         </section>
       </div>
-
-      {!closed && <button type="button" className="btn btn--ghost supply__cancel" onClick={() => setAsking(true)}>{tr`Nakladnoyni bekor qilish`}</button>}
 
       {labels && <LabelsDialog shopId={shopId} number={s.number} goods={goods} onClose={() => setLabels(false)} onPrinted={() => { setLabels(false); mark('qr', true); }} />}
       <ConfirmDialog

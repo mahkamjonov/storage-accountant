@@ -3,14 +3,6 @@
  * pre-emit critique: P4 H5 E4 S5 R4 V4 */
 
 /* Ochiq nakladnoylar */
-.supply-list h2 { margin-bottom: var(--space-xs); font-size: var(--text-lg); font-weight: 600; }
-.supply-list ul { display: flex; flex-direction: column; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
-.supply-row { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-sm); border-radius: var(--radius-xl); background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-xs); text-decoration: none; }
-.supply-row:hover { background: var(--color-hover); }
-.supply-row > svg { flex: none; color: var(--color-ink-3); }
-.supply-row__when { display: flex; flex: 1; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; }
-.supply-row strong { font-weight: 600; }
-.supply-row small { color: var(--color-ink-2); font-size: var(--text-md); overflow-wrap: anywhere; }
 
 
 /* Sana varag'i */
@@ -28,7 +20,6 @@
 .pic-none { display: grid; place-items: center; width: 42px; height: 56px; border-radius: var(--radius-md); background: var(--color-sunken); color: var(--color-ink-3); }
 .photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .photos em { position: absolute; inset: 0; display: grid; place-items: center; background: var(--color-photo-more); color: var(--color-doc); font-size: var(--text-md); font-style: normal; font-weight: 600; }
-@media (max-width: 599.98px) { .supply-row .photos span:nth-child(n + 2) { display: none; } }
 
 /* Oylik kalendar: To'lovlar kalendari sahifasida */
 .cal { position: relative; padding: var(--space-md); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-xs); }
@@ -172,7 +163,7 @@ button.when-day:active { transform: scale(0.97); }
 
 /* Nakladnoy sahifasi: tepada qachon va qayerga (to'q blok), ostida ikki ish va tovarlar */
 .supply { gap: var(--space-md); max-width: 1160px; }
-.supply__none, .supply-list__error { color: var(--color-ink-2); }
+.supply__none { padding: 0 20px 20px; color: var(--color-ink-2); }
 .supply__head p { margin-left: var(--space-xs); }
 .visit { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 320px); gap: var(--space-lg); padding: 20px; border-radius: var(--radius-xl); background: var(--color-surface); color: var(--color-ink); }
 .visit .leaf { background: var(--color-active); color: var(--color-ink); border-radius: var(--radius-lg); }
@@ -243,7 +234,8 @@ button.when-day:active { transform: scale(0.97); }
 .goods .pic-none { flex: none; display: grid; }
 .goods span:not(.pic-none) { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .goods b { color: var(--color-ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.supply__cancel { align-self: flex-end; color: var(--color-danger); }
+.supply__head .supply__cancel { min-height: var(--tap); margin-left: var(--space-sm); color: var(--color-danger); }
+.supply__cancel span + span { display: none; }
 @media (min-width: 1160px) {
   .supply__grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
   .goods { max-height: max(264px, calc(100dvh - 420px)); }
@@ -254,7 +246,9 @@ button.when-day:active { transform: scale(0.97); }
 }
 @media (max-width: 599.98px) {
   .supply { gap: var(--space-sm); }
-  .supply__head p { flex: 1 0 100%; margin-left: 0; font-size: var(--text-md); }
+  .supply__head .supply__cancel { order: 1; margin-left: auto; padding-inline: var(--space-sm); }
+  .supply__cancel span { display: none; } .supply__cancel span + span { display: inline; }
+  .supply__head p { order: 2; flex: 1 0 100%; margin-left: 0; font-size: var(--text-md); }
   .visit { gap: var(--space-sm); padding: var(--space-md); }
   .visit .leaf { width: 76px; height: 84px; } .visit .leaf b { font-size: 2rem; } .visit .leaf i, .visit .leaf small { font-size: var(--text-sm); }
   .visit__when strong { font-size: var(--text-xl); }
@@ -357,3 +351,8 @@ button.when-day:active { transform: scale(0.97); }
 .cost-ask__left { margin-top: var(--space-sm); color: var(--color-ink-2); }
 
 .print-frame { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; }
+
+/* ========== Ta'minlashlar: ochiq nakladnoylar ========== */
+.supplies { max-width: 1160px; gap: 20px; }
+.supplies .plan-header__text { gap: var(--space-sm) var(--space-md); }
+@media (max-width: 599.98px) { .supplies .plan-header__text, .supplies .supplies__new { width: 100%; } }

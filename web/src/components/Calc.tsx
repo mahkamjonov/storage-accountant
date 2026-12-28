@@ -1,4 +1,4 @@
-// Hisob qatorlari: kompyuterda yonma-yon, telefonda ustma-ust ("Narx va foyda", "Yo'qolgan tovarlar").
+// Hisob qatorlari: kompyuterda yonma-yon, telefonda ustma-ust ("Haqiqiy tannarx", "Yo'qolgan tovarlar").
 export interface CalcRow {
   name: string;
   value: string;

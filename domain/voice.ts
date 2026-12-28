@@ -40,7 +40,7 @@ const TOPICS: TopicRule[] = [
   { id: 'pack', from: tr`qadog'idan`, label: tr`Qadog'i`, advice: tr`Qadog'ini mustahkamlang: tovar g'ijimlanmay va ezilmay yetib borsin.`, re: at("qado[qg]|o'ram|упаков|мят|g'ijim|ezil|кадок|қадоқ|gijim") },
   { id: 'delivery', from: tr`yetkazishdan`, label: tr`Yetkazish`, advice: tr`Yetkazish Uzumning ishi. Tovar Uzum omborida bo'lsa, xaridorga tezroq boradi.`, re: at("yetkaz|kech kel|kechik|uzoq kut|доставк|опозд|задерж|долго|етказ|кеч кел") },
   { id: 'quality', from: tr`sifatidan`, label: tr`Sifati`, advice: tr`Bu sharhlarni ishlab chiqaruvchiga ko'rsating yoki tavsifda materialini aniq yozing.`, re: at("sifat|качеств|сифат|yupqa|тонк|юпка|одноразов|yomon(?=$|[^\\p{L}])|ёмон|плох|ужас|chidamsiz") },
-  { id: 'price', from: tr`narxidan`, label: tr`Narxi`, advice: tr`Shu tovar narxini raqobatchilar bilan solishtiring («Narx va foyda»da sinab ko'ring).`, re: at("qimmat|дорог(?:о|ой|ая|ое)|киммат|қиммат|narxi baland") },
+  { id: 'price', from: tr`narxidan`, label: tr`Narxi`, advice: tr`Shu tovar narxini raqobatchilar bilan solishtiring («Haqiqiy tannarx»da sinab ko'ring).`, re: at("qimmat|дорог(?:о|ой|ая|ое)|киммат|қиммат|narxi baland") },
 ];
 
 const PRAISE: { label: string; re: RegExp }[] = [

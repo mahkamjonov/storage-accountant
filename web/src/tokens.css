@@ -275,6 +275,7 @@
 
 /* Menyu — "tun" rangida, ikki ko'rinishda ham bir xil */
 .sb-night {
+  --color-danger-on-night: oklch(82% 0.1 22);
   --color-surface: oklch(22.2% 0.096 302);
   --color-hover: oklch(27.9% 0.101 306);
   --color-sunken: oklch(32.3% 0.097 306);

@@ -11,7 +11,7 @@ export interface BoardRow {
 /** Bitta ro'yxat uchun SKU'lar, muhimi tepada. */
 export function boardRows(skus: readonly ReportSkuRow[], board: Board, taxRate: number | null): BoardRow[] {
   const rows = skus.map((s) => ({ s, profit: salesProfit(s, taxRate) }));
-  // Taxminiy (Uzumdan olingan) tannarx bo'yicha hech narsa "zarar" deyilmaydi: "Narx va foyda"dagi qoida bilan bir xil.
+  // Taxminiy (Uzumdan olingan) tannarx bo'yicha hech narsa "zarar" deyilmaydi: "Haqiqiy tannarx"dagi qoida bilan bir xil.
   switch (board) {
     case 'profit':
       return rows.filter((r) => (r.profit ?? 0) > 0).sort((a, b) => b.profit! - a.profit!);

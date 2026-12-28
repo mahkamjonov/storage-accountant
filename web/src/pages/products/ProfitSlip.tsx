@@ -94,7 +94,7 @@ export function ProfitSlip({ id, variant: v, taxRate }: { id: string; variant: V
           </div>
         )}
         <div>
-          <dt>{tr`Tovar tannarxi`}{guess && tr` (Uzumdan)`}</dt>
+          <dt>{guess ? <>{tr`Tovar tannarxi`}{tr` (Uzumdan)`}</> : tr`Haqiqiy tannarx`}</dt>
           <dd>{known ? minus(m.cost) : tr`kiritilmagan`}</dd>
         </div>
         <div className={`slip__end ${!known ? '' : guess ? 'is-guess' : m.profit < 0 ? 'is-danger' : 'is-good'}`} aria-live="polite">

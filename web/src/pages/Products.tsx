@@ -1,4 +1,4 @@
-// Bitta ro'yxat, ikki sahifa: Ombor (`stock`) — nechta bor (omborimda, Uzumda, yo'lda); "Narx va foyda" (`money`) — tannarx, narx, foyda.
+// Bitta ro'yxat, ikki sahifa: Ombor (`stock`) — nechta bor (omborimda, Uzumda, yo'lda); "Haqiqiy tannarx" (`money`) — tannarx, narx, foyda.
 // Tepadagi katta tugmalar ham son, ham filtr. Kartochka bosilsa — SKU'lari ochiladi.
 // Tannarx (va qo'lda kiritiladigan narx) joyida yoziladi va o'zi saqlanadi (./products/MoneyField.tsx). Kartochkaniki — hamma SKU'ga.
 // Omborimdagi son ham shunday: joyida yoziladi va o'zi saqlanadi ("sanab tuzatish" yozuvi bo'lib).
@@ -148,7 +148,7 @@ export function ProductsPage({ view }: { view: View }) {
   return (
     <div className={`page stock-page stock-page--new stock-page--${view}`}>
       <PageHeader
-        title={view === 'money' ? tr`Narx va foyda` : tr`Ombor`}
+        title={view === 'money' ? tr`Haqiqiy tannarx` : tr`Ombor`}
         subtitle={
           <div className="stock-meta">
             <ScopePicker />
@@ -202,6 +202,12 @@ export function ProductsPage({ view }: { view: View }) {
         )
       ) : (
         <>
+          {view === 'money' && (
+            <section className="cost-lead">
+              <h2>{tr`Aniq foyda haqiqiy tannarxdan boshlanadi`}</h2>
+              <p>{tr`Uzumdagi tannarx xato bo'lishi mumkin. Tovar sizga aslida qanchaga tushganini yozing, shunda foyda va zarar aniqroq hisoblanadi.`}</p>
+            </section>
+          )}
           {view === 'money' && <TaxLine tax={tax} />}
           {/* Omborda qidiruv va ikki asosiy ish ro'yxat surilganda ham tepada turadi. */}
           <div className="stock-bar">
@@ -598,7 +604,7 @@ function ProductCard({
             </button>
           ) : <span className="stock-num__need">{tr`noma'lum`}</span>}
         </Num>
-        <Num op="−" label={tr`Tannarxi`} after={guess && (
+        <Num op="−" label={tr`Haqiqiy tannarx`} after={guess && (
           <small className="stock-num__from">{tr`Uzumdan`}
             <button type="button" className="text-link" aria-label={tr`${name}: tannarx ${money(cost!)}, to'g'ri`} onClick={() => confirmCost(v)}>{tr`To'g'ri`}</button>
           </small>
@@ -617,7 +623,7 @@ function ProductCard({
     return (
       <span className="stock-nums stock-nums--money stock-nums--sum">
         <Num label={tr`Sotuv narxi`} zero={!m.price}>{rangeText(m.price)}</Num>
-        <Num label={all ? tr`${num(of.length)} ta SKU'ga` : tr`Tannarxi`}>{moneyField('cost', of, true)}</Num>
+        <Num label={all ? tr`${num(of.length)} ta SKU'ga` : tr`Haqiqiy tannarx`}>{moneyField('cost', of, true)}</Num>
         {profit && (
           <Num label={tr`Sizga qoladi`} tone={profit.min < 0 ? 'danger' : 'good'}>
             {profit.min === profit.max ? money(profit.min) : <span className="stock-num__span"><span>{tr`${money(profit.min)} dan`}</span> <span>{tr`${money(profit.max)} gacha`}</span></span>}

@@ -32,7 +32,7 @@ const GROUPS: NavItem[][] = [
     { to: '/yoqolgan', label: tr`Yo'qolgan tovarlar`, short: tr`Yo'qolgan`, icon: 'lost', need: 'yoqolgan' },
   ],
   [
-    { to: '/narx', label: tr`Narx va foyda`, short: tr`Narx`, icon: 'tag', need: 'narx' },
+    { to: '/narx', label: tr`Haqiqiy tannarx`, short: tr`Tannarx`, icon: 'tag', need: 'narx' },
     { to: '/aksiyalar', label: tr`Aksiyalar`, icon: 'percent', need: 'owner' },
     { to: '/sharhlar', label: tr`Sharhlar`, icon: 'chat', need: 'sharhlar' },
     { to: '/hisobotlar', label: tr`Hisobotlar`, icon: 'chart', need: 'hisobotlar' },

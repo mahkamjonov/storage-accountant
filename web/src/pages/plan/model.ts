@@ -10,7 +10,7 @@
 // omborimda qoldiq bo'lmasa nakladnoyni kutib turadi, va reja o'sha tovarni ikkinchi marta jo'nattirib qo'yardi.
 // Kunlik sotuv — oxirgi 30 kunlik "Sotildi" yozuvlari (domain/forecast.ts).
 import { tr } from '../../../../domain/i18n.ts';
-import { type COVER_DAYS, daysFor, planNeed, SOON_DAYS, URGENT_DAYS, type PlanSettings, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
+import { type COVER_DAYS, daysFor, DEFAULT_PLAN, planNeed, SOON_DAYS, URGENT_DAYS, type PlanSettings, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 import { num, variantName } from '../../format.ts';
 
 // Muddatlar domain/plan.ts dagi COVER_DAYS bilan bir xil.
@@ -20,6 +20,25 @@ export const COVER_OPTIONS = [
   { days: 45, label: tr`1,5 oy` },
   { days: 60, label: tr`2 oy` },
 ] as const satisfies readonly { days: (typeof COVER_DAYS)[number]; label: string }[];
+
+export const PLAN_KEY = 'slotbox.plan';
+/** Sotuvchi tanlagan muddat, kun. */
+export function savedCover(): PlanSettings['cover'] {
+  try {
+    const cover = (JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { cover?: number } | null)?.cover;
+    return COVER_OPTIONS.find((c) => c.days === cover)?.days ?? DEFAULT_PLAN.cover;
+  } catch {
+    return DEFAULT_PLAN.cover;
+  }
+}
+
+/** Nechta SKU'dan nechta dona jo'natish kerakligi, gap bilan. */
+export function needText(rows: PlanRow[], cover: number): string | null {
+  const advised = rows.filter((r) => r.suggested > 0);
+  if (!advised.length) return null;
+  const label = COVER_OPTIONS.find((c) => c.days === cover)?.label ?? tr`${num(cover)} kun`;
+  return tr`${label}ga yetishi uchun ${num(advised.length)} ta SKU'dan jami ${num(advised.reduce((n, r) => n + r.suggested, 0))} dona jo'natish kerak.`;
+}
 
 /**
  * Sotuvchi yozgan son. Faqat shu kungi va shu holatdagi reja uchun: ertaga yoki nakladnoy yaratilgach (yo'ldagi son

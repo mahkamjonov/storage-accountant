@@ -10,7 +10,7 @@ export type TariffId = (typeof TARIFF_IDS)[number];
 export const TARIFF_PAGES = ['taminot', 'narx', 'hisobotlar', 'tolovlar', 'sharhlar', 'aksiyalar'] as const;
 export type TariffPage = (typeof TARIFF_PAGES)[number];
 export const TARIFF_PAGE_NAME: Record<TariffPage, string> = {
-  taminot: tr`Ta'minlashlar`, narx: tr`Narx va foyda`, hisobotlar: tr`Hisobotlar`, tolovlar: tr`To'lovlar kalendari`, sharhlar: tr`Sharhlar`, aksiyalar: tr`Aksiyalar`,
+  taminot: tr`Ta'minlashlar`, narx: tr`Haqiqiy tannarx`, hisobotlar: tr`Hisobotlar`, tolovlar: tr`To'lovlar kalendari`, sharhlar: tr`Sharhlar`, aksiyalar: tr`Aksiyalar`,
 };
 
 export interface TariffPlan {

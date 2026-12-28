@@ -8,7 +8,7 @@ import { Icon } from '../../components/Icon.tsx';
 import { useToast } from '../../components/Toast.tsx';
 import { ConfirmDialog, ErrorBox, SkeletonList } from '../../components/ui.tsx';
 import { money, num } from '../../format.ts';
-import { useAsync, useMediaQuery } from '../../hooks.ts';
+import { useAsync } from '../../hooks.ts';
 import { useShop } from '../../shop.tsx';
 import { justFound, useSearches } from '../../searches.tsx';
 import { goodsOf, Label, Leaf, Pic, Sheet } from './bits.tsx';
@@ -30,7 +30,6 @@ export function SupplyPage() {
   const home = from?.from ? '/taymslotlar' : '/taminot';
   const state = useAsync(() => api.supply(shopId, id), [shopId, id]);
   const products = useAsync(() => api.products({ all: true }), []);
-  const wide = useMediaQuery('(min-width: 1160px)');
   const [done, setDone] = useState<SupplyStep[]>([]);
   const [labels, setLabels] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -52,7 +51,6 @@ export function SupplyPage() {
       <button type="button" className="icon-btn" aria-label={from?.from ? tr`Taymslotlarga qaytish` : tr`Ta'minlashlarga qaytish`} onClick={() => navigate(home)}><Icon name="back" size={20} /></button>
       <h1 className="plan-header__title">{from?.fresh ? tr`Nakladnoy yaratildi` : tr`Nakladnoy`}</h1>
       {s && <p>№ {s.number}, {shopName}</p>}
-      {s?.status === 'CREATED' && <button type="button" className="btn btn--secondary supply__cancel" aria-label={tr`Nakladnoyni bekor qilish`} onClick={() => setAsking(true)}><Icon name="close" size={18} /><span>{tr`Nakladnoyni bekor qilish`}</span><span>{tr`Bekor qilish`}</span></button>}
     </header>
   );
   if (!s) return <div className="page supply sb">{head}{state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={5} />}</div>;
@@ -150,6 +148,7 @@ export function SupplyPage() {
               ) : (
                 <button type="button" className="btn btn--invoice" onClick={() => time({ search: s.search?.state === 'timed_out' || from?.noSearch })}>{s.search?.state === 'timed_out' ? tr`Davom ettirish` : tr`Vaqt tanlash`}</button>
               )}
+              <button type="button" className="btn visit__cancel" onClick={() => setAsking(true)}>{tr`Nakladnoyni bekor qilish`}</button>
             </div>
           )}
         </div>
@@ -183,11 +182,12 @@ export function SupplyPage() {
           </div>
           {goods.length > 0 ? (
             <div className="goods" tabIndex={0} role="group" aria-labelledby="goods-title">
+              {/* Son faqat SKU yonida: mahsulot nomida ham yozilsa, ikki marta sanalgandek ko'rinadi. */}
               {goods.map((p) => (
-                <details key={p.id} open={wide && goods.length < 3}>
-                  <summary><Pic src={p.image} /><span>{p.name}</span><b>{tr`${num(p.items.reduce((n, i) => n + i.qty, 0))} dona`}</b><Icon name="expand" size={18} /></summary>
+                <section key={p.id}>
+                  {p.items.some((i) => i.name !== p.name) && <h3>{p.name}</h3>}
                   <ul role="list">{p.items.map((i) => <li key={i.id}><Pic src={i.image} /><span>{i.name}</span><b>{tr`${num(i.qty)} dona`}</b></li>)}</ul>
-                </details>
+                </section>
               ))}
             </div>
           ) : (

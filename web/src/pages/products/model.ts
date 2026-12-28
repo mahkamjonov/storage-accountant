@@ -1,8 +1,8 @@
-// "Ombor" va "Narx va foyda" sahifalarining hisob-kitobi: tepadagi tugmalar (guruhlar), holat, tartib va qator sonlari (sof funksiyalar).
+// "Ombor" va "Haqiqiy tannarx" sahifalarining hisob-kitobi: tepadagi tugmalar (guruhlar), holat, tartib va qator sonlari (sof funksiyalar).
 import { tr } from '../../../../domain/i18n.ts';
 import { daysFor, onSale, SOON_DAYS, unitMoney, URGENT_DAYS, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
 
-/** Qaysi sahifa: Ombor (nechta bor, dona) yoki Narx va foyda (so'm). */
+/** Qaysi sahifa: Ombor (nechta bor, dona) yoki Haqiqiy tannarx (so'm). */
 export type View = 'stock' | 'money';
 
 export type Group = 'all' | 'out' | 'low' | 'transit' | 'loss' | 'guess' | 'nocost';
@@ -178,7 +178,7 @@ export interface Status {
 }
 
 /**
- * "Narx va foyda"dagi belgilar: zarar (faqat o'z tannarxi bo'yicha) va tannarxi ish kutayotganlari.
+ * "Haqiqiy tannarx"dagi belgilar: zarar (faqat o'z tannarxi bo'yicha) va tannarxi ish kutayotganlari.
  * Bitta SKU'da zararning o'zi yakuniy sonda yozilgan, kiritilmagan tannarx esa sariq maydonda — takrorlanmaydi.
  */
 export function moneyStatuses(variants: VariantWithStock[], taxRate: number | null): Status[] {

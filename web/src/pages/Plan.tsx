@@ -15,14 +15,13 @@ import { num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useShop } from '../shop.tsx';
 import { InvoiceDialog } from './plan/InvoiceDialog.tsx';
-import { buildPlan, COVER_OPTIONS, findByCode, groupPlan, inView, isShort, qtyId, type Override, type PlanRow, type PlanView } from './plan/model.ts';
+import { buildPlan, COVER_OPTIONS, findByCode, groupPlan, inView, isShort, needText, PLAN_KEY, qtyId, savedCover, type Override, type PlanRow, type PlanView } from './plan/model.ts';
 import { PlanBlock } from './plan/PlanTable.tsx';
 import { useBarcode } from './plan/useBarcode.ts';
 import { groupBy, PhotoRow } from './supply/bits.tsx';
 import { CostDialog } from './supply/CostDialog.tsx';
 import type { SupplyGroup, TimeState } from './supply/Time.tsx';
 
-const KEY = 'slotbox.plan';
 /** Serverga yuborilgan oxirgi muddat: Telegram xabaridagi son ham shu muddat bilan hisoblanadi. */
 const SENT_KEY = 'slotbox.plan.sent';
 const MAX_QTY = 999_999;
@@ -35,14 +34,14 @@ interface Stored extends PlanSettings {
 
 function readStored(): Stored {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Stored> | null;
+    const raw = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as Partial<Stored> | null;
     const overrides: Stored['overrides'] = {};
     for (const [id, o] of Object.entries(raw?.overrides ?? {})) {
       // Oldingi ko'rinish (faqat son) va buzilgan yozuvlar tashlanadi.
       if (o && typeof o === 'object' && Number.isInteger(o.qty) && o.qty >= 0 && typeof o.date === 'string') overrides[id] = o;
     }
     return {
-      cover: COVER_OPTIONS.find((c) => c.days === raw?.cover)?.days ?? DEFAULT_PLAN.cover,
+      cover: savedCover(),
       lead: DEFAULT_PLAN.lead,
       overrides,
     };
@@ -113,7 +112,7 @@ export function PlanPage() {
     latest.current = v;
     setStored(v);
     try {
-      localStorage.setItem(KEY, JSON.stringify(v));
+      localStorage.setItem(PLAN_KEY, JSON.stringify(v));
     } catch {
       // saqlanmasa ham sahifa ichida ishlaydi
     }
@@ -324,7 +323,7 @@ export function PlanPage() {
                 {ship.length > 0 ? (
                   <><p>{tr`${num(ship.length)} ta SKU'ga jami ${num(plan.units)} dona yozildi.`}</p><button type="button" className="btn btn--ghost plan-link" onClick={clearAll}>{tr`Sonlarni tozalash`}</button></>
                 ) : advised.length > 0 ? (
-                  <><p>{tr`${COVER_OPTIONS.find((c) => c.days === stored.cover)?.label ?? tr`${num(stored.cover)} kun`}ga yetishi uchun ${num(advised.length)} ta SKU'dan jami ${num(advised.reduce((n, r) => n + r.suggested, 0))} dona jo'natish kerak.`}</p><button type="button" className="btn plan-link plan-link--advise" onClick={adviseAll}>{tr`Sonlarni avtomatik yozish`}</button></>
+                  <><p>{needText(plan.rows, stored.cover)}</p><button type="button" className="btn plan-link plan-link--advise" onClick={adviseAll}>{tr`Sonlarni avtomatik yozish`}</button></>
                 ) : (
                   <p>{noSales ? tr`Oxirgi 30 kunda sotuv yo'q, shuning uchun tavsiya chiqmaydi. Nechta jo'natishni o'zingiz yozing.` : tr`Uzumdagi tovaringiz yetarli. Baribir jo'natmoqchi bo'lsangiz, sonini yozing.`}</p>
                 )}

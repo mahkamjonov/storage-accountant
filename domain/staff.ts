@@ -7,7 +7,7 @@ export type StaffSection = (typeof STAFF_SECTIONS)[number];
 
 export const STAFF_SECTION_TEXT: Record<StaffSection, { name: string; hint: string }> = {
   ombor: { name: tr`Ombor`, hint: tr`Qoldiqni ko'radi, tovar qo'shadi va sanaydi` },
-  narx: { name: tr`Narx va foyda`, hint: tr`Tannarx va foydani ko'radi, Uzumdagi narxni o'zgartiradi` },
+  narx: { name: tr`Haqiqiy tannarx`, hint: tr`Tannarx va foydani ko'radi, Uzumdagi narxni o'zgartiradi` },
   taminot: { name: tr`Ta'minlashlar va Taymslotlar`, hint: tr`Nakladnoy yaratadi, tannarxni ko'radi. Taymslot puli sizning balansingizdan yechiladi` },
   yoqolgan: { name: tr`Yo'qolgan tovarlar`, hint: tr`Yo'qolganlarni ko'radi va hisobot tayyorlaydi` },
   sharhlar: { name: tr`Sharhlar`, hint: tr`Xaridorlarga javob yozadi, tayyor javoblarni tahrirlaydi` },

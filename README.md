@@ -211,7 +211,7 @@ Kirish — Telegram orqali, Slotbox boti (@slotboxuz_bot, alohida loyiha) tasdiq
 
 Foydalanuvchilar `users` jadvalida (Telegram ID bo'yicha bitta). Ma'lumotlar avvalgidek do'kon bo'yicha, kim qaysi do'konga kirishi — `shop_members` jadvalida. Kirgandan keyingi har bir API yo'li `server/services/userInventory.ts` orqali ishlaydi: boshqaning do'koni, kartochkasi, varianti yoki yozuvi so'ralsa — "topilmadi" (borligi ham oshkor qilinmaydi). Qo'lda ochilgan do'kon (masalan, "Mening do'konim") ochgan odamniki.
 
-**Xodimlar.** Egasi `/xodimlar` da do'kon va bo'limlarni tanlab, bir martalik havola oladi (`/taklif/<token>`, 7 kun, bazada faqat xeshi). Odam o'z Telegrami bilan kirib qabul qiladi (`staff` jadvali). Shundan keyin so'rovlari egasining hisobida bajariladi: `server/services/staff.ts` hisobni aniqlaydi (`x-account` sarlavhasi), `server/http/staffRules.ts` esa ruxsatni tekshiradi. Yangi API yo'li xodimga yopiq, ochish uchun shu ro'yxatga qo'shiladi. Tannarx faqat "Narx va foyda" yoki "Ta'minlashlar" ochiq xodimga boradi.
+**Xodimlar.** Egasi `/xodimlar` da do'kon va bo'limlarni tanlab, bir martalik havola oladi (`/taklif/<token>`, 7 kun, bazada faqat xeshi). Odam o'z Telegrami bilan kirib qabul qiladi (`staff` jadvali). Shundan keyin so'rovlari egasining hisobida bajariladi: `server/services/staff.ts` hisobni aniqlaydi (`x-account` sarlavhasi), `server/http/staffRules.ts` esa ruxsatni tekshiradi. Yangi API yo'li xodimga yopiq, ochish uchun shu ro'yxatga qo'shiladi. Tannarx faqat "Haqiqiy tannarx" yoki "Ta'minlashlar" ochiq xodimga boradi.
 
 Ko'p foydalanuvchiga o'tish avtomatik va bir marta (`server/services/multiUserMigration.ts`): faqat yangi jadvallar qo'shiladi, hech narsa o'chirilmaydi; eski do'konlarning hammasi `OWNER_TELEGRAM_ID` egasiga biriktiriladi, `UZUM_API_KEY` berilgan bo'lsa — u egasining kaliti sifatida shifrlab saqlanadi.
 
@@ -342,7 +342,7 @@ Til brauzerda (`ombor.lang`) saqlanadi, almashtirilganda sahifa qayta ochiladi. 
 
 ### Narx, tannarx va foyda
 
-Tannarx "Narx va foyda" sahifasida (`/narx`) kiritiladi (yoki "Omborga qo'shish"da). Sotuv narxi — Uzumdagisi; qo'lda kiritilgani faqat Uzumda narxi yo'q SKU'da ishlatiladi. Bir donadan foyda = narx − komissiya − logistika − soliq − tannarx; "Narxni sinash" bosilsa, qatorma-qator ko'rinadi va boshqa narxni sinab ko'rish mumkin (saqlanmaydi). Komissiya va logistika — SKU'ning oxirgi 30 kunlik haqiqiy sotuvlari o'rtachasi; sotuv bo'lmasa oldingi sotuvdan yoki shu mahsulotning boshqa SKU'laridan, u ham bo'lmasa "noma'lum" (taxmin qilinmaydi). Soliq foizi har bir foydalanuvchidan bir marta so'raladi (`GET/PUT /api/settings/tax`).
+Tannarx "Haqiqiy tannarx" sahifasida (`/narx`) kiritiladi (yoki "Omborga qo'shish"da). Sotuv narxi — Uzumdagisi; qo'lda kiritilgani faqat Uzumda narxi yo'q SKU'da ishlatiladi. Bir donadan foyda = narx − komissiya − logistika − soliq − tannarx; "Narxni sinash" bosilsa, qatorma-qator ko'rinadi va boshqa narxni sinab ko'rish mumkin (saqlanmaydi). Komissiya va logistika — SKU'ning oxirgi 30 kunlik haqiqiy sotuvlari o'rtachasi; sotuv bo'lmasa oldingi sotuvdan yoki shu mahsulotning boshqa SKU'laridan, u ham bo'lmasa "noma'lum" (taxmin qilinmaydi). Soliq foizi har bir foydalanuvchidan bir marta so'raladi (`GET/PUT /api/settings/tax`).
 
 ### Qanday taniydi
 

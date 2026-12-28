@@ -1,9 +1,10 @@
 // Ta'minlashlar: hamma ochiq nakladnoylar, hamma do'konniki birga, yangisi tepada. Jo'natish ro'yxati "Nakladnoy yaratish" bosilganda ochiladi.
 import { tr } from '../../../../domain/i18n.ts';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import type { Supply } from '../../../../domain/index.ts';
+import { DEFAULT_PLAN, type ProductWithStock, type Supply } from '../../../../domain/index.ts';
 import { api, ApiError } from '../../api.ts';
+import { BoxMark } from '../../components/Brand.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { Empty, ErrorBox, SkeletonList } from '../../components/ui.tsx';
 import { num } from '../../format.ts';
@@ -11,6 +12,7 @@ import { useAsync } from '../../hooks.ts';
 import { useSupplies } from '../../searches.tsx';
 import { useShop } from '../../shop.tsx';
 import { PlanPage } from '../../pages.ts';
+import { buildPlan, needText, savedCover } from '../plan/model.ts';
 import { goodsOf, Leaf, Photos } from './bits.tsx';
 import { HuntLens } from './Hunt.tsx';
 import { dateOf, daysText, hours, until, weekName } from './dates.ts';
@@ -32,22 +34,21 @@ function List() {
   const products = useAsync(() => api.products({ all: true }), []);
   const list = [...(state.data?.supplies ?? [])].sort((a, b) => b.id - a.id);
   const noKey = state.error instanceof ApiError && state.error.code === 'UZUM_NOT_CONNECTED';
-  const create = <Link to="/taminot/yangi" className="btn btn--primary supplies__new"><Icon name="plus" size={18} />{tr`Nakladnoy yaratish`}</Link>;
 
   return (
     <div className="page supplies">
       <header className="plan-header">
         <div className="plan-header__text">
           <h1 className="plan-header__title">{tr`Ta'minlashlar`}</h1>
-          {!(state.data && !list.length) && create}
         </div>
       </header>
+      <Make products={products.data?.products ?? []} />
       {!state.data ? (
         noKey ? (
           <Empty title={tr`Nakladnoylarni ko'rsatib bo'lmayapti`} action={<Link to="/profil" className="btn btn--secondary">{tr`Profilga o'tish`}</Link>}>{state.error!.message}</Empty>
         ) : state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={5} />
       ) : !list.length ? (
-        <Empty title={tr`Hozir ochiq nakladnoy yo'q`} action={create}>{tr`Nimadan nechta jo'natishni tanlaysiz, nakladnoyni Uzumda biz yaratamiz.`}</Empty>
+        <Empty title={tr`Hozir ochiq nakladnoy yo'q`} />
       ) : (
         <section className="slot-group" aria-labelledby="supplies-title">
           <h2 id="supplies-title">{tr`Nakladnoylaringiz`} <span>{num(list.length)}</span></h2>
@@ -59,6 +60,25 @@ function List() {
         </section>
       )}
     </div>
+  );
+}
+
+/** Sahifaning asosiy ishi: ro'yxat uzun bo'lsa ham birinchi shu ko'rinadi. Son keyingi sahifadagi bilan bir xil (tanlangan do'kon va muddat). */
+function Make({ products }: { products: ProductWithStock[] }) {
+  const { allShops, shop, shops } = useShop();
+  const need = useMemo(() => {
+    const cover = savedCover();
+    const mine = products.filter((p) => allShops || p.shopId === shop?.id);
+    return needText(buildPlan(mine, { ...DEFAULT_PLAN, cover }).rows, cover);
+  }, [products, allShops, shop?.id]);
+  return (
+    <section className="make sb-night" aria-labelledby="make-title">
+      <div className="make__text">
+        <h2 id="make-title">{tr`Nakladnoyni shu yerda yarating`}</h2>
+        <p>{need ? <>{shops.length > 1 && !allShops && `${shop?.name}: `}{need}</> : tr`Nimadan nechta jo'natishni tanlaysiz, nakladnoyni Uzumda biz yaratamiz.`}</p>
+      </div>
+      <Link to="/taminot/yangi" className="btn"><BoxMark size={28} open={false} />{tr`Nakladnoy yaratish`}</Link>
+    </section>
   );
 }
 

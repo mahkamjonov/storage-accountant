@@ -3,7 +3,7 @@ import { tr } from '../../../../domain/i18n.ts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProductWithStock, Supply } from '../../../../domain/index.ts';
-import { api } from '../../api.ts';
+import { api, ApiError } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { num } from '../../format.ts';
 import { useAsync } from '../../hooks.ts';
@@ -21,6 +21,7 @@ export function SupplyList({ products }: { products: ProductWithStock[] }) {
   const state = useAsync(() => api.supplies(), []);
   const list = (state.data?.supplies ?? []).filter((s) => allShops || s.shopId === shop?.id);
   if (state.error && !state.data) {
+    if (state.error instanceof ApiError && state.error.code === 'UZUM_NOT_CONNECTED') return <p className="supply-list__error">{state.error.message} <Link to="/profil" className="text-link">{tr`Profilga o'tish`}</Link></p>;
     return (
       <p className="supply-list__error">{tr`Nakladnoylaringizni hozir ko'rsatib bo'lmadi. `}<button type="button" className="text-link" onClick={state.reload}>{tr`Qaytadan urinish`}</button>
       </p>

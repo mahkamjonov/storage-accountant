@@ -281,7 +281,9 @@ export class HttpUzumApi implements UzumApi, UzumActions {
       }
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new UzumApiError(res.status, `Uzum xato qaytardi (${res.status}) — ${path}. ${text.slice(0, 200)}`);
+        // Manzil va javob matni — jurnalga, sotuvchiga tushunarli gap.
+        console.error(`Uzum ${res.status} ${path}: ${text.slice(0, 200)}`);
+        throw new UzumApiError(res.status, `Uzum hozir ma'lumot bermayapti (xato ${res.status}). Birozdan keyin o'zimiz yana urinamiz.`);
       }
       return (await res.json()) as T;
     }

@@ -88,6 +88,9 @@ function botError(err: SlotboxBotError): AppError {
       return e(409, 'CLOSED', "Bu nakladnoyni endi o'zgartirib bo'lmaydi: Uzum uni qabul qilgan yoki u bekor qilingan.");
     case 'unclear':
       return e(502, 'UNCLEAR', "Uzum javob bermadi: nakladnoy yaratilgan-yaratilmagani noma'lum. Yana yaratishdan oldin ro'yxatni tekshiring.");
+    // SUPPLY_WAIT: sayt o'sha so'rovni o'zi takrorlaydi, bot unga ikkinchi nakladnoy yaratmaydi.
+    case 'settling':
+      return e(503, 'SUPPLY_WAIT', "Nakladnoy yaratildi, lekin Uzum uni hali ko'rsatmayapti. Bir daqiqadan keyin nakladnoylar ro'yxatida chiqadi, qayta yaratmang.");
     case 'busy':
       return e(503, 'BUSY', "Uzum hozir band. Bir daqiqadan keyin qayta urinib ko'ring.");
     case 'timeout':
@@ -148,7 +151,12 @@ export class SupplyService {
   async list(actor: Actor): Promise<Supply[]> {
     if (!this.bot) return [];
     const owned = await this.owned(actor);
-    if (!owned.length) return [];
+    if (!owned.length) {
+      // Kalit eskirgan yoki olib tashlangan: bo'sh ro'yxat "nakladnoylaringiz yo'q" degani bo'lardi, sababi aytiladi.
+      const linked = actor.shops.find((s) => s.uzumShopId !== null);
+      if (linked) await this.shop(actor, linked.id);
+      return [];
+    }
     const { invoices } = await this.ask<{ invoices: BotInvoice[] }>(actor, 'invoices', { owned });
     return this.toSupplies(actor, invoices);
   }

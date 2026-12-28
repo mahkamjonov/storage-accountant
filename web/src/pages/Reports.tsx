@@ -162,7 +162,7 @@ export function ReportsPage() {
           <div className={`report-body${fresh ? '' : ' is-loading'}`} aria-busy={!fresh}>
             {!hasSales && collecting === 'sales' && !past.error ? (
               <SkeletonList rows={4} />
-            ) : !hasSales ? (
+            ) : !hasSales && collecting === 'sales' ? null : !hasSales ? (
               <Empty
                 title={report.firstDate ? tr`Bu davrda sotuv yo'q` : tr`Hali sotuv ma'lumoti yo'q`}
                 action={

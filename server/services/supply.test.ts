@@ -89,7 +89,9 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
     const key = (await t.repo.getUzumKey(t.actor.id))!;
     await t.repo.setUzumKeyInvalid(key.id, new Date().toISOString());
     await expectAppError(t.service.access(t.actor, t.shop.id), 'UZUM_NOT_CONNECTED');
-    expect(await t.service.list(t.actor)).toEqual([]);
+    // Ro'yxat bo'sh ko'rinmaydi: nakladnoylar turibdi, faqat kalit eskirgan.
+    await expectAppError(t.service.list(t.actor), 'UZUM_NOT_CONNECTED');
+    expect(await t.service.list({ ...t.actor, shops: [] })).toEqual([]);
     expect(t.bot.calls).toHaveLength(1);
   });
 
@@ -142,7 +144,7 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
 
   it("bot xatosini oddiy gapga aylantiradi va hisobni o'zgartirmaydi", async () => {
     const t = await setup();
-    const codes = { slot_taken: 'SLOT_TAKEN', short: 'SHORT', not_connected: 'SUPPLY_ACCESS', forbidden: 'SUPPLY_ROLE', unclear: 'UNCLEAR', timeout: 'SUPPLY_WAIT', offline: 'SUPPLY_DOWN', nimadir: 'SUPPLY_DOWN' };
+    const codes = { slot_taken: 'SLOT_TAKEN', short: 'SHORT', not_connected: 'SUPPLY_ACCESS', forbidden: 'SUPPLY_ROLE', unclear: 'UNCLEAR', settling: 'SUPPLY_WAIT', timeout: 'SUPPLY_WAIT', offline: 'SUPPLY_DOWN', nimadir: 'SUPPLY_DOWN' };
     for (const [code, expected] of Object.entries(codes)) {
       t.bot.fail = new SlotboxBotError(code);
       await expectAppError(t.service.create(t.actor, t.shop.id, t.input), expected);

@@ -2099,4 +2099,7 @@ export const RU: Record<string, string> = {
   "Start narxidan yuqori bo'lsin": "Должно быть выше цены «Старта»",
   "Bu sahifa hozirgi obunangizda yopiq.": "Эта страница закрыта на вашем тарифе.",
   "Bu obunani bekor qilib bo'lmaydi, puli qaytarilmaydi.": "Этот тариф нельзя отменить, деньги за него не возвращаются.",
+  "Nakladnoy yaratildi, lekin Uzum uni hali ko'rsatmayapti. Bir daqiqadan keyin nakladnoylar ro'yxatida chiqadi, qayta yaratmang.": "Накладная создана, но Uzum её пока не показывает. Через минуту она появится в списке накладных, не создавайте её повторно.",
+  "Uzum dalolatnomani vaqti tanlangan nakladnoyga beradi. Avval vaqtini tanlang.": "Uzum выдаёт акт только для накладной с выбранным временем. Сначала выберите время.",
+  "Profilga o'tish": "Перейти в профиль",
 };

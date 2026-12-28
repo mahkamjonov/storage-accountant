@@ -170,8 +170,8 @@ export function SupplyPage() {
           <ul role="list" className="preps">
             {step('qr', <Label code={first?.code ?? ''} barcode={first?.barcode ?? ''} length={43} width={25} />, tr`QR nakleyka yopishtiring`, <>{tr`Har bir donaga bittadan, jami ${num(units)} ta.`}</>,
               <button type="button" className="btn btn--primary" disabled={!first} onClick={() => setLabels(true)}>{printIcon}<span>{print ? tr`Chop etish` : tr`Yuklab olish`}</span></button>)}
-            {step('act', <Sheet number={s.number} />, tr`Dalolatnomani imzolang`, tr`2 nusxa chiqaring: biri quti ichiga, biri ustiga plastik faylda.`,
-              <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={() => void act()}>{printIcon}<span>{busy === 'act' ? tr`Olinmoqda…` : print ? tr`Chop etish` : tr`Yuklab olish`}</span></button>)}
+            {step('act', <Sheet number={s.number} />, tr`Dalolatnomani imzolang`, s.hasTime ? tr`2 nusxa chiqaring: biri quti ichiga, biri ustiga plastik faylda.` : tr`Uzum dalolatnomani vaqti tanlangan nakladnoyga beradi. Avval vaqtini tanlang.`,
+              <button type="button" className="btn btn--primary" disabled={busy !== null || !s.hasTime} onClick={() => void act()}>{printIcon}<span>{busy === 'act' ? tr`Olinmoqda…` : print ? tr`Chop etish` : tr`Yuklab olish`}</span></button>)}
           </ul>
         </section>
 

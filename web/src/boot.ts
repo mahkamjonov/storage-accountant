@@ -17,6 +17,15 @@ const FRESH_MS = 15_000;
 /** Kirgan odamda belgi turadi: kirmaganga bekorga so'rov ketmasin. */
 const SIGNED_KEY = 'ombor.in';
 
+/** Shu brauzerda oxirgi marta kirilganmi: yangi mehmonga bosh sahifa server javobini kutmay ochiladi. */
+export function wasSigned(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export async function takeBoot(path: string, shop: string | null, account: string | null): Promise<Response | null> {
   const boot = typeof window === 'undefined' ? undefined : window.__boot;
   const i = boot?.paths.indexOf(path) ?? -1;

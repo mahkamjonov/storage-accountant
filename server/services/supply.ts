@@ -126,14 +126,15 @@ export class SupplyService {
   async access(actor: Actor, shopId: string, fresh = false): Promise<SupplyAccess> {
     const { uzumShopId } = await this.shop(actor, shopId);
     const r = await this.ask<{
-      shops: Record<string, { connected: boolean; free?: boolean; short?: number }>;
+      shops: Record<string, { connected: boolean; free?: boolean; short?: number; package?: boolean }>;
       phone: string | null;
       price: number;
       balance: number;
+      slots?: number;
       search_hours: number;
     }>(actor, 'access', { owned: [uzumShopId], fresh });
     const s = r.shops[String(uzumShopId)];
-    return { connected: s?.connected ?? false, free: s?.free ?? false, short: s?.short ?? 0, phone: r.phone, price: r.price, balance: r.balance, searchHours: r.search_hours, topUpUrl: topUpUrl(this.botUsername) };
+    return { connected: s?.connected ?? false, free: s?.free ?? false, package: s?.package ?? false, slots: r.slots ?? 0, short: s?.short ?? 0, phone: r.phone, price: r.price, balance: r.balance, searchHours: r.search_hours, topUpUrl: topUpUrl(this.botUsername) };
   }
 
   /** Sellerbox balansi: botdagi bilan bitta, saytda faqat ko'rinadi. */

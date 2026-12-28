@@ -40,6 +40,8 @@ export interface Shop {
 
 export interface ShopWithStats extends Shop {
   productCount: number;
+  /** Obunaga sig'magan: ma'lumoti turibdi, lekin ochilmaydi. */
+  locked?: boolean;
 }
 
 /** Mahsulot kartochkasi (Uzumdagi kabi): umumiy nom, ichida variantlar. */

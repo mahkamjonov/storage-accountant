@@ -9,7 +9,8 @@ import { SearchesProvider, useSearches } from '../searches.tsx';
 import { useShop } from '../shop.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 import { Brand } from './Brand.tsx';
-import { useBalance, Wallet } from './Wallet.tsx';
+import { Wallet } from './Wallet.tsx';
+import { TariffProvider, useTariff } from '../tariff.tsx';
 import { num } from '../format.ts';
 
 interface NavItem {
@@ -18,8 +19,8 @@ interface NavItem {
   /** Telefondagi pastki tabda (tor joy). */
   short?: string;
   icon: IconName;
-  /** Xodimga shu bo'lim ochiq bo'lsa ko'rinadi; 'owner' — faqat egasiga, 'bot' — Sellerbox boti ulangan bo'lsa hammaga. */
-  need: StaffSection | 'owner' | 'bot';
+  /** Xodimga shu bo'lim ochiq bo'lsa ko'rinadi; 'owner' — faqat egasiga, 'bot' — Sellerbox boti ulangan bo'lsa hammaga, 'admin' — Sellerbox adminiga. */
+  need: StaffSection | 'owner' | 'bot' | 'admin';
 }
 
 /** Menyu guruhlari, Uzum kabinetidagidek: avval tovar bilan ishlash, keyin savdo, oxirida jamoa va aloqa. Orasi bo'sh joy bilan ajraladi. */
@@ -39,6 +40,8 @@ const GROUPS: NavItem[][] = [
   ],
   [
     { to: '/xodimlar', label: tr`Xodimlar`, icon: 'team', need: 'owner' },
+    { to: '/obuna', label: tr`Obuna yangilash`, short: tr`Obuna`, icon: 'coins', need: 'owner' },
+    { to: '/boshqaruv', label: tr`Boshqaruv`, icon: 'sliders', need: 'admin' },
     { to: '/boglanish', label: tr`Bog'lanish`, icon: 'phone', need: 'bot' },
     { to: '/taklif-qoldirish', label: tr`Taklif qoldirish`, icon: 'bulb', need: 'bot' },
   ],
@@ -53,13 +56,14 @@ const MAX_TABS = 5;
 /** Shu odamga ochiq bo'limlar, guruhlari bilan. */
 function useGroups(): NavItem[][] {
   const { owner, can, supply } = useShop();
-  const open = (n: NavItem) => (n.need === 'owner' ? owner : n.need === 'bot' ? supply : can(n.need));
+  const admin = useTariff().data?.admin === true;
+  const open = (n: NavItem) => (n.need === 'admin' ? admin : n.need === 'owner' ? owner : n.need === 'bot' ? supply : can(n.need));
   return GROUPS.map((g) => g.filter(open)).filter((g) => g.length > 0);
 }
 
 /** Shu odamga ochiq asosiy bo'limlar (aloqa sahifalarisiz). */
 export function useNav(): NavItem[] {
-  return useGroups().flat().filter((n) => n.need !== 'bot');
+  return useGroups().flat().filter((n) => n.need !== 'bot' && n.need !== 'admin');
 }
 
 /** Ism bosh harfi — avatar uchun. */
@@ -81,18 +85,18 @@ function SlotCount({ phone }: { phone?: boolean }) {
 }
 
 export function Layout() {
-  const { can, supply } = useShop();
-  return <SearchesProvider on={supply && can('taminot')}><Shell /></SearchesProvider>;
+  const { can, owner, supply } = useShop();
+  return <SearchesProvider on={supply && can('taminot')}><TariffProvider on={owner && supply}><Shell /></TariffProvider></SearchesProvider>;
 }
 
 /** Asosiy sahifalar: telefonda tepada logotip, balans va Profil, pastda tablar; kompyuterda chapda menyu. */
 function Shell() {
   const { pathname } = useLocation();
   const { user } = useSession();
-  const { accounts, account, owner, supply } = useShop();
+  const { accounts, account, owner, supply, locked } = useShop();
   // Balans egasiniki; bot ulanmagan bo'lsa, ko'rsatadigan narsa yo'q.
   const hasWallet = owner && supply;
-  const wallet = useBalance(hasWallet);
+  const wallet = useTariff();
   const groups = useGroups();
   const nav = groups.flat();
   const rank = (n: NavItem) => (TAB_ORDER.indexOf(n.to) + 1 || TAB_ORDER.length + 1);
@@ -149,6 +153,9 @@ function Shell() {
       )}
 
       <main className="main">
+        {locked.length > 0 && !focus && pathname !== '/obuna' && (
+          <p className="locked-note">{tr`${num(locked.length)} ta do'koningiz obunaga sig'madi va yopiq turibdi.`} <Link to="/obuna">{tr`Do'konni tanlash`}</Link></p>
+        )}
         <ErrorBoundary resetKey={pathname}>
           <Suspense fallback={<SkeletonList rows={5} />}>
             <Outlet />

@@ -1,7 +1,7 @@
 // Joriy do'kon. Har bir do'konning hisobi alohida — tanlangan do'kon barcha so'rovlarga qo'shiladi.
 import { tr } from '../../domain/i18n.ts';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { seesCost, type ShopWithStats, type StaffSection, type WorkAccount } from '../../domain/index.ts';
+import { seesCost, type ShopWithStats, type StaffSection, type TariffPage, type WorkAccount } from '../../domain/index.ts';
 import { api, ApiError, dataChanged, setAccountLostHandler, setCurrentAccount, setCurrentShopId } from './api.ts';
 import { ErrorBox } from './components/ui.tsx';
 import { useSession } from './session.tsx';
@@ -74,6 +74,8 @@ function writeStored(id: string) {
 
 interface ShopValue {
   shops: ShopWithStats[];
+  /** Obunaga sig'magan do'konlar: ma'lumoti turibdi, ochilmaydi. */
+  locked: ShopWithStats[];
   shop: ShopWithStats | null;
   /** Uzum bilan bog'langan do'kon: jo'natish, sotuv, qaytarish avtomatik keladi. */
   uzumLinked: boolean;
@@ -92,6 +94,8 @@ interface ShopValue {
   account: string | null;
   /** Nakladnoyni saytda yaratsa bo'ladi (bot serveri ulangan). Aks holda — Excel fayl. */
   supply: boolean;
+  /** Egasining obunasida yopiq sahifalar. */
+  closed: TariffPage[];
 }
 
 const ShopContext = createContext<ShopValue | null>(null);
@@ -99,10 +103,12 @@ const ShopContext = createContext<ShopValue | null>(null);
 export function ShopProvider({ children }: { children: ReactNode }) {
   const { user } = useSession();
   const [shops, setShops] = useState<ShopWithStats[]>([]);
+  const [locked, setLocked] = useState<ShopWithStats[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(() => readStored());
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<Error | null>(null);
   const [supply, setSupply] = useState(false);
+  const [closed, setClosed] = useState<TariffPage[]>([]);
   const [allShops, setAllShopsState] = useState(() => readAll());
   const [tick, setTick] = useState(0);
   const [account, setAccount] = useState<{ id: string; sections: StaffSection[] | null } | null>(null);
@@ -139,10 +145,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         if (!alive) return;
         // Marketplace'ga ulangan do'konlar bo'lsa — faqat ular ko'rsatiladi ("Mening do'konim" kabi qo'lda ochilganlar yashiriladi,
         // ma'lumoti o'chmaydi).
-        const linked = r.shops.filter((s) => s.uzumShopId != null);
-        const visible = linked.length ? linked : r.shops;
+        const open = r.shops.filter((s) => !s.locked);
+        const linked = open.filter((s) => s.uzumShopId != null);
+        const visible = linked.length ? linked : open;
+        setLocked(r.shops.filter((s) => s.locked));
         setShops(visible);
         setSupply(r.supply);
+        setClosed(r.closed);
         setCurrentAccount(r.account.id);
         setAccount(r.account);
         const valid = visible.find((s) => s.id === currentId) ? currentId : (visible.find((s) => s.id === r.current) ?? visible[0])?.id ?? null;
@@ -190,6 +199,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       shops,
+      locked,
       shop,
       uzumLinked: shop?.uzumShopId != null,
       select,
@@ -197,19 +207,23 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setAllShops,
       reload: () => setTick((t) => t + 1),
       supply,
+      closed,
       owner: !account?.sections,
       can: (section: StaffSection) => !account?.sections || account.sections.includes(section),
       cost: seesCost(account?.sections ?? null),
       accounts,
       account: account?.id ?? null,
     }),
-    [shops, shop, select, allShops, setAllShops, supply, account, accounts],
+    [shops, locked, shop, select, allShops, setAllShops, supply, closed, account, accounts],
   );
 
   if (user && !ready) {
     return failed ? (
       <div className="boot">
         <ErrorBox error={failed} onRetry={() => setTick((t) => t + 1)} />
+        {failed instanceof ApiError && failed.code === 'STAFF_PAUSED' && (
+          <button type="button" className="btn btn--ghost" onClick={() => { forgetAccount(); window.location.reload(); }}>{tr`O'z hisobimga o'tish`}</button>
+        )}
       </div>
     ) : null;
   }

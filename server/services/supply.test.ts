@@ -83,7 +83,7 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
 
   it("ruxsat va narxni botdan oladi, faqat o'z kaliti ochadigan do'konga kafil bo'ladi", async () => {
     const t = await setup();
-    expect(await t.service.access(t.actor, t.shop.id)).toEqual({ connected: true, free: false, short: 5_000, phone: '+998', price: 25_000, balance: 20_000, searchHours: 12, topUpUrl: 'https://t.me/bot?start=balans' });
+    expect(await t.service.access(t.actor, t.shop.id)).toEqual({ connected: true, free: false, package: false, slots: 0, short: 5_000, phone: '+998', price: 25_000, balance: 20_000, searchHours: 12, topUpUrl: 'https://t.me/bot?start=balans' });
     expect(t.bot.calls[0]).toMatchObject({ action: 'access', telegramId: 5001, body: { owned: [7] } });
 
     const key = (await t.repo.getUzumKey(t.actor.id))!;

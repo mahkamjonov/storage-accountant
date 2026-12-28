@@ -75,6 +75,10 @@ export interface SupplyAccess {
   connected: boolean;
   /** Birinchi taymslot tekin. */
   free: boolean;
+  /** Navbatdagi taymslot obunadan: pul yechilmaydi. */
+  package: boolean;
+  /** Obunada qolgan taymslotlar. */
+  slots: number;
   /** Qidiruvni boshlash uchun yetmayotgan summa. */
   short: number;
   /** Xodim qilib qo'shiladigan raqam. */

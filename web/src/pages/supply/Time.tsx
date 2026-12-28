@@ -150,7 +150,7 @@ function Picker({
     setSlot((s) => (s && slots.some((x) => x[0] === s[0]) ? s : start));
   }, [slots, start]);
 
-  const lowBalance = access.price > 0 && !access.free && access.short > 0;
+  const lowBalance = access.price > 0 && !access.free && !access.package && access.short > 0;
   // Botda balans to'ldirib qaytilsa, yangi balans o'zi ko'rinadi.
   useEffect(() => {
     if (!lowBalance) return;
@@ -259,7 +259,7 @@ function Picker({
   };
 
   const main = searching ? (wanted.length ? tr`Qidirishni boshlash` : tr`Kunni belgilang`) : !slot ? tr`Kunni tanlang` : supply ? tr`Vaqtni saqlash` : tr`Nakladnoy yaratish`;
-  const price = !costs ? null : access.free ? tr`Birinchi taymslot tekin.` : tr`${money(access.price)} so'm, joy topilsa`;
+  const price = !costs ? null : access.free ? tr`Birinchi taymslot tekin.` : access.package ? tr`Obunangiz ichida, pul yechilmaydi` : tr`${money(access.price)} so'm, joy topilsa`;
 
   return (
     <div className="when__grid" style={{ '--weeks': rows } as CSSProperties}>
@@ -325,8 +325,8 @@ function Picker({
             <dt>{searching ? tr`Qidiriladigan kunlar` : current ? tr`Yangi vaqti` : tr`Qachon`}</dt>
             <dd>{searching ? (wanted.length ? daysText(wanted) : tr`Belgilanmagan`) : slot ? `${dayText(day!)}, ${hours(slot)}` : tr`Tanlanmagan`}</dd>
           </div>
-          {costs && <div><dt>{tr`Taymslot narxi`}</dt><dd>{access.free ? tr`Birinchisi tekin` : tr`${money(access.price)} so'm, joy topilsa`}</dd></div>}
-          {costs && !access.free && <div><dt>{tr`Balansingizda`}</dt><dd>{tr`${money(access.balance)} so'm`}</dd></div>}
+          {costs && <div><dt>{tr`Taymslot narxi`}</dt><dd>{access.free ? tr`Birinchisi tekin` : access.package ? tr`Obunangizdan, yana ${num(access.slots)} ta bor` : tr`${money(access.price)} so'm, joy topilsa`}</dd></div>}
+          {costs && !access.free && !access.package && <div><dt>{tr`Balansingizda`}</dt><dd>{tr`${money(access.balance)} so'm`}</dd></div>}
         </dl>
         {current && isLate(current[0], searching ? Math.min(access.searchHours, room) : 0) && <p className="sum__note is-warn">{tr`Olib borishga oz qoldi. Vaqt oxirgi 2 kunda o'zgarsa, Uzum jarima olishi mumkin.`}</p>}
         {error && <p className="notice notice--error" role="alert">{error}</p>}

@@ -54,6 +54,34 @@
   /* Brend "tun" rangi — kirish sahifasidagi brend bloki (ikki ko'rinishda ham bir xil) */
   --color-brand-night: oklch(22.2% 0.096 302);
   --color-brand-night-2: oklch(32.3% 0.097 306);
+  /* Bosh sahifa (kirmagan odamga, web/src/landing.css): ikki ko'rinishda ham bir xil */
+  --color-land-paper: #ffffff;
+  --color-land-ink: #17112b;
+  --color-land-ink-2: #2b2245;
+  --color-land-muted: #5d5870;
+  --color-land-off: #8a859b; /* tanlanmagan imkoniyat nomi, faqat yirik yozuv */
+  --color-land-grey: #f3f3f7;
+  --color-land-line: #cfcbdc;
+  --color-land-yellow: #ffdf1f; /* olib boriladigan son va belgilangan so'z */
+  --color-land-violet: #6b0fc9; /* faqat Uzumdagi son va logotip */
+  --color-land-low: #b3261e;
+  --color-land-blue: #e4eefc;
+  --color-land-sky: #bcd6f8;
+  --color-land-note: #fff6bf;
+  --color-land-pen: #28307a;
+  --color-land-on-ink: #c9c2dd;
+  --color-land-on-ink-2: #b9b3cc;
+  --color-land-night: #0d0722;
+  --color-land-night-veil: #120a2ed9;
+  --color-land-night-key: #ffffff24;
+  --color-land-night-key-2: #ffffff3d;
+  --color-land-on-night: #e4def5;
+  --color-land-veil: #ffffffc7;
+  --color-land-foot: #4a3f5c;
+  --color-land-shade: #17112b1a;
+  --color-land-shade-2: #1c2f6b66;
+  --color-land-shade-3: #17112b59;
+  --color-land-shade-4: #6b5200b3;
   --color-on-brand-night: oklch(99% 0 0);
   --color-on-brand-night-2: oklch(90% 0.037 306);
 
@@ -76,6 +104,7 @@
   --color-photo-more: oklch(20% 0.02 286 / 0.6);
 
   /* Shriftlar */
+  --font-land: 'Onest Variable', 'Onest', var(--font-body); /* faqat bosh sahifa */
   --font-body: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-title: var(--font-display); /* sahifa va menyu nomlari */
   --font-doc: 'Times New Roman', Times, serif; /* faqat ariza varag'i */

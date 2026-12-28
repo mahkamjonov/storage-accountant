@@ -16,6 +16,7 @@ import { NotificationService } from './services/notifications.ts';
 import { PromosService } from './services/promos.ts';
 import { ReviewsService } from './services/reviews.ts';
 import { RequisitesService } from './services/requisites.ts';
+import { TariffService } from './services/tariff.ts';
 import { SupplyService } from './services/supply.ts';
 import type { Repository } from './storage/repository.ts';
 
@@ -75,6 +76,7 @@ export async function createContainer() {
     supply: new SupplyService(repo, uzum, bot, (apiKey) => new HttpUzumApi(apiKey, config.uzumApiUrl, config.slotboxTimeoutMs, 0), box, config.telegramBotUsername),
     reviews: new ReviewsService(repo, uzum, bot, config.telegramBotUsername),
     promos: new PromosService(repo, uzum, bot, inventory),
+    tariffs: new TariffService(repo, bot, config.telegramBotUsername),
     desk: new DeskService(bot, config.telegramBotUsername),
     auth: new RepositoryAuthProvider(repo),
     sessions: new SessionSigner(config.sessionSecret),

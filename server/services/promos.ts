@@ -76,6 +76,8 @@ function botError(err: SlotboxBotError): AppError {
       return new AppError(409, 'PROMOS_PRICE', "Narx Uzum ruxsat bergan chegaradan chiqib ketdi. Oynani yopib, qaytadan oching.");
     case 'busy':
       return new AppError(503, 'PROMOS_BUSY', "Uzum hozir band. Bir daqiqadan keyin urinib ko'ring.");
+    case 'plan_needed':
+      return new AppError(409, 'TARIFF_NEEDED', "Avtomatik qo'shish hozirgi obunangizda yopiq.");
     case 'bad_request':
       return bad("So'rov noto'g'ri yuborildi. Sahifani yangilang.");
     default:

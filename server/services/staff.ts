@@ -5,6 +5,7 @@ import { INVITE_DAYS, MAX_STAFF, STAFF_SECTIONS, type Shop, type StaffInvite, ty
 import { toPublicUser } from '../auth/authProvider.ts';
 import { lockOf, type Repository, type StoredStaff } from '../storage/repository.ts';
 import { AppError } from './inventory.ts';
+import { readLimits } from './tariff.ts';
 
 const TOKEN = /^[A-Za-z0-9_-]{32}$/;
 const hash = (token: string) => createHash('sha256').update(token, 'utf8').digest('hex');
@@ -33,10 +34,20 @@ export class StaffService {
       const job = jobs.find((s) => s.ownerId === wanted);
       // Jimgina o'z hisobiga o'tkazilmaydi: odam boshqa hisobga yozayotganini bilmay qolardi.
       if (!job) throw new AppError(403, 'ACCOUNT_LOST', "Bu do'konga ruxsatingiz olib tashlangan.");
+      if (await this.paused(job)) throw new AppError(403, 'STAFF_PAUSED', "Do'kon egasining obunasida bu xodim uchun joy qolmagan. Egasiga ayting.");
       return as(job);
     }
     if (!jobs.length || (await this.hasOwn(userId))) return own;
-    return as(jobs[0]!);
+    for (const job of jobs) if (!(await this.paused(job))) return as(job);
+    return own;
+  }
+
+  /** Egasining obunasi kichraygan: birinchi qo'shilganlar ishlayveradi, qolganlari kutadi (ro'yxatdan o'chmaydi). */
+  private async paused(job: StoredStaff): Promise<boolean> {
+    const { staff } = await readLimits(this.repo, job.ownerId);
+    if (staff === null) return false;
+    const all = (await this.repo.listStaff(job.ownerId)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return all.findIndex((s) => s.id === job.id) >= staff;
   }
 
   private async hasOwn(userId: string): Promise<boolean> {
@@ -75,8 +86,11 @@ export class StaffService {
     const { token, ...invite } = this.invite();
     const at = this.now().toISOString();
     const row: StoredStaff = { id: randomUUID(), ownerId, userId: null, ...fields, ...invite, createdAt: at, updatedAt: at };
+    const { staff: limit } = await readLimits(this.repo, ownerId);
     await this.repo.transaction(async (tx) => {
-      if ((await tx.listStaff(ownerId)).length >= MAX_STAFF) throw new AppError(409, 'TOO_MANY_STAFF', `Ko'pi bilan ${MAX_STAFF} ta xodim qo'shiladi.`);
+      const count = (await tx.listStaff(ownerId)).length;
+      if (limit !== null && count >= limit) throw new AppError(409, 'TARIFF_STAFF', limit ? `Obunangizda ${limit} ta xodim bor. Ko'proq xodim uchun obunani yangilang.` : "Xodim qo'shish hozirgi obunangizda yopiq.");
+      if (count >= MAX_STAFF) throw new AppError(409, 'TOO_MANY_STAFF', `Ko'pi bilan ${MAX_STAFF} ta xodim qo'shiladi.`);
       await tx.saveStaff(row);
     }, lockOf.user(ownerId));
     return { member: await this.toMember(row), token };
@@ -85,7 +99,10 @@ export class StaffService {
   async update(ownerId: string, shops: Shop[], id: string, input: Record<string, unknown>): Promise<StaffMember> {
     const fields = this.parse(shops, input);
     return this.repo.transaction(async (tx) => {
-      const next = { ...(await this.mine(tx, ownerId, id)), ...fields, updatedAt: this.now().toISOString() };
+      const row = await this.mine(tx, ownerId, id);
+      // Obuna yopib turgan do'konlar oynada ko'rinmaydi: ular ro'yxatdan tushib qolmasin.
+      const kept = row.shopIds.filter((x) => !shops.some((s) => s.id === x));
+      const next = { ...row, ...fields, shopIds: [...fields.shopIds, ...kept], updatedAt: this.now().toISOString() };
       await tx.saveStaff(next);
       return this.toMember(next);
     }, lockOf.user(ownerId));

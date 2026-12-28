@@ -5,6 +5,7 @@
 import { setLang, tr } from '../../domain/i18n.ts';
 import { RU } from '../../domain/ru.ts';
 import { addDays, daysFor, DEFAULT_PLAN, isCover, isLead, LANGS, needsRestock, onSale, periodProfit, SOON_DAYS, unitMoney, variantLabel, withLang, type Lang, type PeriodProfit, type PlanSettings, type ProductWithStock, type VariantWithStock } from '../../domain/index.ts';
+import { openShopsOf, readLimits } from './tariff.ts';
 import { TelegramError, type TelegramSender } from '../integrations/telegram/bot.ts';
 import { eachLimit } from '../concurrent.ts';
 import { lockOf, type Repository } from '../storage/repository.ts';
@@ -91,7 +92,8 @@ export interface DayResult {
 export interface DigestExtras {
   day?: DayResult | null;
   /** Uzumda topilmagan donalar (jami) va oxirgi hisobotdan beri qo'shilgani. */
-  lost?: { total: number; added: number } | null;
+  /** `closed` — ro'yxat obunada yo'q: soni aytiladi, ariza va'da qilinmaydi. */
+  lost?: { total: number; added: number; closed?: boolean } | null;
   /** Ertaga Uzumdan tushadigan taxminiy summa; ertaga to'lov bo'lmasa yoki ma'lumot chala bo'lsa — null. */
   payout?: number | null;
 }
@@ -217,7 +219,7 @@ ${shown.join('\n')}${more}`);
   if (payout) parts.push(tr`<b>Ertaga Uzumdan taxminan ${roughSum(payout)} tushadi</b>`);
   if (lost && lost.added > 0) {
     parts.push(
-      tr`<b>Uzumda ${lost.added < lost.total ? tr`yana ` : ''}${lost.added} dona topilmadi</b>${opts.appUrl ? `\n<a href="${escapeHtml(opts.appUrl)}/yoqolgan">${tr`Ariza uchun hisobotni olish`}</a>` : ''}`,
+      tr`<b>Uzumda ${lost.added < lost.total ? tr`yana ` : ''}${lost.added} dona topilmadi</b>${opts.appUrl ? `\n<a href="${escapeHtml(opts.appUrl)}/yoqolgan">${lost.closed ? tr`Batafsil` : tr`Ariza uchun hisobotni olish`}</a>` : ''}`,
     );
   }
   if (digestSize(d) === 0) {
@@ -333,8 +335,9 @@ export class NotificationService {
   }
 
   /** Foydalanuvchining barcha do'konlari bo'yicha hisobot. */
-  async digest(userId: string, days: number, lostSeen = 0): Promise<{ digest: Digest; multiShop: boolean; day: DayResult | null; lost: { total: number; added: number } | null; payout: number | null }> {
-    const [shops, taxRate] = await Promise.all([this.repo.listShops({ userId }), this.inventory.getTaxRate(userId)]);
+  async digest(userId: string, days: number, lostSeen = 0): Promise<{ digest: Digest; multiShop: boolean; day: DayResult | null; lost: { total: number; added: number; closed: boolean } | null; payout: number | null }> {
+    const closed = (await readLimits(this.repo, userId)).lost === false;
+    const [shops, taxRate] = await Promise.all([openShopsOf(this.repo, userId), this.inventory.getTaxRate(userId)]);
     const all: Digest = { out: [], soon: [], restock: [], loss: [] };
     for (const shop of shops) {
       const d = digestFor(shop.name, await this.inventory.listProducts(shop.id), days, taxRate);
@@ -354,7 +357,7 @@ export class NotificationService {
       payout,
       multiShop: shops.length > 1,
       day: { units: report.units, pricedUnits: report.pricedUnits, revenue: report.revenue, profit: periodProfit(report, taxRate), taxed: taxRate !== null },
-      lost: lost.at === null ? null : { total, added: Math.max(0, total - lostSeen) },
+      lost: lost.at === null ? null : { total, added: Math.max(0, total - lostSeen), closed },
     };
   }
 

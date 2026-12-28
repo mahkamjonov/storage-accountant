@@ -1,0 +1,125 @@
+/* Hallmark · page: obuna, oferta · macrostructure: Pricing (uchta obuna) · genre: modern-minimal · theme: Sellerbox (design.md)
+ * nav: logotip, til, Kirish · footer: yo'q (sahifa ofertaga havola bilan tugaydi) · enrichment: brend qutisi, ustiga kelganda ochiladi
+ * states: default · hover · focus · active · disabled · loading · error · success · contrast: pass (40–41) · mobile: pass (34, 49–52)
+ * pre-emit critique: P5 H4 E4 S5 R4 V3 */
+
+/* ========== Kirmagan odamga ochiq sahifa ========== */
+.open { min-height: 100dvh; }
+.open__bar { display: flex; align-items: center; gap: var(--space-xs); max-width: calc(1160px + 2 * var(--gutter)); margin: 0 auto; padding: calc(var(--space-sm) + env(safe-area-inset-top)) var(--gutter) var(--space-xs); }
+.open__brand { display: grid; align-items: center; min-height: var(--tap); margin-right: auto; }
+.open__bar .lang-picker { width: auto; align-self: center; }
+.open__in { padding-inline: var(--space-md); }
+.open__main { padding: var(--space-md) var(--gutter) calc(var(--space-2xl) + env(safe-area-inset-bottom)); }
+@media (max-width: 479.98px) { .open__brand { width: 31px; overflow: hidden; } }
+
+.login__links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-lg); font-size: var(--text-sm); }
+.login__links a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--color-ink-2); }
+.locked-note { max-width: 1160px; margin: 0 auto var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-md); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--text-md); }
+.locked-note a { color: inherit; font-weight: 600; white-space: nowrap; }
+.shop-option.is-locked { text-decoration: none; }
+.shop-option.is-locked .row__title { color: var(--color-ink-3); }
+
+.profile__tariff { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-md); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-panel); color: var(--color-ink); text-decoration: none; }
+.profile__tariff:hover { background: var(--color-hover); }
+.profile__tariff > span { display: grid; gap: 2px; min-width: 0; }
+.profile__tariff strong { font-weight: 600; }
+.profile__tariff small { color: var(--color-ink-3); font-size: var(--text-sm); }
+
+/* ========== Obuna yangilash ========== */
+.tariffs { gap: var(--space-xl); }
+.tariffs > header { display: grid; gap: var(--space-xs); }
+.tariffs > header h1, .offer h1 { font-family: var(--font-display); font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem); font-weight: var(--weight-display); font-variation-settings: 'FLAR' 100, 'VOLM' 100; letter-spacing: -0.02em; line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; }
+.tariffs > header p { max-width: 64ch; text-wrap: balance; color: var(--color-ink-2); font-size: var(--text-lg); line-height: 1.45; }
+.tariffs h2 { font-size: var(--text-xl); font-weight: 650; letter-spacing: -0.01em; }
+
+/* Muddat */
+.term { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.12fr); justify-self: start; gap: 4px; width: min(100%, 380px); padding: 4px; border-radius: var(--radius-lg); background: var(--color-track); }
+.term button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 var(--space-xs); border: 0; border-radius: var(--radius-md); background: none; color: var(--color-ink-2); font: inherit; font-weight: 600; white-space: nowrap; }
+.term button:hover { color: var(--color-ink); }
+.term button[aria-checked='true'] { background: var(--color-surface); color: var(--color-ink); }
+.term b { color: var(--color-accent-ink); font-size: var(--text-sm); font-weight: 600; }
+
+/* Uchta obuna: qatorlari bir chiziqda (subgrid) */
+.tariffs { container-type: inline-size; }
+.plans { display: grid; gap: var(--space-md); }
+.plan-card { display: grid; align-content: start; gap: var(--space-md); min-width: 0; padding: var(--space-lg); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-panel); }
+.plan-card > header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; gap: var(--space-sm); }
+.plan-card h2 { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: var(--weight-display); font-variation-settings: 'FLAR' 100, 'VOLM' 100; line-height: 1.1; }
+.plan-card > header p { grid-column: 1 / -1; color: var(--color-ink-2); font-size: var(--text-md); line-height: 1.45; }
+/* Brend qutisi: ustiga kelganda ochiladi, Biznesda ochiq turadi */
+.plan-card .box-mark { fill: var(--color-primary); }
+.plan-card .box-mark__flaps { fill: var(--color-brand-yellow); stroke: var(--color-brand-yellow); }
+.plan-card--top .box-mark, .lost-closed .box-mark { fill: var(--color-on-brand-night); }
+.lost-closed .box-mark__flaps { fill: var(--color-brand-yellow); stroke: var(--color-brand-yellow); }
+@media (hover: hover) { .plan-card:hover .box-mark__flaps { transform: none; } }
+.plan-card__price p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-xs); }
+.plan-card__price strong { font-family: var(--font-display); font-size: clamp(2.125rem, 1.7rem + 1.4vw, 2.75rem); font-weight: var(--weight-display); font-variation-settings: 'FLAR' 100, 'VOLM' 100; letter-spacing: -0.02em; line-height: 1.1; }
+.plan-card__price span { color: var(--color-ink-2); }
+.plan-card__price small { display: block; margin-top: 4px; color: var(--color-ink-3); font-size: var(--text-sm); }
+.plan-card__act { display: grid; align-content: start; justify-items: center; gap: var(--space-xs); }
+.plan-card__act:empty { display: none; }
+.plan-card__act .btn { width: 100%; min-height: 52px; }
+.plan-card__act small { color: var(--color-ink-3); font-size: var(--text-sm); text-align: center; }
+.plan-card__act .text-link { min-height: 32px; font-size: var(--text-sm); }
+.plan-card--top .plan-card__act .text-link { color: var(--color-ink); }
+.plan-card__now { display: grid; place-items: center; width: 100%; min-height: 52px; border-radius: var(--radius-md); background: var(--color-sunken); color: var(--color-ink-2); font-weight: 600; }
+.plan-card .plan-card__go, .lost-closed .btn { background: var(--color-brand-yellow); color: var(--color-on-yellow); font-weight: 650; }
+.plan-card .plan-card__go:hover, .lost-closed .btn:hover { background: var(--color-ink); }
+.plan-card__in { display: grid; align-content: start; gap: var(--space-sm); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+.plan-card__in h3 { font-size: var(--text-lg); font-weight: 650; }
+.plan-card ul { display: grid; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.plan-card li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: var(--space-xs); line-height: 1.35; }
+.plan-card li svg { margin-top: 1px; color: var(--color-accent-ink); }
+.plan-card--top li svg { color: var(--color-brand-yellow); }
+.plan-card li small { display: block; margin-top: 2px; color: var(--color-ink-3); font-size: var(--text-sm); }
+.plan-card .is-out, .plan-card .is-out svg { color: var(--color-ink-3); }
+@container (min-width: 560px) { .plan-card ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm) var(--space-lg); } }
+@container (min-width: 840px) {
+  .plans { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr; }
+  .plan-card { grid-row: span 4; grid-template-rows: subgrid; }
+  .plan-card__act:empty { display: grid; }
+  .plan-card ul { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* "Yo'qolgan tovarlar" obunada bo'lmasa */
+.lost-closed { display: grid; justify-items: start; gap: var(--space-md); max-width: 640px; padding: var(--space-lg); border-radius: var(--radius-xl); }
+.lost-closed h2 { font-size: var(--text-xl); font-weight: 650; text-wrap: balance; }
+.lost-closed p { margin-top: var(--space-2xs); color: var(--color-ink-2); line-height: 1.5; }
+
+/* Hozirgi tarif */
+.mine { display: grid; gap: var(--space-md); padding: var(--space-md); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-panel); }
+.mine__now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-lg); }
+.mine__now p { display: grid; gap: 2px; color: var(--color-ink-3); font-size: var(--text-md); }
+.mine__now p strong { color: var(--color-ink); font-size: var(--text-xl); font-weight: 650; }
+.mine__shops { display: grid; justify-items: start; gap: var(--space-sm); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+.mine__shops p { color: var(--color-ink-2); }
+.mine__shops > div { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.mine__shops > div button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--space-md); border: 0; border-radius: var(--radius-md); background: var(--color-sunken); color: var(--color-ink-2); font: inherit; font-weight: 500; }
+.mine__shops > div button:hover { background: var(--color-track); }
+.mine__shops > div button[aria-checked='true'] { background: var(--color-primary); color: var(--color-on-primary); }
+
+/* Shartlar */
+.tariffs .rules { margin-top: var(--space-lg); }
+.rules { display: grid; gap: var(--space-md); }
+.rules dl { display: grid; gap: var(--space-lg); margin: 0; }
+.rules dt { font-weight: 600; }
+.rules dd { max-width: 58ch; margin: 4px 0 0; color: var(--color-ink-2); line-height: 1.5; }
+.rules a, .offer a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--color-accent-ink); font-weight: 600; }
+
+@media (min-width: 700px) { .rules dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg) var(--space-2xl); } }
+
+/* ========== Oferta ========== */
+.offer { max-width: 720px; gap: var(--space-xl); }
+.open .offer { margin-inline: auto; }
+.offer header p { margin-top: var(--space-xs); color: var(--color-ink-3); }
+/* Hali kuchga kirmaganini ko'rmay o'tib bo'lmasin */
+.offer__draft { background: var(--color-warn-soft); color: var(--color-warn); }
+.offer section { display: grid; gap: var(--space-sm); }
+.offer h2 { font-size: var(--text-xl); font-weight: 650; text-wrap: balance; }
+.offer section p { color: var(--color-ink-2); font-size: 1rem; line-height: 1.6; }
+.offer dl { display: grid; gap: var(--space-xs); margin: 0; }
+.offer dt { color: var(--color-ink-3); font-size: var(--text-sm); }
+.offer dd { margin: 0; }
+
+/* Paketlar serverdan kelguncha narx o'rni bo'sh: noto'g'ri son ko'rinmasin */
+.is-waiting { visibility: hidden; }

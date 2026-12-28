@@ -109,7 +109,7 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState(false);
   const [access, setAccess] = useState(false);
-  const cost = s.paidUntil ? 0 : all.price;
+  const cost = s.paidUntil || s.package ? 0 : all.price;
   const short = Math.max(0, cost - all.balance);
 
   async function set(on: boolean, price: number) {
@@ -130,7 +130,7 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
     setBusy(false);
   }
 
-  const paid = s.paidUntil ? tr`${day(s.paidUntil).split(',')[0]!}gacha to'langan` : all.price ? tr`oyiga ${money(all.price)} so'm` : tr`bepul`;
+  const paid = s.package ? tr`obunangiz ichida` : s.paidUntil ? tr`${day(s.paidUntil).split(',')[0]!}gacha to'langan` : all.price ? tr`oyiga ${money(all.price)} so'm` : tr`bepul`;
   const meta = s.connected
     ? [owner && paid, s.replied > 0 && tr`${num(s.replied)} ta javob yozilgan`].filter(Boolean).join(', ')
     : tr`Sellerbox bu do'konda hali xodim emas`;
@@ -144,7 +144,7 @@ function ShopSwitch({ s, all, name, onChange }: { s: ShopReviews; all: ReviewsOv
           </button>
         )}
         <span className="integration__text">
-          <span className="integration__name">{name}{s.enabled ? <span className="badge badge--ok">{tr`Yoqilgan`}</span> : owner && s.paidUntil ? <span className="badge badge--warn">{tr`To'langan, lekin o'chiq`}</span> : null}</span>
+          <span className="integration__name">{name}{s.enabled ? <span className="badge badge--ok">{tr`Yoqilgan`}</span> : owner && s.paidUntil && !s.package ? <span className="badge badge--warn">{tr`To'langan, lekin o'chiq`}</span> : null}</span>
           <span className="integration__meta">{meta}</span>
         </span>
         {!s.connected && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setAccess(true)}>{tr`Ruxsat berish`}</button>}

@@ -43,6 +43,10 @@ import type {
   SupplyLine,
   SupplySlot,
   SupplyStep,
+  Packages, TariffView, VipsView,
+  TariffId,
+  TariffPage,
+  Months,
   SupplyStock,
   UzumEvent,
   UzumEventStatus,
@@ -119,7 +123,7 @@ export function setAccountLostHandler(fn: () => void) {
 }
 
 /** Yozmaydigan yoki sahifa o'zi yangilaydigan so'rovlar: boshqa sahifalarni qayta yuklatmaydi. */
-const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews(?!\/switch$).*|promos.*|contacts|suggestions|staff.*|invites\/.+)$/;
+const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews(?!\/switch$).*|promos.*|contacts|suggestions|staff.*|admin\/.+|invites\/.+)$/;
 
 /** Serverning o'zi 60 soniyada javob beradi; undan keyin kutish foydasiz. */
 const READ_TIMEOUT_MS = 30_000;
@@ -273,7 +277,7 @@ export const api = {
   devLogin: () => request<{ user: User }>('POST', '/auth/dev-login'),
   logout: () => request<{ ok: true }>('POST', '/auth/logout'),
 
-  shops: () => request<{ shops: ShopWithStats[]; current: string; supply: boolean; account: { id: string; sections: StaffSection[] | null } }>('GET', '/shops'),
+  shops: () => request<{ shops: ShopWithStats[]; current: string; supply: boolean; closed: TariffPage[]; account: { id: string; sections: StaffSection[] | null } }>('GET', '/shops'),
   renameShop: (shopId: string, name: string) => request<{ shop: ShopWithStats }>('PATCH', `/shops/${id(shopId)}`, { name }),
 
   // Xodimlar va taklif
@@ -287,7 +291,19 @@ export const api = {
   acceptInvite: (token: string) => request<{ account: string }>('POST', `/invites/${id(token)}`),
 
   // Sharhlarga avtojavob
-  balance: () => request<{ balance: number; topUpUrl: string | null }>('GET', '/balance'),
+  /** Obuna, balans va to'ldirish havolasi. `changed` — ochiq do'konlar o'zgardi. */
+  tariff: () => request<TariffView & { changed: boolean }>('GET', '/tariff'),
+  chooseShops: (shopIds: string[]) => request<TariffView>('PUT', '/tariff/shops', { shopIds }),
+  startTrial: (id: TariffId) => request<TariffView>('POST', '/tariff/trial', { id }),
+  /** Sotuvdagi paketlar, kirmagan odamga ham ochiq. */
+  packages: () => request<{ packages: Packages }>('GET', '/packages'),
+  savePackages: (packages: Packages) => request<{ packages: Packages }>('PUT', '/admin/packages', { packages }),
+  vips: (q: string) => request<VipsView>('GET', `/admin/vips?q=${encodeURIComponent(q)}`),
+  /** `until` — shu vaqtgacha (ms), null — muddatsiz. `q` — ochiq turgan qidiruv, javobda natijasi ham yangilanadi. */
+  setVip: (input: { id: number; on: boolean; until?: number | null; note?: string | null; q: string }) => request<VipsView>('PUT', '/admin/vips', input),
+  /** `price` — odam ko'rgan summa, `requestId` — takror yuborilsa ikkinchi marta yechilmaydi. */
+  buyTariff: (input: { id: TariffId; months: Months; price: number; requestId: string }) => request<TariffView>('POST', '/tariff/buy', input),
+  cancelTariff: (amount: number) => request<TariffView>('POST', '/tariff/cancel', { amount }),
   reviews: (fresh = false) => request<ReviewsOverview>('GET', `/reviews${fresh ? '?fresh=1' : ''}`),
   /** `price` — foydalanuvchi rozi bo'lgan summa. */
   switchReviews: (shopIds: string[], on: boolean, price: number) => request<{ ok: true }>('PUT', '/reviews/switch', { shopIds, on, price }),
@@ -320,7 +336,8 @@ export const api = {
   payouts: () => request<{ plan: PayoutPlan }>('GET', '/reports/payouts'),
   savePayoutSchedule: (schedule: PayoutSchedule) => request<{ plan: PayoutPlan }>('PUT', '/reports/payouts', { schedule }),
   collectPast: () => request<{ done: boolean; percent: number }>('POST', '/reports/collect'),
-  lost: (opts: { all: boolean }) => request<{ report: LostReport }>('GET', `/lost${opts.all ? '?all=1' : ''}`),
+  /** `closed` — obunada yo'q: faqat nechta topilmagani. */
+  lost: (opts: { all: boolean }) => request<{ report: LostReport; closed?: undefined } | { report: null; closed: { linked: boolean; at: string | null; units: number } }>('GET', `/lost${opts.all ? '?all=1' : ''}`),
   /** Uzum hujjatlarini o'qish; `done: false` — davom ettirish uchun yana chaqiriladi. */
   lostScan: () => request<{ done: boolean }>('POST', '/lost/scan'),
   requisites: () => request<{ requisites: Requisites | null }>('GET', '/settings/requisites'),

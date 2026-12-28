@@ -10,6 +10,7 @@ import { ConfirmDialog, Empty, ErrorBox, SearchInput, SkeletonList, Thumb } from
 import { money, num } from '../../format.ts';
 import { normalizeSearch } from '../../hooks.ts';
 import { AutoSwitch } from './AutoPanel.tsx';
+import { useTariff } from '../../tariff.tsx';
 import { Cover } from './Cover.tsx';
 import { cutGroups, period } from './model.ts';
 import { isPromoGuess, PromoPriceDialog, promoProfit, type Costs } from './PriceDialog.tsx';
@@ -49,6 +50,7 @@ export function SalePanel({
   /** Telefonda aksiyalar ro'yxatiga qaytish. */
   onBack: (() => void) | null;
 }) {
+  const closed = useTariff().data?.tariff?.promos === false;
   const toast = useToast();
   const [error, setError] = useState<Error | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -121,7 +123,7 @@ export function SalePanel({
       {!enabled && onBack && sale.involved > 0 && (
         <div className="promo-offer promo-offer--line sb-night">
           <p>{tr`Tugagach keyingisiga avtomatik qo'shilsin`}</p>
-          <button type="button" className="btn promo-offer__on" aria-label={tr`Avtomatik qo'shishni yoqish`} onClick={onEnable}>{tr`Yoqish`}</button>
+          {closed ? <Link className="btn promo-offer__on" to="/obuna">{tr`Obunalar`}</Link> : <button type="button" className="btn promo-offer__on" aria-label={tr`Avtomatik qo'shishni yoqish`} onClick={onEnable}>{tr`Yoqish`}</button>}
         </div>
       )}
 

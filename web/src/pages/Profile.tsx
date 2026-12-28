@@ -2,7 +2,7 @@
 // o'ngda shaxsiylari), telefonda bitta: avval shaxsiylari.
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AUTH_TEXT, formatDateLabel, translate, UZUM_KEY_TEXT, USER_TEXT } from '../../../domain/index.ts';
 import { api, type NotifyStatus, type UzumShopStatus } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
@@ -14,6 +14,8 @@ import { num, timeAgo } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useSession } from '../session.tsx';
 import { openAccount, useShop } from '../shop.tsx';
+import { useTariff } from '../tariff.tsx';
+import { tariffMeta, tariffTitle } from '../tariffText.ts';
 import { applyTheme, readTheme, type Theme } from '../theme.ts';
 import { useUzumSync } from '../uzumSync.ts';
 
@@ -21,7 +23,7 @@ const UZUM_LOGO = '/marketplaces/uzum.png';
 
 export function ProfilePage() {
   const { hash } = useLocation();
-  const { owner, accounts } = useShop();
+  const { owner, accounts, supply } = useShop();
   // /profil#omborlar kabi havola — o'sha bo'limga tushiriladi.
   useEffect(() => {
     if (!hash) return;
@@ -48,6 +50,11 @@ export function ProfilePage() {
         </div>
         {owner && (
           <div className="profile__main">
+            {supply && (
+              <Section id="obuna" title={tr`Obuna`}>
+                <TariffLine />
+              </Section>
+            )}
             <Section id="uzum" title="Uzum Market">
               <UzumConnection />
             </Section>
@@ -67,6 +74,19 @@ function Section({ id, title, children }: { id: string; title: string; children:
       <h2 id={`${id}-title`} className="profile__title">{title}</h2>
       {children}
     </section>
+  );
+}
+
+function TariffLine() {
+  const { data } = useTariff();
+  return (
+    <Link to="/obuna" className="profile__tariff">
+      <span>
+        <strong>{data?.tariff ? tariffTitle(data.tariff) : tr`Obunalar va narxlar`}</strong>
+        {data?.tariff && <small>{tariffMeta(data.tariff)}</small>}
+      </span>
+      <Icon name="chevron" size={18} />
+    </Link>
   );
 }
 

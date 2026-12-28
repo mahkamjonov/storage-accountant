@@ -120,7 +120,7 @@ Bitta savol: **qancha topdim va nega?**
 - So'rov har 20 soniyada, faqat Taymslotlar va Ta'minlashlarda, qidiruv ketayotganda, oyna ochiq va odam 10 daqiqa ichida nimadir qilgan bo'lsa (`searches.tsx`). Boshqa sahifalarda ochilganda va oynaga qaytilganda. Uzumga so'rov ketmaydi.
 
 ## Menyu
-- Uchta guruh, sarlavhasiz: tovar (Ombor, Ta'minlashlar, Taymslotlar, Yo'qolgan tovarlar) · pul (Narx va foyda, Aksiyalar, Sharhlar, Hisobotlar) · qolgani (Xodimlar, Bog'lanish, Taklif qoldirish).
+- Uchta guruh, sarlavhasiz: tovar (Ombor, Ta'minlashlar, Taymslotlar, Yo'qolgan tovarlar) · pul (Narx va foyda, Aksiyalar, Sharhlar, Hisobotlar) · qolgani (Xodimlar, Obuna yangilash, Bog'lanish, Taklif qoldirish). Obuna yangilash faqat egasiga.
 - "Tun" fonida, guruhlar orasida ingichka chiziq. Nomlar Inter 400; faol band ham qalin emas: binafsha fon, oq yozuv, sariq ikonka. Menyuda yagona sariq tugma — "To'ldirish". Qator balandligi ekranga qarab (`--row`), aylantirish chiqmaydi. "Yana" oynasida ham shu guruhlar.
 
 ## Tillar
@@ -131,6 +131,15 @@ Bitta savol: **qancha topdim va nega?**
 ## Balans (`Wallet`)
 - Egasiga har sahifada ko'rinadi: kompyuterda chap menyu pastida, Profil ustida; telefonda yuqori qatorda (`.topbar`), Profil tugmasi yonida. Nakladnoy yaratish oynalarida telefonda yashirin.
 - Butun blok bitta havola: botda to'ldirish oynasi ochiladi. Xodimga ko'rinmaydi.
+
+## Obuna yangilash (`/obuna`) va Oferta (`/oferta`)
+- **Odatiy narx sahifasi**: Start, Pro, Biznes yonma-yon, tepasida muddat (1, 3, 12 oy). Ehtiyoj hisoblagichi va taqqoslash jadvali rad etilgan ("juda murakkab"). Har kartada kimga, narx, bitta tugma, do'konlar soni va menyudagi nomi bilan sahifalar; farqi nom ostida, yo'g'i chiziqcha bilan. Narx va sonlar faqat `domain/tariff.ts` dan.
+- **Biznesga undash qo'pol emas**: "Eng ommabop", chizilgan narx, shoshirish yo'q. Kartasi "tun" fonida, qutisi ochiq, sariq tugma faqat unda; taymslotlar qiymati haqiqiy narx bilan; do'koni ko'p odamga sarlavha ostida qaysi obuna sig'dirishi aytiladi.
+- **"Yo'qolgan tovarlar" faqat Biznesda.** Boshqasida menyuda turadi: topilmagan soni ko'rinadi, ro'yxat va ariza o'rnida bitta "tun" blok (`.lost-closed`). Belgilar o'chmaydi. Server ham yopadi.
+- Odamga ko'rinadigan so'z — "obuna" ("tarif", "paket" emas); kodda `tariff`.
+- Kirmagan odamga ham ochiq (`PublicShell`: logotip, til, Kirish). Balansdagi pul qaytarilmasligi to'lashdan oldin aytiladi.
+- Sig'magan do'kon yopiladi, o'chmaydi: hamma sahifa tepasida sariq eslatma (`.locked-note`), tanlash Obuna yangilash sahifasida.
+- Oferta: 720 px ustun, oddiy matn. Ijrochi `web/src/legal.ts` da; yozilmaguncha "loyiha" deb turadi.
 
 ## Sharhlar (`/sharhlar`)
 - Uch bo'lim: **Avtojavob** (birinchi ochiladi) · Javobsiz (yonida soni) · Nimadan norozi. Ochiq bo'lim manzilda (`?bolim=`).
@@ -180,6 +189,25 @@ Bitta savol: **qancha topdim va nega?**
 - **Nakladnoy bloki** (`.plan-sum.sb-night`): saytning eng kuchli ishi, shuning uchun sahifadagi yagona to'q yuza va yagona sariq tugma. Sarlavhasi — va'da: "Nakladnoyni shu yerda yarating. Uzum kabinetiga kirish shart emas." Son yozilgani sari tovar rasmlari shu yerda yig'iladi, tugmadagi quti (`BoxMark`) ochiladi. Tugma doim yorqin: son yozilmagan bo'lsa birinchi son maydoniga olib boradi va nima qilishni aytadi. Excel faqat son yozilganda, sokin. Yaltirash, gradient va cheksiz harakat yo'q.
 - **Nakladnoy fayli** — oyna, 4 qadam: faylni yuklab olish (har do'konga alohida) → Uzum kabinetida «Ta'minlashlar» → «fayldan» → tekshirib tasdiqlash. Tannarxi yo'q kartochkalarniki shu yerda so'raladi va saqlanadi; faylga kirmaydigan SKU'lar ochiq aytiladi.
 - "Nakladnoylaringiz"da ikkitasi ko'rinadi, qolgani tugma bilan: jadval pastga surilib ketmasin.
+
+## Bosh sahifa (`/`, faqat kirmagan odamga)
+- Asosiy gap bitta: **o'z omboridagi va Uzumdagi tovar bitta ro'yxatda, nakladnoy ham shu yerda yaratiladi**. Birinchi ekranda ishlaydigan ro'yxat turadi. Keyin tartib: muammo (uch joydagi yozuv) → bitta ro'yxat (ombor, muddat, nakladnoy) → tunda taymslot → imkoniyatlar → qanday ishlaydi → narxlar → savollar → tong.
+- **Uslub: bitta kun osmoni.** Tepada kunduz, o'rtada tun, oxirida tong (`pages/landing/img`, o'zimiz chizgan). Orasida oq qog'oz va juda yirik yozuv. 3D buyum, mahsulot surati, stok foto, yassi multfilm chizma, yaltirash yo'q. Rasm va yozuv ustma-ust kelsa, avval yozuvning o'qilishi.
+- Shrift: Onest (faqat shu sahifada, `--font-land`), Caveat faqat daftar kartasida. Ranglar `--color-land-*`: sariq — olib boriladigan son, belgilangan so'z va Pro tugmasi; binafsha — faqat Uzumdagi son va logotip; asosiy tugma to'q.
+- **Bitta holat** (`landing/scene.ts`, `useStock`): sahifaning istalgan joyida son o'zgarsa, hamma ro'yxat, muddat chizig'i va nakladnoy ham o'zgaradi.
+- Harakat kam va ma'noli: yo'lak uzayadi, nakladnoy to'g'rilanadi, lupa sekin qidiradi, topilgan vaqt xabari keladi, imkoniyatlar 5,5 soniyada almashadi (odam nom bossa to'xtaydi). Matn va bo'limlar suzib chiqmaydi. `prefers-reduced-motion`da harakat yo'q.
+- **Imkoniyatlar** (`Features`): menyudagi hamma bo'lim o'z nomi bilan; telefonda ochiladigan ro'yxat. Yangi bo'lim qo'shilsa, shu ro'yxatga ham qo'shiladi.
+- Sonlar o'ylab topilgan, har namunada "Misol" yozuvi bor va har sonning yonida tovar nomi yoki birligi turadi; haqiqiy nakladnoy yaratilmaydi. Soxta mijoz sharhi, foydalanuvchi soni va foyda va'dasi yo'q. Bo'lim ustidagi mayda yozuv, yotiq (italic) sarlavha va raqamlangan sarlavha yo'q.
+- Tarif narxi va tarkibi `usePackages()` dan: admin o'zgartirsa, sahifa ham o'zgaradi. Tundagi sanalar doim keyingi hafta.
+- Yorug' va tungi ko'rinishda bir xil. 700 px gacha telefon joylashuvi, 1000 px gacha bitta ustun.
+
+## Boshqaruv (`/boshqaruv`, faqat Sellerbox adminlariga)
+- Ikki bo'lim: "Obuna paketlari" va "VIP". Menyuda faqat adminga ko'rinadi (`TariffView.admin`), huquqni har so'rovda bot tekshiradi.
+- Paketlar uch kartada, uchalasida ham bir xil maydonlar: narx (Start'da 0 — bepul), bepul sinov kuni, do'konlar, xodimlar, taymslot soni va narxi, ochiq sahifalar. Ombor va Taymslotlar doim ochiq. Sahifa yopilsa, ichidagi avtomatik ish ham o'chadi.
+- Obunada yopiq sahifa menyuda qoladi, ichida qaysi obunada borligi aytiladi (`Closed.tsx`); ma'lumotini server ham bermaydi (`pageOf`).
+- Son joyida yoziladi. Saqlash bloki faqat biror narsa o'zgarganda, pastda o'rtada; saqlashdan oldin eski va yangi qiymat ko'rsatiladi. Olingan obunalar eski shartida qoladi.
+- VIP: qidirib topiladi (ism, @username, ID, do'kon), muddat va izoh bilan beriladi. Odamning o'zida obunasi o'rnida "VIP" yozuvi turadi.
+- Hech bir sahifa paket narxini yoki tarkibini koddan yozmaydi: `usePackages()`, obuna nomlari ro'yxati — `plansWith()`.
 
 ## Oraliq va shakl
 - 4 pt shkala: `--space-2xs` (4) … `--space-2xl` (48). Faqat tokenlar.

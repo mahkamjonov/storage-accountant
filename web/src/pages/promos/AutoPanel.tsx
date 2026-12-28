@@ -1,6 +1,7 @@
 // Avtomatik qayta qo'shish: yoqish, cheklovlar, o'tmagan tovarlar va tarix. Ishni Sellerbox boti har soatda bajaradi.
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { promoReason, promoStatus, type Promo, type PromoItem, type PromoLimits, type PromoLogEntry, type PromoProduct, type PromoTone, type ShopPromos } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
 import { Icon } from '../../components/Icon.tsx';
@@ -8,6 +9,8 @@ import { useToast } from '../../components/Toast.tsx';
 import { ConfirmDialog, Thumb } from '../../components/ui.tsx';
 import { money, num, timeAgo } from '../../format.ts';
 import { useMediaQuery } from '../../hooks.ts';
+import { plansWith, usePackages } from '../../packages.ts';
+import { useTariff } from '../../tariff.tsx';
 import { Cover } from './Cover.tsx';
 import { day, type Leaving } from './model.ts';
 import { PromoPriceDialog, type Costs } from './PriceDialog.tsx';
@@ -49,7 +52,8 @@ function limitsText({ profit, stock }: PromoLimits): string {
 }
 
 /** O'chiq holat: nima bo'lishi sarlavhada, ostida bitta aniq tugma. O'ngda (kompyuterda) aynan shu tovarlarning rasmlari; aksiyada tovar bo'lmasa, hozirgi aksiyalar muqovasi. */
-function AutoOffer({ soon, items, covers, onEnable, onLog }: { soon: Leaving | null; /** Chiqadigan tovarlar; hali olinmagan bo'lsa — null. */ items: { id: number; image: string | null }[] | null; covers: Promo[]; onEnable: () => void; onLog: (() => void) | null }) {
+function AutoOffer({ closed, soon, items, covers, onEnable, onLog }: { /** Obunada yo'q: tugma o'rniga obunalar. */ closed: boolean; soon: Leaving | null; /** Chiqadigan tovarlar; hali olinmagan bo'lsa — null. */ items: { id: number; image: string | null }[] | null; covers: Promo[]; onEnable: () => void; onLog: (() => void) | null }) {
+  const { packages } = usePackages();
   const wide = useMediaQuery('(min-width: 960px)');
   const max = useMediaQuery('(min-width: 1200px)') ? 5 : 3;
   const total = items?.length ?? soon?.count ?? 0;
@@ -62,7 +66,12 @@ function AutoOffer({ soon, items, covers, onEnable, onLog }: { soon: Leaving | n
           {soon ? tr`Yoqsangiz, keyingi aksiyaga shu narx bilan avtomatik qo'shiladi.` : tr`Aksiya tugagach, tovarlaringiz keyingisiga shu narx bilan qo'shiladi. Hozir o'chiq.`}
           {onLog && <> <button type="button" className="text-link" onClick={onLog}>{tr`Tarix`}</button></>}
         </p>
-        <button type="button" className="btn promo-offer__on" onClick={onEnable}>{tr`Avtomatik qo'shishni yoqish`}</button>
+        {closed ? (
+          <>
+            <p>{plansWith(packages, (p) => p.promos) ? tr`Avtomatik qo'shish ${plansWith(packages, (p) => p.promos)} obunasida bor. Qo'lda qo'shaverasiz.` : tr`Avtomatik qo'shish hozircha yopiq. Qo'lda qo'shaverasiz.`}</p>
+            <Link className="btn promo-offer__on" to="/obuna">{tr`Obunalarni ko'rish`}</Link>
+          </>
+        ) : <button type="button" className="btn promo-offer__on" onClick={onEnable}>{tr`Avtomatik qo'shishni yoqish`}</button>}
       </div>
       {wide && (soon ? (
         <div className="promo-offer__goods" aria-hidden="true">
@@ -91,6 +100,8 @@ export function AutoPanel({ s, name, joined, soon, items, all, costs, asking, on
   const out = s.products.filter((p) => p.state !== 'in' && !joined.has(p.id)).map((p) => ({ p, status: promoStatus(p, day, money) }));
   const stuck = out.filter((x) => x.status.tone === 'problem');
   const rest = out.filter((x) => x.status.tone !== 'problem').sort((a, b) => Number(b.status.tone === 'wait') - Number(a.status.tone === 'wait'));
+
+  const closed = useTariff().data?.tariff?.promos === false;
 
   async function off() {
     setBusy(true);
@@ -123,7 +134,7 @@ export function AutoPanel({ s, name, joined, soon, items, all, costs, asking, on
   return (
     <>
       {!s.enabled ? (
-        <AutoOffer soon={soon} items={items} covers={all.filter((x) => x.image)} onEnable={() => onAsk(true)} onLog={s.log.length ? () => setDialog('log') : null} />
+        <AutoOffer closed={closed} soon={soon} items={items} covers={all.filter((x) => x.image)} onEnable={() => onAsk(true)} onLog={s.log.length ? () => setDialog('log') : null} />
       ) : (
         <section className="panel promo-auto" aria-labelledby="promo-auto-title">
           <div className="promo-auto__main">

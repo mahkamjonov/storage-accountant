@@ -1,6 +1,7 @@
 // Xodimlar (faqat egasiga): taklif havolasi, kimga qaysi do'kon va bo'lim ochiq. Xodim o'z Telegrami bilan kiradi.
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { INVITE_DAYS, STAFF_SECTION_TEXT, STAFF_SECTIONS, type StaffMember, type StaffSection } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
@@ -9,16 +10,21 @@ import { useToast } from '../components/Toast.tsx';
 import { ConfirmDialog, Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { num } from '../format.ts';
 import { useAsync } from '../hooks.ts';
+import { plansWith, usePackages } from '../packages.ts';
 import { useShop } from '../shop.tsx';
+import { useTariff } from '../tariff.tsx';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function StaffPage() {
+  const { packages } = usePackages();
   const state = useAsync(() => api.staff(), []);
   /** Ochiq oyna: yangi xodim yoki tahrirlanayotgani. */
   const [dialog, setDialog] = useState<StaffMember | 'new' | null>(null);
   const staff = state.data?.staff ?? [];
-  const add = (
+  const limit = useTariff().data?.tariff?.staff ?? null;
+  const full = limit !== null && staff.length >= limit;
+  const add = full ? <Link className="btn btn--primary" to="/obuna">{tr`Obunalarni ko'rish`}</Link> : (
     <button type="button" className="btn btn--primary" disabled={!state.data} onClick={() => setDialog('new')}>
       <Icon name="plus" size={18} />{tr`Xodim qo'shish`}</button>
   );
@@ -31,10 +37,11 @@ export function StaffPage() {
         </div>
         {staff.length > 0 && add}
       </header>
+      {full && staff.length > 0 && <p className="notice notice--muted">{limit ? tr`Obunangizda ${num(limit)} ta xodim bor. Ko'proq xodim uchun obunani yangilang.` : tr`Obunangizda xodim yo'q: qo'shganlaringiz ro'yxatda turadi, lekin kira olmaydi.`}</p>}
       {!state.data ? (
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={3} />
       ) : staff.length === 0 ? (
-        <Empty title={tr`Hali xodim yo'q`} action={add}>{tr`Omborchi yoki menejeringizni qo'shing. Unga bitta havola yuborasiz, parol kerak emas.`}</Empty>
+        <Empty title={tr`Hali xodim yo'q`} action={add}>{full ? (plansWith(packages, (p) => p.staff !== 0) ? tr`Xodim qo'shish ${plansWith(packages, (p) => p.staff !== 0)} obunasida bor.` : tr`Xodim qo'shish hozircha yopiq.`) : tr`Omborchi yoki menejeringizni qo'shing. Unga bitta havola yuborasiz, parol kerak emas.`}</Empty>
       ) : (
         <ul className="panel staff-list" role="list">
           {staff.map((m) => <StaffRow key={m.id} m={m} onOpen={() => setDialog(m)} />)}

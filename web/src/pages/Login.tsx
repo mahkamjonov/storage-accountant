@@ -2,7 +2,8 @@
 // Kod sahifa ochilganda olinadi — tugma oddiy havola bo'ladi: telefonda Telegram ilovasi to'g'ridan-to'g'ri ochiladi
 // va brauzer oynalarni bloklamaydi.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { tr } from '../../../domain/i18n.ts';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AUTH_TEXT } from '../../../domain/index.ts';
 import { api, type AuthOptions, type User } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
@@ -295,6 +296,7 @@ export function LoginPage() {
             {AUTH_TEXT.devLogin}
           </button>
         )}
+        <p className="login__links"><Link to="/obuna">{tr`Obunalar va narxlar`}</Link><Link to="/oferta">{tr`Ommaviy oferta`}</Link></p>
       </div>
     </div>
   );

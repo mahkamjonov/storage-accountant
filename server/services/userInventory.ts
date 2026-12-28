@@ -16,6 +16,7 @@ import {
 } from './inventory.ts';
 import { lostReport, noteLostFile, setLostClaims, setLostPrices } from './lost.ts';
 import { readPayouts, savePayoutSchedule } from './payouts.ts';
+import { readLimits, unlocked } from './tariff.ts';
 
 const NOT_FOUND: Record<OwnedKind | 'shop', () => AppError> = {
   shop: () => new AppError(404, 'SHOP_NOT_FOUND', "Do'kon topilmadi."),
@@ -36,8 +37,10 @@ export class UserInventory {
     private readonly only: readonly string[] | null = null,
   ) {}
 
-  /** Xodimga Uzumga ulangan do'konlarning hammasi ochilmagan: umumiy xarajatlar uning hisobotiga qo'shilmaydi. */
+  /** Uzumga ulangan do'konlarning hammasi ochiq emas (xodim yoki obuna): umumiy xarajatlar hisobotga qo'shilmaydi. */
   private partial = false;
+  /** Obunaga sig'magan do'konlar: ma'lumoti turibdi, lekin ochilmaydi. */
+  private closed: Shop[] = [];
 
   // ---------- Huquq ----------
 
@@ -51,11 +54,14 @@ export class UserInventory {
   }
 
   private async loadShops(): Promise<Shop[]> {
-    const shops = await this.repo.listShops({ userId: this.userId });
+    const all = await this.repo.listShops({ userId: this.userId });
+    const shops = all.length > 1 ? unlocked(all, await readLimits(this.repo, this.userId)) : all;
+    this.closed = all.filter((s) => !shops.includes(s));
+    this.partial = this.closed.length > 0;
     if (this.only) {
       const open = shops.filter((s) => this.only!.includes(s.id));
       if (!open.length) throw new AppError(403, 'NO_SHOPS', "Sizga ochilgan do'kon yo'q. Do'kon egasiga ayting.");
-      this.partial = shops.some((s) => s.uzumShopId !== null && !open.includes(s));
+      this.partial = all.some((s) => s.uzumShopId !== null && !open.includes(s));
       return open;
     }
     if (shops.length > 0) return shops;
@@ -102,6 +108,12 @@ export class UserInventory {
     const shops = await this.myShops();
     const counts = await Promise.all(shops.map((s) => this.repo.listProducts({ shopId: s.id }).then((ps) => ps.length)));
     return shops.map((s, i) => ({ ...s, productCount: counts[i]! }));
+  }
+
+  /** Obuna yopgan do'konlar: egasiga nomi ko'rinadi, xolos. */
+  async lockedShops(): Promise<ShopWithStats[]> {
+    await this.myShops();
+    return this.only ? [] : this.closed.map((s) => ({ ...s, productCount: 0, locked: true }));
   }
 
   /** So'ralgan do'kon (faqat o'ziniki); bo'lmasa — birinchisi. */

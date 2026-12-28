@@ -2,6 +2,7 @@
 // Yuqorida marketplace logolari (gorizontal); bosilganda o'sha marketplace'dagi do'konlar chiqadi.
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { ShopWithStats } from '../../../domain/index.ts';
 import { useShopCounts, type ShopCount } from '../searches.tsx';
 import { useShop } from '../shop.tsx';
@@ -29,7 +30,7 @@ export function marketplaceLogo(shop: ShopWithStats | null): string | null {
 }
 
 export function ScopePicker() {
-  const { shops, shop, select, allShops, setAllShops } = useShop();
+  const { shops, locked, shop, select, allShops, setAllShops } = useShop();
   const counts = useShopCounts();
   const [open, setOpen] = useState(false);
   const [market, setMarket] = useState<Marketplace['id']>('uzum');
@@ -102,6 +103,17 @@ export function ScopePicker() {
             {list.map((s) => (
               <li key={s.id}>
                 <ScopeOption title={s.name} note={slotNote(counts.get(s.id))} current={!allShops && s.id === shop.id} onClick={() => choose(s.id)} />
+              </li>
+            ))}
+            {market === 'uzum' && locked.map((s) => (
+              <li key={s.id}>
+                <Link to="/obuna" className="row row--button shop-option is-locked" onClick={() => setOpen(false)}>
+                  <span className="row__main">
+                    <span className="row__title">{s.name}</span>
+                    <span className="row__meta">{tr`Obunaga sig'madi, yopiq`}</span>
+                  </span>
+                  <Icon name="chevron" size={18} />
+                </Link>
               </li>
             ))}
           </ul>

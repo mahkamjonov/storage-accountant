@@ -20,6 +20,8 @@ export interface ShopReviews {
   forbidden: boolean;
   /** Shu vaqtgacha to'langan (ms). */
   paidUntil: number | null;
+  /** Do'kon obunada: avtojavob uchun alohida to'lanmaydi. */
+  package: boolean;
   /** Shu paytgacha yozilgan javoblar. */
   replied: number;
   ratings: Record<Rating, RatingReply> | null;

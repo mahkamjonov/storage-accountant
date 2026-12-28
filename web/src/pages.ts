@@ -19,6 +19,7 @@ function page(path: RegExp, load: Load) {
   );
 }
 
+export const LandingPage = page(/^\/$/, () => import('./pages/Landing.tsx').then((m) => ({ default: m.LandingPage })));
 export const PlanPage = page(/^\/taminot$/, () => import('./pages/Plan.tsx').then((m) => ({ default: m.PlanPage })));
 export const TimePage = page(/^\/taminot\/.*vaqt$/, () => import('./pages/supply/Time.tsx').then((m) => ({ default: m.TimePage })));
 export const SupplyPage = page(/^\/taminot\/[^/]+\/[^/]+$/, () => import('./pages/supply/Supply.tsx').then((m) => ({ default: m.SupplyPage })));
@@ -34,6 +35,9 @@ export const StaffPage = page(/^\/xodimlar/, () => import('./pages/Staff.tsx').t
 export const SuggestPage = page(/^\/taklif-qoldirish/, () => import('./pages/Suggest.tsx').then((m) => ({ default: m.SuggestPage })));
 export const ContactsPage = page(/^\/boglanish/, () => import('./pages/Contacts.tsx').then((m) => ({ default: m.ContactsPage })));
 export const InvitePage = page(/^\/taklif\//, () => import('./pages/Invite.tsx').then((m) => ({ default: m.InvitePage })));
+export const TariffsPage = page(/^\/obuna/, () => import('./pages/Tariffs.tsx').then((m) => ({ default: m.TariffsPage })));
+export const AdminPage = page(/^\/boshqaruv/, () => import('./pages/Admin.tsx').then((m) => ({ default: m.AdminPage })));
+export const OfferPage = page(/^\/oferta/, () => import('./pages/Offer.tsx').then((m) => ({ default: m.OfferPage })));
 export const LoginPage = page(/^\/kirish/, () => import('./pages/Login.tsx').then((m) => ({ default: m.LoginPage })));
 
 const quiet = (load: Load) => load().catch(() => undefined);

@@ -16,6 +16,7 @@ import type { PromosService } from '../services/promos.ts';
 import type { ReviewsService } from '../services/reviews.ts';
 import type { RequisitesService } from '../services/requisites.ts';
 import { StaffService, type Account } from '../services/staff.ts';
+import { pageOf, readLimits, savedPackages, type TariffService } from '../services/tariff.ts';
 import { UserInventory } from '../services/userInventory.ts';
 import type { Repository } from '../storage/repository.ts';
 import { RateLimiter } from './rateLimit.ts';
@@ -45,6 +46,8 @@ export interface AppDeps {
   promos?: PromosService;
   /** Takliflar va kontaktlar (berilmasa — o'chiq). */
   desk?: DeskService;
+  /** Obuna va obunalar (berilmasa — cheklov yo'q). */
+  tariffs?: TariffService;
   /** Faqat lokal ishlab chiqish: botsiz kirish. Netlify'da har doim null. */
   devLogin?: { telegramId: number } | null;
   /** Bazadagi bir martalik tayyorgarlik (ko'p foydalanuvchiga o'tish) — har so'rovdan oldin kutiladi. */
@@ -76,6 +79,8 @@ const BOOT = new Set(['/auth/me', '/shops', '/accounts', '/settings/tax', '/prod
 const HEAVY: [RegExp, number][] = [
   [/^\/notifications\/test$/, 5],
   [/^\/suggestions$/, 5],
+  [/^\/tariff\//, 20],
+  [/^\/admin\//, 60],
   [/^\/uzum\/key$/, 10],
   [/^\/(uzum\/sync|reports\/collect|lost\/scan)$/, 90],
 ];
@@ -241,6 +246,9 @@ export function createApp(deps: AppDeps) {
     return c.json({ ok: true });
   });
 
+  // Narxlar hammaga ochiq: bosh sahifa va "Obuna yangilash" kirmagan odamga ham ko'rinadi.
+  app.get('/packages', async (c) => c.json({ packages: await savedPackages(repo) }));
+
   // Quyidagi barcha yo'llar kirishni talab qiladi.
   app.use('*', async (c, next) => {
     const session = sessions.verify(getCookie(c, COOKIE));
@@ -263,12 +271,24 @@ export function createApp(deps: AppDeps) {
   app.post('/invites/:token', async (c) => c.json(await staff.accept(c.get('user').id, c.req.param('token'))));
   app.get('/accounts', async (c) => c.json({ accounts: await staff.accounts(c.get('user').id) }));
 
+  // Admin sahifasi: hisob va do'kondan oldin, chunki so'rov doim kirgan odamning o'z nomidan (birovning xodimi bo'lsa ham). Adminligini bot tekshiradi.
+  const admins = (): TariffService => {
+    if (!deps.tariffs) throw new AppError(503, 'TARIFF_DOWN', "Obuna xizmati ulanmagan.");
+    return deps.tariffs;
+  };
+  const self = (c: Context<Env>) => ({ telegramId: c.get('user').telegramId });
+  app.put('/admin/packages', async (c) => c.json({ packages: await admins().savePackages(self(c), (await readJson(c)).packages) }));
+  app.get('/admin/vips', async (c) => c.json(await admins().vips(self(c), c.req.query('q') ?? '')));
+  app.put('/admin/vips', async (c) => c.json(await admins().setVip(self(c), await readJson(c))));
+
   // Kimning hisobi: o'ziniki yoki u xodim bo'lgan egasiniki. Xodimga faqat ochilgan bo'limlar (./staffRules.ts).
   app.use('*', async (c, next) => {
     const account = await staff.account(c.get('user').id, c.req.header('x-account') || undefined);
     if (account.sections && !staffMay(account.sections, c.req.method, c.req.path.replace(/^\/api/, ''))) {
       throw new AppError(403, 'NO_ACCESS', "Bu bo'lim sizga ochilmagan. Do'kon egasidan so'rang.");
     }
+    const page = pageOf(c.req.method, c.req.path.replace(/^\/api/, ''));
+    if (page && (await readLimits(repo, account.ownerId)).closed?.includes(page)) throw new AppError(403, 'TARIFF_NEEDED', "Bu sahifa hozirgi obunangizda yopiq.");
     c.set('account', account);
     c.set('inv', new UserInventory(repo, inventory, account.ownerId, account.shopIds));
     await next();
@@ -285,7 +305,7 @@ export function createApp(deps: AppDeps) {
 
   // ---------- Do'konlar ----------
 
-  app.get('/shops', async (c) => c.json({ shops: await c.get('inv').listShops(), current: c.get('shop').id, supply: deps.supply?.available ?? false, account: { id: ownerId(c), sections: c.get('account').sections } }));
+  app.get('/shops', async (c) => c.json({ shops: [...(await c.get('inv').listShops()), ...(await c.get('inv').lockedShops())], current: c.get('shop').id, supply: deps.supply?.available ?? false, closed: (await readLimits(repo, ownerId(c))).closed ?? [], account: { id: ownerId(c), sections: c.get('account').sections } }));
 
   app.patch('/shops/:id', async (c) => {
     const { name } = await readJson(c);
@@ -332,7 +352,17 @@ export function createApp(deps: AppDeps) {
 
   // Uzumda yo'qolgan tovarlar: ?all=1 — barcha do'konlar
   const lost = (c: Context<Env>) => c.get('inv').lost(c.req.query('all') === '1' ? null : c.get('shop').id);
-  app.get('/lost', async (c) => c.json({ report: await lost(c) }));
+  /** Obunada yo'q bo'lsa, ro'yxat berilmaydi, faqat nechta topilmagani: sahifa nima berishini odam o'z sonida ko'radi. */
+  const lostOpen = async (c: Context<Env>) => (await readLimits(repo, ownerId(c))).lost !== false;
+  app.use('/lost/*', async (c, next) => {
+    if (c.req.method === 'PUT' && !(await lostOpen(c))) throw new AppError(403, 'TARIFF_NEEDED', "«Yo'qolgan tovarlar» hozirgi obunangizda yopiq.");
+    await next();
+  });
+  app.get('/lost', async (c) => {
+    const report = await lost(c);
+    if (await lostOpen(c)) return c.json({ report });
+    return c.json({ report: null, closed: { linked: report.linked, at: report.at, units: report.skus.reduce((n, s) => n + Math.max(0, s.lost - s.claim.done), 0) } });
+  });
 
   /** Uzum hujjatlarini o'qib, hisobni yangilaydi. `done: false` — vaqt tugadi, davom ettirish uchun yana chaqiriladi. */
   app.post('/lost/scan', async (c) => c.json(await uzum.scanLost(ownerId(c), { budgetMs: deps.syncBudgetMs })));
@@ -496,6 +526,18 @@ export function createApp(deps: AppDeps) {
   const shopOf = (c: Context<Env>): string => c.req.param('shopId')!;
 
   // Xodimga yopiq (staffRules): balans egasiniki.
+  // ---------- Obunalar (faqat egasi) ----------
+
+  const tariffs = (): TariffService => {
+    if (!deps.tariffs) throw new AppError(503, 'TARIFF_DOWN', "Obuna xizmati ulanmagan.");
+    return deps.tariffs;
+  };
+  app.get('/tariff', async (c) => c.json(await tariffs().view(await actor(c))));
+  app.put('/tariff/shops', async (c) => c.json(await tariffs().choose(await actor(c), (await readJson(c)).shopIds)));
+  app.post('/tariff/trial', async (c) => c.json(await tariffs().start(await actor(c), (await readJson(c)).id)));
+  app.post('/tariff/buy', async (c) => c.json(await tariffs().buy(await actor(c), await readJson(c))));
+  app.post('/tariff/cancel', async (c) => c.json(await tariffs().cancel(await actor(c), (await readJson(c)).amount)));
+
   app.get('/balance', async (c) => c.json(await supply().balance(await actor(c))));
   app.get('/supply', async (c) => c.json({ supplies: await supply().list(await actor(c)) }));
   app.get('/supply/searches', async (c) => c.json(await supply().searches(await actor(c))));

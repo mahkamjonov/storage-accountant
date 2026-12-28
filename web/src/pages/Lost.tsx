@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDateLabel, daysBetween, todayIso, type LostReport, type LostScheme, type LostState } from '../../../domain/index.ts';
 import { api } from '../api.ts';
+import { BoxMark } from '../components/Brand.tsx';
 import { Calc } from '../components/Calc.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
@@ -13,6 +14,7 @@ import { Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
 import { compactMoney, money, num, timeAgo } from '../format.ts';
 import { useAsync } from '../hooks.ts';
 import { useScan } from '../scan.ts';
+import { plansWith, usePackages } from '../packages.ts';
 import { useShop } from '../shop.tsx';
 import { ClaimDialog } from './lost/ClaimDialog.tsx';
 import { claimLines } from './lost/claimFile.ts';
@@ -71,15 +73,19 @@ export function LostPage() {
   const [notYet, setNotYet] = useState<string | null>(null);
   const today = todayIso();
   const report = state.data?.report;
+  const closed = state.data?.closed;
 
   // Birinchi marta — o'zi hisoblaydi, tugma izlash shart emas.
-  const first = report?.linked === true && report.at === null;
+  const known = report ?? closed;
+  const first = known?.linked === true && known.at === null;
   const started = useRef(false);
   useEffect(() => {
     if (!first || started.current) return;
     started.current = true;
     void scan();
   }, [first, scan]);
+
+  if (closed) return <LostClosed {...closed} scanning={scanning} />;
 
   async function mark(items: ClaimMark[], before: ClaimMark[], message: string) {
     if (saving || items.length === 0) return;
@@ -589,5 +595,31 @@ function ShortInvoices({ report, shopName }: { report: LostReport; shopName: Map
         <button type="button" className="text-link" onClick={() => setAll(true)}>{tr`Yana ${num(report.short.length - list.length)} ta nakladnoy`}</button>
       )}
     </section>
+  );
+}
+
+/** Obunada yo'q: nechta topilmagani ko'rinadi, ro'yxat va ariza — obunada (odatda Biznesda). Obunani egasi oladi. */
+function LostClosed({ linked, at, units, scanning }: { linked: boolean; at: string | null; units: number; scanning: boolean }) {
+  const { owner } = useShop();
+  const { packages } = usePackages();
+  const found = linked && at !== null && units > 0;
+  const plans = plansWith(packages, (p) => p.lost);
+  return (
+    <div className="page lost-page">
+      <header className="plan-header">
+        <div className="plan-header__text">
+          <h1 className="plan-header__title">{found ? tr`${num(units)} dona tovaringiz topilmadi` : tr`Yo'qolgan tovarlar`}</h1>
+          <div className="stock-meta"><ScopePicker /></div>
+        </div>
+      </header>
+      <section className="lost-closed sb-night">
+        <BoxMark size={56} />
+        <div>
+          <h2>{found && plans ? tr`Qaysi tovarlar ekani ${plans} obunasida ko'rinadi` : tr`Uzumda yo'qolgan tovar e'tiborsiz qolmasin`}</h2>
+          <p>{scanning ? tr`Uzum hujjatlari o'qilmoqda, topilmaganlar soni shu yerda chiqadi.` : tr`Har bir tovar rasmi, soni va summasi bilan chiqadi. Uzumga yuboriladigan ariza ham tayyor bo'ladi.`}</p>
+        </div>
+        {owner ? <Link to="/obuna" className="btn">{tr`Obunalarni ko'rish`}</Link> : <p>{tr`Obunani do'kon egasi tanlaydi.`}</p>}
+      </section>
+    </div>
   );
 }

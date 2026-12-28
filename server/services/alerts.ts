@@ -20,6 +20,7 @@ import {
 } from '../../domain/index.ts';
 import { eachLimit } from '../concurrent.ts';
 import { TelegramError, type LinkButton, type TelegramSender } from '../integrations/telegram/bot.ts';
+import { openShopsOf } from './tariff.ts';
 import { readInvoiceNews, type InvoiceNews } from '../integrations/uzum/invoiceNews.ts';
 import { lockOf, type Repository } from '../storage/repository.ts';
 import type { InventoryService } from './inventory.ts';
@@ -204,7 +205,7 @@ export class AlertService {
   }
 
   private async send(userId: string, s: State): Promise<number> {
-    const [user, all, taxRate, { lang, plan }] = await Promise.all([this.repo.getUser(userId), this.repo.listShops({ userId }), this.inventory.getTaxRate(userId), readNotify(this.repo, userId)]);
+    const [user, all, taxRate, { lang, plan }] = await Promise.all([this.repo.getUser(userId), openShopsOf(this.repo, userId), this.inventory.getTaxRate(userId), readNotify(this.repo, userId)]);
     const shops = all.filter((x) => x.uzumShopId !== null);
     if (!user || !shops.length) return 0;
     const c: Context = { appUrl: this.opts.appUrl ?? null, multiShop: shops.length > 1 };

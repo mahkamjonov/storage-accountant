@@ -12,6 +12,7 @@ interface BotShopReviews {
   enabled?: boolean;
   forbidden?: boolean;
   paid_until?: number | null;
+  package?: boolean;
   replied?: number;
   ratings?: Record<string, RatingReply>;
 }
@@ -71,6 +72,7 @@ export class ReviewsService {
           enabled: s?.enabled ?? false,
           forbidden: s?.forbidden ?? false,
           paidUntil: s?.paid_until ?? null,
+          package: s?.package ?? false,
           replied: s?.replied ?? 0,
           ratings: (s?.ratings as Record<Rating, RatingReply> | undefined) ?? null,
         };

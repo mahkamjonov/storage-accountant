@@ -342,7 +342,7 @@ export function createApp(deps: AppDeps) {
   };
   app.get('/reports/sales', async (c) => c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, periodIn(c)) }));
 
-  // Mablag'lar sahifasi: hamma do'kon birga
+  // Moliya sahifasi: hamma do'kon birga
   app.get('/reports/money', async (c) => c.json({ report: await c.get('inv').money(periodIn(c)) }));
   app.put('/reports/own-expenses', async (c) => c.json({ own: await c.get('inv').setOwnExpenses((await readJson(c)).own) }));
 

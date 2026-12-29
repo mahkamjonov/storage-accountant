@@ -233,7 +233,7 @@ export const expensesFromKey = (uzumShopId: number) => `uzum.expensesFrom.${uzum
 const costsKey = (shopId: string) => `costs.${shopId}`;
 const taxKey = (userId: string) => `user.${userId}.taxRate`;
 const ownExpensesKey = (userId: string) => `user.${userId}.ownExpenses`;
-/** Mablag'lar sahifasidagi Operatsiyalarda ko'pi bilan shuncha sotuv. */
+/** Moliya sahifasidagi Operatsiyalarda ko'pi bilan shuncha sotuv. */
 const TAKEN_LIMIT = 100;
 
 /** Kartochka hisoblari (komissiya, logistika, prognoz) shuncha kunlik sotuvdan chiqadi. */
@@ -703,7 +703,7 @@ export class InventoryService {
     return (await this.readSales(shopIds, period, opts)).report;
   }
 
-  /** Mablag'lar: do'konlar va kunlar bo'yicha. Yig'indilarni sahifaning o'zi chiqaradi (domain/money.ts), do'kon almashsa so'rov ketmaydi. */
+  /** Moliya: do'konlar va kunlar bo'yicha. Yig'indilarni sahifaning o'zi chiqaradi (domain/money.ts), do'kon almashsa so'rov ketmaydi. */
   async moneyReport(shopIds: string[], period: Period, opts: { wholeAccount: boolean; payouts: Promise<PayoutPlan>; ownerId: string }): Promise<MoneyReport> {
     const today = todayIso(this.now());
     const { report: r, lines, shops, shopOfSku } = await this.readSales(shopIds, period, { wholeAccount: opts.wholeAccount });

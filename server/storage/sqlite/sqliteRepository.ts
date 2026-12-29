@@ -348,7 +348,7 @@ const MIGRATIONS: Migration[] = [
     const have = new Set((db.prepare('PRAGMA table_info(uzum_events)').all() as Row[]).map((r) => String(r.name)));
     if (!have.has('issued_on')) db.exec('ALTER TABLE uzum_events ADD COLUMN issued_on TEXT');
   },
-  // 12 — xarajat nomi va FBS/DBS belgisi (Mablag'lar). Faqat yangi, bo'sh ustunlar.
+  // 12 — xarajat nomi va FBS/DBS belgisi (Moliya). Faqat yangi, bo'sh ustunlar.
   (db) => {
     const have = (table: string, column: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).some((r) => r.name === column);
     if (!have('uzum_expenses', 'name')) db.exec('ALTER TABLE uzum_expenses ADD COLUMN name TEXT');

@@ -1,4 +1,4 @@
-// Mablag'lar: Uzumdagi pul, sof foyda, tushum qayerga ketgani va o'z xarajatlari bitta sahifada. Hisob — domain/money.ts.
+// Moliya: Uzumdagi pul, sof foyda, tushum qayerga ketgani va o'z xarajatlari bitta sahifada. Hisob — domain/money.ts.
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -95,7 +95,7 @@ export function MoneyPage() {
       </header>
 
       {!linked.length ? (
-        <Empty title={tr`Uzumga ulangan do'kon yo'q`} action={<Link to="/profil" className="btn btn--primary btn--sm">{tr`Uzumni ulash`}</Link>}>{tr`Mablag'lar Uzumdagi sotuvlardan hisoblanadi. Avval Uzum API kalitini ulang.`}</Empty>
+        <Empty title={tr`Uzumga ulangan do'kon yo'q`} action={<Link to="/profil" className="btn btn--primary btn--sm">{tr`Uzumni ulash`}</Link>}>{tr`Moliya Uzumdagi sotuvlardan hisoblanadi. Avval Uzum API kalitini ulang.`}</Empty>
       ) : !report || !tax.loaded ? (
         state.error ? <ErrorBox error={state.error} onRetry={state.reload} /> : <SkeletonList rows={6} />
       ) : (
@@ -120,7 +120,7 @@ export function MoneyPage() {
   );
 }
 
-const TITLE = tr`Mablag'lar`;
+const TITLE = tr`Moliya`;
 
 function Board({ report: r, shop, tax, today, term, setTerm, onOwn, onMonth }: {
   report: MoneyReport;
@@ -161,7 +161,7 @@ function Board({ report: r, shop, tax, today, term, setTerm, onOwn, onMonth }: {
         { name: tr`Kunlar`, columns: [{ header: tr`Sana`, width: 14 }, { header: TERMS.revenue.name, width: 16 }, { header: TERMS.net.name, width: 16 }], rows: days.map((d) => { const x = moneyBetween(r, shop, tax.rate, d, d); return [d, x.revenue, v.known ? x.net : null]; }) },
         { name: TERMS.ops.name, columns: [{ header: tr`Sana`, width: 14 }, { header: tr`Nima`, width: 48 }, { header: tr`Do'kon`, width: 20 }, sum], rows: ops.map((o) => [o.date, o.kind === 'sale' ? o.title : o.kind === 'charge' ? CHARGES[o.charge].name : o.kind === 'own' ? CATEGORY[o.category] : tr`Uzum pul o'tkazdi`, shops.find((s) => s.id === o.shopId)?.name ?? null, o.amount]) },
       ]),
-      `sellerbox-mablaglar-${r.from}-${r.to}.xlsx`,
+      `sellerbox-moliya-${r.from}-${r.to}.xlsx`,
     );
     toast.show({ tone: 'ok', message: tr`Hisobot yuklab olindi.` });
     setTerm(null);
@@ -390,17 +390,16 @@ function Storage({ report: r, view: v, shop, today }: { report: MoneyReport; vie
   );
 }
 
+/** Bitta grafik: ustun — tushum, uning pastki qismi — undan sizga qolgan sof foyda. Zarar nol chizig'idan pastda. */
 function Chart({ report: r, shop, tax, known, guess, onMonth }: { report: MoneyReport; shop: string | null; tax: Tax; known: boolean; guess: boolean; onMonth: (month: string) => void }) {
-  const [serie, setSerie] = useState<'revenue' | 'net'>('revenue');
   const [over, setOver] = useState<number | null>(null);
   const bars = useMemo(() => moneyBars(r, shop, tax.rate), [r, shop, tax.rate]);
-  const of = known ? serie : 'revenue';
-  const values = bars.map((b) => b[of]);
+  const values = bars.flatMap((b) => (known ? [b.revenue, b.net] : [b.revenue]));
   const top = Math.max(0, ...values);
   const low = Math.min(0, ...values);
   const size = top - low || 1;
   const zero = (-low / size) * 100;
-  const best = values.indexOf(Math.max(...values));
+  const best = bars.findIndex((b) => b.revenue === Math.max(...bars.map((x) => x.revenue)));
   const at = over !== null && over < bars.length ? over : best;
   const daily = bars.every((b) => b.from === b.to);
   const months = !daily && daysBetween(r.from, r.to) > 124;
@@ -408,29 +407,34 @@ function Chart({ report: r, shop, tax, known, guess, onMonth }: { report: MoneyR
   if (bars.length < 2 || !values.some(Boolean)) return null;
   const shown = bars[at]!;
   const p = ((at + 0.5) / bars.length) * 100;
+  const revenueText = (b: { revenue: number }) => tr`${money(b.revenue)} so'm`;
+  const netText = (b: { net: number }) => `${guess ? '≈ ' : ''}${tr`${money(b.net)} so'm`}`;
+  const bar = (n: number, kind: string) => {
+    const height = `${Math.max(0.6, (Math.abs(n) / size) * 100)}%`;
+    return <i className={`is-${kind}${n < 0 ? ' is-under' : ''}`} style={n < 0 ? { top: `${100 - zero}%`, height } : { bottom: `${zero}%`, height }} />;
+  };
   return (
     <section className="mb-card">
       <div className="mb-bar">
         <h2>{months ? tr`Oylar bo'yicha` : daily ? tr`Kunlar bo'yicha` : tr`Haftalar bo'yicha`}</h2>
-        {known && (
-          <div className="mb-seg" role="group" aria-label={tr`Grafikda nima ko'rinsin`}>
-            {(['revenue', 'net'] as const).map((k) => <button key={k} type="button" aria-pressed={serie === k} onClick={() => setSerie(k)}>{TERMS[k].name}</button>)}
-          </div>
-        )}
+        {known && <p className="mb-key" aria-hidden="true"><span className="is-revenue">{TERMS.revenue.name}</span><span className={guess ? 'is-guess' : 'is-net'}>{TERMS.net.name}</span>{!guess && low < 0 && <span className="is-loss">{tr`Zarar`}</span>}</p>}
       </div>
       <div className="mb-plot" onPointerLeave={() => setOver(null)}>
-        <div className="mb-tip" style={{ left: `${p}%`, transform: `translateX(-${p}%)` }}>{name(shown)} <b className="mb-num">{of === 'net' && guess ? '≈ ' : ''}{tr`${money(shown[of])} so'm`}</b></div>
-        <div className={`mb-bars${bars.length > 14 ? ' is-many' : ''}`} style={{ '--bar': `var(--color-part-${of === 'net' ? (guess ? 'guess' : 'net') : 'revenue'})` } as CSSProperties}>
-          {bars.map((b, i) => {
-            const n = values[i]!;
-            const height = `${Math.max(0.6, (Math.abs(n) / size) * 100)}%`;
-            return (
-              <button key={b.from} type="button" className={i === at ? 'is-at' : undefined} aria-label={`${name(b)}: ${tr`${money(n)} so'm`}`} onPointerEnter={() => setOver(i)} onFocus={() => setOver(i)} onClick={() => (months && monthLength(b.from.slice(0, 7)) ? onMonth(b.from.slice(0, 7)) : setOver(i))}>
-                <span><i className={n < 0 ? `is-under${guess ? ' is-guess' : ''}` : undefined} style={n < 0 ? { top: `${100 - zero}%`, height } : { bottom: `${zero}%`, height }} /></span>
-                <small>{months ? shortMonth(b.from) : dayNum(b.from)}</small>
-              </button>
-            );
-          })}
+        <div className="mb-tip" style={{ left: `${p}%`, transform: `translateX(-${p}%)` }}>
+          <span>{name(shown)}</span>
+          <span>{TERMS.revenue.name} <b className="mb-num">{revenueText(shown)}</b></span>
+          {known && <span>{TERMS.net.name} <b className="mb-num">{netText(shown)}</b></span>}
+        </div>
+        <div className={`mb-bars${bars.length > 14 ? ' is-many' : ''}`}>
+          {bars.map((b, i) => (
+            <button key={b.from} type="button" className={i === at ? 'is-at' : undefined} aria-label={`${name(b)}. ${TERMS.revenue.name}: ${revenueText(b)}${known ? `, ${TERMS.net.name}: ${netText(b)}` : ''}`} onPointerEnter={() => setOver(i)} onFocus={() => setOver(i)} onClick={() => (months && monthLength(b.from.slice(0, 7)) ? onMonth(b.from.slice(0, 7)) : setOver(i))}>
+              <span>
+                {bar(b.revenue, 'revenue')}
+                {known && b.net !== 0 && bar(b.net, guess ? 'guess' : 'net')}
+              </span>
+              <small>{months ? shortMonth(b.from) : dayNum(b.from)}</small>
+            </button>
+          ))}
         </div>
       </div>
     </section>

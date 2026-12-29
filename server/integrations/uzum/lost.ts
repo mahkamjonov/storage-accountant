@@ -251,7 +251,7 @@ export async function collectLost(
     } else if (state.phase === 'fbs') {
       const status = FBS_STATUSES[state.fbsStatus]!;
       const orders = await api.fbsOrdersPage({ shopIds, status, page: state.page, size: PAGE });
-      // Butun FBS/DBS tarixi shu yerda o'qiladi: ulanishdan oldingi sotuvlarning turi (Mablag'lar, Buyurtmalar) ham shundan ma'lum bo'ladi.
+      // Butun FBS/DBS tarixi shu yerda o'qiladi: ulanishdan oldingi sotuvlarning turi (Moliya, Buyurtmalar) ham shundan ma'lum bo'ladi.
       await repo.markSaleSchemes(orders.flatMap((o) => fbsOrderEvents(o).map((e) => ({ externalRef: e.externalRef, scheme: e.scheme! }))));
       for (const o of orders) {
         if (!fresh(o.id)) continue;

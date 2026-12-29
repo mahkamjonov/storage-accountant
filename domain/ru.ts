@@ -2111,11 +2111,11 @@ export const RU: Record<string, string> = {
   "Aniq foyda haqiqiy tannarxdan boshlanadi": "Точная прибыль начинается с настоящей себестоимости",
   "Uzumdagi tannarx xato bo'lishi mumkin. Tovar sizga aslida qanchaga tushganini yozing, shunda foyda va zarar aniqroq hisoblanadi.": "Себестоимость в Uzum может быть неверной. Укажите, во сколько товар обошёлся вам на самом деле, и прибыль с убытком посчитаются точнее.",
 
-  // Mablag'lar
+  // Moliya
   "Uzum ortiqcha ushlaganini qaytargan.": "Uzum вернул лишнее удержание.",
-  "Mablag'lar": "Финансы",
+  "Moliya": "Финансы",
   "Xarajat": "Расход",
-  "Mablag'lar Uzumdagi sotuvlardan hisoblanadi. Avval Uzum API kalitini ulang.": "Финансы считаются по продажам на Uzum. Сначала подключите API-ключ Uzum.",
+  "Moliya Uzumdagi sotuvlardan hisoblanadi. Avval Uzum API kalitini ulang.": "Финансы считаются по продажам на Uzum. Сначала подключите API-ключ Uzum.",
   "Nima": "Что",
   "Uzum pul o'tkazdi": "Выплата от Uzum",
   "Hisobot yuklab olindi.": "Отчёт скачан.",

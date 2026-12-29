@@ -242,7 +242,7 @@ const UPGRADE_6 = ['ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS return_caus
 /** 9-versiya: xaridor olgan kun (to'lovlar kalendari). Faqat yangi, bo'sh ustun. */
 const UPGRADE_9 = ['ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS issued_on TEXT'];
 
-/** 10-versiya: xarajat nomi va FBS/DBS belgisi (Mablag'lar). Faqat yangi, bo'sh ustunlar. */
+/** 10-versiya: xarajat nomi va FBS/DBS belgisi (Moliya). Faqat yangi, bo'sh ustunlar. */
 const UPGRADE_10 = ['ALTER TABLE uzum_expenses ADD COLUMN IF NOT EXISTS name TEXT', 'ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS scheme TEXT'];
 
 /** 7-versiya: xodimlar. Faqat yangi jadval. */

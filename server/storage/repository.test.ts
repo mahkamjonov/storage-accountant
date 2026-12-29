@@ -218,7 +218,7 @@ describe.each(adapters)("Saqlash: foydalanuvchilar va a'zolik (%s)", (_name, mak
     expect(await read()).toEqual({ ...e, amount: 90, name: 'Qaytarishni saqlash' });
   });
 
-  it("Mablag'lar: buyurtmalar turi va holati, xaridor olganlari, yil savdosi", async () => {
+  it("Moliya: buyurtmalar turi va holati, xaridor olganlari, yil savdosi", async () => {
     repo = await makeRepo();
     const add = (externalRef: string, date: string, sale: { net: number; issued: number; returned?: number; payout?: number | null; issuedOn?: string } | null, p: { uzumShopId?: number; location?: 'own'; scheme?: 'FBS' | 'DBS'; quantity?: number } = {}) =>
       repo.saveUzumEvent({

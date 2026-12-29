@@ -1,4 +1,4 @@
-/* Mablag'lar (/mablaglar). Dizayn — identity/mablaglar/mablaglar-2.html; ranglar tokens.css'da (--color-part-*). */
+/* Moliya (/moliya). Dizayn — identity/mablaglar/mablaglar-2.html; ranglar tokens.css'da (--color-part-*). */
 .mb { gap: 18px; max-width: 1240px; }
 .mb ul, .mb-drawer ul { list-style: none; margin: 0; padding: 0; }
 .mb dl, .mb-drawer dl { margin: 0; }
@@ -89,19 +89,22 @@ button.mb-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-flo
 .mb-storage li p, .mb-calm li p { text-wrap: pretty; }
 .mb-storage .btn { margin-top: 4px; background: var(--color-surface); color: var(--color-ink); }
 
-.mb-seg { display: flex; padding: 4px; border-radius: 14px; background: var(--color-track); }
-.mb-seg button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 11px; background: none; color: var(--color-ink-2); font-weight: 550; white-space: nowrap; }
-.mb-seg button[aria-pressed='true'] { background: var(--color-surface); color: var(--color-ink); font-weight: 650; box-shadow: var(--shadow-xs); }
+.mb-key { display: flex; gap: 18px; color: var(--color-ink-2); font-size: var(--text-md); }
+.mb-key span::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-inline-end: 7px; border-radius: 4px; background: var(--bar); vertical-align: -1px; }
+.mb-key .is-revenue, .mb-bars .is-revenue { --bar: color-mix(in oklab, var(--color-part-revenue) 42%, var(--color-surface)); }
+.mb-key .is-net, .mb-bars .is-net { --bar: var(--color-part-net); }
+.mb-key .is-guess, .mb-bars .is-guess { --bar: var(--color-part-guess); }
 .mb-plot { position: relative; padding-top: 46px; margin-top: 8px; }
-.mb-tip { position: absolute; top: 0; padding: 6px 12px; border-radius: 11px; background: var(--color-inverse); color: var(--color-on-inverse); font-size: var(--text-md); white-space: nowrap; pointer-events: none; }
+.mb-tip { position: absolute; top: 0; display: flex; gap: 4px 16px; padding: 6px 12px; border-radius: 11px; background: var(--color-inverse); color: var(--color-on-inverse); font-size: var(--text-md); white-space: nowrap; pointer-events: none; }
 .mb-tip b { font-weight: 650; }
-.mb-bars { display: flex; gap: 3px; height: 210px; }
+.mb-bars { display: flex; gap: 3px; height: 230px; }
 .mb-bars button { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
 .mb-bars span { position: relative; flex: 1; margin: 0 9%; }
-.mb-bars i { position: absolute; inset-inline: 0; border-radius: 7px 7px 2px 2px; background: var(--bar); opacity: .42; transition: opacity var(--dur-fast); }
-.mb-bars i.is-under { border-radius: 2px 2px 7px 7px; background: var(--color-part-loss); }
-.mb-bars i.is-under.is-guess { background: var(--color-part-guess); }
-.mb-bars .is-at i { opacity: 1; }
+.mb-bars i { position: absolute; inset-inline: 0; border-radius: 7px 7px 2px 2px; background: var(--bar); transition: background-color var(--dur-fast); }
+.mb-bars i.is-under { border-radius: 2px 2px 7px 7px; }
+.mb-key .is-loss, .mb-bars .is-net.is-under { --bar: var(--color-part-loss); }
+.mb-bars .is-at .is-revenue { --bar: var(--color-part-revenue); }
+.mb-bars .is-at small { color: var(--color-ink); font-weight: 650; }
 .mb-bars small { height: 26px; padding-top: 9px; color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1; text-align: center; white-space: nowrap; }
 
 .mb-shops { display: grid; gap: 14px; margin-top: 6px; }
@@ -230,8 +233,8 @@ body:has(.mb-drawer[open]) { overflow: hidden; }
   .mb-bars small { font-size: var(--text-xs); }
   .mb-bars.is-many small { visibility: hidden; }
   .mb-bars.is-many button:nth-child(7n + 1) small { visibility: visible; }
-  .mb-bar .mb-seg { width: 100%; }
-  .mb-seg button { flex: 1; padding: 0 6px; }
+  .mb-plot { padding-top: 92px; }
+  .mb-tip { flex-direction: column; }
   .mb-shops > div { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%; gap: 12px; margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter) 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .mb-shops .mb-card { scroll-snap-align: center; }
   .mb-places { gap: 8px; }

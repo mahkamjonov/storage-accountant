@@ -32,7 +32,7 @@ const GROUPS: NavItem[][] = [
     { to: '/yoqolgan', label: tr`Yo'qolgan tovarlar`, short: tr`Yo'qolgan`, icon: 'lost', need: 'yoqolgan' },
   ],
   [
-    { to: '/mablaglar', label: tr`Mablag'lar`, icon: 'wallet', need: 'hisobotlar' },
+    { to: '/moliya', label: tr`Moliya`, icon: 'wallet', need: 'hisobotlar' },
     { to: '/narx', label: tr`Haqiqiy tannarx`, short: tr`Tannarx`, icon: 'tag', need: 'narx' },
     { to: '/aksiyalar', label: tr`Aksiyalar`, icon: 'percent', need: 'owner' },
     { to: '/sharhlar', label: tr`Sharhlar`, icon: 'chat', need: 'sharhlar' },
@@ -48,7 +48,7 @@ const GROUPS: NavItem[][] = [
   ],
 ];
 /** Telefonda eng ko'p ochiladigani oldin. */
-const TAB_ORDER = ['/mahsulotlar', '/taminot', '/mablaglar', '/narx'];
+const TAB_ORDER = ['/mahsulotlar', '/taminot', '/moliya', '/narx'];
 const PROFILE: Omit<NavItem, 'need'> = { to: '/profil', label: tr`Profil`, icon: 'user' };
 
 /** Telefonda bundan ko'p bo'lim bo'lsa, dastlabki to'rttasi tabda, qolgani "Yana"da. */

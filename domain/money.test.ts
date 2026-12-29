@@ -71,7 +71,7 @@ function report(): MoneyReport {
   };
 }
 
-describe("Mablag'lar hisobi", () => {
+describe("Moliya hisobi", () => {
   const r = report();
   const sumUp = (v: ReturnType<typeof moneyView>) => v.cost + v.commission + v.logistics + v.servicesSum + v.own + v.tax + v.noCost.left + v.net;
 

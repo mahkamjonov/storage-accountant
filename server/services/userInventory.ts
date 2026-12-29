@@ -157,7 +157,7 @@ export class UserInventory {
     return readPayouts(this.repo, this.userId, ids, !this.partial);
   }
 
-  /** Mablag'lar: doim hamma do'kon birga, bittasini sahifaning o'zi ajratadi. */
+  /** Moliya: doim hamma do'kon birga, bittasini sahifaning o'zi ajratadi. */
   async money(period: Period) {
     const all = await this.myShops();
     const linked = all.filter((s) => s.uzumShopId != null);

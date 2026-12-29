@@ -1,4 +1,4 @@
-// Mablag'lar: tushum, sof foyda, Uzum haqlari va sotuvchining o'z xarajatlari bitta hisobda. Sof funksiyalar.
+// Moliya: tushum, sof foyda, Uzum haqlari va sotuvchining o'z xarajatlari bitta hisobda. Sof funksiyalar.
 // Asosiy tenglik doim aniq chiqadi: tushum = tannarx + komissiya + logistika + Uzum xizmatlari + o'z xarajatlari + soliq
 // + tannarxi yo'q sotuvlardan qolgani + sof foyda. Noma'lum son o'ylab topilmaydi (domain/profit.ts dagi qoida bilan bir xil).
 import { addDays, isIsoDate } from './dates.ts';

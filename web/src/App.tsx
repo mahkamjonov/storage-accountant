@@ -84,7 +84,8 @@ export function App() {
         <Route path="xodimlar" element={<Need section="owner"><StaffPage /></Need>} />
         <Route path="yoqolgan" element={<Need section="yoqolgan"><LostPage /></Need>} />
         <Route path="hisobotlar" element={<Need page="hisobotlar" section="hisobotlar"><ReportsPage /></Need>} />
-        <Route path="mablaglar" element={<Need page="hisobotlar" section="hisobotlar"><MoneyPage /></Need>} />
+        <Route path="moliya" element={<Need page="hisobotlar" section="hisobotlar"><MoneyPage /></Need>} />
+        <Route path="mablaglar" element={<Navigate to="/moliya" replace />} />
         <Route path="tolovlar" element={<Need page="tolovlar" section="hisobotlar"><PayoutsPage /></Need>} />
         <Route path="profil" element={<ProfilePage />} />
         <Route path="uzum" element={<Navigate to="/profil" replace />} />

@@ -1,4 +1,4 @@
-// Mablag'lar atamalari: nomi, qatorning qisqa izohi va oynada ochiladigan to'liq ma'nosi. Hamma joyda shu nomlar.
+// Moliya atamalari: nomi, qatorning qisqa izohi va oynada ochiladigan to'liq ma'nosi. Hamma joyda shu nomlar.
 import { tr } from '../../../../domain/i18n.ts';
 import type { ChargeKind, OrderPlace, OrderState, OwnCategory, OwnEvery } from '../../../../domain/index.ts';
 import type { IconName } from '../../components/Icon.tsx';

@@ -1,5 +1,5 @@
 // Uzum javoblarini ilova tushunchalariga aylantirish — sof funksiyalar (tarmoq va bazasiz, test qilish oson).
-import { normalizeCode, todayIso, type Attribute, type SaleStats, type UzumEventDraft, type UzumExpense, type UzumSku } from '../../../domain/index.ts';
+import { normalizeCode, todayIso, type Attribute, type SaleScheme, type SaleStats, type UzumEventDraft, type UzumExpense, type UzumSku } from '../../../domain/index.ts';
 import type { RawExpense, RawFbsOrder, RawInvoice, RawInvoiceProduct, RawOrderItem, RawProductCard, RawReturn } from './client.ts';
 
 /**
@@ -282,7 +282,7 @@ function sumStats(a: SaleStats, b: SaleStats): SaleStats {
  */
 export function orderEvents(
   items: RawOrderItem[],
-  opts: { location: 'own' | null; label: (orderId: number) => string; cancelled?: boolean; date?: string | null; shopId?: number; stats?: boolean },
+  opts: { location: 'own' | null; scheme?: SaleScheme; label: (orderId: number) => string; cancelled?: boolean; date?: string | null; shopId?: number; stats?: boolean },
 ): UzumEventDraft[] {
   const groups = new Map<string, UzumEventDraft>();
   for (const o of items) {
@@ -302,6 +302,7 @@ export function orderEvents(
       kind: 'sold',
       uzumShopId: typeof o.shopId === 'number' ? o.shopId : (opts.shopId ?? null),
       location: opts.location,
+      ...(opts.scheme ? { scheme: opts.scheme } : {}),
       uzumSkuId: null,
       skuTitle: str(o.skuTitle),
       sellerSkuCode: str(o.sellerSkuCode),
@@ -348,6 +349,7 @@ export function mapExpense(x: RawExpense): UzumExpense | null {
     date,
     kind,
     amount: cancelled || sum === 0 ? 0 : x.type === 'INCOME' ? -sum : sum,
+    name: name.trim().slice(0, 160),
   };
 }
 
@@ -371,6 +373,7 @@ export function fbsOrderEvents(order: RawFbsOrder): UzumEventDraft[] {
   const status = str(order.status) ?? '';
   return orderEvents((order.orderItems ?? []).map((o) => ({ ...o, orderId: order.id })), {
     location: 'own',
+    scheme: /DBS/i.test(order.scheme ?? '') ? 'DBS' : 'FBS',
     label: (id) => `FBS buyurtma №${id}`,
     cancelled: status === 'CANCELED' || status === 'RETURNED',
     date: parseUzumDate(order.dateCreated),

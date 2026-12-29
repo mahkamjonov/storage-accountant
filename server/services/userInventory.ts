@@ -157,6 +157,17 @@ export class UserInventory {
     return readPayouts(this.repo, this.userId, ids, !this.partial);
   }
 
+  /** Mablag'lar: doim hamma do'kon birga, bittasini sahifaning o'zi ajratadi. */
+  async money(period: Period) {
+    const all = await this.myShops();
+    const linked = all.filter((s) => s.uzumShopId != null);
+    return this.inventory.moneyReport(linked.map((s) => s.id), period, { wholeAccount: !this.partial, payouts: this.payouts(), ownerId: this.userId });
+  }
+
+  async setOwnExpenses(input: unknown) {
+    return this.inventory.setOwnExpenses(this.userId, (await this.myShops()).map((s) => s.id), input);
+  }
+
   setPayoutSchedule(value: unknown) {
     return savePayoutSchedule(this.repo, this.userId, value);
   }

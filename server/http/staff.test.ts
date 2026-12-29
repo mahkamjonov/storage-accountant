@@ -153,7 +153,7 @@ describe('Xodim ruxsati', () => {
     expect((await count(t.a.variants[0]!.id, { cost: 1 })).status).toBe(403);
     expect((await count(t.a.variants[0]!.id)).status).toBe(201);
 
-    for (const [m, p] of [['GET', '/staff'], ['POST', '/staff'], ['PUT', '/uzum/key'], ['DELETE', '/uzum/key'], ['PUT', '/uzum/sync-from'], ['PATCH', `/shops/${t.mira.id}`], ['POST', '/variants/prices'], ['PUT', '/uzum/prices'], ['GET', '/reports/sales'], ['GET', '/lost'], ['GET', '/supply'], ['GET', '/reviews'], ['GET', '/promos'], ['PUT', `/promos/${t.mira.id}`], ['PUT', '/settings/tax'], ['PATCH', `/products/${t.a.id}`], ['POST', '/products']] as const) {
+    for (const [m, p] of [['GET', '/staff'], ['POST', '/staff'], ['PUT', '/uzum/key'], ['DELETE', '/uzum/key'], ['PUT', '/uzum/sync-from'], ['PATCH', `/shops/${t.mira.id}`], ['POST', '/variants/prices'], ['PUT', '/uzum/prices'], ['GET', '/reports/sales'], ['GET', '/reports/money'], ['PUT', '/reports/own-expenses'], ['GET', '/lost'], ['GET', '/supply'], ['GET', '/reviews'], ['GET', '/promos'], ['PUT', `/promos/${t.mira.id}`], ['PUT', '/settings/tax'], ['PATCH', `/products/${t.a.id}`], ['POST', '/products']] as const) {
       expect([p, (await t.worker(m, p, m === 'GET' ? undefined : {})).status]).toEqual([p, 403]);
     }
   });

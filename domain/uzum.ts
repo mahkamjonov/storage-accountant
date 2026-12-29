@@ -42,6 +42,9 @@ export function uzumThumbUrl(raw: string | null | undefined): string | null {
   return /^https:\/\//.test(url) ? url : null;
 }
 
+/** Sotuvchining o'z omboridan sotuv: Uzum yetkazadi (FBS) yoki o'zi yetkazadi (DBS). */
+export type SaleScheme = 'FBS' | 'DBS';
+
 /** Uzumdan kelgan hodisa qaysi harakatga aylanadi. */
 export type UzumEventKind = 'to_uzum' | 'sold' | 'returned';
 
@@ -63,6 +66,8 @@ export interface UzumEvent {
   uzumShopId: number | null;
   /** 'own' — FBS/DBS: sotuv sotuvchining o'z omboridan. null — Uzum omboridan (FBO). */
   location: 'own' | null;
+  /** FBS yoki DBS ekani buyurtmaning o'zidan ma'lum bo'lsa. */
+  scheme?: SaleScheme;
   uzumSkuId: number | null;
   skuTitle: string | null;
   sellerSkuCode: string | null;
@@ -89,6 +94,7 @@ export type UzumEventDraft = Pick<
   | 'kind'
   | 'uzumShopId'
   | 'location'
+  | 'scheme'
   | 'uzumSkuId'
   | 'skuTitle'
   | 'sellerSkuCode'

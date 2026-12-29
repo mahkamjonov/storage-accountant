@@ -166,6 +166,8 @@ const HISTORY_PAGES = 3;
 const HISTORY_VERSION = 4;
 const HISTORY_DONE = 'done4';
 const EXPENSE_PAGE_SIZE = 200;
+/** 2 — xarajatning nomi ham saqlanadi: "Pullik saqlash" qaytarish va tovarga bo'linadi. Belgi eski bo'lsa, tarix bir marta qayta o'qiladi. */
+const EXPENSE_NAMES = '2';
 
 export interface SyncReport {
   startedAt: string;
@@ -259,6 +261,7 @@ function eventBase(d: UzumEventDraft, existing: UzumEvent | null | undefined, sk
     kind: d.kind,
     uzumShopId: d.uzumShopId ?? sku?.shopId ?? existing?.uzumShopId ?? null,
     location: d.location,
+    ...((d.scheme ?? existing?.scheme) ? { scheme: d.scheme ?? existing?.scheme } : {}),
     uzumSkuId: d.uzumSkuId ?? sku?.skuId ?? existing?.uzumSkuId ?? null,
     skuTitle: d.skuTitle,
     sellerSkuCode: d.sellerSkuCode,
@@ -1066,7 +1069,7 @@ export class UzumSyncService {
     };
     const marks = await this.repo.getSettings(shopIds.flatMap((id) => [expensesFromKey(id), expenseNamesKey(id)]));
     // Turi eski qoida bilan yozilganlar bir marta qayta o'qiladi; hisobot shu paytda ham ishlayveradi.
-    if (shopIds.every((id) => (marks.get(expensesFromKey(id)) ?? '9999') <= PAST_START && marks.get(expenseNamesKey(id)))) {
+    if (shopIds.every((id) => (marks.get(expensesFromKey(id)) ?? '9999') <= PAST_START && marks.get(expenseNamesKey(id)) === EXPENSE_NAMES)) {
       for (let page = 0; page < PAGE_LIMIT; page++) if (await read(page, { from: windowFrom, to })) break;
       return true;
     }
@@ -1079,7 +1082,7 @@ export class UzumSyncService {
       if (await read(state.page, { from: dayStartMs(PAST_START), to: state.to })) {
         for (const id of shopIds) {
           await this.repo.setSetting(expensesFromKey(id), PAST_START);
-          await this.repo.setSetting(expenseNamesKey(id), '1');
+          await this.repo.setSetting(expenseNamesKey(id), EXPENSE_NAMES);
         }
         await this.repo.setSetting(run.s.expenses, null);
         return true;

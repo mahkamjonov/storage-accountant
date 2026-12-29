@@ -20,7 +20,7 @@ import {
 import { lockOf, type Repository } from '../../storage/repository.ts';
 import { noteCost, noteInvoiceCosts, readUzumCosts, saveUzumCosts, type FoundCosts } from './costs.ts';
 import { FBS_STATUSES, UzumApiError, type RawProductCard, type UzumApi } from './client.ts';
-import { invoiceInTransit, invoiceStatus, parseUzumDate } from './mapping.ts';
+import { fbsOrderEvents, invoiceInTransit, invoiceStatus, parseUzumDate } from './mapping.ts';
 
 type Settings = Pick<Repository, 'getSetting' | 'setSetting'>;
 
@@ -251,6 +251,8 @@ export async function collectLost(
     } else if (state.phase === 'fbs') {
       const status = FBS_STATUSES[state.fbsStatus]!;
       const orders = await api.fbsOrdersPage({ shopIds, status, page: state.page, size: PAGE });
+      // Butun FBS/DBS tarixi shu yerda o'qiladi: ulanishdan oldingi sotuvlarning turi (Mablag'lar, Buyurtmalar) ham shundan ma'lum bo'ladi.
+      await repo.markSaleSchemes(orders.flatMap((o) => fbsOrderEvents(o).map((e) => ({ externalRef: e.externalRef, scheme: e.scheme! }))));
       for (const o of orders) {
         if (!fresh(o.id)) continue;
         state.fbsIds.push(o.id);

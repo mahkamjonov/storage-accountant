@@ -5,7 +5,7 @@ import { InventoryService } from '../../services/inventory.ts';
 import type { Repository } from '../../storage/repository.ts';
 import { readInvoiceNews } from './invoiceNews.ts';
 import { UzumApiError, type RawExpense, type RawFbsOrder, type RawInvoice, type RawOrderItem, type RawProductCard, type RawReturn, type RawShop, type UzumApi } from './client.ts';
-import { invoiceEvents, mapCatalog, orderEvent, parseCharacteristics, parseUzumDate, returnEvents } from './mapping.ts';
+import { fbsOrderEvents, invoiceEvents, mapCatalog, orderEvent, parseCharacteristics, parseUzumDate, returnEvents } from './mapping.ts';
 import { readClaims, readLost } from './lost.ts';
 import { lostReport, noteLostFile, setLostClaims, setLostPrices } from '../../services/lost.ts';
 import { UzumSyncService } from './sync.ts';
@@ -509,6 +509,14 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
     expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'))).expenses).not.toBeNull();
     for (let i = 0; i < 3; i++) await sync();
     expect((await inventory.salesReport([shop.id], monthPeriod('2026-09'), { wholeAccount: true })).expenses).toMatchObject({ withdrawal: 200, other: 80 });
+    // Oldingi yangilanishgacha nomsiz yozilganlarning nomi ham bir marta qayta o'qib olinadi (belgi '1' edi)
+    const names = async () => (await repo.listUzumExpenses({ uzumShopIds: [7], from: '2026-09-01', to: '2026-09-30' })).find((e) => e.id === 1)?.name;
+    expect(await names()).toBe("Saqlash xizmatlari uchun to'lov");
+    expect(await repo.getSetting('uzum.expenseNames.7')).toBe('2');
+    fake.expenses[0] = x(1, { paymentPrice: 1000, amount: 3, name: 'Yangi nom' });
+    await repo.setSetting('uzum.expenseNames.7', '1');
+    for (let i = 0; i < 3; i++) await sync();
+    expect(await names()).toBe('Yangi nom');
     // Keyinroq bekor qilingan xarajat tuzatiladi
     fake.expenses[2] = x(3, { source: 'Маркетинг', paymentPrice: 700, status: 'REFUNDED' });
     await sync();
@@ -879,8 +887,15 @@ describe.each(adapters)('Uzum sinxronlash (%s)', (_name, makeRepo) => {
       for (let i = 0; i < 30; i++) if ((await uzum.scanLost(user.id, { budgetMs: 0 })).done) return i;
       throw new Error('tugamadi');
     };
+    // Ulanishdan oldingi sotuv: turi (FBS yoki DBS) shu o'qishda ma'lum bo'ladi, boshqa hech narsasi o'zgarmaydi
+    fake.fbs.push({ ...backOrder(904, 1, 100), scheme: 'DBS' });
+    const [draft] = fbsOrderEvents(fake.fbs.at(-1)!);
+    await repo.saveUzumEvent({ ...draft!, location: null, scheme: undefined, sale: null, uzumShopId: 7, status: 'ignored', reason: null, variantId: null, movementId: null });
+    const old = (await repo.getUzumEvent(draft!.externalRef))!;
+    expect(old.scheme).toBeUndefined();
     expect(await scan()).toBeGreaterThan(3);
     const stored = (await readLost(repo, 7))!;
+    expect(await repo.getUzumEvent(draft!.externalRef)).toEqual({ ...old, scheme: 'DBS' });
     // 50 qabul − (23 − 3 FBS) sotilgan − 1 yaqinda qaytgan − 4 qaytgan − 1 brak − 10 sotuvda = 14 (yo'ldagi buyurtma "sotilgan"ning
     // ichida, ikki marta ayirilmaydi); ikkinchi SKU hech qabul qilinmagan
     const [fbo, fbs] = stored.skus;

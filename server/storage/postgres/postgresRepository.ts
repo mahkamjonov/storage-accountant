@@ -6,15 +6,18 @@ import {
   normalizeCode,
   type Attribute,
   type Movement,
+  type OrderCount,
   type Product,
+  type SaleScheme,
   type Shop,
+  type TakenSale,
   type UzumEvent,
   type UzumExpense,
   type UzumEventStatus,
   type UzumSku,
   type Variant,
 } from '../../../domain/index.ts';
-import { SALE_COLUMNS, SUMMARY_COLUMNS } from '../summarySql.ts';
+import { orderCountSql, SALE_COLUMNS, SUMMARY_COLUMNS, TAKEN, TAKEN_COLUMNS, toOrderCount, toTakenSale } from '../summarySql.ts';
 import type {
   AppUser,
   ArchivedFilter,
@@ -56,7 +59,7 @@ export interface PgDriver extends SqlClient {
 
 type Row = Record<string, unknown>;
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS shops (
@@ -239,6 +242,9 @@ const UPGRADE_6 = ['ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS return_caus
 /** 9-versiya: xaridor olgan kun (to'lovlar kalendari). Faqat yangi, bo'sh ustun. */
 const UPGRADE_9 = ['ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS issued_on TEXT'];
 
+/** 10-versiya: xarajat nomi va FBS/DBS belgisi (Mablag'lar). Faqat yangi, bo'sh ustunlar. */
+const UPGRADE_10 = ['ALTER TABLE uzum_expenses ADD COLUMN IF NOT EXISTS name TEXT', 'ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS scheme TEXT'];
+
 /** 7-versiya: xodimlar. Faqat yangi jadval. */
 const UPGRADE_7 = [
   `CREATE TABLE IF NOT EXISTS staff (
@@ -382,6 +388,7 @@ function toUzumEvent(r: Row): UzumEvent {
     variantId: str(r.variant_id),
     movementId: str(r.movement_id),
     sale: toSale(r),
+    ...(r.scheme ? { scheme: r.scheme as SaleScheme } : {}),
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   };
@@ -430,6 +437,7 @@ function toUzumExpense(r: Row): UzumExpense {
     date: String(r.date),
     kind: r.kind as UzumExpense['kind'],
     amount: Number(r.amount),
+    ...(r.name != null ? { name: String(r.name) } : {}),
   };
 }
 
@@ -532,6 +540,7 @@ export class PostgresRepository implements Repository {
         if (version < 7) for (const stmt of UPGRADE_7) await c.query(stmt);
         if (version < 8) for (const stmt of UPGRADE_8) await c.query(stmt);
         if (version < 9) for (const stmt of UPGRADE_9) await c.query(stmt);
+        if (version < 10) for (const stmt of UPGRADE_10) await c.query(stmt);
         await c.query(`INSERT INTO settings (key, value) VALUES ('schema.version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [
           String(Math.max(version, SCHEMA_VERSION)),
         ]);
@@ -902,8 +911,8 @@ export class PostgresRepository implements Repository {
   async saveUzumEvent(input: UzumEventInput): Promise<UzumEvent> {
     const now = this.now();
     await this.q(
-      `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout, commission, logistics, return_causes, issued_on)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
+      `INSERT INTO uzum_events (id, external_ref, kind, uzum_shop_id, location, uzum_sku_id, sku_title, seller_sku_code, product_title, quantity, date, label, status, reason, variant_id, movement_id, created_at, updated_at, net_quantity, issued_quantity, returned_quantity, revenue, payout, commission, logistics, return_causes, issued_on, scheme)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
        ON CONFLICT (external_ref) DO UPDATE SET
          kind = EXCLUDED.kind, uzum_shop_id = EXCLUDED.uzum_shop_id, location = EXCLUDED.location,
          uzum_sku_id = EXCLUDED.uzum_sku_id, sku_title = EXCLUDED.sku_title, seller_sku_code = EXCLUDED.seller_sku_code,
@@ -912,7 +921,8 @@ export class PostgresRepository implements Repository {
          movement_id = EXCLUDED.movement_id, updated_at = EXCLUDED.updated_at,
          net_quantity = EXCLUDED.net_quantity, issued_quantity = EXCLUDED.issued_quantity, returned_quantity = EXCLUDED.returned_quantity,
          revenue = EXCLUDED.revenue, payout = EXCLUDED.payout,
-         commission = EXCLUDED.commission, logistics = EXCLUDED.logistics, return_causes = EXCLUDED.return_causes, issued_on = EXCLUDED.issued_on`,
+         commission = EXCLUDED.commission, logistics = EXCLUDED.logistics, return_causes = EXCLUDED.return_causes, issued_on = EXCLUDED.issued_on,
+         scheme = COALESCE(EXCLUDED.scheme, uzum_events.scheme)`,
       [
         randomUUID(),
         input.externalRef,
@@ -940,6 +950,7 @@ export class PostgresRepository implements Repository {
         input.sale?.logistics ?? null,
         input.sale?.causes ? JSON.stringify(input.sale.causes) : null,
         input.sale?.issuedOn ?? null,
+        input.scheme ?? null,
       ],
     );
     return (await this.getUzumEvent(input.externalRef))!;
@@ -987,6 +998,31 @@ export class PostgresRepository implements Repository {
     return rows.map((r) => ({ taken: Number(r.taken) === 1, day: str(r.issued_on), sum: Number(r.total ?? 0), units: Number(r.units) }));
   }
 
+  async markSaleSchemes(list: { externalRef: string; scheme: SaleScheme }[]): Promise<void> {
+    for (const scheme of ['FBS', 'DBS'] as const) {
+      const refs = list.filter((x) => x.scheme === scheme).map((x) => x.externalRef);
+      if (refs.length) await this.q('UPDATE uzum_events SET scheme = $1 WHERE external_ref = ANY($2) AND scheme IS NULL', [scheme, refs]);
+    }
+  }
+
+  async countOrders(uzumShopIds: number[], from: string, to: string): Promise<OrderCount[]> {
+    if (uzumShopIds.length === 0) return [];
+    const rows = await this.q(orderCountSql("split_part(external_ref, ':', 2)", 'uzum_shop_id = ANY($1) AND date >= $2 AND date <= $3'), [uzumShopIds, from, to]);
+    return rows.map(toOrderCount);
+  }
+
+  async listTaken(uzumShopIds: number[], from: string, to: string, limit: number): Promise<TakenSale[]> {
+    if (uzumShopIds.length === 0) return [];
+    const rows = await this.q(`SELECT ${TAKEN_COLUMNS} FROM uzum_events WHERE uzum_shop_id = ANY($1) AND ${TAKEN} AND issued_on >= $2 AND issued_on <= $3 ORDER BY issued_on DESC, external_ref DESC LIMIT $4`, [uzumShopIds, from, to, limit]);
+    return rows.map(toTakenSale);
+  }
+
+  async revenueSince(uzumShopIds: number[], from: string): Promise<number> {
+    if (uzumShopIds.length === 0) return 0;
+    const [row] = await this.q(`SELECT SUM(revenue) AS n FROM uzum_events WHERE uzum_shop_id = ANY($1) AND kind = 'sold' AND date >= $2`, [uzumShopIds, from]);
+    return Number(row?.n ?? 0);
+  }
+
   async firstSaleDate(uzumShopIds: number[]): Promise<string | null> {
     if (uzumShopIds.length === 0) return null;
     const [row] = await this.q(`SELECT MIN(date) AS d FROM uzum_events WHERE uzum_shop_id = ANY($1) AND kind = 'sold' AND COALESCE(net_quantity, CASE WHEN status = 'cancelled' THEN 0 ELSE quantity END) > 0`, [uzumShopIds]);
@@ -998,14 +1034,14 @@ export class PostgresRepository implements Repository {
     const unique = [...new Map(list.map((e) => [e.id, e])).values()];
     for (let i = 0; i < unique.length; i += 200) {
       const p = new Params();
-      const rows = unique.slice(i, i + 200).map((e) => `(${p.list([e.id, e.sellerId, e.uzumShopId, e.date, e.kind, e.amount])})`);
+      const rows = unique.slice(i, i + 200).map((e) => `(${p.list([e.id, e.sellerId, e.uzumShopId, e.date, e.kind, e.amount, e.name ?? null])})`);
       // O'zgarmagan qator qayta yozilmaydi.
       await this.q(
-        `INSERT INTO uzum_expenses AS x (id, seller_id, uzum_shop_id, date, kind, amount) VALUES ${rows.join(',')}
+        `INSERT INTO uzum_expenses AS x (id, seller_id, uzum_shop_id, date, kind, amount, name) VALUES ${rows.join(',')}
          ON CONFLICT (id) DO UPDATE SET seller_id = EXCLUDED.seller_id, uzum_shop_id = EXCLUDED.uzum_shop_id,
-           date = EXCLUDED.date, kind = EXCLUDED.kind, amount = EXCLUDED.amount
-         WHERE (x.seller_id, x.uzum_shop_id, x.date, x.kind, x.amount)
-           IS DISTINCT FROM (EXCLUDED.seller_id, EXCLUDED.uzum_shop_id, EXCLUDED.date, EXCLUDED.kind, EXCLUDED.amount)`,
+           date = EXCLUDED.date, kind = EXCLUDED.kind, amount = EXCLUDED.amount, name = COALESCE(EXCLUDED.name, x.name)
+         WHERE (x.seller_id, x.uzum_shop_id, x.date, x.kind, x.amount, x.name)
+           IS DISTINCT FROM (EXCLUDED.seller_id, EXCLUDED.uzum_shop_id, EXCLUDED.date, EXCLUDED.kind, EXCLUDED.amount, COALESCE(EXCLUDED.name, x.name))`,
         p.values,
       );
     }

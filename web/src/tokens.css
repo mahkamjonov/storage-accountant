@@ -167,6 +167,20 @@
   --color-share-transit: oklch(75.8% 0.126 306);
   --shadow-panel: 0 1px 2px oklch(22.2% 0.096 302 / 0.05), 0 6px 20px oklch(22.2% 0.096 302 / 0.05);
   --color-toast-action: oklch(90.3% 0.182 98);
+  /* Mablag'lar: pul qismlarining rangi (doira, katak va ro'yxat belgisi) — har qism doim o'z rangida */
+  --color-part-revenue: #6b0fc9;
+  --color-part-cost: #6b0fc9;
+  --color-part-commission: #f08a00;
+  --color-part-logistics: #1e88e5;
+  --color-part-services: #d6336c;
+  --color-part-own: #7c6f8e;
+  --color-part-tax: #b3a9c2;
+  --color-part-noCost: #d8d2e0;
+  --color-part-net: #0e9f6e;
+  --color-part-loss: var(--color-danger);
+  --color-part-guess: #b7791f;
+  --color-balance: #6b0fc9;
+  --color-on-part: #ffffff;
 }
 
 /* Qorong'i ko'rinish: tizim sozlamasi bo'yicha (Profilda "Yorug'" tanlanmagan bo'lsa) yoki Profilda tanlanganda.
@@ -216,6 +230,12 @@
     --shadow-float: 0 12px 32px oklch(0% 0 0 / 0.5);
     --color-field: oklch(26% 0.034 304);
     --color-track: oklch(14% 0.02 304);
+    --color-part-revenue: #9a55f0;
+    --color-part-cost: #9a55f0;
+    --color-part-own: #9c90ae;
+    --color-part-tax: #6e637d;
+    --color-part-noCost: #4b4356;
+    --color-part-loss: #c2483b;
     --color-share-own: oklch(92% 0.02 304);
     --color-share-sale: oklch(62% 0.21 299);
     --color-share-transit: oklch(42% 0.1 302);
@@ -267,6 +287,12 @@
   --shadow-float: 0 12px 32px oklch(0% 0 0 / 0.5);
   --color-field: oklch(26% 0.034 304);
   --color-track: oklch(14% 0.02 304);
+  --color-part-revenue: #9a55f0;
+  --color-part-cost: #9a55f0;
+  --color-part-own: #9c90ae;
+  --color-part-tax: #6e637d;
+  --color-part-noCost: #4b4356;
+  --color-part-loss: #c2483b;
   --color-share-own: oklch(92% 0.02 304);
   --color-share-sale: oklch(62% 0.21 299);
   --color-share-transit: oklch(42% 0.1 302);

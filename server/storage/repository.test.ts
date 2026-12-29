@@ -206,4 +206,59 @@ describe.each(adapters)("Saqlash: foydalanuvchilar va a'zolik (%s)", (_name, mak
     expect(await list([9])).toEqual([[4, 70], [5, 5]]);
     expect(await list([])).toEqual([]);
   });
+
+  it("Uzum xarajatining nomi saqlanadi va nomsiz yozuv uni o'chirmaydi", async () => {
+    repo = await makeRepo();
+    const e = { id: 1, sellerId: 1, uzumShopId: 7, date: '2026-11-10', kind: 'storage' as const, amount: 100 };
+    const read = async () => (await repo.listUzumExpenses({ uzumShopIds: [7], from: '2026-11-01', to: '2026-11-30' }))[0];
+    await repo.saveUzumExpenses([e]);
+    expect(await read()).toEqual(e);
+    await repo.saveUzumExpenses([{ ...e, name: 'Qaytarishni saqlash' }]);
+    await repo.saveUzumExpenses([{ ...e, amount: 90 }]);
+    expect(await read()).toEqual({ ...e, amount: 90, name: 'Qaytarishni saqlash' });
+  });
+
+  it("Mablag'lar: buyurtmalar turi va holati, xaridor olganlari, yil savdosi", async () => {
+    repo = await makeRepo();
+    const add = (externalRef: string, date: string, sale: { net: number; issued: number; returned?: number; payout?: number | null; issuedOn?: string } | null, p: { uzumShopId?: number; location?: 'own'; scheme?: 'FBS' | 'DBS'; quantity?: number } = {}) =>
+      repo.saveUzumEvent({
+        externalRef, uzumShopId: 7, date, kind: 'sold', location: null, uzumSkuId: null, skuTitle: null, sellerSkuCode: null, productTitle: `T ${externalRef}`, quantity: 1, label: 'Buyurtma', status: 'unmatched', reason: null, variantId: null, movementId: null,
+        sale: sale && { returned: 0, revenue: 100 * sale.net, payout: 70, commission: null, logistics: null, causes: null, ...sale },
+        ...p,
+      });
+    const day = '2026-12-05';
+    // Bitta buyurtmada ikki SKU, biri olingan, biri yo'lda: bitta "sotib olindi"
+    await add('order:1:a', '2026-12-01', { net: 1, issued: 1, issuedOn: day });
+    await add('order:1:b', '2026-12-01', { net: 1, issued: 0 });
+    await add('order:2:a', '2026-12-02', { net: 1, issued: 0 });
+    await add('order:3:a', '2026-12-02', { net: 0, issued: 0, payout: 0 }, { quantity: 0 });
+    await add('order:4:a', '2026-12-31', { net: 0, issued: 1, returned: 1, payout: 0, issuedOn: day });
+    await add('order:5:a', '2026-12-03', null);
+    await add('order:6:a', '2026-12-03', { net: 2, issued: 2, issuedOn: '2026-12-09' }, { location: 'own' });
+    await add('order:7:a', '2026-12-03', { net: 1, issued: 0 }, { location: 'own', scheme: 'DBS' });
+    await add('order:8:a', '2026-12-03', { net: 1, issued: 1, issuedOn: day }, { uzumShopId: 8 });
+    await add('order:9:a', '2026-11-30', { net: 1, issued: 1, issuedOn: day });
+    const orders = async (ids = [7]) => (await repo.countOrders(ids, '2026-12-01', '2026-12-31')).map((o) => `${o.uzumShopId} ${o.place} ${o.state} ${o.count}`).sort();
+    const first = ['7 DBS way 1', '7 FBO bought 1', '7 FBO cancelled 1', '7 FBO returned 1', '7 FBO unknown 1', '7 FBO way 1', '7 FBS bought 1'];
+    expect(await orders()).toEqual(first);
+    expect(await orders([7, 8])).toEqual([...first, '8 FBO bought 1']);
+    expect(await orders([])).toEqual([]);
+
+    // Belgi faqat yo'g'iga yoziladi, qolgan hech narsa o'zgarmaydi; keyingi belgisiz yozuv uni o'chirmaydi
+    const before = await repo.getUzumEvent('order:2:a');
+    await repo.markSaleSchemes([{ externalRef: 'order:2:a', scheme: 'DBS' }, { externalRef: 'order:7:a', scheme: 'FBS' }, { externalRef: 'yoq', scheme: 'FBS' }]);
+    await repo.markSaleSchemes([]);
+    expect(await repo.getUzumEvent('order:2:a')).toEqual({ ...before!, scheme: 'DBS' });
+    expect((await repo.getUzumEvent('order:7:a'))!.scheme).toBe('DBS');
+    expect('scheme' in (await repo.getUzumEvent('order:1:a'))!).toBe(false);
+
+    const taken = await repo.listTaken([7], '2026-12-01', '2026-12-31', 2);
+    expect(taken).toEqual([
+      { uzumShopId: 7, date: '2026-12-09', title: 'T order:6:a', units: 2, amount: 70 },
+      { uzumShopId: 7, date: day, title: 'T order:9:a', units: 1, amount: 70 },
+    ]);
+    expect(await repo.listTaken([], '2026-12-01', '2026-12-31', 2)).toEqual([]);
+    expect(await repo.revenueSince([7], '2026-12-01')).toBe(600);
+    expect(await repo.revenueSince([], '2026-12-01')).toBe(0);
+  });
 });

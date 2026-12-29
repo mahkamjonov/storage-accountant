@@ -7,10 +7,13 @@ import type {
   Movement,
   MovementSource,
   MovementType,
+  OrderCount,
   Product,
+  SaleScheme,
   SaleStats,
   Shop,
   StaffSection,
+  TakenSale,
   UzumEvent,
   UzumEventStatus,
   UzumExpense,
@@ -293,10 +296,18 @@ export interface Repository {
    * va hisobot sonlari yangilanadi (qoldiqqa yozilmaganining soni va bog'lanmagan SKU'si ham).
    */
   savePastSales(list: UzumEventInput[]): Promise<void>;
+  /** Turi noma'lum sotuvlarga FBS yoki DBS ekanini yozadi. Belgisi borlariga, qoldiq va harakatlarga tegmaydi. */
+  markSaleSchemes(list: { externalRef: string; scheme: SaleScheme }[]): Promise<void>;
   /** Holatlar bo'yicha hodisalar soni. */
   countUzumEvents(uzumShopId: number): Promise<Partial<Record<UzumEventStatus, number>>>;
   /** Sotuvchiga tegadigan pul, xaridor olgan kun bo'yicha. `from`dan keyingi buyurtmalar; sanasi yo'qlari — faqat `recent`dan. */
   payoutDays(uzumShopIds: number[], from: string, recent: string): Promise<PayoutRow[]>;
+  /** Buyurtmalar soni: do'kon, sotuv turi va holati bo'yicha. Bir buyurtmadagi hamma SKU — bitta buyurtma. */
+  countOrders(uzumShopIds: number[], from: string, to: string): Promise<OrderCount[]>;
+  /** Xaridor shu kunlarda olgan sotuvlar, yangisidan eskisiga. */
+  listTaken(uzumShopIds: number[], from: string, to: string, limit: number): Promise<TakenSale[]>;
+  /** Shu kundan beri sotuv summasi (bekor qilingan va qaytganlarsiz). */
+  revenueSince(uzumShopIds: number[], from: string): Promise<number>;
   /** Shu do'konlarda birinchi haqiqiy sotuv kuni. */
   firstSaleDate(uzumShopIds: number[]): Promise<string | null>;
 

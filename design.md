@@ -86,6 +86,17 @@ Bitta savol: **qaysi tovarning narxi noto'g'ri?** Alohida sahifa (menyuda Ombord
 - Holatlar uchta tugmada: Topilmagan · Da'vo yuborilgan · Hal bo'lgan. Belgilash darrov, "Qaytarish" bilan. Oldin hal bo'lgan da'volar — alohida oynada: eski da'vo fayli yoki sana; saqlashdan oldin nechta dona belgilanishi ko'rinadi.
 - Kartochka ochilsa — SKU'lar; "Nega?" — hisob, 1 dona narxi va taxminiy vaqti. "Yo'qolgan" deb faqat Uzumning o'z sonlaridan aytiladi, shubhali dona sanalmaydi.
 
+## Mablag'lar (`/mablaglar`)
+
+Bitta savol: **pulim qayerda va menga qancha qoldi?** Namuna: `identity/mablaglar/mablaglar-2.html`, hisob: `domain/money.ts`.
+
+- Tepada uchta karta: Umumiy balans (binafsha, bugungi holat, hamma do'kon), Sof foyda, Tushum. Har biri bosilsa, yondan oyna ochiladi: nima degani va nimadan yig'ilgan.
+- Doira va ro'yxat: qismlar yig'indisi doim tushumga aniq teng. Tannarxi yozilmagan sotuv alohida qism, foydaga qo'shilmaydi. Yig'ilmagan son 0 emas, "yig'ilmoqda".
+- Har qism doim o'z rangida (`--color-part-*`). Taxminiy foyda (tannarxi Uzumdan) sariq, yashil yoki qizil emas.
+- Pullik saqlash ikkiga bo'linadi: Qaytarishni saqlash va Tovarni saqlash.
+- Buyurtmalar faqat FBO, FBS, DBS bo'yicha, "Hammasi" yo'q.
+- Atamalar bitta joyda: `web/src/pages/money/terms.ts`.
+
 ## Hisobotlar (`/hisobotlar`)
 Bitta savol: **qancha topdim va nega?**
 **Har bo'lim savoliga mos shaklda, hammasi oq va sokin.** Rad etilgan: zich qatorlar ("Excelga o'xshaydi"); binafsha blok, bo'lingan chiziq va katta rasmli vitrina; hamma bo'limni Qaytarishlarga o'xshatish (bir xil bo'lib qoldi). Qaytarishlarning o'zi yoqqan, unga tegilmaydi.
@@ -121,7 +132,7 @@ Bitta savol: **qancha topdim va nega?**
 - So'rov har 20 soniyada, faqat Taymslotlar va Ta'minlashlarda, qidiruv ketayotganda, oyna ochiq va odam 10 daqiqa ichida nimadir qilgan bo'lsa (`searches.tsx`). Boshqa sahifalarda ochilganda va oynaga qaytilganda. Uzumga so'rov ketmaydi.
 
 ## Menyu
-- Uchta guruh, sarlavhasiz: tovar (Ombor, Ta'minlashlar, Taymslotlar, Yo'qolgan tovarlar) · pul (Haqiqiy tannarx, Aksiyalar, Sharhlar, Hisobotlar) · qolgani (Xodimlar, Obuna yangilash, Bog'lanish, Taklif qoldirish). Obuna yangilash faqat egasiga.
+- Uchta guruh, sarlavhasiz: tovar (Ombor, Ta'minlashlar, Taymslotlar, Yo'qolgan tovarlar) · pul (Mablag'lar, Haqiqiy tannarx, Aksiyalar, Sharhlar, Hisobotlar, To'lovlar kalendari) · qolgani (Xodimlar, Obuna yangilash, Bog'lanish, Taklif qoldirish). Obuna yangilash faqat egasiga.
 - "Tun" fonida, guruhlar orasida ingichka chiziq. Nomlar Inter 400; faol band ham qalin emas: binafsha fon, oq yozuv, sariq ikonka. Menyuda yagona sariq tugma — "To'ldirish". Qator balandligi ekranga qarab (`--row`), aylantirish chiqmaydi. "Yana" oynasida ham shu guruhlar.
 
 ## Tillar

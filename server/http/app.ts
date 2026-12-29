@@ -3,7 +3,7 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { AUTH_TEXT, isIsoDate, MOVEMENT_TYPES, PERIOD_STEPS, seesCost, todayIso, type MovementType, type Shop, type UzumEventStatus } from '../../domain/index.ts';
+import { AUTH_TEXT, isIsoDate, MOVEMENT_TYPES, PERIOD_STEPS, seesCost, todayIso, type MovementType, type Period, type Shop, type UzumEventStatus } from '../../domain/index.ts';
 import type { UzumSyncService } from '../integrations/uzum/sync.ts';
 import { toPublicUser, type AuthProvider, type User } from '../auth/authProvider.ts';
 import type { SessionSigner } from '../auth/session.ts';
@@ -332,14 +332,19 @@ export function createApp(deps: AppDeps) {
   });
 
   // Sotuv hisoboti: ?from=YYYY-MM-DD&to=YYYY-MM-DD (`from` berilmasa — birinchi sotuvdan), ?all=1 — barcha do'konlar
-  app.get('/reports/sales', async (c) => {
+  const periodIn = (c: { req: { query: (key: string) => string | undefined } }): Period => {
     const from = c.req.query('from') ?? null;
     const to = c.req.query('to');
     if (!isIsoDate(to) || (from !== null && (!isIsoDate(from) || from > to || from > todayIso()))) {
       throw new AppError(400, 'INVALID_PERIOD', "Sanalar noto'g'ri. Sahifani yangilab, qaytadan tanlang.");
     }
-    return c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, { from, to, by: PERIOD_STEPS.find((s) => s === c.req.query('by')) }) });
-  });
+    return { from, to, by: PERIOD_STEPS.find((s) => s === c.req.query('by')) };
+  };
+  app.get('/reports/sales', async (c) => c.json({ report: await c.get('inv').salesReport(c.req.query('all') === '1' ? null : c.get('shop').id, periodIn(c)) }));
+
+  // Mablag'lar sahifasi: hamma do'kon birga
+  app.get('/reports/money', async (c) => c.json({ report: await c.get('inv').money(periodIn(c)) }));
+  app.put('/reports/own-expenses', async (c) => c.json({ own: await c.get('inv').setOwnExpenses((await readJson(c)).own) }));
 
   app.get('/reports/payouts', async (c) => c.json({ plan: await c.get('inv').payouts() }));
   app.put('/reports/payouts', async (c) => {

@@ -3,6 +3,7 @@ import {
   addDays,
   adjustmentFromCount,
   allowsLocation,
+  chargeDays,
   checkVoid,
   combineForecasts,
   onSale,
@@ -22,6 +23,7 @@ import {
   MAX_QUANTITY,
   MAX_TAX,
   periodReport,
+  parseOwnExpenses,
   previousPeriod,
   costAt,
   nextCostHistory,
@@ -31,6 +33,7 @@ import {
   normalizeDraft,
   previewMovement,
   saleFees,
+  shopDays,
   salesForecast,
   sumStocks,
   todayIso,
@@ -41,8 +44,11 @@ import {
   type Period,
   type ExpenseTotals,
   type Location,
+  type MoneyReport,
   type Movement,
   type MovementType,
+  type OwnExpense,
+  type PayoutPlan,
   type Product,
   type ProductWithStock,
   type ReportSku,
@@ -226,6 +232,9 @@ export const expensesFromKey = (uzumShopId: number) => `uzum.expensesFrom.${uzum
 /** Do'kondagi SKU'larning oldingi tannarxlari: variant id → tarix. */
 const costsKey = (shopId: string) => `costs.${shopId}`;
 const taxKey = (userId: string) => `user.${userId}.taxRate`;
+const ownExpensesKey = (userId: string) => `user.${userId}.ownExpenses`;
+/** Mablag'lar sahifasidagi Operatsiyalarda ko'pi bilan shuncha sotuv. */
+const TAKEN_LIMIT = 100;
 
 /** Kartochka hisoblari (komissiya, logistika, prognoz) shuncha kunlik sotuvdan chiqadi. */
 const EVENT_DAYS = 365;
@@ -691,6 +700,69 @@ export class InventoryService {
    * "Sotildi" yozuvlari. Sotuvchi o'zi bekor qilgan sotuv kirmaydi.
    */
   async salesReport(shopIds: string[], period: Period, opts: { wholeAccount?: boolean } = {}): Promise<SalesReport> {
+    return (await this.readSales(shopIds, period, opts)).report;
+  }
+
+  /** Mablag'lar: do'konlar va kunlar bo'yicha. Yig'indilarni sahifaning o'zi chiqaradi (domain/money.ts), do'kon almashsa so'rov ketmaydi. */
+  async moneyReport(shopIds: string[], period: Period, opts: { wholeAccount: boolean; payouts: Promise<PayoutPlan>; ownerId: string }): Promise<MoneyReport> {
+    const today = todayIso(this.now());
+    const { report: r, lines, shops, shopOfSku } = await this.readSales(shopIds, period, { wholeAccount: opts.wholeAccount });
+    const ids = shops.map((s) => s.uzumShopId).filter((x): x is number => x !== null);
+    const shopOf = (id: number) => shops.find((s) => s.uzumShopId === id)?.id ?? null;
+    const year = `${today.slice(0, 4)}-01-01`;
+    const p = r.previous;
+    const [charges, before, orders, taken, revenue, own, payouts] = await Promise.all([
+      this.repo.listUzumExpenses({ uzumShopIds: ids, from: r.from, to: r.to }),
+      p ? this.repo.listUzumExpenses({ uzumShopIds: ids, from: p.from, to: p.to }) : [],
+      this.repo.countOrders(ids, r.from, r.to),
+      this.repo.listTaken(ids, r.from, r.to, TAKEN_LIMIT),
+      opts.wholeAccount ? this.repo.revenueSince(ids, year) : null,
+      this.getOwnExpenses(opts.ownerId),
+      opts.payouts,
+    ]);
+    const mine = <T extends { uzumShopId: number }>(list: T[]) => list.map(({ uzumShopId, ...x }) => ({ ...x, shopId: shopOf(uzumShopId) ?? '' }));
+    return {
+      from: r.from,
+      to: r.to,
+      firstDate: r.firstDate,
+      collecting: r.collecting,
+      // Sotilmaganlari bu sahifada kerak emas.
+      skus: r.skus.filter((s) => s.units > 0 || s.pricedUnits > 0),
+      days: shopDays(lines, shopOfSku, r.from, r.to),
+      charges: r.expenses && chargeDays(charges, shopOf),
+      previous: p && {
+        from: p.from,
+        to: p.to,
+        days: shopDays(lines, shopOfSku, p.from, p.to),
+        charges: p.expenses && chargeDays(before, shopOf),
+        sure: p.costed.units > 0 && p.pricedUnits >= p.units && r.pricedUnits >= r.units && (p.expenses === null) === (r.expenses === null),
+      },
+      orders: mine(orders),
+      taken: mine(taken),
+      year: revenue === null ? null : { from: year, to: today, revenue },
+      payouts,
+      own,
+      whole: opts.wholeAccount,
+    };
+  }
+
+  /** Sotuvchining o'z xarajatlari (ijara, qadoq, ish haqi). */
+  async getOwnExpenses(ownerId: string): Promise<OwnExpense[]> {
+    const stored = await this.repo.getSetting(ownExpensesKey(ownerId));
+    return stored ? (parseOwnExpenses(JSON.parse(stored)) ?? []) : [];
+  }
+
+  async setOwnExpenses(ownerId: string, shopIds: readonly string[], input: unknown): Promise<OwnExpense[]> {
+    const list = parseOwnExpenses(input);
+    if (!list) throw new AppError(400, 'INVALID_EXPENSES', "Xarajat noto'g'ri kiritilgan. Summa va sanani tekshiring.");
+    // O'chirilgan do'konning eski xarajati ro'yxatda qolishi mumkin, begona do'konga yangisi yozilmaydi.
+    const before = await this.getOwnExpenses(ownerId);
+    if (list.some((e) => e.shopId !== null && !shopIds.includes(e.shopId) && !before.some((b) => b.id === e.id && b.shopId === e.shopId))) throw new AppError(404, 'SHOP_NOT_FOUND', "Do'kon topilmadi.");
+    await this.repo.setSetting(ownExpensesKey(ownerId), list.length ? JSON.stringify(list) : null);
+    return list;
+  }
+
+  private async readSales(shopIds: string[], period: Period, opts: { wholeAccount?: boolean }): Promise<{ report: SalesReport; lines: SaleLine[]; shops: Shop[]; shopOfSku: (sku: string) => string | undefined }> {
     const shops = (await Promise.all(shopIds.map((id) => this.repo.getShop(id)))).filter((s): s is Shop => s !== null);
     const uzumShopIds = shops.map((s) => s.uzumShopId).filter((x): x is number => x !== null);
     const today = todayIso(this.now());
@@ -757,7 +829,7 @@ export class InventoryService {
       report.previous && this.expensesIn(uzumShopIds, report.previous.from, report.previous.to, whole),
     ]);
     const collecting = past.some((x) => !x.sales) ? 'sales' : past.some((x) => x.expenses === null || x.expenses > PAST_START) ? 'expenses' : null;
-    return { ...report, skus, expenses, collecting, previous: report.previous && { ...report.previous, expenses: before } };
+    return { report: { ...report, skus, expenses, collecting, previous: report.previous && { ...report.previous, expenses: before } }, lines, shops, shopOfSku: (sku) => info.get(sku)?.shopId };
   }
 
   /**

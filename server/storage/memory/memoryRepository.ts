@@ -5,8 +5,11 @@ import {
   isIncludedInCount,
   normalizeCode,
   type Movement,
+  type OrderCount,
   type Product,
+  type SaleScheme,
   type Shop,
+  type TakenSale,
   type UzumEvent,
   type UzumEventStatus,
   type UzumExpense,
@@ -426,6 +429,56 @@ export class MemoryRepository implements Repository {
     return [...rows.values()];
   }
 
+  async markSaleSchemes(list: { externalRef: string; scheme: SaleScheme }[]): Promise<void> {
+    for (const x of list) {
+      const e = this.s.uzumEvents.get(x.externalRef);
+      if (e && !e.scheme) this.s.uzumEvents.set(x.externalRef, { ...e, scheme: x.scheme });
+    }
+  }
+
+  async countOrders(uzumShopIds: number[], from: string, to: string): Promise<OrderCount[]> {
+    const orders = new Map<string, { uzumShopId: number; place: OrderCount['place']; net: number; issued: number; returned: number; unknown: boolean }>();
+    for (const e of this.s.uzumEvents.values()) {
+      if (e.kind !== 'sold' || e.uzumShopId === null || !uzumShopIds.includes(e.uzumShopId) || e.date < from || e.date > to) continue;
+      const key = `${e.uzumShopId}:${e.externalRef.split(':')[1]}`;
+      const o = orders.get(key) ?? { uzumShopId: e.uzumShopId, place: 'FBO', net: 0, issued: 0, returned: 0, unknown: false };
+      const net = e.sale?.net ?? e.quantity;
+      orders.set(key, {
+        uzumShopId: o.uzumShopId,
+        place: e.scheme === 'DBS' || o.place === 'DBS' ? 'DBS' : e.scheme || e.location === 'own' || o.place === 'FBS' ? 'FBS' : 'FBO',
+        net: o.net + net,
+        issued: o.issued + (e.sale?.issued ?? 0),
+        returned: o.returned + (e.sale?.returned ?? 0),
+        unknown: o.unknown || (!e.sale && e.quantity > 0),
+      });
+    }
+    const counts = new Map<string, OrderCount>();
+    for (const o of orders.values()) {
+      const state = o.returned > 0 ? 'returned' : o.unknown ? 'unknown' : o.net > 0 ? (o.issued > 0 ? 'bought' : 'way') : 'cancelled';
+      const key = `${o.uzumShopId}${o.place}${state}`;
+      counts.set(key, { uzumShopId: o.uzumShopId, place: o.place, state, count: (counts.get(key)?.count ?? 0) + 1 });
+    }
+    return [...counts.values()];
+  }
+
+  async listTaken(uzumShopIds: number[], from: string, to: string, limit: number): Promise<TakenSale[]> {
+    return [...this.s.uzumEvents.values()]
+      .flatMap((e) => {
+        const day = e.sale?.issuedOn;
+        if (e.kind !== 'sold' || e.uzumShopId === null || !uzumShopIds.includes(e.uzumShopId) || !e.sale || e.sale.net <= 0 || e.sale.payout === null || !day || day < from || day > to) return [];
+        return [{ ref: e.externalRef, uzumShopId: e.uzumShopId, date: day, title: e.productTitle ?? e.skuTitle ?? '', units: e.sale.net, amount: e.sale.payout }];
+      })
+      .sort((a, b) => b.date.localeCompare(a.date) || (a.ref < b.ref ? 1 : -1))
+      .slice(0, limit)
+      .map(({ ref: _ref, ...x }) => x);
+  }
+
+  async revenueSince(uzumShopIds: number[], from: string): Promise<number> {
+    let sum = 0;
+    for (const e of this.s.uzumEvents.values()) if (e.kind === 'sold' && e.uzumShopId !== null && uzumShopIds.includes(e.uzumShopId) && e.date >= from) sum += e.sale?.revenue ?? 0;
+    return sum;
+  }
+
   async firstSaleDate(uzumShopIds: number[]): Promise<string | null> {
     let first: string | null = null;
     for (const e of this.s.uzumEvents.values()) {
@@ -436,7 +489,10 @@ export class MemoryRepository implements Repository {
   }
 
   async saveUzumExpenses(list: UzumExpense[]): Promise<void> {
-    for (const e of list) this.s.uzumExpenses.set(e.id, clone(e));
+    for (const e of list) {
+      const name = e.name ?? this.s.uzumExpenses.get(e.id)?.name;
+      this.s.uzumExpenses.set(e.id, clone(name === undefined ? e : { ...e, name }));
+    }
   }
 
   async listUzumExpenses(q: UzumExpenseFilter): Promise<UzumExpense[]> {

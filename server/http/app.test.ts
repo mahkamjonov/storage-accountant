@@ -502,6 +502,22 @@ describe('Birinchi ekran bitta so‘rovda', () => {
     expect((await b.call('GET', '/reports/payouts')).json.plan.schedule).toBe('week');
     expect((await b.call('PUT', '/reports/payouts', { schedule: 'yil' })).status).toBe(400);
   });
+  it("o'z xarajatlari: saqlanadi, noto'g'risi va begona do'konniki qabul qilinmaydi, boshqaga ko'rinmaydi", async () => {
+    const env = makeEnv();
+    const a = await login(env, 1001);
+    const b = await login(env, 1002);
+    const own = { id: 'x1', category: 'rent', amount: 600_000, every: 'month', shopId: null, from: '2026-12-01', until: null };
+    const put = (who: typeof a, list: unknown) => who.call('PUT', '/reports/own-expenses', { own: list });
+    expect((await put(a, [own])).json.own).toEqual([own]);
+    expect((await put(a, [{ ...own, amount: -5 }])).status).toBe(400);
+    expect((await put(a, undefined)).status).toBe(400);
+    const bShop = (await b.call('GET', '/shops')).json.shops[0].id;
+    expect((await put(a, [{ ...own, shopId: bShop }])).status).toBe(404);
+    expect((await a.call('GET', '/reports/money?from=2026-12-01&to=2026-12-31')).json.report).toMatchObject({ own: [own], whole: true, skus: [], orders: [] });
+    expect((await b.call('GET', '/reports/money?from=2026-12-01&to=2026-12-31')).json.report.own).toEqual([]);
+    expect((await a.call('GET', '/reports/money?from=2026-13-01&to=2026-12-31')).status).toBe(400);
+    expect((await put(a, [])).json.own).toEqual([]);
+  });
 });
 
 describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olmaydi", () => {

@@ -29,6 +29,8 @@ import type {
   MovementType,
   ProductWithStock,
   CostHistory,
+  MoneyReport,
+  OwnExpense,
   PayoutPlan,
   PayoutSchedule,
   Period,
@@ -123,7 +125,7 @@ export function setAccountLostHandler(fn: () => void) {
 }
 
 /** Yozmaydigan yoki sahifa o'zi yangilaydigan so'rovlar: boshqa sahifalarni qayta yuklatmaydi. */
-const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews(?!\/switch$).*|promos.*|contacts|suggestions|staff.*|admin\/.+|invites\/.+)$/;
+const QUIET = /^\/(supply\/.+\/(slots|labels|done)|reviews(?!\/switch$).*|promos.*|contacts|reports\/own-expenses|suggestions|staff.*|admin\/.+|invites\/.+)$/;
 
 /** Serverning o'zi 60 soniyada javob beradi; undan keyin kutish foydasiz. */
 const READ_TIMEOUT_MS = 30_000;
@@ -332,6 +334,8 @@ export const api = {
   setTaxRate: (rate: number | null) => request<{ rate: number | null }>('PUT', '/settings/tax', { rate }),
   salesReport: (q: Period & { all?: boolean }) =>
     request<{ report: SalesReport }>('GET', `/reports/sales?to=${id(q.to)}${q.from ? `&from=${id(q.from)}` : ''}${q.by ? `&by=${q.by}` : ''}${q.all ? '&all=1' : ''}`),
+  money: (q: Period) => request<{ report: MoneyReport }>('GET', `/reports/money?to=${id(q.to)}${q.from ? `&from=${id(q.from)}` : ''}${q.by ? `&by=${q.by}` : ''}`),
+  saveOwnExpenses: (own: OwnExpense[]) => request<{ own: OwnExpense[] }>('PUT', '/reports/own-expenses', { own }),
   /** Ulanishdan oldingi sotuvlarni yig'ish; `done: false` — davom ettirish uchun yana chaqiriladi. */
   payouts: () => request<{ plan: PayoutPlan }>('GET', '/reports/payouts'),
   savePayoutSchedule: (schedule: PayoutSchedule) => request<{ plan: PayoutPlan }>('PUT', '/reports/payouts', { schedule }),

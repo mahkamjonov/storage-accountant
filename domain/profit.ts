@@ -18,6 +18,8 @@ export interface UzumExpense {
   kind: ExpenseKind;
   /** So'm; manfiy — Uzum qaytargan (kompensatsiya). */
   amount: number;
+  /** Uzum yozgan nomi. Yo'q — ustun qo'shilishidan oldin yozilgan, hali qayta o'qilmagan. */
+  name?: string;
 }
 
 export interface ExpenseTotals {

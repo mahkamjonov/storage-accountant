@@ -1,6 +1,7 @@
 // Omborga qo'shish — Ombor sahifasi ustidagi oyna. Bitta ro'yxat: tovarni topasiz, sonini yozasiz, saqlaysiz.
 // Yozilganlar brauzerda saqlanadi (./draft.ts): oyna yopilsa ham yo'qolmaydi.
 // Klaviatura: qidiruvda Enter — qo'shish, sonda Enter — yana qidiruvga.
+import { DayField } from '../../components/Calendar.tsx';
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { formatDateLabel, todayIso, type ProductWithStock, type VariantWithStock } from '../../../../domain/index.ts';
@@ -318,11 +319,7 @@ export function ReceiveDialog({ open, products, shopName, onClose }: { open: boo
       <div className="receive-dialog__foot">
         {lines.length > 0 ? (
           <div className="receive-foot__info">
-            <label className="receive-date">{tr`Kelgan kuni`}<span>
-                <input type="date" value={date} max={todayIso()} onChange={(e) => e.target.value && e.target.value <= todayIso() && setDraftDate(e.target.value === todayIso() ? null : e.target.value)} />
-                <span aria-hidden="true">{date === todayIso() ? tr`Bugun` : formatDateLabel(date, todayIso())}</span>
-              </span>
-            </label>
+            <span className="receive-date">{tr`Kelgan kuni`}<DayField className="receive-date__day" label={tr`Kelgan kuni`} value={date} max={todayIso()} onChange={(d) => setDraftDate(d === todayIso() ? null : d)} /></span>
             <button type="button" className="text-link" onClick={clear} disabled={saving}>{tr`Tozalash`}</button>
           </div>
         ) : (

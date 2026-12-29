@@ -7,6 +7,8 @@ import { formatDateLabel, daysBetween, todayIso, type LostReport, type LostSchem
 import { api } from '../api.ts';
 import { BoxMark } from '../components/Brand.tsx';
 import { Calc } from '../components/Calc.tsx';
+import { Calendar } from '../components/Calendar.tsx';
+import { Pop } from '../components/Pop.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
@@ -32,14 +34,36 @@ const SCHEMES: { id: LostScheme; name: string; where: string }[] = [
   { id: 'fbo', name: 'FBO', where: tr`Uzum ombori` },
   { id: 'fbs', name: 'FBS', where: tr`xaridor qaytargan` },
 ];
+/** Necha oy oldindan; `date` — tanlangan kundan. */
 type Period = 'all' | '3' | '6' | '12' | 'date';
-const PERIODS: { id: Period; name: string }[] = [
+const PERIODS: { id: Exclude<Period, 'date'>; name: string }[] = [
   { id: 'all', name: tr`Butun davr` },
   { id: '3', name: tr`Oxirgi 3 oy` },
   { id: '6', name: tr`Oxirgi 6 oy` },
   { id: '12', name: tr`Oxirgi 1 yil` },
-  { id: 'date', name: tr`Sanadan boshlab…` },
 ];
+
+function SincePicker({ period, day, today, onChange }: { period: Period; day: string; today: string; onChange: (p: Period, day?: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  const label = period === 'date' ? tr`${formatDateLabel(day, today)}dan beri` : PERIODS.find((p) => p.id === period)!.name;
+  const set = (p: Period, d?: string) => { setOpen(false); onChange(p, d); };
+  return (
+    <div className="lost-filter__period">
+      <span>{tr`Qachon yo'qolgan`}</span>
+      <button ref={ref} type="button" className="pd-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={tr`Qachon yo'qolgan: ${label}`} onClick={() => setOpen(true)}><Icon name="calendar" size={18} /><span>{label}</span><Icon name="expand" size={14} /></button>
+      {open && (
+        <Pop anchor={ref} label={tr`Qachon yo'qolgan`} onClose={() => setOpen(false)}>
+          <div className="pd">
+            <div className="pd__quick is-two">{PERIODS.map((p) => <button key={p.id} type="button" aria-pressed={p.id === period} onClick={() => set(p.id)}>{p.name}</button>)}</div>
+            <p className="pd__hint">{tr`Yoki qaysi kundan boshlab ko'rishni tanlang`}</p>
+            <Calendar from={period === 'date' ? day : null} to={period === 'date' ? day : null} max={today} onPick={(d) => set('date', d)} />
+          </div>
+        </Pop>
+      )}
+    </div>
+  );
+}
 /** Oldingi da'volar haqidagi savolga "bo'lmagan" deb javob berilgan (shu brauzerda). */
 const NO_OLD_CLAIMS = 'slotbox.lost.noOldClaims';
 const readFlag = () => {
@@ -215,25 +239,7 @@ export function LostPage() {
                 </button>
               ))}
             </div>}
-            <label className="lost-filter__period">
-              <span>{tr`Qachon yo'qolgan`}</span>
-              <select
-                className="input"
-                value={period}
-                onChange={(e) => {
-                  setPeriod(e.target.value as Period);
-                  setOpen(null);
-                  setAll(false);
-                }}
-              >
-                {PERIODS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {period === 'date' && <input type="date" className="input lost-filter__day" aria-label={tr`Shu kundan boshlab`} max={today} value={fromDay} onChange={(e) => setFromDay(e.target.value)} />}
+            <SincePicker period={period} day={fromDay} today={today} onChange={(p, d) => { setPeriod(p); if (d) setFromDay(d); setOpen(null); setAll(false); }} />
           </div>
           {from && earlier > 0 && (
             <p className="lost-note">{tr`${formatDateLabel(from, today)} kunidan keyin yo'qolgani aniq bo'lganlari ko'rsatilyapti. Yana ${num(earlier)} donasi undan oldin ham yo'qolgan bo'lishi mumkin: Uzum yo'qolgan kunni aytmaydi.`}</p>

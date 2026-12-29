@@ -28,7 +28,7 @@ describe('Hisobot muddati', () => {
     expect(l('2025-10-01', '2026-01-02')).toBe('1-oktabr, 2025 – 2-yanvar, 2026');
     expect(l('2025-01-01', '2025-12-31')).toBe('2025-yil');
     expect(l('2026-12-05', '2026-12-05')).toBe('5-dekabr');
-    expect(choiceLabel({ mode: 'month', back: 0, from: '', to: '' }, pick('month'), today)).toBe('Dekabr 2026');
+    expect(choiceLabel({ mode: 'month', back: 0, from: '', to: '' }, pick('month'), today)).toBe('Dekabr');
   });
 
   it("manzil: yozilgani qaytib o'qiladi, buzuq manzil — joriy oy", () => {

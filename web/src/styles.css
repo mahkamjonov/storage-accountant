@@ -99,11 +99,6 @@ fieldset {
 }
 
 /* Uzumdagi uzun nomlar ikki qatordan oshmaydi. */
-.clamp-1 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .clamp-2 {
   display: -webkit-box;
@@ -389,8 +384,7 @@ fieldset {
 }
 
 .page-header__title,
-.plan-header__title,
-.report-head__title {
+.plan-header__title {
   font-family: var(--font-title);
   font-size: var(--text-title);
   font-weight: var(--weight-display);
@@ -3318,233 +3312,10 @@ button.tax-option:hover {
 }
 
 /* ========== Hisobotlar ========== */
-.report-page {
-  gap: var(--space-lg);
-}
-
-.report-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.report-month {
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--color-rule-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
-.report-month__name {
-  min-width: 8.5rem;
-  text-align: center;
-  font-size: var(--text-base);
-  font-weight: 600;
-}
-
-.report-month__step {
-  width: var(--tap);
-  height: var(--tap);
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: none;
-  color: var(--color-ink);
-  cursor: pointer;
-}
-
-.report-month__step:hover:not(:disabled) {
-  background: var(--color-hover);
-}
-
-.report-month__step:disabled {
-  color: var(--color-ink-4);
-  cursor: default;
-}
-
-.report-controls .scope-btn {
-  align-self: center;
-  min-height: var(--tap);
-  padding-inline: var(--space-xs) var(--space-sm);
-  border-color: var(--color-rule-strong);
-  border-radius: var(--radius-lg);
-  font-size: var(--text-md);
-}
-
-.report-controls__export {
-  margin-left: auto;
-  min-height: var(--tap);
-}
-
-.report-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-md);
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-
-.report-body.is-loading {
-  opacity: 0.55;
-}
-
-.report-card {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  box-shadow: var(--shadow-panel);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-}
-
-.report-card__title {
-  font-size: var(--text-lg);
-}
-
-.report-card__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2xs) var(--space-md);
-}
-
-.report-card__sub {
-  color: var(--color-ink-2);
-  text-wrap: pretty;
-}
-
-.report-chart {
-  padding-top: 28px; /* eng baland ustun ustidagi yozuvga joy */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2xs) var(--space-xs);
-}
-
-.report-chart__plot {
-  position: relative;
-  height: 150px;
-  display: flex;
-  border-top: 1px solid var(--color-rule);
-  border-bottom: 1px solid var(--color-rule-strong);
-}
-
-.report-chart__day {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 1px;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.report-chart__day:disabled {
-  cursor: default;
-}
-
-.report-chart__bar {
-  width: 100%;
-  max-width: 20px;
-  border-radius: 4px 4px 0 0;
-  background: var(--color-accent);
-}
-
-.report-chart__day.is-picked .report-chart__bar {
-  background: var(--color-ink);
-}
-
-.report-chart__tip {
-  --half: 92px;
-  position: absolute;
-  left: clamp(var(--half), var(--x), 100% - var(--half));
-  z-index: 1;
-  padding: 5px var(--space-xs);
-  border-radius: var(--radius-sm);
-  background: var(--color-inverse);
-  color: var(--color-on-inverse);
-  font-size: var(--text-sm);
-  line-height: 1.3;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.report-chart__scale,
-.report-chart__ticks {
-  color: var(--color-ink-3);
-  font-size: var(--text-xs);
-  line-height: 1;
-}
-
-.report-chart__scale {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.report-chart__ticks {
-  display: flex;
-  padding-top: var(--space-3xs);
-}
-
-.report-chart__ticks span {
-  flex: 1 1 0;
-  width: 0;
-  display: flex;
-  justify-content: center;
-}
 
 /* Qaytarishlar: chapda foiz va sabablar, o'ngda qaysi SKU'lar. Sabab bosilsa, o'ngdagi ro'yxat shunga almashadi. */
 .returns {
   gap: var(--space-lg);
-}
-
-.returns__side,
-.returns__main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.returns__rate {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-sm);
-  margin: var(--space-xs) 0 var(--space-2xs);
-}
-
-.returns__rate strong {
-  font-family: var(--font-title);
-  font-size: 2.25rem;
-  font-weight: 600;
-  line-height: 1.1;
-}
-
-.returns__rate span {
-  font-weight: 500;
-}
-
-.returns__label {
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  font-weight: 600;
-}
-
-.returns__side .returns__label {
-  margin-top: var(--space-md);
-}
-
-.returns__causes {
-  margin: var(--space-xs) 0;
 }
 
 .cause {
@@ -3575,124 +3346,6 @@ button.tax-option:hover {
 
 .cause:active {
   background: var(--color-sunken);
-}
-
-.cause__name {
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.cause__n {
-  font-weight: 600;
-}
-
-.cause__share {
-  color: var(--color-ink-2);
-  text-align: right;
-}
-
-.cause__n,
-.cause__share {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.cause__bar {
-  grid-column: 1 / -1;
-}
-
-.cause__bar span {
-  display: block;
-  min-width: 4px;
-  height: 8px;
-  border-radius: 0 4px 4px 0;
-  background: var(--color-accent);
-}
-
-.cause--none .cause__bar span {
-  background: var(--color-ink-4);
-}
-
-.returns__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--space-md);
-}
-
-.returns__tip {
-  margin-top: var(--space-2xs);
-  color: var(--color-ink-2);
-  text-wrap: pretty;
-}
-
-.returns__skus {
-  margin: var(--space-2xs) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.returns-sku {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) auto;
-  gap: var(--space-sm);
-  padding: var(--space-sm) 0;
-}
-
-.returns-sku + .returns-sku {
-  border-top: 1px solid var(--color-rule);
-}
-
-.returns-sku .thumb {
-  width: 42px;
-  height: 56px;
-  border-radius: var(--radius-md);
-}
-
-.returns-sku__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.returns-sku__name {
-  font-weight: 500;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.returns-sku__meta {
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
-}
-
-.returns-sku__alert {
-  color: var(--color-danger);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.returns-sku__value {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.returns-sku__value span {
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
-}
-
-.returns__more {
-  align-self: flex-start;
-  margin-top: var(--space-xs);
-}
-
-.returns__more .is-up {
-  transform: rotate(180deg);
 }
 
 /* Muddat va ro'yxat tanlash: hamma variant ko'rinib turadi, surish shart emas */
@@ -3744,50 +3397,10 @@ button.tax-option:hover {
   box-shadow: var(--shadow-xs);
 }
 
-.period__dates {
-  display: flex;
-  gap: var(--space-sm);
-}
-
-.period__dates label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-width: 0;
-  color: var(--color-ink-2);
-  font-size: var(--text-md);
-  white-space: nowrap;
-}
-
-.period__dates .input {
-  min-width: 0;
-  padding-block: 0;
-}
-
-.board__more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2xs) var(--space-md);
-}
-
-.board__more:empty {
-  display: none;
-}
-
-.board__more .text-link {
-  min-height: var(--tap);
-}
-
 @media (max-width: 759.98px) {
   .period,
-  .period__modes,
-  .period .report-month {
+  .period__modes {
     width: 100%;
-  }
-
-  .period .report-month {
-    justify-content: space-between;
   }
 
   .period__modes {
@@ -3802,54 +3415,9 @@ button.tax-option:hover {
   .period__mode:nth-child(7) {
     grid-column: span 2;
   }
-
-  .period__dates {
-    width: 100%;
-  }
-
-  .period__dates label {
-    flex: 1 1 0;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-3xs);
-  }
-}
-
-@media (max-width: 599.98px) {
-  /* Telefonda avval raqamlar, Excel tugmasi sahifa oxirida */
-  .report-page {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .report-controls {
-    display: contents;
-  }
-
-  .report-controls__export {
-    order: 1;
-    margin-left: 0;
-  }
-
-  .report-controls .scope-btn {
-    align-self: flex-start;
-    margin-top: calc(var(--space-sm) - var(--space-lg));
-  }
 }
 
 @media (min-width: 760px) {
-  .report-body {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-
-  .report-card--wide {
-    grid-column: 1 / -1;
-  }
-
-  .report-card {
-    padding: 20px;
-  }
 
   .returns {
     display: grid;
@@ -3880,8 +3448,7 @@ button.tax-option:hover {
   width: fit-content;
 }
 
-.plan-header__title,
-.report-head__title {
+.plan-header__title {
   text-wrap: balance;
 }
 

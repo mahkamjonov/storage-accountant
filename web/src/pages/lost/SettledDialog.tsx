@@ -1,5 +1,6 @@
 // Oldin hal bo'lgan da'volar. Uzum to'langan da'volarni API orqali bermaydi, shuning uchun sotuvchi bir marta aytadi:
 // eski da'vo faylini tashlaydi yoki sanasini yozadi. Saqlashdan oldin nechta dona belgilanishi ko'rsatiladi.
+import { DayField } from '../../components/Calendar.tsx';
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { LostSku } from '../../../../domain/index.ts';
@@ -96,7 +97,7 @@ export function SettledDialog({ open, skus, today, onSave, onClose }: { open: bo
         ) : (
           <div className="field">
             <label className="field-label" htmlFor={`${id}-day`}>{tr`Oxirgi hal bo'lgan da'voni qachon yuborgansiz?`}</label>
-            <input id={`${id}-day`} type="date" className="input input--short settled__day" max={today} value={day} onChange={(e) => setDay(e.target.value)} />
+            <DayField id={`${id}-day`} className="input settled__day" label={tr`Oxirgi da'vo yuborilgan kun`} max={today} value={day} onChange={setDay} />
             <span className="field-hint">{tr`Shu kungacha yo'qolgan bo'lishi mumkin bo'lgan hamma tovar hal bo'lgan deb belgilanadi. Fayl bo'lsa, u aniqroq.`}</span>
           </div>
         )}

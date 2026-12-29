@@ -1,4 +1,4 @@
-// Sotuvdan soliq foizi: bir marta so'raladi, serverda saqlanadi, Ombor va Hisobotlarda bir xil ishlatiladi.
+// Sotuvdan soliq foizi: bir marta so'raladi, serverda saqlanadi, hamma sahifada bir xil ishlatiladi.
 import { useState } from 'react';
 import { api } from './api.ts';
 import { useAsync } from './hooks.ts';

@@ -1,5 +1,5 @@
 import { tr } from '../../../domain/i18n.ts';
-import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { USER_TEXT, type StaffSection } from '../../../domain/index.ts';
 import { SkeletonList } from './ui.tsx';
@@ -23,29 +23,43 @@ interface NavItem {
   need: StaffSection | 'owner' | 'bot' | 'admin';
 }
 
-/** Menyu guruhlari, Uzum kabinetidagidek: avval tovar bilan ishlash, keyin savdo, oxirida jamoa va aloqa. Orasi bo'sh joy bilan ajraladi. */
-const GROUPS: NavItem[][] = [
-  [
-    { to: '/mahsulotlar', label: tr`Ombor`, icon: 'box', need: 'ombor' },
-    { to: '/taminot', label: tr`Ta'minlashlar`, short: tr`Ta'minlash`, icon: 'truck', need: 'taminot' },
-    { to: '/taymslotlar', label: tr`Taymslotlar`, short: tr`Taymslot`, icon: 'clock', need: 'taminot' },
-    { to: '/yoqolgan', label: tr`Yo'qolgan tovarlar`, short: tr`Yo'qolgan`, icon: 'lost', need: 'yoqolgan' },
-  ],
-  [
-    { to: '/moliya', label: tr`Moliya`, icon: 'wallet', need: 'hisobotlar' },
-    { to: '/narx', label: tr`Haqiqiy tannarx`, short: tr`Tannarx`, icon: 'tag', need: 'narx' },
-    { to: '/aksiyalar', label: tr`Aksiyalar`, icon: 'percent', need: 'owner' },
-    { to: '/sharhlar', label: tr`Sharhlar`, icon: 'chat', need: 'sharhlar' },
-    { to: '/hisobotlar', label: tr`Hisobotlar`, icon: 'chart', need: 'hisobotlar' },
-    { to: '/tolovlar', label: tr`To'lovlar kalendari`, short: tr`To'lovlar`, icon: 'calendar', need: 'hisobotlar' },
-  ],
-  [
-    { to: '/xodimlar', label: tr`Xodimlar`, icon: 'team', need: 'owner' },
-    { to: '/obuna', label: tr`Obuna yangilash`, short: tr`Obuna`, icon: 'coins', need: 'owner' },
-    { to: '/boshqaruv', label: tr`Boshqaruv`, icon: 'sliders', need: 'admin' },
-    { to: '/boglanish', label: tr`Bog'lanish`, icon: 'phone', need: 'bot' },
-    { to: '/taklif-qoldirish', label: tr`Taklif qoldirish`, icon: 'bulb', need: 'bot' },
-  ],
+/** Menyu guruhlari: har kungi ish tepada, sozlash va aloqa pastda. */
+const GROUPS: { name: string; items: NavItem[] }[] = [
+  {
+    name: tr`Tovar`,
+    items: [
+      { to: '/mahsulotlar', label: tr`Ombor`, icon: 'box', need: 'ombor' },
+      { to: '/taminot', label: tr`Ta'minlashlar`, short: tr`Ta'minlash`, icon: 'truck', need: 'taminot' },
+      { to: '/taymslotlar', label: tr`Taymslotlar`, short: tr`Taymslot`, icon: 'clock', need: 'taminot' },
+    ],
+  },
+  {
+    name: tr`Pul va foyda`,
+    items: [
+      { to: '/moliya', label: tr`Moliya`, icon: 'wallet', need: 'hisobotlar' },
+      { to: '/tahlil', label: tr`Tovarlar tahlili`, short: tr`Tahlil`, icon: 'chart', need: 'hisobotlar' },
+      { to: '/narx', label: tr`Haqiqiy tannarx`, short: tr`Tannarx`, icon: 'tag', need: 'narx' },
+      { to: '/tolovlar', label: tr`To'lovlar kalendari`, short: tr`To'lovlar`, icon: 'calendar', need: 'hisobotlar' },
+    ],
+  },
+  {
+    name: tr`Savdo`,
+    items: [
+      { to: '/aksiyalar', label: tr`Aksiyalar`, icon: 'percent', need: 'owner' },
+      { to: '/sharhlar', label: tr`Sharhlar`, icon: 'chat', need: 'sharhlar' },
+      { to: '/yoqolgan', label: tr`Yo'qolgan tovarlar`, short: tr`Yo'qolgan`, icon: 'lost', need: 'yoqolgan' },
+    ],
+  },
+  {
+    name: tr`Sozlash va yordam`,
+    items: [
+      { to: '/xodimlar', label: tr`Xodimlar`, icon: 'team', need: 'owner' },
+      { to: '/obuna', label: tr`Obuna yangilash`, short: tr`Obuna`, icon: 'coins', need: 'owner' },
+      { to: '/boshqaruv', label: tr`Boshqaruv`, icon: 'sliders', need: 'admin' },
+      { to: '/boglanish', label: tr`Bog'lanish`, icon: 'phone', need: 'bot' },
+      { to: '/taklif-qoldirish', label: tr`Taklif qoldirish`, icon: 'bulb', need: 'bot' },
+    ],
+  },
 ];
 /** Telefonda eng ko'p ochiladigani oldin. */
 const TAB_ORDER = ['/mahsulotlar', '/taminot', '/moliya', '/narx'];
@@ -55,16 +69,16 @@ const PROFILE: Omit<NavItem, 'need'> = { to: '/profil', label: tr`Profil`, icon:
 const MAX_TABS = 5;
 
 /** Shu odamga ochiq bo'limlar, guruhlari bilan. */
-function useGroups(): NavItem[][] {
+function useGroups(): typeof GROUPS {
   const { owner, can, supply } = useShop();
   const admin = useTariff().data?.admin === true;
   const open = (n: NavItem) => (n.need === 'admin' ? admin : n.need === 'owner' ? owner : n.need === 'bot' ? supply : can(n.need));
-  return GROUPS.map((g) => g.filter(open)).filter((g) => g.length > 0);
+  return GROUPS.map((g) => ({ ...g, items: g.items.filter(open) })).filter((g) => g.items.length > 0);
 }
 
 /** Shu odamga ochiq asosiy bo'limlar (aloqa sahifalarisiz). */
 export function useNav(): NavItem[] {
-  return useGroups().flat().filter((n) => n.need !== 'bot' && n.need !== 'admin');
+  return useGroups().flatMap((g) => g.items).filter((n) => n.need !== 'bot' && n.need !== 'admin');
 }
 
 /** Ism bosh harfi — avatar uchun. */
@@ -99,10 +113,10 @@ function Shell() {
   const hasWallet = owner && supply;
   const wallet = useTariff();
   const groups = useGroups();
-  const nav = groups.flat();
+  const nav = groups.flatMap((g) => g.items);
   const rank = (n: NavItem) => (TAB_ORDER.indexOf(n.to) + 1 || TAB_ORDER.length + 1);
   const tabs = nav.length > MAX_TABS ? [...nav].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_TABS - 1) : nav;
-  const rest = groups.map((g) => g.filter((n) => !tabs.includes(n))).filter((g) => g.length > 0);
+  const rest = groups.map((g) => ({ ...g, items: g.items.filter((n) => !tabs.includes(n)) })).filter((g) => g.items.length > 0);
   const employer = owner ? null : accounts.find((a) => a.id === account)?.name;
   const name = user?.displayName || USER_TEXT.fallbackName;
   // Kiritish ekranlarida telefondagi pastki menyu yashiriladi: diqqat bitta vazifada, "Saqlash" pastda.
@@ -110,14 +124,15 @@ function Shell() {
 
   return (
     <div className={`shell${focus ? ' shell--focus' : ''}${hasWallet ? ' shell--wallet' : ''}`}>
-      <aside className="sidebar sb-night" aria-label={tr`Asosiy menyu`}>
+      <aside className="sidebar sb-night" aria-label={tr`Asosiy menyu`} style={{ '--n': nav.length } as CSSProperties}>
         <Link to="/" className="brand" aria-label={tr`Sellerbox — bosh sahifa`}>
           <Brand />
         </Link>
         <nav className="sidebar__nav">
           {groups.map((g) => (
-            <div key={g[0]!.to} className="sidebar__group">
-              {g.map((n) => (
+            <div key={g.name} className="sidebar__group" role="group" aria-label={g.name}>
+              <p className="nav-name" aria-hidden="true">{g.name}</p>
+              {g.items.map((n) => (
                 <NavLink key={n.to} to={n.to} className="sidebar__link">
                   <Icon name={n.icon} />
                   <span>{n.label}</span>
@@ -174,14 +189,14 @@ function Shell() {
             <span>{n.short ?? n.label}</span>
           </NavLink>
         ))}
-        {rest.length > 0 && <MoreTab groups={rest} active={rest.flat().some((n) => pathname.startsWith(n.to))} />}
+        {rest.length > 0 && <MoreTab groups={rest} active={rest.flatMap((g) => g.items).some((n) => pathname.startsWith(n.to))} />}
       </nav>
     </div>
   );
 }
 
 /** Telefon: tabga sig'magan bo'limlar pastdan chiqadigan oynada. */
-function MoreTab({ groups, active }: { groups: NavItem[][]; active: boolean }) {
+function MoreTab({ groups, active }: { groups: typeof GROUPS; active: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const { pathname } = useLocation();
@@ -208,8 +223,10 @@ function MoreTab({ groups, active }: { groups: NavItem[][]; active: boolean }) {
           </button>
         </div>
         {groups.map((g) => (
-          <ul key={g[0]!.to} role="list" className="more-sheet__group">
-            {g.map((n) => (
+          <div key={g.name} className="more-sheet__group">
+          <p id={`more-${g.items[0]!.to}`} className="nav-name">{g.name}</p>
+          <ul role="list" aria-labelledby={`more-${g.items[0]!.to}`}>
+            {g.items.map((n) => (
               <li key={n.to}>
                 <NavLink to={n.to} className="more-sheet__link" onClick={() => setOpen(false)}>
                   <Icon name={n.icon} />
@@ -218,6 +235,7 @@ function MoreTab({ groups, active }: { groups: NavItem[][]; active: boolean }) {
               </li>
             ))}
           </ul>
+          </div>
         ))}
       </dialog>
     </>

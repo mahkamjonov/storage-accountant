@@ -53,7 +53,7 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
    - SKU'larni ochish — butun qator, strelka "N ta SKU" yonida. Ochilgan SKU'lar och fonli blokda. Hamma joyda "SKU" deyiladi, "tur" emas.
    - Filtr yoki qidiruvda mos SKU'lar o'zi ochiq turadi.
    - "Omborimda" soni joyida yoziladi va o'zi saqlanadi (`.money-field`, `count`), xuddi tannarxdek: "Saqlash" ham, "Bekor qilish" ham yo'q. Bo'sh qoldirilsa avvalgi son turadi, Enter — keyingi maydon, Esc — saqlanmagani bekor. Maydondan chiqilgach xabarda "Qaytarish".
-6. "Uzumda" — Uzumning o'z soni (`uzumReported`), Hisobotlar va Ta'minlashlardagi bilan bir xil. "Tez tugaydi" — Uzumdagi son 14 kun ichida tugasa (7 kungacha qizil).
+6. "Uzumda" — Uzumning o'z soni (`uzumReported`), Tovarlar tahlili va Ta'minlashlardagi bilan bir xil. "Tez tugaydi" — Uzumdagi son 14 kun ichida tugasa (7 kungacha qizil).
 7. **Excel'dan yuklash** — oyna: 3 qadamli izoh va fayl tashlash joyi (.xlsx, .csv). Fayl o'qilgach — oldindan ko'rish: nima o'zgaradi (eski qiymat chizilgan, yangisi qalin), tannarx/narx/son soni chiplarda; omborimdagi son faqat belgilansa yoziladi ("sanab tuzatish" sifatida). Mos kelmagan va noto'g'ri qatorlar yig'iladigan ro'yxatda. Qo'llangach — "Bekor qilish" bilan xabar.
 
 ## Omborga qo'shish (oyna)
@@ -63,7 +63,7 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
 - Oyna yopilsa, yozilgani o'chmaydi: tugmada nechta SKU kutayotgani ko'rinadi. Saqlangach — "Qaytarish".
 
 ## Haqiqiy tannarx (`/narx`)
-Bitta savol: **qaysi tovarning narxi noto'g'ri?** Alohida sahifa (menyuda Ombordan keyin, telefonda "Narx"). Umumiy foyda bu yerda yo'q — u faqat Hisobotlarda, ikki xil son bo'lmasin.
+Bitta savol: **qaysi tovarning narxi noto'g'ri?** Alohida sahifa (menyuda Ombordan keyin, telefonda "Narx"). Umumiy foyda bu yerda yo'q — u faqat Moliyada, ikki xil son bo'lmasin.
 - Sarlavha ostida qisqa tushuntirish (`.cost-lead`): Uzumdagi tannarx xato bo'lishi mumkin, haqiqiysi yozilsa hisob aniqroq. Ustun nomi ham "Haqiqiy tannarx" (ruscha "Моя себестоимость": uzunroq nom menyu va ustunga sig'maydi).
 - Undan keyin soliq: birinchi marta savol (`.calc-todo`), keyin bitta qator va "O'zgartirish". Tugmalar: Hammasi · Zararga sotilyapti · Tannarxini tekshiring (Uzumdan olingan) · Tannarxi yo'q.
 - **Har SKU'da hisob ko'rinib turadi va qo'shilib chiqadi**: Sotuv narxi − Uzum oladi − Haqiqiy tannarx = Sizga qoladi. "Uzum oladi" — komissiya va logistika (soliq bo'lsa nomi "Uzum va soliq"); bosilsa qatorma-qator ochiladi (`.slip`): foizi, "zararsiz" narx, oxirgi 30 kundagi haqiqiy narx, qayerdan olingani. Telefonda 2 × 2, 600px dan bitta qator. "Yetkazish" emas, **"logistika"**.
@@ -98,17 +98,18 @@ Bitta savol: **pulim qayerda va menga qancha qoldi?** Namuna: `identity/mablagla
 - Buyurtmalar faqat FBO, FBS, DBS bo'yicha, "Hammasi" yo'q.
 - Atamalar bitta joyda: `web/src/pages/money/terms.ts`.
 
-## Hisobotlar (`/hisobotlar`)
-Bitta savol: **qancha topdim va nega?**
-**Har bo'lim savoliga mos shaklda, hammasi oq va sokin.** Rad etilgan: zich qatorlar ("Excelga o'xshaydi"); binafsha blok, bo'lingan chiziq va katta rasmli vitrina; hamma bo'limni Qaytarishlarga o'xshatish (bir xil bo'lib qoldi). Qaytarishlarning o'zi yoqqan, unga tegilmaydi.
-1. Do'kon tanlash, "Excelga yuklab olish" (telefonda sahifa oxirida).
-2. **Muddat** (`PeriodPicker`): 7 kun · 30 kun · Oy · 3 oy · Yil · Hammasi · Sana tanlash — hammasi ko'rinib turadi (telefonda 2 qator), yonida ‹ davr ›. Tanlov manzilda saqlanadi.
-3. **Javob va katta grafik** bitta blokda (`.lead`): "1–23-dekabr: sizga qoldi" + sahifadagi eng katta son, bitta solishtirish gapi (aniq sanalar bilan). O'ngda ikki tugma: Sotuv summasi · Sotildi, bosilgani grafikda chiqadi. Solishtirib bo'lmasa — sababi aytiladi. Tannarx yo'q bo'lsa katta son — sotilgan dona. **Hisobga kirgan tannarxning bir qismi Uzumdan bo'lsa, son "taxminan" deyiladi va sariq (`is-guess`), qizil ham, yashil ham emas**; nechta donaniki Uzumdan ekani shu yerda.
-   - **Tannarxini tekshiring** (`CostCheck`, faqat "Haqiqiy tannarx"ga ruxsati borlarga): yig'ilgan turadi — nechta SKU, shubhalilarsiz qancha chiqishi, chapda "Tannarxini tekshirish", o'ngda tovarlar rasmi. Ochilsa, SKU'lar ikki ustunda, maydon qatorning o'zida yoki "To'g'ri". Tartib: sotuv narxidan katta → tannarxi yo'q → Uzumdan olingan. Foyda darrov qayta hisoblanadi. Hammasi aniq bo'lsa, blok yo'qoladi.
-4. **Pul qayerga ketdi**: bitta oddiy hisob, Sotuvdan tushdi − Xarajatga ketdi = Sizga qoldi (yoki Zarar), ostida "Nimaga ketgan": har xarajat nomi, bir joydan boshlanadigan chizig'i, summa va sotuvning necha foizi. Yashil, qizil yoki sariq (taxminan) faqat natijada. Rad etilgan: pog'onali grafik ("tushunarsiz"), bo'lingan bitta chiziq.
-5. Grafik: 31 kungacha kunlar, 124 kungacha haftalar, undan ko'pi oylar. Ustunlar och binafsha, eng ko'p sotilgani to'q. So'mda yoki donada (bir qism sotuv summasi noma'lum bo'lsa — faqat donada). Tegish, sichqoncha va ← → ishlaydi.
-6. **SKU'lar** — bitta ro'yxat: Ko'p foyda · Zarar · Ko'p sotilgan · Sotilmagan. Rasmli bloklar (`.sku-cell`), kompyuterda ikki ustunda, asosiy son nomning ostida; 6 tadan (telefonda 3), tugma bilan yana 20 tadan. "Zarar"ga faqat tannarxi sotuvchidan bo'lgani tushadi (Haqiqiy tannarxdagi qoida), taxminiy foyda "taxminan" deb yoziladi.
-7. Qaytarishlar (`.returns`): chapda foiz va "Nega qaytgan" (sabablar, bitta rangli ustunchalar; sababi aytilmagani kulrang va oxirida), o'ngda SKU'lar. Sabab bosilsa — shu sabab bilan qaytgan SKU'lar va bitta maslahat. O'rtachadan 1,5 marta ko'p qaytgani (kamida 10 dona olingan, 3 tasi qaytgan) qizil yozuv bilan. Ma'lumot yo'q bo'lsa 0% emas, "hali yig'ilmagan".
+## Tovarlar tahlili (`/tahlil`, eski `/hisobotlar` shu yerga o'tadi)
+Dizayn: `identity/tovarlar-tahlili`. Uch savol: qaysi tovar foyda beryapti, foyda nega o'zgardi, tovarlar nega qaytyapti.
+1. Sarlavha ostida bir gap: sahifa nima haqida. Do'kon tanlash, Excel (hamma SKU'lar).
+2. **Tovarlaringiz holati**: doim oxirgi 30 kun. Chapda guruhlar, birinchisi va ochig'i "Hamma tovarlar" (foydasi bo'yicha), keyin Tugagan va tugayotgan · Foydasi kam · Sekin sotilayotgan · Ko'p qaytarilgan · Tannarxi aniq emas. Bo'sh guruh ko'rinmaydi. Guruh nomi — tovarning holati, buyruq emas. Rad etilgan: "Nima qilish kerak", "Sotilmay yotibdi" (tushunarsiz, notabiiy).
+3. **Oldingi davr bilan solishtirish**: muddat faqat shu qismga. "Sof foyda … kamaydi" va sabablari; yig'indisi Moliyadagi farqqa so'migacha teng (`domain/goods.ts`). Sabab bosilsa, o'ngda qaysi tovar yoki xarajatdan ekani. Oldingi davr to'liq bo'lmasa solishtirilmaydi, sababi yoziladi.
+4. **Tovarlar nega qaytarilgan**: foiz, sabablar, o'ngda tovarlar; sabab bosilsa — shu sabab bilan qaytganlari va maslahat.
+- Taxminiy (tannarxi Uzumdan) hisobda qizil, yashil va "zarar" so'zi yo'q: "≈" va sariq.
+- Atamalar bitta joyda: `web/src/pages/goods/states.ts`.
+
+## Muddat va kun tanlash
+- Hamma sahifada bitta: `components/PeriodPicker.tsx` (muddat), `DayField` (bitta kun, `components/Calendar.tsx`). Brauzerning o'z ro'yxati va sana maydoni ishlatilmaydi.
+- Tugma ostida oyna (`Pop`), telefonda pastdan chiqadi. Tepada tayyor muddatlar, ostida "Oylar" (yil va 12 oy) yoki "Kunlar" (birinchi va oxirgi kun bosiladi). Tanlangan zahoti yopiladi, fokus tugmaga qaytadi. Ma'lumoti yo'q oy va kelajak bosilmaydi.
 
 ## Uzumdagi narx oynasi
 "Haqiqiy tannarx"da Uzum narxi yonidagi qalamcha oyna ochadi: bitta katta son, − va +, sirpang'ich, ostida bitta sotuvdan qoladigan pul. Saqlansa narx Uzumda o'zgaradi. Uzum rad etsa, uning o'z sababi ko'rsatiladi.
@@ -133,7 +134,7 @@ Bitta savol: **qancha topdim va nega?**
 - So'rov har 20 soniyada, faqat Taymslotlar va Ta'minlashlarda, qidiruv ketayotganda, oyna ochiq va odam 10 daqiqa ichida nimadir qilgan bo'lsa (`searches.tsx`). Boshqa sahifalarda ochilganda va oynaga qaytilganda. Uzumga so'rov ketmaydi.
 
 ## Menyu
-- Uchta guruh, sarlavhasiz: tovar (Ombor, Ta'minlashlar, Taymslotlar, Yo'qolgan tovarlar) · pul (Moliya, Haqiqiy tannarx, Aksiyalar, Sharhlar, Hisobotlar, To'lovlar kalendari) · qolgani (Xodimlar, Obuna yangilash, Bog'lanish, Taklif qoldirish). Obuna yangilash faqat egasiga.
+- To'rt guruh, ustida mayda sokin nomi bilan, ko'p ochiladigani tepada: Tovar (Ombor, Ta'minlashlar, Taymslotlar — tartibi o'zgarmaydi) · Pul va foyda (Moliya, Tovarlar tahlili, Haqiqiy tannarx, To'lovlar kalendari) · Savdo (Aksiyalar, Sharhlar, Yo'qolgan tovarlar) · Sozlash va yordam (Xodimlar, Obuna yangilash, Bog'lanish, Taklif qoldirish). Past ekranda (840px gacha) guruh nomlari yashirinadi, chiziqlar qoladi.
 - "Tun" fonida, guruhlar orasida ingichka chiziq. Nomlar Inter 400; faol band ham qalin emas: binafsha fon, oq yozuv, sariq ikonka. Menyuda yagona sariq tugma — "To'ldirish". Qator balandligi ekranga qarab (`--row`), aylantirish chiqmaydi. "Yana" oynasida ham shu guruhlar.
 
 ## Tillar

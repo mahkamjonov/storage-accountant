@@ -727,7 +727,7 @@ export class InventoryService {
       firstDate: r.firstDate,
       collecting: r.collecting,
       // Sotilmaganlari bu sahifada kerak emas.
-      skus: r.skus.filter((s) => s.units > 0 || s.pricedUnits > 0),
+      skus: r.skus.filter((s) => s.units > 0 || s.pricedUnits > 0 || s.issued > 0),
       days: shopDays(lines, shopOfSku, r.from, r.to),
       charges: r.expenses && chargeDays(charges, shopOf),
       previous: p && {

@@ -12,12 +12,6 @@
 .mb-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .mb-head h1 { margin-right: 8px; }
 .mb-head .scope-btn { align-self: center; }
-.mb-when { position: relative; display: inline-flex; align-items: center; min-height: var(--tap); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-panel); }
-.mb-when svg { position: absolute; pointer-events: none; }
-.mb-when svg:first-child { left: 14px; color: var(--color-accent-ink); }
-.mb-when svg:last-child { right: 12px; }
-.mb-when select { appearance: none; width: 100%; height: var(--tap); padding: 0 36px 0 42px; border: 0; border-radius: inherit; background: none; color: inherit; font-weight: 600; cursor: pointer; }
-.mb-when option, .mb-when optgroup { background: var(--color-surface); color: var(--color-ink); }
 
 .mb-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; transition: opacity var(--dur-med); }
 .mb-body.is-loading { opacity: .5; pointer-events: none; }
@@ -210,11 +204,9 @@ body:has(.mb-drawer[open]) { overflow: hidden; }
   .mb-card { padding: 18px; border-radius: 20px; }
   .mb-head { gap: 10px; }
   .mb-head h1 { flex: 1 1 50%; margin: 0; }
-  .mb-head .scope-btn, .mb-when { order: 2; flex: 1 1 40%; min-width: 0; }
+  .mb-head .scope-btn, .mb-head .pd-btn { order: 2; flex: 1 1 40%; min-width: 0; }
   .mb-head .scope-btn__chevron { margin-left: auto; }
   .mb-add { padding: 0 14px; }
-  .mb-when select { padding: 0 28px 0 38px; font-size: var(--text-md); text-overflow: ellipsis; }
-  .mb-when svg:first-child { left: 11px; }
   .mb-top .mb-card:not(.mb-balance) { gap: 10px; padding: 16px; }
   .mb-top .mb-card:not(.mb-balance) .mb-xl { font-size: clamp(1.15rem, 5.6vw, 1.55rem); }
   .mb-top .mb-card:not(.mb-balance) .mb-xl small, .mb-top .mb-card:not(.mb-balance) .mb-hd > svg:last-child { display: none; }

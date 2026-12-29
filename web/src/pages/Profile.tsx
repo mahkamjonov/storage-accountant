@@ -1,5 +1,6 @@
 // Profil: kim ekani, til, ko'rinish, Uzum ulanishi va Telegram hisoboti. Kompyuterda ikki ustun (chapda ish sozlamalari,
 // o'ngda shaxsiylari), telefonda bitta: avval shaxsiylari.
+import { DayField } from '../components/Calendar.tsx';
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -432,7 +433,7 @@ function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => voi
       <dd>
         {editing ? (
           <>
-            <input type="date" className="input input--short" value={date} onChange={(e) => setDate(e.target.value)} aria-label={tr`Hisob boshlangan sana`} />
+            <DayField className="input input--short" label={tr`Hisob boshlangan sana`} value={date} onChange={setDate} />
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(false)} disabled={saving}>{tr`Bekor`}</button>
             <button type="button" className="btn btn--primary btn--sm" onClick={save} disabled={saving || !date}>{saving ? tr`Saqlanmoqda…` : tr`Saqlash`}</button>
           </>

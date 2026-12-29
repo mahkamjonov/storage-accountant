@@ -1,4 +1,4 @@
-// Ombor va Hisobotlar qaysi do'kon(lar)dan: bitta do'kon yoki barchasi.
+// Ombor, Moliya va Tovarlar tahlili qaysi do'kon(lar)dan: bitta do'kon yoki barchasi.
 // Yuqorida marketplace logolari (gorizontal); bosilganda o'sha marketplace'dagi do'konlar chiqadi.
 import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';

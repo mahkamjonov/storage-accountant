@@ -51,7 +51,7 @@ import {
 export function ProductsPage({ view }: { view: View }) {
   const { shop, shops, uzumLinked, allShops, setAllShops, can, cost, owner } = useShop();
   const [query, setQuery] = useState('');
-  // Hisobotlardagi "Tannarxni kiritish" to'g'ri kerakli ro'yxatni ochadi.
+  // Tovarlar tahlilidagi "Tannarxini yozish" to'g'ri kerakli ro'yxatni ochadi.
   const from = useLocation().state as { group?: Group; receive?: boolean } | null;
   // Telegramdagi "zararga sotilyapti" tugmasi: hamma do'konning zararga sotilayotganlari.
   const [link] = useSearchParams();
@@ -206,6 +206,7 @@ export function ProductsPage({ view }: { view: View }) {
             <section className="cost-lead">
               <h2>{tr`Aniq foyda haqiqiy tannarxdan boshlanadi`}</h2>
               <p>{tr`Uzumdagi tannarx xato bo'lishi mumkin. Tovar sizga aslida qanchaga tushganini yozing, shunda foyda va zarar aniqroq hisoblanadi.`}</p>
+              <p className="cost-lead__safe"><Icon name="check" size={18} /><span>{tr`Bu yerda yozgan tannarxingiz Uzumdagi tannarxni o'zgartirmaydi. U faqat Sellerbox'dagi hisob-kitob uchun.`}</span></p>
             </section>
           )}
           {view === 'money' && <TaxLine tax={tax} />}

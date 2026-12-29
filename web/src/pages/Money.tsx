@@ -3,11 +3,12 @@ import { tr } from '../../../domain/i18n.ts';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  addDays, balanceOf, daysBetween, monthLength, moneyBars, moneyBefore, moneyBetween, moneyOps, moneyView, MONTHS, ORDER_PLACES, returnHolds, salesProfit, shiftMonth, todayIso, yattUse,
+  addDays, balanceOf, daysBetween, monthLength, moneyBars, moneyBefore, moneyBetween, moneyOps, moneyView, ORDER_PLACES, returnHolds, salesProfit, todayIso, yattUse,
   type MoneyReport, type MoneyView, type OrderPlace, type OwnExpense,
 } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
+import { PeriodPicker } from '../components/PeriodPicker.tsx';
 import { ScopePicker } from '../components/ScopePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Empty, ErrorBox, SkeletonList, Thumb } from '../components/ui.tsx';
@@ -20,7 +21,7 @@ import { downloadBlob, writeXlsx } from '../xlsx.ts';
 import { Drawer } from './money/Drawer.tsx';
 import { Ops } from './money/Ops.tsx';
 import { CATEGORY, CHARGES, PLACES, STATES, TERMS, type Part, type Term } from './money/terms.ts';
-import { periodOf, rangeLabel, readChoice, writeChoice } from './reports/period.ts';
+import { periodOf, rangeLabel, readChoice, writeChoice, type Choice } from './reports/period.ts';
 import { dayNum, dayText, monthOf } from './supply/dates.ts';
 
 const CABINET = 'https://seller.uzum.uz';
@@ -38,9 +39,7 @@ export function MoneyPage() {
   const linked = shops.filter((s) => s.uzumShopId != null);
   const today = todayIso();
   const [query, setQuery] = useSearchParams();
-  const asked = readChoice(query, today);
-  // Bu sahifada tanlov qisqa: 7 yoki 30 kun, oy va yil.
-  const choice = asked.mode === 'd7' || asked.mode === 'd30' ? { ...asked, back: 0 } : asked.mode === 'month' || asked.mode === 'year' ? asked : { ...asked, mode: 'month' as const, back: 0 };
+  const choice = readChoice(query, today);
   const period = periodOf(choice, today);
   const key = `${period.from}/${period.to}/${linked.length}`;
   const state = useAsync(() => (linked.length ? api.money(period).then((r) => ({ key, report: r.report })) : Promise.resolve(null)), [key], { keep: true });
@@ -63,34 +62,16 @@ export function MoneyPage() {
     void scan();
   }, [collecting, scan]);
 
-  const go = (mode: 'd7' | 'd30' | 'month' | 'year', back: number) => setQuery(writeChoice({ ...choice, mode, back }), { replace: true });
-  const thisYear = Number(today.slice(0, 4));
-  const thisMonth = today.slice(0, 7);
-  const first = loaded?.firstDate ?? null;
-  const gone = (m: string) => (thisYear - Number(m.slice(0, 4))) * 12 + Number(thisMonth.slice(5)) - Number(m.slice(5, 7));
-  const months = Array.from({ length: Math.min(24, Math.max(first ? gone(first) : 0, choice.mode === 'month' ? choice.back : 0) + 1) }, (_, i) => i);
-  const years = Array.from({ length: Math.min(6, Math.max(first ? thisYear - Number(first.slice(0, 4)) : 0, choice.mode === 'year' ? choice.back : 0) + 1) }, (_, i) => i);
-  const monthName = (back: number) => {
-    const m = shiftMonth(thisMonth, -back);
-    return `${capital(MONTHS[Number(m.slice(5)) - 1]!)}${m.startsWith(String(thisYear)) ? '' : ` ${m.slice(0, 4)}`}`;
-  };
+  const choose = (c: Choice) => setQuery(writeChoice(c), { replace: true });
+  /** Shu oydan necha oy oldin. */
+  const gone = (m: string) => (Number(today.slice(0, 4)) - Number(m.slice(0, 4))) * 12 + Number(today.slice(5, 7)) - Number(m.slice(5, 7));
 
   return (
     <div className="page mb">
       <header className="mb-head">
         <h1 className="plan-header__title">{TITLE}</h1>
         {linked.length > 1 && <ScopePicker />}
-        <label className="mb-when">
-          <Icon name="calendar" size={18} />
-          <span className="sr-only">{tr`Davr`}</span>
-          <select value={`${choice.mode}:${choice.back}`} onChange={(e) => { const [mode, back] = e.target.value.split(':'); go(mode as 'month', Number(back)); }}>
-            <option value="d7:0">{tr`7 kun`}</option>
-            <option value="d30:0">{tr`30 kun`}</option>
-            <optgroup label={tr`Oy`}>{months.map((i) => <option key={i} value={`month:${i}`}>{monthName(i)}</option>)}</optgroup>
-            <optgroup label={tr`Yil`}>{years.map((i) => <option key={i} value={`year:${i}`}>{tr`${thisYear - i}-yil`}</option>)}</optgroup>
-          </select>
-          <Icon name="expand" size={14} />
-        </label>
+        <PeriodPicker choice={choice} firstDate={loaded?.firstDate ?? null} today={today} all onChange={choose} />
         {linked.length > 0 && owner && <button type="button" className="btn btn--secondary mb-add" disabled={!report} onClick={() => setTerm('own')}><Icon name="plus" size={18} />{tr`Xarajat`}</button>}
       </header>
 
@@ -112,7 +93,7 @@ export function MoneyPage() {
             past.error && collecting && <ErrorBox error={past.error} onRetry={() => void scan()} />
           )}
           <div className={`mb-body${fresh ? '' : ' is-loading'}`} aria-busy={!fresh}>
-            <Board report={report} shop={sel} tax={tax} today={today} term={term} setTerm={setTerm} onOwn={setOwn} onMonth={(m) => { go('month', gone(m)); window.scrollTo(0, 0); }} />
+            <Board report={report} shop={sel} tax={tax} today={today} term={term} setTerm={setTerm} onOwn={setOwn} onMonth={(m) => { choose({ ...choice, mode: 'month', back: gone(m) }); window.scrollTo(0, 0); }} />
           </div>
         </>
       )}

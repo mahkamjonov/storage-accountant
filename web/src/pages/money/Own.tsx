@@ -3,6 +3,7 @@ import { tr } from '../../../../domain/i18n.ts';
 import { useState, type FormEvent } from 'react';
 import { addDays, isIsoDate, moneyView, OWN_CATEGORIES, OWN_EVERY, ownIn, todayIso, type MoneyReport, type OwnCategory, type OwnEvery, type OwnExpense } from '../../../../domain/index.ts';
 import { api } from '../../api.ts';
+import { DayField } from '../../components/Calendar.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { money } from '../../format.ts';
 import { useShop } from '../../shop.tsx';
@@ -115,10 +116,10 @@ export function Own({ report, shop, tax, label, onSaved }: { report: MoneyReport
               {OWN_EVERY.map((x) => <label key={x}><input type="radio" name="mb-every" checked={every === x} onChange={() => setEvery(x)} />{EVERY[x]}</label>)}
             </div>
           </fieldset>
-          <label>
-            <span>{every === 'once' ? tr`Qaysi kuni` : tr`Qaysi kundan`}</span>
-            <input type="date" className="mb-field" value={from} onChange={(e) => setDay(e.target.value)} />
-          </label>
+          <fieldset>
+            <legend>{every === 'once' ? tr`Qaysi kuni` : tr`Qaysi kundan`}</legend>
+            <DayField className="mb-field" label={every === 'once' ? tr`Qaysi kuni` : tr`Qaysi kundan`} value={from} onChange={setDay} />
+          </fieldset>
           {linked.length > 1 && (
             <label>
               <span>{tr`Do'kon`}</span>

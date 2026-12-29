@@ -5,7 +5,7 @@ import { Layout, useNav } from './components/Layout.tsx';
 import { ErrorBox, Loading } from './components/ui.tsx';
 import { ClosedPage } from './pages/Closed.tsx';
 import { ProductsPage } from './pages/Products.tsx';
-import { AdminPage, ContactsPage, InvitePage, LandingPage, LoginPage, LostPage, MoneyPage, NewProductPage, PayoutsPage, PlanPage, ProfilePage, PromosPage, ReportsPage, ReviewsPage, OfferPage, SlotsPage, StaffPage, SuggestPage, SuppliesPage, SupplyPage, TariffsPage, TimePage } from './pages.ts';
+import { AdminPage, ContactsPage, InvitePage, LandingPage, LoginPage, LostPage, MoneyPage, NewProductPage, PayoutsPage, PlanPage, ProfilePage, PromosPage, GoodsPage, ReviewsPage, OfferPage, SlotsPage, StaffPage, SuggestPage, SuppliesPage, SupplyPage, TariffsPage, TimePage } from './pages.ts';
 import { PublicShell } from './components/PublicShell.tsx';
 import { wasSigned } from './boot.ts';
 import { useSession } from './session.tsx';
@@ -83,7 +83,8 @@ export function App() {
         <Route path="boshqaruv" element={<AdminPage />} />
         <Route path="xodimlar" element={<Need section="owner"><StaffPage /></Need>} />
         <Route path="yoqolgan" element={<Need section="yoqolgan"><LostPage /></Need>} />
-        <Route path="hisobotlar" element={<Need page="hisobotlar" section="hisobotlar"><ReportsPage /></Need>} />
+        <Route path="tahlil" element={<Need page="hisobotlar" section="hisobotlar"><GoodsPage /></Need>} />
+        <Route path="hisobotlar" element={<Navigate to="/tahlil" replace />} />
         <Route path="moliya" element={<Need page="hisobotlar" section="hisobotlar"><MoneyPage /></Need>} />
         <Route path="mablaglar" element={<Navigate to="/moliya" replace />} />
         <Route path="tolovlar" element={<Need page="tolovlar" section="hisobotlar"><PayoutsPage /></Need>} />

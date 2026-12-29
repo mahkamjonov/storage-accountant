@@ -11,7 +11,7 @@ export const STAFF_SECTION_TEXT: Record<StaffSection, { name: string; hint: stri
   taminot: { name: tr`Ta'minlashlar va Taymslotlar`, hint: tr`Nakladnoy yaratadi, tannarxni ko'radi. Taymslot puli sizning balansingizdan yechiladi` },
   yoqolgan: { name: tr`Yo'qolgan tovarlar`, hint: tr`Yo'qolganlarni ko'radi va hisobot tayyorlaydi` },
   sharhlar: { name: tr`Sharhlar`, hint: tr`Xaridorlarga javob yozadi, tayyor javoblarni tahrirlaydi` },
-  hisobotlar: { name: tr`Hisobotlar`, hint: tr`Sotuv va umumiy foydani ko'radi` },
+  hisobotlar: { name: tr`Moliya va tahlil`, hint: tr`Balans, foyda, tovarlar tahlili va to'lovlarni ko'radi` },
 };
 
 /** Tannarx faqat shu bo'limlardan biri ochiq xodimga ko'rinadi (serverda ham yashiriladi). */

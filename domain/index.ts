@@ -12,6 +12,7 @@ export * from './pricing.ts';
 export * from './report.ts';
 export * from './profit.ts';
 export * from './money.ts';
+export * from './goods.ts';
 export * from './lost.ts';
 export * from './requisites.ts';
 export * from './supply.ts';

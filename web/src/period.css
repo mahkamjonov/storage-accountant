@@ -1,0 +1,46 @@
+/* Muddat va kun tanlash: tugma ostidagi oyna (.pop), telefonda pastdan chiqadi. Hamma sahifada shu. */
+.pop { position: fixed; inset: auto; width: 348px; max-width: none; max-height: calc(100dvh - 16px); margin: 0; padding: 0; border: 0; border-radius: 20px; background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-float); overflow: auto; overscroll-behavior: contain; }
+.pop::backdrop { background: transparent; }
+.pop[open] { animation: rise-in var(--dur-fast) var(--ease-out); }
+.pop__in { padding: 14px; }
+.pop button { border: 0; background: none; color: inherit; font: inherit; }
+.pop button:disabled { color: var(--color-ink-3); opacity: .5; cursor: default; }
+
+.pd-btn { display: inline-flex; align-items: center; gap: 9px; min-width: 0; min-height: var(--tap); padding: 0 14px; border: 0; border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-panel); font-weight: 600; text-align: left; }
+.pd-btn:hover, .pd-btn[aria-expanded='true'] { background: var(--color-hover); }
+.pd-btn > span { flex: 1; min-width: 0; }
+.pd-btn svg { flex: none; color: var(--color-ink-3); }
+.pd-btn svg:first-child { color: var(--color-accent-ink); }
+.day-field { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--color-ink); font-weight: 600; text-align: left; white-space: nowrap; }
+.day-field svg { flex: none; color: var(--color-accent-ink); }
+
+.pd, .pcal { display: grid; gap: 10px; }
+.pd__quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.pd__quick button { flex: 1 1 auto; white-space: nowrap; }
+.pop .pd__quick button, .pop .pd__year { min-height: var(--tap); padding: 4px 8px; border-radius: 12px; background: var(--color-sunken); font-weight: 600; line-height: 1.2; }
+.pd__tabs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 2px; padding: 3px; border-radius: 13px; background: var(--color-sunken); }
+.pop .pd__tabs button { min-height: 38px; border-radius: 10px; color: var(--color-ink-2); font-weight: 600; }
+.pop .pd__tabs button[aria-pressed='true'] { background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-xs); }
+.pd__months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pop .pd__months button { min-height: 46px; border-radius: 12px; font-weight: 550; }
+.pop .pd__quick button:hover, .pop .pd__months button:hover:not(:disabled), .pop .pd__year:hover, .pcal__days button:hover:not(:disabled), .pcal__head button:hover:not(:disabled) { background: var(--color-accent-soft); }
+.pop .pd__quick button[aria-pressed='true'], .pop .pd__months button[aria-pressed='true'], .pop .pd__year[aria-pressed='true'], .pop .pcal__days .is-edge { background: var(--color-primary); color: var(--color-on-primary); }
+.pd__hint { margin: 0; color: var(--color-ink-2); text-align: center; }
+.pcal__head { display: grid; grid-template-columns: var(--tap) 1fr var(--tap); align-items: center; text-align: center; }
+.pcal__head button { display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: 12px; }
+.pcal__head b { font-size: var(--text-lg); font-weight: 650; }
+.pcal__week, .pcal__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+.pcal__week { color: var(--color-ink-2); font-size: var(--text-sm); }
+.pcal__days { row-gap: 2px; min-height: 274px; align-content: start; }
+.pcal__days button { height: 44px; padding: 0; border-radius: 12px; font-variant-numeric: tabular-nums; }
+.pop .pcal__days .is-in { border-radius: 0; background: var(--color-accent-soft); }
+.pcal__days .is-today:not(.is-edge) { color: var(--color-accent-ink); font-weight: 700; }
+
+@media (max-width: 639.98px) {
+  body:has(.pop[open]) { overflow: hidden; }
+  .pop { inset: auto 0 0; width: 100vw; max-height: 92dvh; border-radius: 24px 24px 0 0; }
+  .pop::backdrop { background: var(--color-overlay); }
+  .pop__in { padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+}
+.pd__quick.is-two { display: grid; grid-template-columns: 1fr 1fr; }
+.receive-date__day { min-height: 36px; padding: 0 var(--space-sm); border: 1px solid var(--color-rule-strong); border-radius: var(--radius-md); background: var(--color-surface); }

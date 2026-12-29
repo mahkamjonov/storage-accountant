@@ -1,6 +1,6 @@
-// Hisobot muddati: tayyor oraliqlar, ‹ › bilan orqaga yurish va o'zi tanlagan sanalar. Sof funksiyalar.
+// Muddat: tayyor oraliqlar, oylar, yillar va o'zi tanlagan sanalar. Sof funksiyalar.
 import { tr } from '../../../../domain/i18n.ts';
-import { addDays, dayMonth, daysBetween, monthLength, MONTHS, shiftMonth, type Period, withYear } from '../../../../domain/index.ts';
+import { addDays, dayMonth, monthLength, MONTHS, shiftMonth, type Period, withYear } from '../../../../domain/index.ts';
 
 export type Mode = 'd7' | 'd30' | 'month' | 'm3' | 'year' | 'all' | 'custom';
 
@@ -10,7 +10,7 @@ export const MODES: { id: Mode; label: string }[] = [
   { id: 'month', label: tr`Oy` },
   { id: 'm3', label: tr`3 oy` },
   { id: 'year', label: tr`Yil` },
-  { id: 'all', label: tr`Hammasi` },
+  { id: 'all', label: tr`Boshidan beri` },
   { id: 'custom', label: tr`Sana tanlash` },
 ];
 
@@ -87,12 +87,10 @@ export function rangeLabel(from: string, to: string, today: string): string {
   return y === y2 ? `${first} – ${tail(last)}` : `${withYear(first, y)} – ${withYear(last, y2)}`;
 }
 
-/** Strelkalar orasidagi yozuv. */
+/** Tugmadagi qisqa yozuv: "Dekabr", "Dekabr 2025", "3 oy", "1–23-dekabr". */
 export function choiceLabel(c: Choice, p: Period, today: string): string {
-  if (c.mode === 'month') return `${MONTHS[Number(p.to.slice(5, 7)) - 1]!.replace(/^./, (x) => x.toUpperCase())} ${p.to.slice(0, 4)}`;
+  if (c.mode === 'month') return `${MONTHS[Number(p.to.slice(5, 7)) - 1]!.replace(/^./, (x) => x.toUpperCase())}${p.to.slice(0, 4) === today.slice(0, 4) ? '' : ` ${p.to.slice(0, 4)}`}`;
   if (c.mode === 'year') return tr`${p.to.slice(0, 4)}-yil`;
+  if (c.mode !== 'custom' && !c.back) return MODES.find((m) => m.id === c.mode)!.label;
   return rangeLabel(p.from ?? p.to, p.to, today);
 }
-
-/** Hisoblangan davr: necha kun. */
-export const lengthText = (from: string, to: string) => tr`${daysBetween(from, to)} kun`;

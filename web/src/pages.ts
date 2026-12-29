@@ -26,7 +26,7 @@ export const TimePage = page(/^\/taminot\/.*vaqt$/, () => import('./pages/supply
 export const SupplyPage = page(/^\/taminot\/[^/]+\/[^/]+$/, () => import('./pages/supply/Supply.tsx').then((m) => ({ default: m.SupplyPage })));
 export const SlotsPage = page(/^\/taymslotlar/, () => import('./pages/Slots.tsx').then((m) => ({ default: m.SlotsPage })));
 export const LostPage = page(/^\/yoqolgan/, () => import('./pages/Lost.tsx').then((m) => ({ default: m.LostPage })));
-export const ReportsPage = page(/^\/hisobotlar/, () => import('./pages/Reports.tsx').then((m) => ({ default: m.ReportsPage })));
+export const GoodsPage = page(/^\/tahlil/, () => import('./pages/Goods.tsx').then((m) => ({ default: m.GoodsPage })));
 export const MoneyPage = page(/^\/moliya/, () => import('./pages/Money.tsx').then((m) => ({ default: m.MoneyPage })));
 export const PayoutsPage = page(/^\/tolovlar/, () => import('./pages/Payouts.tsx').then((m) => ({ default: m.PayoutsPage })));
 export const ReviewsPage = page(/^\/sharhlar/, () => import('./pages/Reviews.tsx').then((m) => ({ default: m.ReviewsPage })));

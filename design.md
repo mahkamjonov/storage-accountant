@@ -138,11 +138,16 @@ Dizayn: `identity/tovarlar-tahlili`. Uch savol: qaysi tovar foyda beryapti, foyd
 - So'rov har 20 soniyada, faqat Taymslotlar va Ta'minlashlarda, qidiruv ketayotganda, oyna ochiq va odam 10 daqiqa ichida nimadir qilgan bo'lsa (`searches.tsx`). Boshqa sahifalarda ochilganda va oynaga qaytilganda. Uzumga so'rov ketmaydi.
 
 ## Menyu
-- To'rt guruh, nomi yozilmaydi (kerak emas deyilgan), orasida ingichka chiziq; ko'p ochiladigani tepada: Tovar (Ombor, Ta'minlashlar, Taymslotlar — tartibi o'zgarmaydi) · Pul va foyda (Moliya, Tovarlar tahlili, Haqiqiy tannarx, To'lovlar kalendari) · Savdo (Aksiyalar, Sharhlar, Yo'qolgan tovarlar) · Sozlash va yordam (Xodimlar, Obuna yangilash, Bog'lanish, Taklif qoldirish).
+- To'rt guruh, nomi yozilmaydi (kerak emas deyilgan), orasida ingichka chiziq; ko'p ochiladigani tepada: Tovar (Ombor, Ta'minlashlar, Taymslotlar — tartibi o'zgarmaydi) · Pul va foyda (Moliya, Tovarlar tahlili, Haqiqiy tannarx, To'lovlar kalendari) · Savdo (Aksiyalar, Sharhlar, Yo'qolgan tovarlar). Yon panelda faqat har kungi ish: hisobga tegishlisi profil menyusida.
 - "Tun" fonida, guruhlar orasida ingichka chiziq. Nomlar Inter 400; faol band ham qalin emas: binafsha fon, oq yozuv, sariq ikonka. Menyuda yagona sariq tugma — "To'ldirish". Qator balandligi ekranga qarab (`--row`), aylantirish chiqmaydi. "Yana" oynasida ham shu guruhlar.
 
+## Profil menyusi (`ProfileMenu`)
+- Ism bosilganda sahifa emas, menyu ochiladi: kompyuterda ism ustida (312 px), telefonda pastdan. Ism ostida obuna nomi, xodimda kim uchun ishlayotgani.
+- Tartibi: kim (ism, Telegram) · hisoblar (bir nechta bo'lsa) · Obuna, Xodimlar, Uzum API kaliti, Telegram hisoboti (faqat egasiga) · **Til va Ko'rinish shu yerda bir bosishda almashadi** · Bog'lanish, Taklif qoldirish, Chiqish. Shu bo'limlar yon panelda va "Yana"da takrorlanmaydi.
+- Yorug' oyna, pastga qarab salgina binafsha (`--color-pm-end`); ustiga borilgan qator oq va yumshoq soyali.
+
 ## Tillar
-- O'zbekcha (lotin), o'zbekcha (kirill), ruscha. Kirishda va Profilda tanlanadi (`LangPicker`).
+- O'zbekcha (lotin), o'zbekcha (kirill), ruscha. Kirishda, profil menyusida va Profilda tanlanadi (`LangPicker`).
 - Yangi matn doim tr`...` ichida, to'liq gap bo'lib yoziladi: ruschada so'z tartibi va son shakli boshqa, bo'laklardan gap yig'ilmaydi.
 - Ruscha matn 20–30% uzunroq: yangi blok uchala tilda 320 px da tekshiriladi.
 
@@ -186,7 +191,7 @@ Dizayn: `identity/tovarlar-tahlili`. Uch savol: qaysi tovar foyda beryapti, foyd
 - Avtomatik qo'shganda narx o'zgarmaydi. Uzum arzonroq so'rasa yoki sotuvchining foyda va qoldiq chegarasidan o'tmasa, qo'shilmaydi, sababi chiqadi.
 
 ## Taklif qoldirish va Bog'lanish
-- Hammaga (xodimga ham) ochiq; menyuda pastda, telefonda "Yana"da, kichikroq. Asosiy bo'lim emas.
+- Hammaga (xodimga ham) ochiq; profil menyusida. Asosiy bo'lim emas.
 - Taklif: turi va bitta matn; Telegramda adminlarga boradi, javobi botdan keladi. Xato bo'lsa matn o'chmaydi.
 - Bog'lanish: har qator bitta havola. "Kontaktlarni o'zgartirish" faqat bot adminiga ko'rinadi.
 
@@ -243,7 +248,7 @@ Dizayn: `identity/tovarlar-tahlili`. Uch savol: qaysi tovar foyda beryapti, foyd
 ## Moslashuv
 - Ombor, telefon (< 600): uchta son rasm ostida, nomlari bilan; faqat qidiruv tepada yopishib turadi.
 - Sonlar nom yonida: 760–959 px va 1060 px dan keng ekranlarda — nomga yetarli joy bo'lganda.
-- 960+: chap menyu (256 px), pastida balans va hisob → Profil.
+- 960+: chap menyu (256 px), pastida balans va ism → profil menyusi.
 - 960 gacha: pastda to'rtta tab va "Yana" (qolgan bo'limlar pastdan chiqadigan oynada). Odamga ochiq bo'lim beshtadan oshmasa, hammasi tabda. Tepada `.topbar`: logotip, balans, Profil; surilganda qolmaydi.
 - 320 / 375 / 414 / 768 px da gorizontal surilish yo'q.
 

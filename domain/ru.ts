@@ -2152,7 +2152,6 @@ export const RU: Record<string, string> = {
   "Tovarlar tahlili": "Анализ товаров",
   "Tahlil": "Анализ",
   "Savdo": "Продажи",
-  "Sozlash va yordam": "Настройки и помощь",
   "Muddat: {0}": "Период: {0}",
   "Muddatni tanlang": "Выберите период",
   "Nima bo'yicha": "Как выбирать",
@@ -2331,4 +2330,5 @@ export const RU: Record<string, string> = {
   "Uzumdan qaytdi": "Вернулось с Uzum",
   "Uzumdagi songa tenglashtirildi": "Приведено к данным Uzum",
   "Soni qo'lda o'zgartirildi": "Количество изменено вручную",
+  "Profil menyusi": "Меню профиля",
 };

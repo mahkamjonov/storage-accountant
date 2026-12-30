@@ -6,9 +6,11 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AUTH_TEXT, formatDateLabel, translate, UZUM_KEY_TEXT, USER_TEXT } from '../../../domain/index.ts';
 import { api, type NotifyStatus, type UzumShopStatus } from '../api.ts';
-import { Icon, type IconName } from '../components/Icon.tsx';
+import { Icon } from '../components/Icon.tsx';
 import { LangPicker } from '../components/LangPicker.tsx';
-import { initialOf, PageHeader } from '../components/Layout.tsx';
+import { PageHeader } from '../components/Layout.tsx';
+import { initialOf } from '../components/ProfileMenu.tsx';
+import { ThemePicker } from '../components/ThemePicker.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { ConfirmDialog, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { num, timeAgo } from '../format.ts';
@@ -17,20 +19,19 @@ import { useSession } from '../session.tsx';
 import { openAccount, useShop } from '../shop.tsx';
 import { useTariff } from '../tariff.tsx';
 import { tariffMeta, tariffTitle } from '../tariffText.ts';
-import { applyTheme, readTheme, type Theme } from '../theme.ts';
 import { useUzumSync } from '../uzumSync.ts';
 
 const UZUM_LOGO = '/marketplaces/uzum.png';
 
 export function ProfilePage() {
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
   const { owner, accounts, supply } = useShop();
   // /profil#omborlar kabi havola — o'sha bo'limga tushiriladi.
   useEffect(() => {
     if (!hash) return;
     const t = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }), 50);
     return () => window.clearTimeout(t);
-  }, [hash]);
+  }, [hash, key]);
   return (
     <div className="page profile">
       <PageHeader title={tr`Profil`} />
@@ -138,38 +139,6 @@ function AccountPicker() {
         </button>
       ))}
     </div>
-  );
-}
-
-// ---------- Ko'rinish ----------
-
-const THEMES: { id: Theme; label: string; icon: IconName }[] = [
-  { id: 'system', label: tr`Avto`, icon: 'sync' },
-  { id: 'light', label: tr`Yorug'`, icon: 'sun' },
-  { id: 'dark', label: tr`Qorong'i`, icon: 'moon' },
-];
-
-function ThemePicker() {
-  const [theme, setTheme] = useState<Theme>(() => readTheme());
-  return (
-      <div className="segmented segmented--fill" role="radiogroup" aria-label={tr`Ko'rinish`}>
-        {THEMES.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="radio"
-            aria-checked={theme === t.id}
-            className={`segmented__option${theme === t.id ? ' is-active' : ''}`}
-            onClick={() => {
-              applyTheme(t.id);
-              setTheme(t.id);
-            }}
-          >
-            <Icon name={t.icon} size={16} />
-            {t.label}
-          </button>
-        ))}
-      </div>
   );
 }
 

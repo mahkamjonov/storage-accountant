@@ -2,6 +2,7 @@
 export type Theme = 'system' | 'light' | 'dark';
 
 const KEY = 'ombor.theme';
+const EVENT = 'sellerbox:theme';
 
 export function readTheme(): Theme {
   try {
@@ -22,4 +23,12 @@ export function applyTheme(theme: Theme) {
   } catch {
     // xotira yopiq bo'lsa ham shu sahifada ishlaydi
   }
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: theme }));
+}
+
+/** Tanlov ikki joyda turadi (Profil va profil menyusi): biri o'zgarsa, ikkinchisi ham. */
+export function onTheme(run: (theme: Theme) => void): () => void {
+  const on = (e: Event) => run((e as CustomEvent<Theme>).detail);
+  window.addEventListener(EVENT, on);
+  return () => window.removeEventListener(EVENT, on);
 }

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } fr
 
 const GAP = 8;
 
-export function Pop({ anchor, label, onClose, children }: { anchor: RefObject<HTMLElement | null>; label: string; onClose: () => void; children: ReactNode }) {
+export function Pop({ anchor, label, className, onClose, children }: { anchor: RefObject<HTMLElement | null>; label: string; className?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const d = ref.current;
@@ -35,7 +35,7 @@ export function Pop({ anchor, label, onClose, children }: { anchor: RefObject<HT
     return () => back?.focus({ preventScroll: true });
   }, [anchor]);
   return (
-    <dialog ref={ref} className="pop" aria-label={label} onClose={onClose} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>
+    <dialog ref={ref} className={`pop${className ? ` ${className}` : ''}`} aria-label={label} onClose={onClose} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>
       <div className="pop__in">{children}</div>
     </dialog>
   );

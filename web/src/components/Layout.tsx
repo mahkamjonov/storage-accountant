@@ -9,8 +9,10 @@ import { SearchesProvider, useSearches } from '../searches.tsx';
 import { useShop } from '../shop.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 import { Brand } from './Brand.tsx';
+import { initialOf, PROFILE_PATHS, ProfileMenu } from './ProfileMenu.tsx';
 import { Wallet } from './Wallet.tsx';
 import { TariffProvider, useTariff } from '../tariff.tsx';
+import { tariffTitle } from '../tariffText.ts';
 import { num } from '../format.ts';
 
 interface NavItem {
@@ -19,11 +21,11 @@ interface NavItem {
   /** Telefondagi pastki tabda (tor joy). */
   short?: string;
   icon: IconName;
-  /** Xodimga shu bo'lim ochiq bo'lsa ko'rinadi; 'owner' — faqat egasiga, 'bot' — Sellerbox boti ulangan bo'lsa hammaga, 'admin' — Sellerbox adminiga. */
-  need: StaffSection | 'owner' | 'bot' | 'admin';
+  /** Xodimga shu bo'lim ochiq bo'lsa ko'rinadi; 'owner' — faqat egasiga. */
+  need: StaffSection | 'owner';
 }
 
-/** Menyu guruhlari: har kungi ish tepada, sozlash va aloqa pastda. */
+/** Menyu guruhlari: faqat har kungi ish. Hisob, obuna, xodimlar, til va yordam — profil menyusida (`ProfileMenu`). */
 const GROUPS: { name: string; items: NavItem[] }[] = [
   {
     name: tr`Tovar`,
@@ -50,40 +52,23 @@ const GROUPS: { name: string; items: NavItem[] }[] = [
       { to: '/yoqolgan', label: tr`Yo'qolgan tovarlar`, short: tr`Yo'qolgan`, icon: 'lost', need: 'yoqolgan' },
     ],
   },
-  {
-    name: tr`Sozlash va yordam`,
-    items: [
-      { to: '/xodimlar', label: tr`Xodimlar`, icon: 'team', need: 'owner' },
-      { to: '/obuna', label: tr`Obuna yangilash`, short: tr`Obuna`, icon: 'coins', need: 'owner' },
-      { to: '/boshqaruv', label: tr`Boshqaruv`, icon: 'sliders', need: 'admin' },
-      { to: '/boglanish', label: tr`Bog'lanish`, icon: 'phone', need: 'bot' },
-      { to: '/taklif-qoldirish', label: tr`Taklif qoldirish`, icon: 'bulb', need: 'bot' },
-    ],
-  },
 ];
 /** Telefonda eng ko'p ochiladigani oldin. */
 const TAB_ORDER = ['/mahsulotlar', '/taminot', '/moliya', '/narx'];
-const PROFILE: Omit<NavItem, 'need'> = { to: '/profil', label: tr`Profil`, icon: 'user' };
 
 /** Telefonda bundan ko'p bo'lim bo'lsa, dastlabki to'rttasi tabda, qolgani "Yana"da. */
 const MAX_TABS = 5;
 
 /** Shu odamga ochiq bo'limlar, guruhlari bilan. */
 function useGroups(): typeof GROUPS {
-  const { owner, can, supply } = useShop();
-  const admin = useTariff().data?.admin === true;
-  const open = (n: NavItem) => (n.need === 'admin' ? admin : n.need === 'owner' ? owner : n.need === 'bot' ? supply : can(n.need));
+  const { owner, can } = useShop();
+  const open = (n: NavItem) => (n.need === 'owner' ? owner : can(n.need));
   return GROUPS.map((g) => ({ ...g, items: g.items.filter(open) })).filter((g) => g.items.length > 0);
 }
 
-/** Shu odamga ochiq asosiy bo'limlar (aloqa sahifalarisiz). */
+/** Shu odamga ochiq asosiy bo'limlar. */
 export function useNav(): NavItem[] {
-  return useGroups().flatMap((g) => g.items).filter((n) => n.need !== 'bot' && n.need !== 'admin');
-}
-
-/** Ism bosh harfi — avatar uchun. */
-export function initialOf(name: string): string {
-  return name.trim().charAt(0).toUpperCase() || 'S';
+  return useGroups().flatMap((g) => g.items);
 }
 
 /** Taymslotlar yonidagi son: nechta qidirilmoqda va (yashil) nechta topildi. Topilgani sahifa ko'rilgach o'chadi. */
@@ -119,6 +104,12 @@ function Shell() {
   const rest = groups.map((g) => ({ ...g, items: g.items.filter((n) => !tabs.includes(n)) })).filter((g) => g.items.length > 0);
   const employer = owner ? null : accounts.find((a) => a.id === account)?.name;
   const name = user?.displayName || USER_TEXT.fallbackName;
+  const hint = employer ? tr`Xodim: ${employer}` : wallet.data?.tariff ? tariffTitle(wallet.data.tariff) : tr`Profil`;
+  const side = useRef<HTMLButtonElement>(null);
+  const top = useRef<HTMLButtonElement>(null);
+  /** Profil menyusi qaysi tugmadan ochilgan. */
+  const [menu, setMenu] = useState<typeof side | null>(null);
+  const here = PROFILE_PATHS.some((p) => pathname.startsWith(p));
   // Kiritish ekranlarida telefondagi pastki menyu yashiriladi: diqqat bitta vazifada, "Saqlash" pastda.
   const focus = pathname.endsWith('/yangi') || pathname.endsWith('/tahrirlash') || pathname.startsWith('/taminot/');
 
@@ -142,15 +133,16 @@ function Shell() {
           ))}
         </nav>
         {hasWallet && <Wallet state={wallet} />}
-        <NavLink to={PROFILE.to} className="sidebar__account">
+        <button ref={side} type="button" className={`sidebar__account${here ? ' active' : ''}`} aria-haspopup="dialog" aria-expanded={menu === side} onClick={() => setMenu(side)}>
           <span className="avatar avatar--sm" aria-hidden="true">
             {initialOf(name)}
           </span>
           <span className="sidebar__account-text">
             <span className="sidebar__account-name">{name}</span>
-            <span className="sidebar__account-hint">{employer ? tr`Xodim: ${employer}` : PROFILE.label}</span>
+            <span className="sidebar__account-hint">{hint}</span>
           </span>
-        </NavLink>
+          <Icon name="updown" size={18} />
+        </button>
       </aside>
 
       {!focus && (
@@ -159,11 +151,11 @@ function Shell() {
             <Brand height={28} />
           </Link>
           {hasWallet && <Wallet state={wallet} phone />}
-          <NavLink to={PROFILE.to} className="topbar__profile" aria-label={PROFILE.label}>
+          <button ref={top} type="button" className={`topbar__profile${here ? ' active' : ''}`} aria-haspopup="dialog" aria-expanded={menu === top} aria-label={tr`Profil`} onClick={() => setMenu(top)}>
             <span className="avatar avatar--sm" aria-hidden="true">
               {initialOf(name)}
             </span>
-          </NavLink>
+          </button>
         </header>
       )}
 
@@ -177,6 +169,8 @@ function Shell() {
           </Suspense>
         </ErrorBoundary>
       </main>
+
+      {menu && <ProfileMenu anchor={menu} onClose={() => setMenu(null)} />}
 
       <nav className="tabbar sb" aria-label={tr`Asosiy menyu`}>
         {tabs.map((n) => (

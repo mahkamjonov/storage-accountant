@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { INVITE_DAYS, STAFF_SECTION_TEXT, STAFF_SECTIONS, type StaffMember, type StaffSection } from '../../../domain/index.ts';
 import { api } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
-import { initialOf } from '../components/Layout.tsx';
+import { initialOf } from '../components/ProfileMenu.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { ConfirmDialog, Empty, ErrorBox, SkeletonList } from '../components/ui.tsx';
 import { num } from '../format.ts';

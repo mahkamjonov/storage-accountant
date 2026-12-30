@@ -40,7 +40,7 @@
 
   /* Qator balandligi ekranga qarab, siqilmaydi: 30 px dan past tushmaydi (undan keyin menyu aylanadi). --fix — logotip, taklif, balans, ism va oraliqlar. */
   .sidebar.sb-night { --fix: 262px; --row: clamp(30px, (100dvh - var(--fix)) / var(--n) - 4px, 44px); gap: 14px; padding: 20px 14px 14px; border-right: 0; }
-  .sidebar.sb-night.has-offer { --fix: 520px; }
+  .sidebar.sb-night.has-offer { --fix: 446px; }
   .sidebar .brand { padding: 0 10px var(--space-2xs); }
   .sidebar__link { padding: 0 var(--space-sm); color: var(--color-ink-2); }
   .sidebar__link svg { width: 21px; height: 21px; }
@@ -67,44 +67,60 @@
 }
 
 /* ========== Yon paneldagi obuna taklifi ========== */
-.up { position: relative; display: grid; flex: none; gap: 10px; padding: 16px 14px 12px; border-radius: 20px; background: var(--color-up); color: var(--color-up-ink); text-decoration: none; }
-.up .box-mark { position: absolute; top: -32px; right: 10px; fill: var(--color-up-box); transition: transform var(--dur-fast) var(--ease-out); }
-.up .box-mark__flaps { fill: var(--color-brand-yellow); stroke: var(--color-brand-yellow); }
-.up strong { padding-right: 66px; font-size: 1.0625rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
-.up ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.up li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 7px; font-size: var(--text-sm); line-height: 1.35; }
-.up li svg { margin-top: 1px; color: var(--color-up-box); }
-.up__go { display: grid; place-items: center; min-height: 40px; padding: 4px 10px; border-radius: 12px; background: var(--color-brand-yellow); color: var(--color-on-yellow); font-weight: 650; line-height: 1.2; text-align: center; }
-.up small { margin-top: -4px; color: var(--color-up-ink-2); font-size: var(--text-xs); text-align: center; }
-@media (hover: hover) { .up:hover .box-mark { transform: translateY(-4px); } }
-.up:active .up__go { transform: translateY(1px); }
+/* Hallmark · component: obuna taklifi (.lit) · genre: modern-minimal · theme: Sellerbox (design.md)
+ * states: default · hover · focus · active (havola: disabled, loading, error, success yo'q) · contrast: pass (40–41)
+ * pre-emit critique: P5 H4 E4 S4 R4 V4 */
+.lit { --sun: 46% 58%; --glow: 95% 105%; position: relative; isolation: isolate; overflow: hidden; background: var(--color-lit-night); color: var(--color-ink); }
+.lit::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(var(--sun) at 90% -8%, var(--color-lit-sun) 0%, var(--color-lit-sun-2) 26%, var(--color-lit-rose) 58%, var(--color-lit-rose-0) 100%), radial-gradient(var(--glow) at 72% -14%, var(--color-lit-orchid) 0%, var(--color-lit-violet) 38%, var(--color-lit-violet-2) 62%, var(--color-lit-night-0) 100%), linear-gradient(200deg, var(--color-lit-deep) 0%, var(--color-lit-night) 72%); transform-origin: 85% 0; }
+.lit::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--color-lit-edge); pointer-events: none; }
+.lit__go, .btn.lit__go { display: grid; place-items: center; border: 0; background: linear-gradient(var(--color-lit-go) 55%, var(--color-lit-go-2)); color: var(--color-lit-go-ink); font-weight: 600; text-align: center; }
+.btn.lit__go { display: inline-grid; }
+.btn.lit__go:hover, .btn.lit__go:active { background: var(--color-lit-go-2); color: var(--color-lit-go-ink); }
+.plan-mark { display: flex; align-items: center; gap: 7px; }
+.plan-mark .brand-logo { fill: var(--color-lit-go); }
+.plan-mark .brand-logo__flaps { fill: var(--color-lit-sun); stroke: var(--color-lit-sun); }
+.plan-mark b { padding: 0 8px; border-radius: 99px; background: var(--color-lit-sun); color: var(--color-lit-go-ink); font-size: 0.75rem; font-weight: 700; line-height: 20px; }
+
+/* Yopiq sahifa, sahifa ichidagi eslatma */
+.lit-offer { display: grid; justify-items: start; gap: var(--space-md); max-width: 640px; padding: var(--space-lg); border-radius: var(--radius-xl); }
+.lit-offer h2 { font-size: var(--text-xl); font-weight: 650; text-wrap: balance; }
+.lit-offer p { margin-top: var(--space-2xs); color: var(--color-lit-ink); line-height: 1.5; text-wrap: pretty; }
+.lit-line { --sun: 150px 60px; --glow: 60% 160%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md); border-radius: var(--radius-lg); font-size: var(--text-md); }
+/* Telefonda matn sariq nur ustiga chiqmasin */
+@media (max-width: 639.98px) { .lit-line { --sun: 84px 44px; } .lit-line > span { padding-right: 60px; } }
+.lit-line .btn { min-height: 40px; padding: 0 var(--space-md); }
+
+.up { display: block; flex: none; padding: 16px 14px 14px; border-radius: 18px; color: var(--color-lit-go); text-decoration: none; }
+.up::before { transition: transform 400ms var(--ease-out); }
+.up__say { display: block; margin-top: 12px; color: var(--color-lit-ink); font-size: 0.84375rem; line-height: 1.4; text-wrap: balance; }
+.up .lit__go { min-height: 38px; margin-top: 13px; padding: 4px 8px; border-radius: 11px; font-size: 0.875rem; line-height: 1.2; }
+@media (hover: hover) { .up:hover::before { transform: scale(1.18); } }
+.up:active .lit__go { transform: translateY(1px); }
 .up:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
-.more-sheet .up { margin-top: 32px; }
+.more-sheet .up { margin-top: var(--space-md); padding: 18px 16px 16px; }
+.more-sheet .up__say { font-size: var(--text-md); }
+.more-sheet .up .lit__go { min-height: 48px; font-size: var(--text-md); }
 @media (min-width: 960px) {
   /* Sariq tugma bitta bo'lsin: taklif turganda balansniki sokin. */
   .has-offer .wallet .wallet__add { background: var(--color-sunken); color: var(--color-ink); }
 }
-/* Menyu har doim to'liq ko'rinsin: ekran pasaygani sari taklif qisqaradi. Avval balans ism ostiga o'tadi, keyin ro'yxat, izoh va sarlavha. */
+/* Menyu har doim to'liq ko'rinsin: ekran pasaysa avval balans ism ostiga o'tadi, keyin taklif matni yo'qoladi; logotip va tugma qoladi. */
 .sidebar__balance { display: none; }
 @media (min-width: 960px) and (max-height: 1059.98px) {
   .has-offer .wallet { display: none; }
   .sidebar__balance { display: block; }
   .has-offer .sidebar__account-plan { display: none; }
-  .sidebar.sb-night.has-offer { --fix: 450px; }
+  .sidebar.sb-night.has-offer { --fix: 372px; }
 }
-@media (min-width: 960px) and (max-height: 979.98px) { .sidebar .up ul { display: none; } .sidebar.sb-night.has-offer { --fix: 376px; } }
-/* Noutbuk (oyna 700 px atrofida): sarlavha bir qatorda, quti tugma yonida. */
 @media (min-width: 960px) and (max-height: 879.98px) {
-  .sidebar .up { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 8px; padding: 8px; border-radius: 16px; }
-  .sidebar .up strong { grid-column: 1 / -1; padding: 0 4px; font-size: var(--text-sm); letter-spacing: -0.015em; }
-  .sidebar .up .box-mark { position: static; order: 1; width: 30px; height: 30px; margin-left: 4px; }
-  .sidebar .up__go { order: 2; min-height: 34px; }
-  .sidebar .up small { display: none; }
-  .sidebar.sb-night.has-offer { --fix: 270px; }
+  .sidebar .up { padding: 11px 10px 10px; border-radius: 16px; }
+  .sidebar .up .plan-mark { padding-left: 2px; }
+  .sidebar .up__say { display: none; }
+  .sidebar .up .lit__go { min-height: 34px; margin-top: 10px; }
+  .sidebar.sb-night.has-offer { --fix: 304px; }
 }
-@media (min-width: 960px) and (max-height: 760px) { .sidebar__nav { gap: 11px; } .sidebar.sb-night { gap: 8px; } .sidebar.sb-night.has-offer { --fix: 218px; } }
-@media (min-width: 960px) and (max-height: 639.98px) { .sidebar .up strong { display: none; } .sidebar.sb-night.has-offer { --fix: 210px; } }
-@media (prefers-reduced-motion: reduce) { .up .box-mark { transition: none; } }
+@media (min-width: 960px) and (max-height: 760px) { .sidebar__nav { gap: 11px; } .sidebar.sb-night { gap: 8px; } .sidebar.sb-night.has-offer { --fix: 236px; } }
+@media (prefers-reduced-motion: reduce) { .up::before { transition: none; } }
 
 
 /* ========== Ombor ========== */

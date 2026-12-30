@@ -147,13 +147,13 @@ export function LandingPage() {
             {TARIFF_IDS.map((id) => {
               const x = planText(id, packages);
               return (
-                <li key={id} className={id === 'pro' ? 'is-main' : undefined}>
+                <li key={id} className={id === 'pro' ? 'is-main lit' : undefined}>
                   <h3>{TARIFF_NAME[id]}</h3>
                   <p className="l-price__who">{WHO[id]}</p>
                   <p className={`l-price__sum land-num${ready ? '' : ' is-hidden'}`}>{!packages.plans[id].price ? tr`Bepul` : money(packages.plans[id].price)}</p>
                   <p>{x.per}</p>
                   <ul>{x.has.map((line) => line && <li key={line}>{line}</li>)}</ul>
-                  <Link to="/kirish" state={{ from: packages.plans[id].price ? '/obuna' : '/' }} className="land-btn">{x.act}</Link>
+                  <Link to="/kirish" state={{ from: packages.plans[id].price ? '/obuna' : '/' }} className={`land-btn${id === 'pro' ? ' lit__go' : ''}`}>{x.act}</Link>
                 </li>
               );
             })}

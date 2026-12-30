@@ -7,22 +7,20 @@ const start: Tariff = { id: 'start', none: false, trial: false, until: null, slo
 const of = (patch: Partial<Tariff>, { lost = 0, admin = false, p = P } = {}) => offerOf({ tariff: { ...start, ...patch }, admin }, p, lost, now);
 
 describe('yon paneldagi taklif', () => {
-  it("sinov qolgan bo'lsa bepul sinash; oylik taymslotlar sinovga kirmaydi, shuning uchun aytilmaydi", () => {
-    expect(of({ trialOk: true })!.go).toBe('7 kun bepul sinash');
-    expect(of({ trialOk: true })!.lines.join()).not.toContain('taymslot');
-  });
-  it("sinov ishlatilgan bo'lsa kunlik narx: haqiqiy narxdan, kam qilib ko'rsatilmaydi", () => {
-    expect(of({})!.title.replace(/\s/g, ' ')).toBe("Kuniga 5 000 so'mga yordamchi");
-    expect(of({})!.note.replace(/\s/g, ' ')).toBe("Oyiga 149 000 so'm");
+  const text = (s: string) => s.replace(/\s/g, ' ');
+  it("sinov qolgan bo'lsa bepul sinash, sinov ishlatilgan bo'lsa haqiqiy oylik narx", () => {
+    expect(of({ trialOk: true })).toEqual({ plan: 'pro', say: 'Sharhlarga siz emas, biz javob yozamiz', go: '7 kun bepul sinash' });
+    expect(text(of({})!.say)).toBe("Sharhlarga biz javob yozamiz. Oyiga 149 000 so'm");
   });
   it('sinovda necha kun qolgani; obuna tugashiga 5 kun qolganda uzaytirish', () => {
-    expect(of({ id: 'pro', trial: true, until: now + 4 * day })!.note).toBe('Sinov tugashiga 4 kun qoldi');
-    expect(of({ id: 'biznes', until: now + 4 * day })!.go).toBe('Biznesni uzaytirish');
+    expect(of({ id: 'pro', trial: true, until: now + 4 * day })).toEqual({ plan: 'pro', say: "Avtojavob to'xtab qolmasin. Sinov tugashiga 4 kun qoldi", go: "Pro'ni olib qolish" });
+    expect(of({ id: 'biznes', trial: true, until: now + 4 * day })!.go).toBe('Biznesni olib qolish');
+    expect(of({ id: 'biznes', until: now + 4 * day })!.go).toBe('Obunani uzaytirish');
     expect(of({ id: 'biznes', until: now + 9 * day })).toBeNull();
   });
-  it("«Pro»da topilmagan tovar soni, bo'lmasa Biznesning farqi", () => {
-    expect(of({ id: 'pro', until: now + 20 * day }, { lost: 14 })!.title).toBe('14 dona tovaringiz topilmadi');
-    expect(of({ id: 'pro', until: now + 20 * day })!.lines).toEqual(["Yo'qolgan tovarlarga ariza", 'Har oy 10 ta taymslot ichida', "10 tagacha do'kon birga"]);
+  it("«Pro»da topilmagan tovar soni, bo'lmasa Biznesda nechta do'kon sig'ishi", () => {
+    expect(of({ id: 'pro', until: now + 20 * day }, { lost: 14 })).toEqual({ plan: 'biznes', say: '14 dona tovaringiz topilmadi. Uzumga arizasini tayyorlaymiz', go: "Biznesga o'tish" });
+    expect(of({ id: 'pro', until: now + 20 * day })!.say).toBe("10 tagacha do'koningiz bitta obunada ishlaydi");
   });
   it("obuna ololmaydigan yoki keyingisini olgan odamga chiqmaydi, admin yangi sotuvchinikini ko'radi", () => {
     expect(of({ everything: true })).toBeNull();
@@ -33,7 +31,10 @@ describe('yon paneldagi taklif', () => {
   });
   it("admin paketdan olib tashlagan imkoniyat va'da qilinmaydi", () => {
     const p = structuredClone(P);
-    Object.assign(p.plans.pro, { replies: false, promos: false });
-    expect(of({ trialOk: true }, { p })!.lines).toEqual(["3 tagacha do'kon birga"]);
+    Object.assign(p.plans.pro, { replies: false });
+    expect(of({ trialOk: true }, { p })!.say).toContain('aksiyaga');
+    Object.assign(p.plans.pro, { promos: false });
+    expect(of({ trialOk: true }, { p })!.say).toBe("3 tagacha do'koningiz bitta obunada ishlaydi");
+    expect(of({}, { p })!.say).not.toContain('Sharhlarga');
   });
 });

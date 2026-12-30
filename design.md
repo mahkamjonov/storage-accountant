@@ -142,10 +142,11 @@ Dizayn: `identity/tovarlar-tahlili`. Uch savol: qaysi tovar foyda beryapti, foyd
 - "Tun" fonida, guruhlar orasida ochiq joy (chiziq yo'q, Uzum kabinetidagidek). Nomlar Inter 400; faol band ham qalin emas: binafsha fon, oq yozuv, sariq ikonka. To'rtinchi guruh: Xodimlar (faqat egasiga). Qatorlar siqilmaydi: orasi 4px, guruhlar orasi 14px, balandligi ekranga qarab 30–44px (`--row`, `--fix`), aylantirish chiqmaydi. Sariq tugma bitta: obuna taklifi turganda uniki, bo'lmasa "To'ldirish". "Yana" oynasida ham shu guruhlar.
 
 ## Yon paneldagi obuna taklifi (`Upsell`)
-- Och binafsha karta, ustidan chiqib turgan ochiq quti (logotip), sarlavha, uchtagacha foyda, bitta sariq tugma, ostida bitta izoh. Butun karta /obuna ga olib boradi. Kursor kelganda faqat quti 4px ko'tariladi.
-- Matn odamning holatidan: sinov ishlatilmagan — "Ishni 7 kun bizga topshiring"; sinov tugagan — kunlik narx (yuqoriga yaxlitlanadi, yonida oyligi); sinovda — nima to'xtab qolishi va necha kun qolgani; Pro — o'zining topilmagan tovarlari soni, bo'lmasa Biznes farqi; tugashiga 5 kun — uzaytirish. Biznes, VIP va "Hammasi ochiq" odamga chiqmaydi (admin yangi sotuvchinikini ko'radi), xodimga ham.
+- Ixcham to'q karta (228px da 156px baland): o'ng yuqori burchagidan sariqdan binafshaga o'tadigan nur, logotip va yonida obuna nomi (sariq belgi), bitta gap (ikki qatorgacha), bitta oq tugma. Butun karta /obuna ga olib boradi. Kursor kelganda faqat nur biroz kengayadi.
+- Matn odamning holatidan: sinov ishlatilmagan — "Sharhlarga siz emas, biz javob yozamiz"; sinov tugagan — shu va oylik narx; sinovda — nima to'xtab qolishi va necha kun qolgani; Pro — o'zining topilmagan tovarlari soni, bo'lmasa Biznesda nechta do'kon ishlashi; tugashiga 5 kun — uzaytirish. Biznes, VIP va "Hammasi ochiq" odamga chiqmaydi (admin yangi sotuvchinikini ko'radi), xodimga ham.
+- **Shu ko'rinish obunaga undaydigan hamma joyda** (`.lit`, ranglari `--color-lit-*`, `components/Lit.tsx`): yopiq sahifa va Yo'qolgan tovarlar (`LitOffer`), sig'magan do'konlar eslatmasi va xodimlar soni to'lgani (`.lit-line`), Aksiyalardagi taklif obunada yopiq bo'lsa, Obuna sahifasida Biznes, bosh sahifada Pro. Boshqa ishga (saqlash, yaratish) ishlatilmaydi: shunda bu nur har doim obuna degani. Matn nurning sariq joyiga tushmaydi.
 - Sonlar faqat sotuvdagi obunalardan va sotuvchining hisobidan. Shoshirish, chizilgan narx, o'ylab topilgan natija yo'q; sinovga kirmaydigan taymslot va'da qilinmaydi.
-- Menyu undan muhim: ekran pasaysa avval balans ism ostiga o'tadi, keyin ro'yxat, keyin izoh yo'qoladi. Noutbukda (oyna 700px atrofida) ham sarlavha va tugma qoladi, sarlavha bir qatorga sig'sin (30 belgigacha). Telefonda "Yana" oynasining oxirida.
+- Menyu undan muhim: ekran pasaysa avval balans ism ostiga o'tadi, keyin (880px dan past) gap yo'qoladi: logotip, obuna nomi va tugma qoladi (90px). Telefonda "Yana" oynasining oxirida.
 
 ## Do'kon ulash (`/dokonlar`, profil menyusidan)
 - Sellerbox raqamini sotuvchining do'koniga menejer qilib qo'shish (Uzum kaliti EMAS). Tepada do'konlar: nomi, ID (kalitdan ma'lum, yozilmaydi), Ulangan / Ulanmagan. Ulanmagani bo'lsa, ostida to'rt qadam va bitta tugma.
@@ -171,7 +172,7 @@ Dizayn: `identity/tovarlar-tahlili`. Uch savol: qaysi tovar foyda beryapti, foyd
 - **"Yo'qolgan tovarlar" faqat Biznesda.** Boshqasida menyuda turadi: topilmagan soni ko'rinadi, ro'yxat va ariza o'rnida bitta "tun" blok (`.lost-closed`). Belgilar o'chmaydi. Server ham yopadi.
 - Odamga ko'rinadigan so'z — "obuna" ("tarif", "paket" emas); kodda `tariff`.
 - Kirmagan odamga ham ochiq (`PublicShell`: logotip, til, Kirish). Balansdagi pul qaytarilmasligi to'lashdan oldin aytiladi.
-- Sig'magan do'kon yopiladi, o'chmaydi: hamma sahifa tepasida sariq eslatma (`.locked-note`), u Obunaga olib boradi. Qaysi do'kon ochiq qolishini odam tanlamaydi: birinchi ulanganlari qoladi (almashtirib, bitta obunada ko'p do'kon yuritilmasin). Chegara Uzum kaliti ulanishi bilan qo'yiladi, "Do'kon ulash"da yopiq do'kon raqamga ulanmaydi.
+- Sig'magan do'kon yopiladi, o'chmaydi: hamma sahifa tepasida ixcham to'q eslatma (`.locked-note`), u Obunaga olib boradi. Qaysi do'kon ochiq qolishini odam tanlamaydi: birinchi ulanganlari qoladi (almashtirib, bitta obunada ko'p do'kon yuritilmasin). Chegara Uzum kaliti ulanishi bilan qo'yiladi, "Do'kon ulash"da yopiq do'kon raqamga ulanmaydi.
 - Oferta: 720 px ustun, oddiy matn. Ijrochi `web/src/legal.ts` da; yozilmaguncha "loyiha" deb turadi.
 
 ## Sharhlar (`/sharhlar`)

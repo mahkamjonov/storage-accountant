@@ -231,9 +231,10 @@
 .l-price .land-btn { width: 100%; margin-top: auto; background: var(--color-land-grey); color: var(--color-land-ink); }
 .l-price .land-btn:hover { background: var(--color-land-line); }
 .l-price .is-main { background: var(--color-land-ink); color: var(--color-land-paper); }
-.l-price .is-main > p:not(.l-price__sum) { color: var(--color-land-on-ink); }
-.l-price .is-main .land-btn { background: var(--color-land-yellow); }
-.l-price .is-main .land-btn:hover { background: var(--color-land-paper); }
+.l-price .is-main > p:not(.l-price__sum) { color: var(--color-lit-ink); }
+.l-price .is-main { --sun: 170px 130px; --glow: 95% 420px; }
+.l-price .is-main .land-btn { background: linear-gradient(var(--color-lit-go) 55%, var(--color-lit-go-2)); }
+.l-price .is-main .land-btn:hover { background: var(--color-lit-go-2); }
 
 /* ---------- Savollar ---------- */
 .l-ask { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 60px; padding-top: 120px; }

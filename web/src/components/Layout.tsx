@@ -173,7 +173,7 @@ function Shell() {
 
       <main className="main">
         {locked.length > 0 && !focus && pathname !== '/obuna' && (
-          <p className="locked-note">{tr`${num(locked.length)} ta do'koningiz obunaga sig'madi va yopiq turibdi.`} <Link to="/obuna">{tr`Hammasini ochish`}</Link></p>
+          <p className="lit lit-line locked-note sb-night"><span>{tr`${num(locked.length)} ta do'koningiz obunaga sig'madi va yopiq turibdi.`}</span><Link to="/obuna" className="btn lit__go">{tr`Hammasini ochish`}</Link></p>
         )}
         <ErrorBoundary resetKey={pathname}>
           <Suspense fallback={<SkeletonList rows={5} />}>

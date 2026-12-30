@@ -29,10 +29,22 @@
   --color-accent: oklch(45.7% 0.241 297);
   --color-accent-soft: oklch(91.8% 0.043 307);
   --color-accent-ink: oklch(39.4% 0.208 296);
-  --color-up: oklch(91.8% 0.043 307); /* yon paneldagi obuna taklifi: ikkala ko'rinishda bir xil */
-  --color-up-ink: oklch(22.2% 0.096 302);
-  --color-up-ink-2: oklch(38% 0.11 300);
-  --color-up-box: oklch(45.7% 0.241 297);
+  /* Obunaga undaydigan joylar (.lit): logotipdagi sariqdan binafshaga, keyin tunga o'tadigan nur; ikkala ko'rinishda bir xil */
+  --color-lit-sun: #ffe14a;
+  --color-lit-sun-2: #ffc24d;
+  --color-lit-rose: #f2778a99;
+  --color-lit-rose-0: #c23fc200;
+  --color-lit-orchid: #b73be0;
+  --color-lit-violet: #7a18da;
+  --color-lit-violet-2: #4a0b9a;
+  --color-lit-deep: #3b0a7a;
+  --color-lit-night: #13032a;
+  --color-lit-night-0: #13032a00;
+  --color-lit-ink: #f1e8fb;
+  --color-lit-edge: #ffffff1f;
+  --color-lit-go: #ffffff;
+  --color-lit-go-2: #ede6f6;
+  --color-lit-go-ink: #24093f;
   --color-brand-yellow: oklch(90.3% 0.182 98); /* logotip, nakladnoy va ariza hisoboti tugmalari */
 
   /* Holatlar — yumshoq, "badge" uchun */

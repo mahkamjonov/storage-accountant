@@ -121,9 +121,9 @@ export function SalePanel({
       </header>
 
       {!enabled && onBack && sale.involved > 0 && (
-        <div className="promo-offer promo-offer--line sb-night">
+        <div className={`promo-offer promo-offer--line sb-night${closed ? ' lit' : ''}`}>
           <p>{tr`Tugagach keyingisiga avtomatik qo'shilsin`}</p>
-          {closed ? <Link className="btn promo-offer__on" to="/obuna">{tr`Obunalar`}</Link> : <button type="button" className="btn promo-offer__on" aria-label={tr`Avtomatik qo'shishni yoqish`} onClick={onEnable}>{tr`Yoqish`}</button>}
+          {closed ? <Link className="btn promo-offer__on lit__go" to="/obuna">{tr`Obunalar`}</Link> : <button type="button" className="btn promo-offer__on" aria-label={tr`Avtomatik qo'shishni yoqish`} onClick={onEnable}>{tr`Yoqish`}</button>}
         </div>
       )}
 

@@ -2,7 +2,7 @@
 // Oxirgi javob brauzerda turadi: qayta kelgan odam narxni darrov ko'radi, yangisi kelgach almashadi.
 import { tr } from '../../domain/i18n.ts';
 import { useEffect, useSyncExternalStore } from 'react';
-import { DEFAULT_PACKAGES, readPackages, TARIFF_IDS, TARIFF_NAME, type Packages, type TariffPlan } from '../../domain/index.ts';
+import { DEFAULT_PACKAGES, readPackages, TARIFF_IDS, TARIFF_NAME, type Packages, type TariffId, type TariffPlan } from '../../domain/index.ts';
 import { api } from './api.ts';
 
 const KEY = 'ombor.packages';
@@ -64,6 +64,9 @@ export function usePackages(): State {
 }
 
 /** "«Pro» va «Biznes»": shu imkoniyat bor obunalar; hech birida bo'lmasa — bo'sh. */
+/** Shu imkoniyat bor eng arzon obuna. */
+export const planWith = (p: Packages, has: (plan: TariffPlan) => boolean): TariffId | null => TARIFF_IDS.find((id) => has(p.plans[id])) ?? null;
+
 export function plansWith(p: Packages, has: (plan: TariffPlan) => boolean): string {
   const names = TARIFF_IDS.filter((id) => has(p.plans[id])).map((id) => `«${TARIFF_NAME[id]}»`);
   return names.length > 1 ? tr`${names.slice(0, -1).join(', ')} va ${names.at(-1)!}` : names[0] ?? '';

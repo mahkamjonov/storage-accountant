@@ -90,7 +90,7 @@ export function TariffsPage() {
 
       <div className="plans">
         {TARIFF_IDS.map((id) => (
-          <section key={id} className={`plan-card${id === 'biznes' ? ' plan-card--top sb-night' : ''}`} aria-labelledby={`plan-${id}`}>
+          <section key={id} className={`plan-card${id === 'biznes' ? ' plan-card--top lit sb-night' : ''}`} aria-labelledby={`plan-${id}`}>
             <header>
               <BoxMark size={40} open={id === 'biznes'} />
               <h2 id={`plan-${id}`}>{TARIFF_NAME[id]}</h2>
@@ -135,7 +135,7 @@ function Price({ id, months, p, ready }: { id: TariffId; months: Months; p: Pack
 const isUpgrade = (id: TariffId, t: Tariff) => isPaid(t) && TARIFF_IDS.indexOf(id) > TARIFF_IDS.indexOf(t.id);
 
 function Act({ id, months, p, view, who, onAsk }: { id: TariffId; months: Months; p: Packages; view: TariffView | null; who: Who; onAsk: (x: Asked) => void }) {
-  const look = id === 'biznes' ? 'plan-card__go' : id === 'pro' && view?.tariff?.id !== 'biznes' ? 'btn--primary' : 'btn--secondary';
+  const look = id === 'biznes' ? 'lit__go' : id === 'pro' && view?.tariff?.id !== 'biznes' ? 'btn--primary' : 'btn--secondary';
   const mark = (text: ReactNode) => <p className="plan-card__now">{text}</p>;
   const { price, trialDays } = p.plans[id];
   const back = p.refundDays > 0 && <small>{tr`${p.refundDays} kun ichida bekor qilsa bo'ladi`}</small>;

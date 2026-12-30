@@ -9,7 +9,8 @@ import { useToast } from '../../components/Toast.tsx';
 import { ConfirmDialog, Thumb } from '../../components/ui.tsx';
 import { money, num, timeAgo } from '../../format.ts';
 import { useMediaQuery } from '../../hooks.ts';
-import { plansWith, usePackages } from '../../packages.ts';
+import { PlanMark } from '../../components/Lit.tsx';
+import { planWith, plansWith, usePackages } from '../../packages.ts';
 import { useTariff } from '../../tariff.tsx';
 import { Cover } from './Cover.tsx';
 import { day, type Leaving } from './model.ts';
@@ -59,8 +60,9 @@ function AutoOffer({ closed, soon, items, covers, onEnable, onLog }: { /** Obuna
   const total = items?.length ?? soon?.count ?? 0;
   const shown = Math.min(max, total);
   return (
-    <section className="promo-offer sb-night" aria-labelledby="promo-offer-title">
+    <section className={`promo-offer sb-night${closed ? ' lit' : ''}`} aria-labelledby="promo-offer-title">
       <div className="promo-offer__text">
+        {closed && <PlanMark plan={planWith(packages, (p) => p.promos)} height={28} />}
         <h2 id="promo-offer-title">{soon ? tr`${day(soon.finish)}da ${num(soon.count)} ta tovaringiz aksiyadan chiqadi` : tr`Keyingi aksiyaga avtomatik qo'shish`}</h2>
         <p>
           {soon ? tr`Yoqsangiz, keyingi aksiyaga shu narx bilan avtomatik qo'shiladi.` : tr`Aksiya tugagach, tovarlaringiz keyingisiga shu narx bilan qo'shiladi. Hozir o'chiq.`}
@@ -69,7 +71,7 @@ function AutoOffer({ closed, soon, items, covers, onEnable, onLog }: { /** Obuna
         {closed ? (
           <>
             <p>{plansWith(packages, (p) => p.promos) ? tr`Avtomatik qo'shish ${plansWith(packages, (p) => p.promos)} obunasida bor. Qo'lda qo'shaverasiz.` : tr`Avtomatik qo'shish hozircha yopiq. Qo'lda qo'shaverasiz.`}</p>
-            <Link className="btn promo-offer__on" to="/obuna">{tr`Obunalarni ko'rish`}</Link>
+            <Link className="btn promo-offer__on lit__go" to="/obuna">{tr`Obunalarni ko'rish`}</Link>
           </>
         ) : <button type="button" className="btn promo-offer__on" onClick={onEnable}>{tr`Avtomatik qo'shishni yoqish`}</button>}
       </div>

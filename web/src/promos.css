@@ -32,6 +32,8 @@
 .promo-offer__goods .thumb { width: 100%; height: 100%; border-radius: 0; }
 .promo-offer__goods em { position: absolute; inset: 0; display: grid; place-items: center; background: var(--color-photo-more); color: var(--color-doc); font-size: var(--text-lg); font-style: normal; font-weight: 600; }
 .promo-offer__covers .promo-cover--lg { width: 186px; }
+.promo-offer.lit .promo-offer__on { background: linear-gradient(var(--color-lit-go) 55%, var(--color-lit-go-2)); color: var(--color-lit-go-ink); }
+.promo-offer.lit .plan-mark { margin-bottom: var(--space-sm); }
 .promo-offer .text-link { min-height: 24px; color: inherit; }
 .promo-auto__limits { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-sm); padding: var(--space-2xs) var(--space-md); }
 .promo-auto__limits .text-link { min-height: 40px; }

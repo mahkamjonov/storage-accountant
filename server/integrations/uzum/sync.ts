@@ -387,6 +387,11 @@ export class UzumSyncService {
   // ---------- Holat ----------
 
   /** Foydalanuvchining Uzum holati (kaliti bo'yicha) va tanlangan do'kon hodisalari soni. */
+  /** Kalit hali kiritilmagan (serverda ulash sozlangan bo'lsa): birinchi kirishda shu so'raladi. */
+  async needsKey(userId: string): Promise<boolean> {
+    return this.configured && !(await this.repo.getUzumKey(userId));
+  }
+
   async status(userId: string, shop?: Shop | null): Promise<UzumUserStatus> {
     const counts = emptyCounts();
     if (shop?.uzumShopId != null) Object.assign(counts, await this.repo.countUzumEvents(shop.uzumShopId));

@@ -82,3 +82,31 @@
   .pm-close { display: none !important; }
   .pop .pm-row, .pm-pick { min-height: 40px; }
 }
+
+/* ========== Do'kon ulash va birinchi kalit ========== */
+.connect-page { max-width: 760px; }
+.link-shops { margin: 0; padding: 0; list-style: none; }
+.link-shops li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); padding: 14px var(--space-md); }
+.link-shops li + li { border-top: 1px solid var(--color-rule); }
+.link-shops li > svg { color: var(--color-ink-3); }
+.link-shops b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.link-shops small { color: var(--color-ink-3); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.link-shops em { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--color-sunken); color: var(--color-ink-2); font-size: var(--text-sm); font-style: normal; font-weight: 600; white-space: nowrap; }
+.link-shops em.is-on { background: var(--color-ok-soft); color: var(--color-ok); }
+.link-how { display: grid; justify-items: start; gap: var(--space-md); margin-top: var(--space-md); padding: var(--space-lg); }
+.link-how h2 { font-size: var(--text-lg); font-weight: 650; }
+.link-how .notice { justify-self: stretch; }
+.link-safe { color: var(--color-ink-3); font-size: var(--text-sm); text-wrap: pretty; }
+.panel + .link-safe { margin-top: var(--space-md); }
+.first-key .invite__card { width: min(520px, 100%); }
+.first-key__top, .first-key__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.first-key .panel { overflow: visible; border: 0; background: none; box-shadow: none; }
+.first-key .panel > .integration { display: none; }
+.first-key .connect, .first-key .panel__footer { padding: 0; border: 0; background: none; }
+.first-key .panel__footer { margin-top: var(--space-md); }
+.first-key .panel__footer .btn { width: 100%; min-height: 48px; font-size: var(--text-md); }
+.panel.link-how > * + * { border-top: 0; }
+.link-how .text-link { display: block; width: fit-content; margin-top: 4px; }
+.link-how .invoice-steps { list-style: decimal; }
+.connect__steps li { overflow-wrap: anywhere; }
+.first-key__top .brand-logo { max-width: 46%; height: auto; }

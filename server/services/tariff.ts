@@ -143,13 +143,19 @@ export class TariffService {
     }
   }
 
-  /** Qaysi do'konlar ochiq qolsin (obunaga sig'maganda). */
-  async choose(actor: Actor, shopIds: unknown) {
-    if (!Array.isArray(shopIds)) throw bad();
-    const all = await this.linked(actor);
-    const shops = shopIds.map((id) => all.find((s) => s.id === id)?.uzumShopId);
-    if (!shops.length || shops.some((x) => x == null)) throw bad();
-    return this.ask(actor, 'plan_shops', { shops });
+  /**
+   * Kalit ulangach chegara shu zahoti qo'yiladi: ochiq do'konlar qaytadi. Qaysilari ochiq qolishini odam tanlamaydi,
+   * birinchi ulanganlari qoladi (almashtirib, bitta obunada ko'p do'kon yuritib bo'lmasin).
+   * Bot javob bermasa, oxirgi ma'lum chegara ishlaydi.
+   */
+  async limitShops(actor: Actor, shops: Shop[]): Promise<Shop[]> {
+    try {
+      await this.view(actor);
+    } catch (err) {
+      if (!(err instanceof AppError)) throw err;
+    }
+    const open = new Set((await openShopsOf(this.repo, actor.id)).map((s) => s.id));
+    return shops.filter((s) => open.has(s.id));
   }
 
   start(actor: Actor, id: unknown) {

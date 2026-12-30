@@ -42,6 +42,7 @@ import type {
   Stock,
   Supply,
   SupplySearches,
+  ShopAccess,
   SupplyAccess,
   SupplyLine,
   SupplySlot,
@@ -283,7 +284,7 @@ export const api = {
   devLogin: () => request<{ user: User }>('POST', '/auth/dev-login'),
   logout: () => request<{ ok: true }>('POST', '/auth/logout'),
 
-  shops: () => request<{ shops: ShopWithStats[]; current: string; supply: boolean; closed: TariffPage[]; account: { id: string; sections: StaffSection[] | null } }>('GET', '/shops'),
+  shops: () => request<{ shops: ShopWithStats[]; current: string; supply: boolean; needsKey: boolean; closed: TariffPage[]; account: { id: string; sections: StaffSection[] | null } }>('GET', '/shops'),
   renameShop: (shopId: string, name: string) => request<{ shop: ShopWithStats }>('PATCH', `/shops/${id(shopId)}`, { name }),
 
   // Xodimlar va taklif
@@ -299,7 +300,6 @@ export const api = {
   // Sharhlarga avtojavob
   /** Obuna, balans va to'ldirish havolasi. `changed` — ochiq do'konlar o'zgardi. */
   tariff: () => request<TariffView & { changed: boolean }>('GET', '/tariff'),
-  chooseShops: (shopIds: string[]) => request<TariffView>('PUT', '/tariff/shops', { shopIds }),
   startTrial: (id: TariffId) => request<TariffView>('POST', '/tariff/trial', { id }),
   /** Sotuvdagi paketlar, kirmagan odamga ham ochiq. */
   packages: () => request<{ packages: Packages }>('GET', '/packages'),
@@ -393,6 +393,8 @@ export const api = {
   supplySearches: () => request<SupplySearches>('GET', '/supply/searches'),
   supply: (shopId: string, invoiceId: number | string) => request<{ supply: Supply }>('GET', supplyPath(shopId, invoiceId)),
   supplyAccess: (shopId: string, fresh = false) => request<SupplyAccess>('GET', `${supplyPath(shopId)}/access${fresh ? '?fresh=1' : ''}`),
+  /** Sellerbox raqami qaysi do'konlarda xodim. */
+  shopAccess: (fresh = false) => request<ShopAccess>('GET', `/supply/access${fresh ? '?fresh=1' : ''}`),
   supplySlots: (shopId: string, q: { lines: SupplyLine[] } | { invoiceId: number }) =>
     request<{ stock: SupplyStock | null; slots: SupplySlot[] }>('POST', `${supplyPath(shopId)}/slots`, q),
   /** `requestId` bir xil bo'lsa, takror yuborish ikkinchi nakladnoy yaratmaydi. */

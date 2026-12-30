@@ -10,10 +10,11 @@ import { useShop } from '../shop.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 import { Brand } from './Brand.tsx';
 import { initialOf, PROFILE_PATHS, ProfileMenu } from './ProfileMenu.tsx';
+import { Upsell, useOffer, type Offer } from './Upsell.tsx';
 import { Wallet } from './Wallet.tsx';
 import { TariffProvider, useTariff } from '../tariff.tsx';
 import { tariffTitle } from '../tariffText.ts';
-import { num } from '../format.ts';
+import { money, num } from '../format.ts';
 
 interface NavItem {
   to: string;
@@ -25,7 +26,7 @@ interface NavItem {
   need: StaffSection | 'owner';
 }
 
-/** Menyu guruhlari: faqat har kungi ish. Hisob, obuna, xodimlar, til va yordam — profil menyusida (`ProfileMenu`). */
+/** Menyu guruhlari: faqat har kungi ish. Hisob, obuna, til va yordam — profil menyusida (`ProfileMenu`). */
 const GROUPS: { name: string; items: NavItem[] }[] = [
   {
     name: tr`Tovar`,
@@ -50,6 +51,12 @@ const GROUPS: { name: string; items: NavItem[] }[] = [
       { to: '/aksiyalar', label: tr`Aksiyalar`, icon: 'percent', need: 'owner' },
       { to: '/sharhlar', label: tr`Sharhlar`, icon: 'chat', need: 'sharhlar' },
       { to: '/yoqolgan', label: tr`Yo'qolgan tovarlar`, short: tr`Yo'qolgan`, icon: 'lost', need: 'yoqolgan' },
+    ],
+  },
+  {
+    name: tr`Jamoa`,
+    items: [
+      { to: '/xodimlar', label: tr`Xodimlar`, icon: 'team', need: 'owner' },
     ],
   },
 ];
@@ -97,6 +104,9 @@ function Shell() {
   // Balans egasiniki; bot ulanmagan bo'lsa, ko'rsatadigan narsa yo'q.
   const hasWallet = owner && supply;
   const wallet = useTariff();
+  // Obuna sahifasining o'zida taklif takrorlanmaydi.
+  const offered = useOffer(hasWallet ? wallet.data : null);
+  const offer = pathname === '/obuna' ? null : offered;
   const groups = useGroups();
   const nav = groups.flatMap((g) => g.items);
   const rank = (n: NavItem) => (TAB_ORDER.indexOf(n.to) + 1 || TAB_ORDER.length + 1);
@@ -115,7 +125,7 @@ function Shell() {
 
   return (
     <div className={`shell${focus ? ' shell--focus' : ''}${hasWallet ? ' shell--wallet' : ''}`}>
-      <aside className="sidebar sb-night" aria-label={tr`Asosiy menyu`} style={{ '--n': nav.length } as CSSProperties}>
+      <aside className={`sidebar sb-night${offer ? ' has-offer' : ''}`} aria-label={tr`Asosiy menyu`} style={{ '--n': nav.length } as CSSProperties}>
         <Link to="/" className="brand" aria-label={tr`Sellerbox — bosh sahifa`}>
           <Brand />
         </Link>
@@ -132,6 +142,7 @@ function Shell() {
             </div>
           ))}
         </nav>
+        {offer && <Upsell offer={offer} />}
         {hasWallet && <Wallet state={wallet} />}
         <button ref={side} type="button" className={`sidebar__account${here ? ' active' : ''}`} aria-haspopup="dialog" aria-expanded={menu === side} onClick={() => setMenu(side)}>
           <span className="avatar avatar--sm" aria-hidden="true">
@@ -139,7 +150,8 @@ function Shell() {
           </span>
           <span className="sidebar__account-text">
             <span className="sidebar__account-name">{name}</span>
-            <span className="sidebar__account-hint">{hint}</span>
+            <span className="sidebar__account-hint sidebar__account-plan">{hint}</span>
+              {offer && wallet.data && <span className="sidebar__account-hint sidebar__balance">{tr`Balans: ${money(wallet.data.balance)} so'm`}</span>}
           </span>
           <Icon name="updown" size={18} />
         </button>
@@ -161,7 +173,7 @@ function Shell() {
 
       <main className="main">
         {locked.length > 0 && !focus && pathname !== '/obuna' && (
-          <p className="locked-note">{tr`${num(locked.length)} ta do'koningiz obunaga sig'madi va yopiq turibdi.`} <Link to="/obuna">{tr`Do'konni tanlash`}</Link></p>
+          <p className="locked-note">{tr`${num(locked.length)} ta do'koningiz obunaga sig'madi va yopiq turibdi.`} <Link to="/obuna">{tr`Hammasini ochish`}</Link></p>
         )}
         <ErrorBoundary resetKey={pathname}>
           <Suspense fallback={<SkeletonList rows={5} />}>
@@ -182,14 +194,14 @@ function Shell() {
             <span>{n.short ?? n.label}</span>
           </NavLink>
         ))}
-        {rest.length > 0 && <MoreTab groups={rest} active={rest.flatMap((g) => g.items).some((n) => pathname.startsWith(n.to))} />}
+        {rest.length > 0 && <MoreTab groups={rest} offer={offer} active={rest.flatMap((g) => g.items).some((n) => pathname.startsWith(n.to))} />}
       </nav>
     </div>
   );
 }
 
 /** Telefon: tabga sig'magan bo'limlar pastdan chiqadigan oynada. */
-function MoreTab({ groups, active }: { groups: typeof GROUPS; active: boolean }) {
+function MoreTab({ groups, offer, active }: { groups: typeof GROUPS; offer: Offer | null; active: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const { pathname } = useLocation();
@@ -227,6 +239,7 @@ function MoreTab({ groups, active }: { groups: typeof GROUPS; active: boolean })
             ))}
           </ul>
         ))}
+        {offer && <Upsell offer={offer} onClick={() => setOpen(false)} />}
       </dialog>
     </>
   );

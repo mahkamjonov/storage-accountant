@@ -31,6 +31,8 @@ export const MoneyPage = page(/^\/moliya/, () => import('./pages/Money.tsx').the
 export const PayoutsPage = page(/^\/tolovlar/, () => import('./pages/Payouts.tsx').then((m) => ({ default: m.PayoutsPage })));
 export const ReviewsPage = page(/^\/sharhlar/, () => import('./pages/Reviews.tsx').then((m) => ({ default: m.ReviewsPage })));
 export const PromosPage = page(/^\/aksiyalar/, () => import('./pages/Promos.tsx').then((m) => ({ default: m.PromosPage })));
+export const ConnectPage = page(/^\/dokonlar/, () => import('./pages/Connect.tsx').then((m) => ({ default: m.ConnectPage })));
+export const FirstKeyPage = lazy(() => import('./pages/FirstKey.tsx').then((m) => ({ default: m.FirstKeyPage })));
 export const ProfilePage = page(/^\/profil/, () => import('./pages/Profile.tsx').then((m) => ({ default: m.ProfilePage })));
 export const NewProductPage = page(/^\/mahsulotlar\/yangi/, () => import('./pages/ProductForm.tsx').then((m) => ({ default: m.NewProductPage })));
 export const StaffPage = page(/^\/xodimlar/, () => import('./pages/Staff.tsx').then((m) => ({ default: m.StaffPage })));

@@ -213,6 +213,8 @@ Kirish — Telegram orqali, Slotbox boti (@slotboxuz_bot, alohida loyiha) tasdiq
 
 Foydalanuvchilar `users` jadvalida (Telegram ID bo'yicha bitta). Ma'lumotlar avvalgidek do'kon bo'yicha, kim qaysi do'konga kirishi — `shop_members` jadvalida. Kirgandan keyingi har bir API yo'li `server/services/userInventory.ts` orqali ishlaydi: boshqaning do'koni, kartochkasi, varianti yoki yozuvi so'ralsa — "topilmadi" (borligi ham oshkor qilinmaydi). Qo'lda ochilgan do'kon (masalan, "Mening do'konim") ochgan odamniki.
 
+**Do'kon ulash** (`/dokonlar`, profil menyusida): Sellerbox raqamini Uzum kabinetida do'konga menejer qilib qo'shish; holati `GET /supply/access` (bot `access`), do'kon ID'si kalitdan olinadi. Uzum API kaliti alohida: kaliti yo'q egasiga birinchi kirishda faqat kalit ekrani chiqadi (`needsKey`, `web/src/pages/FirstKey.tsx`).
+
 **Xodimlar.** Egasi `/xodimlar` da do'kon va bo'limlarni tanlab, bir martalik havola oladi (`/taklif/<token>`, 7 kun, bazada faqat xeshi). Odam o'z Telegrami bilan kirib qabul qiladi (`staff` jadvali). Shundan keyin so'rovlari egasining hisobida bajariladi: `server/services/staff.ts` hisobni aniqlaydi (`x-account` sarlavhasi), `server/http/staffRules.ts` esa ruxsatni tekshiradi. Yangi API yo'li xodimga yopiq, ochish uchun shu ro'yxatga qo'shiladi. Tannarx faqat "Haqiqiy tannarx" yoki "Ta'minlashlar" ochiq xodimga boradi.
 
 Ko'p foydalanuvchiga o'tish avtomatik va bir marta (`server/services/multiUserMigration.ts`): faqat yangi jadvallar qo'shiladi, hech narsa o'chirilmaydi; eski do'konlarning hammasi `OWNER_TELEGRAM_ID` egasiga biriktiriladi, `UZUM_API_KEY` berilgan bo'lsa — u egasining kaliti sifatida shifrlab saqlanadi.

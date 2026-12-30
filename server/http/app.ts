@@ -305,7 +305,7 @@ export function createApp(deps: AppDeps) {
 
   // ---------- Do'konlar ----------
 
-  app.get('/shops', async (c) => c.json({ shops: [...(await c.get('inv').listShops()), ...(await c.get('inv').lockedShops())], current: c.get('shop').id, supply: deps.supply?.available ?? false, closed: (await readLimits(repo, ownerId(c))).closed ?? [], account: { id: ownerId(c), sections: c.get('account').sections } }));
+  app.get('/shops', async (c) => c.json({ shops: [...(await c.get('inv').listShops()), ...(await c.get('inv').lockedShops())], current: c.get('shop').id, supply: deps.supply?.available ?? false, needsKey: !c.get('account').sections && (await uzum.needsKey(ownerId(c))), closed: (await readLimits(repo, ownerId(c))).closed ?? [], account: { id: ownerId(c), sections: c.get('account').sections } }));
 
   app.patch('/shops/:id', async (c) => {
     const { name } = await readJson(c);
@@ -495,7 +495,8 @@ export function createApp(deps: AppDeps) {
   // O'z Uzum API kalitini ulash (yoki almashtirish). Kalit faqat shifrlangan holda saqlanadi va qaytarilmaydi.
   app.put('/uzum/key', async (c) => {
     const { apiKey } = await readJson(c);
-    const { shops } = await uzum.connect(ownerId(c), apiKey);
+    const linked = (await uzum.connect(ownerId(c), apiKey)).shops;
+    const shops = deps.tariffs ? await deps.tariffs.limitShops(await actor(c), linked) : linked;
     return c.json({ shops, status: await uzum.status(ownerId(c), c.get('shop')) });
   });
 
@@ -538,7 +539,6 @@ export function createApp(deps: AppDeps) {
     return deps.tariffs;
   };
   app.get('/tariff', async (c) => c.json(await tariffs().view(await actor(c))));
-  app.put('/tariff/shops', async (c) => c.json(await tariffs().choose(await actor(c), (await readJson(c)).shopIds)));
   app.post('/tariff/trial', async (c) => c.json(await tariffs().start(await actor(c), (await readJson(c)).id)));
   app.post('/tariff/buy', async (c) => c.json(await tariffs().buy(await actor(c), await readJson(c))));
   app.post('/tariff/cancel', async (c) => c.json(await tariffs().cancel(await actor(c), (await readJson(c)).amount)));
@@ -547,6 +547,7 @@ export function createApp(deps: AppDeps) {
   app.get('/supply', async (c) => c.json({ supplies: await supply().list(await actor(c)) }));
   app.get('/supply/searches', async (c) => c.json(await supply().searches(await actor(c))));
   app.get('/supply/labels/types', async (c) => c.json({ types: await supply().labelTypes(await actor(c)) }));
+  app.get('/supply/access', async (c) => c.json(await supply().accessAll(await actor(c), c.req.query('fresh') === '1')));
   app.get('/supply/:shopId/access', async (c) => c.json(await supply().access(await actor(c), shopOf(c), c.req.query('fresh') === '1')));
   app.post('/supply/:shopId/slots', async (c) => c.json(await supply().slots(await actor(c), shopOf(c), await readJson(c))));
   app.post('/supply/:shopId/labels', async (c) => c.json(await supply().labels(await actor(c), shopOf(c), await readJson(c))));

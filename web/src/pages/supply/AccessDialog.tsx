@@ -2,12 +2,12 @@
 import { tr } from '../../../../domain/i18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api.ts';
+import { CopyPhone } from '../../components/CopyPhone.tsx';
 import { Icon } from '../../components/Icon.tsx';
 
 export function AccessDialog({ shopId, shopName, phone, purpose, onReady, onClose }: { shopId: string; shopName: string; phone: string | null; /** Nakladnoydan boshqa ish uchun: rol «Menejer». */ purpose?: 'reviews' | 'promos'; onReady: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => ref.current?.showModal(), []);
 
@@ -34,16 +34,7 @@ export function AccessDialog({ shopId, shopName, phone, purpose, onReady, onClos
       <ol className="invoice-steps">
         <li>
           <strong>{tr`Raqamni nusxalang`}</strong>
-          {phone ? (
-            <span className="access__phone">
-              <b>{phone}</b>
-              <button type="button" className="btn btn--secondary" onClick={() => void navigator.clipboard?.writeText(phone).then(() => setCopied(true), () => undefined)}>
-                <Icon name={copied ? 'check' : 'copy'} size={18} />{copied ? tr`Nusxalandi` : tr`Nusxalash`}
-              </button>
-            </span>
-          ) : (
-            <p>{tr`Raqam Telegram botimizda: «Do'kon ulash» bo'limi.`}</p>
-          )}
+          <CopyPhone phone={phone} />
         </li>
         <li>
           <strong>{tr`Uzum kabinetida «Xodimlar», keyin «Xodimni qo'shish»ni bosing`}</strong>

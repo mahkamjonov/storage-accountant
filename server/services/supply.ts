@@ -7,6 +7,7 @@ import {
   type LabelType,
   type Shop,
   type Supply,
+  type ShopAccess,
   type SupplyAccess,
   type SupplyLine,
   type SupplySearch,
@@ -138,6 +139,17 @@ export class SupplyService {
     }>(actor, 'access', { owned: [uzumShopId], fresh });
     const s = r.shops[String(uzumShopId)];
     return { connected: s?.connected ?? false, free: s?.free ?? false, package: s?.package ?? false, slots: r.slots ?? 0, short: s?.short ?? 0, phone: r.phone, price: r.price, balance: r.balance, searchHours: r.search_hours, topUpUrl: topUpUrl(this.botUsername) };
+  }
+
+  /** Hamma do'kon birdan ("Do'kon ulash"). Kalit ochmaydigan do'kon ro'yxatga kirmaydi. */
+  async accessAll(actor: Actor, fresh = false): Promise<ShopAccess> {
+    const owned = await this.owned(actor);
+    if (!owned.length) await this.key(actor.id);
+    const r = await this.ask<{ shops: Record<string, { connected: boolean }>; phone: string | null }>(actor, 'access', { owned, fresh });
+    return {
+      phone: r.phone,
+      shops: actor.shops.flatMap((s) => (s.uzumShopId !== null && owned.includes(s.uzumShopId) ? [{ shopId: s.id, uzumShopId: s.uzumShopId, name: s.name, connected: r.shops[String(s.uzumShopId)]?.connected ?? false }] : [])),
+    };
   }
 
   /** Sellerbox balansi: botdagi bilan bitta, saytda faqat ko'rinadi. */

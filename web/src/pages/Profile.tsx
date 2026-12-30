@@ -422,7 +422,7 @@ function SyncFrom({ value, onSaved }: { value: string | null; onSaved: () => voi
 }
 
 /** O'z Uzum API kalitini kiritish. Kalit serverda tekshiriladi va shifrlab saqlanadi; brauzerga qaytarilmaydi. */
-function ConnectForm({
+export function ConnectForm({
   invalid,
   replacing,
   onCancel,
@@ -463,7 +463,7 @@ function ConnectForm({
         <img src={UZUM_LOGO} alt="" className="integration__logo" />
         <span className="integration__text">
           <span className="integration__name">{replacing ? UZUM_KEY_TEXT.replaceKey : UZUM_KEY_TEXT.connectTitle}</span>
-          <span className="integration__meta">{UZUM_KEY_TEXT.connectHint}</span>
+          <span className="integration__meta">{replacing ? tr`Yangi kalit eskisining o'rniga o'tadi. U ochmaydigan do'konlar ro'yxatdan chiqadi, ma'lumotlari o'chmaydi. Shuning uchun hamma do'koningizga ruxsati bor kalit kiriting.` : UZUM_KEY_TEXT.connectHint}</span>
         </span>
       </div>
       <div className="connect">

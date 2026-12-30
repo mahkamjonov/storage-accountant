@@ -91,12 +91,12 @@
 .mine__now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-lg); }
 .mine__now p { display: grid; gap: 2px; color: var(--color-ink-3); font-size: var(--text-md); }
 .mine__now p strong { color: var(--color-ink); font-size: var(--text-xl); font-weight: 650; }
-.mine__shops { display: grid; justify-items: start; gap: var(--space-sm); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
-.mine__shops p { color: var(--color-ink-2); }
-.mine__shops > div { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
-.mine__shops > div button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--space-md); border: 0; border-radius: var(--radius-md); background: var(--color-sunken); color: var(--color-ink-2); font: inherit; font-weight: 500; }
-.mine__shops > div button:hover { background: var(--color-track); }
-.mine__shops > div button[aria-checked='true'] { background: var(--color-primary); color: var(--color-on-primary); }
+.mine__shops { display: grid; gap: var(--space-xs); margin: 0; padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+.mine__shops > div { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: var(--space-sm); }
+.mine__shops dt, .mine__shops p { color: var(--color-ink-2); }
+.mine__shops dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.mine__shops > div + div dd { color: var(--color-ink-2); font-weight: 500; }
+.mine__shops p { margin-top: var(--space-2xs); max-width: 64ch; line-height: 1.5; }
 
 /* Shartlar */
 .tariffs .rules { margin-top: var(--space-lg); }

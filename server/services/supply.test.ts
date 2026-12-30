@@ -81,6 +81,16 @@ describe.each(adapters)('SupplyService (%s)', (_name, make) => {
     return { repo, inventory, uzum, bot, actions, service, actor, shop, a: a!, b: b!, input };
   }
 
+  it("Do'kon ulash: kalit ochadigan do'konlar ID'si va holati bilan; begona do'kon botga so'ralmaydi", async () => {
+    const t = await setup();
+    const r = await t.service.accessAll(t.actor, true);
+    expect(r).toEqual({ phone: '+998', shops: [{ shopId: t.actor.shops.find((s) => s.uzumShopId === 7)!.id, uzumShopId: 7, name: 'Mira', connected: true }] });
+    expect(t.bot.calls.at(-1)).toMatchObject({ action: 'access', body: { owned: [7], fresh: true } });
+    // Kaliti bor odamdan birinchi kirishdagi kalit so'ralmaydi, yo'q odamdan so'raladi.
+    expect(await t.uzum.needsKey(t.actor.id)).toBe(false);
+    expect(await t.uzum.needsKey((await makeUser(t.repo, 5002)).id)).toBe(true);
+  });
+
   it("ruxsat va narxni botdan oladi, faqat o'z kaliti ochadigan do'konga kafil bo'ladi", async () => {
     const t = await setup();
     expect(await t.service.access(t.actor, t.shop.id)).toEqual({ connected: true, free: false, package: false, slots: 0, short: 5_000, phone: '+998', price: 25_000, balance: 20_000, searchHours: 12, topUpUrl: 'https://t.me/bot?start=balans' });

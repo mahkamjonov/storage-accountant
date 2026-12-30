@@ -139,11 +139,21 @@ Dizayn: `identity/tovarlar-tahlili`. Uch savol: qaysi tovar foyda beryapti, foyd
 
 ## Menyu
 - To'rt guruh, nomi yozilmaydi (kerak emas deyilgan), orasida ingichka chiziq; ko'p ochiladigani tepada: Tovar (Ombor, Ta'minlashlar, Taymslotlar — tartibi o'zgarmaydi) · Pul va foyda (Moliya, Tovarlar tahlili, Haqiqiy tannarx, To'lovlar kalendari) · Savdo (Aksiyalar, Sharhlar, Yo'qolgan tovarlar). Yon panelda faqat har kungi ish: hisobga tegishlisi profil menyusida.
-- "Tun" fonida, guruhlar orasida ingichka chiziq. Nomlar Inter 400; faol band ham qalin emas: binafsha fon, oq yozuv, sariq ikonka. Menyuda yagona sariq tugma — "To'ldirish". Qator balandligi ekranga qarab (`--row`), aylantirish chiqmaydi. "Yana" oynasida ham shu guruhlar.
+- "Tun" fonida, guruhlar orasida ochiq joy (chiziq yo'q, Uzum kabinetidagidek). Nomlar Inter 400; faol band ham qalin emas: binafsha fon, oq yozuv, sariq ikonka. To'rtinchi guruh: Xodimlar (faqat egasiga). Qatorlar siqilmaydi: orasi 4px, guruhlar orasi 14px, balandligi ekranga qarab 30–44px (`--row`, `--fix`), aylantirish chiqmaydi. Sariq tugma bitta: obuna taklifi turganda uniki, bo'lmasa "To'ldirish". "Yana" oynasida ham shu guruhlar.
+
+## Yon paneldagi obuna taklifi (`Upsell`)
+- Och binafsha karta, ustidan chiqib turgan ochiq quti (logotip), sarlavha, uchtagacha foyda, bitta sariq tugma, ostida bitta izoh. Butun karta /obuna ga olib boradi. Kursor kelganda faqat quti 4px ko'tariladi.
+- Matn odamning holatidan: sinov ishlatilmagan — "Ishni 7 kun bizga topshiring"; sinov tugagan — kunlik narx (yuqoriga yaxlitlanadi, yonida oyligi); sinovda — nima to'xtab qolishi va necha kun qolgani; Pro — o'zining topilmagan tovarlari soni, bo'lmasa Biznes farqi; tugashiga 5 kun — uzaytirish. Biznes, VIP va "Hammasi ochiq" odamga chiqmaydi (admin yangi sotuvchinikini ko'radi), xodimga ham.
+- Sonlar faqat sotuvdagi obunalardan va sotuvchining hisobidan. Shoshirish, chizilgan narx, o'ylab topilgan natija yo'q; sinovga kirmaydigan taymslot va'da qilinmaydi.
+- Menyu undan muhim: ekran pasaysa avval balans ism ostiga o'tadi, keyin ro'yxat, keyin izoh yo'qoladi. Noutbukda (oyna 700px atrofida) ham sarlavha va tugma qoladi, sarlavha bir qatorga sig'sin (30 belgigacha). Telefonda "Yana" oynasining oxirida.
+
+## Do'kon ulash (`/dokonlar`, profil menyusidan)
+- Sellerbox raqamini sotuvchining do'koniga menejer qilib qo'shish (Uzum kaliti EMAS). Tepada do'konlar: nomi, ID (kalitdan ma'lum, yozilmaydi), Ulangan / Ulanmagan. Ulanmagani bo'lsa, ostida to'rt qadam va bitta tugma.
+- Uzum API kaliti Profilda (`/profil#uzum`). Kaliti yo'q egasiga birinchi kirishda ilova o'rniga bitta qadam chiqadi (`FirstKey`): kalit maydoni, til, yordam, chiqish, xodim bo'lsa boshqa hisobga o'tish.
 
 ## Profil menyusi (`ProfileMenu`)
 - Ism bosilganda sahifa emas, menyu ochiladi: kompyuterda ism ustida (312 px), telefonda pastdan. Ism ostida obuna nomi, xodimda kim uchun ishlayotgani.
-- Tartibi: kim (ism, Telegram) · hisoblar (bir nechta bo'lsa) · Obuna, Xodimlar, Uzum API kaliti, Telegram hisoboti (faqat egasiga) · **Til va Ko'rinish shu yerda bir bosishda almashadi** · Bog'lanish, Taklif qoldirish, Chiqish. Shu bo'limlar yon panelda va "Yana"da takrorlanmaydi.
+- Tartibi: kim (ism, Telegram) · hisoblar (bir nechta bo'lsa) · Obuna, Balansni to'ldirish, Do'kon ulash, Uzum API kaliti, Telegram hisoboti (faqat egasiga) · **Til va Ko'rinish shu yerda bir bosishda almashadi** · Bog'lanish, Taklif qoldirish, Chiqish. Shu bo'limlar yon panelda va "Yana"da takrorlanmaydi.
 - Yorug' oyna, pastga qarab salgina binafsha (`--color-pm-end`); ustiga borilgan qator oq va yumshoq soyali.
 
 ## Tillar
@@ -161,7 +171,7 @@ Dizayn: `identity/tovarlar-tahlili`. Uch savol: qaysi tovar foyda beryapti, foyd
 - **"Yo'qolgan tovarlar" faqat Biznesda.** Boshqasida menyuda turadi: topilmagan soni ko'rinadi, ro'yxat va ariza o'rnida bitta "tun" blok (`.lost-closed`). Belgilar o'chmaydi. Server ham yopadi.
 - Odamga ko'rinadigan so'z — "obuna" ("tarif", "paket" emas); kodda `tariff`.
 - Kirmagan odamga ham ochiq (`PublicShell`: logotip, til, Kirish). Balansdagi pul qaytarilmasligi to'lashdan oldin aytiladi.
-- Sig'magan do'kon yopiladi, o'chmaydi: hamma sahifa tepasida sariq eslatma (`.locked-note`), tanlash Obuna yangilash sahifasida.
+- Sig'magan do'kon yopiladi, o'chmaydi: hamma sahifa tepasida sariq eslatma (`.locked-note`), u Obunaga olib boradi. Qaysi do'kon ochiq qolishini odam tanlamaydi: birinchi ulanganlari qoladi (almashtirib, bitta obunada ko'p do'kon yuritilmasin). Chegara Uzum kaliti ulanishi bilan qo'yiladi, "Do'kon ulash"da yopiq do'kon raqamga ulanmaydi.
 - Oferta: 720 px ustun, oddiy matn. Ijrochi `web/src/legal.ts` da; yozilmaguncha "loyiha" deb turadi.
 
 ## Sharhlar (`/sharhlar`)

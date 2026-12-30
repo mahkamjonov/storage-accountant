@@ -5,7 +5,7 @@ import { Layout, useNav } from './components/Layout.tsx';
 import { ErrorBox, Loading } from './components/ui.tsx';
 import { ClosedPage } from './pages/Closed.tsx';
 import { ProductsPage } from './pages/Products.tsx';
-import { AdminPage, ContactsPage, InvitePage, LandingPage, LoginPage, LostPage, MoneyPage, NewProductPage, PayoutsPage, PlanPage, ProfilePage, PromosPage, GoodsPage, ReviewsPage, OfferPage, SlotsPage, StaffPage, SuggestPage, SuppliesPage, SupplyPage, TariffsPage, TimePage } from './pages.ts';
+import { AdminPage, ConnectPage, ContactsPage, FirstKeyPage, InvitePage, LandingPage, LoginPage, LostPage, MoneyPage, NewProductPage, PayoutsPage, PlanPage, ProfilePage, PromosPage, GoodsPage, ReviewsPage, OfferPage, SlotsPage, StaffPage, SuggestPage, SuppliesPage, SupplyPage, TariffsPage, TimePage } from './pages.ts';
 import { PublicShell } from './components/PublicShell.tsx';
 import { wasSigned } from './boot.ts';
 import { useSession } from './session.tsx';
@@ -46,6 +46,13 @@ function RequireLogin({ children }: { children: ReactNode }) {
   return children;
 }
 
+/** Uzum kaliti yo'q egasiga ilova o'rniga kalit kiritish qadami. Yordam so'rash va boshqaruv ochiq qoladi. */
+function NeedKey({ children }: { children: ReactNode }) {
+  const { needsKey } = useShop();
+  const { pathname } = useLocation();
+  return needsKey && !['/boglanish', '/taklif-qoldirish', '/boshqaruv'].includes(pathname) ? <FirstKeyPage /> : children;
+}
+
 /** Hammaga ochiq sahifa: kirgan odamga ilovaning ichida, kirmaganga o'z sarlavhasi bilan. */
 function Open() {
   const { user, checking } = useSession();
@@ -63,7 +70,7 @@ export function App() {
         <Route path="obuna" element={<TariffsPage />} />
         <Route path="oferta" element={<OfferPage />} />
       </Route>
-      <Route element={<RequireLogin><Layout /></RequireLogin>}>
+      <Route element={<RequireLogin><NeedKey><Layout /></NeedKey></RequireLogin>}>
         {/* Asosiy sahifa — mahsulotlar */}
         <Route index element={<Home />} />
         <Route path="mahsulotlar" element={<Need section="ombor"><ProductsPage key="stock" view="stock" /></Need>} />
@@ -89,6 +96,7 @@ export function App() {
         <Route path="mablaglar" element={<Navigate to="/moliya" replace />} />
         <Route path="tolovlar" element={<Need page="tolovlar" section="hisobotlar"><PayoutsPage /></Need>} />
         <Route path="profil" element={<ProfilePage />} />
+        <Route path="dokonlar" element={<Need section="owner"><ConnectPage /></Need>} />
         <Route path="uzum" element={<Navigate to="/profil" replace />} />
         <Route path="*" element={<Home />} />
       </Route>

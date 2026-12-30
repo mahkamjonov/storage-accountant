@@ -5,6 +5,7 @@ import type { ReactNode, RefObject } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { USER_TEXT } from '../../../domain/index.ts';
 import { api } from '../api.ts';
+import { money } from '../format.ts';
 import { useSession } from '../session.tsx';
 import { openAccount, useShop } from '../shop.tsx';
 import { useTariff } from '../tariff.tsx';
@@ -15,7 +16,7 @@ import { Pop } from './Pop.tsx';
 import { ThemePicker } from './ThemePicker.tsx';
 
 /** Menyudan ochiladigan sahifalar: ulardan birida turilsa, ism ham belgilangan bo'ladi. */
-export const PROFILE_PATHS = ['/profil', '/obuna', '/xodimlar', '/boshqaruv', '/boglanish', '/taklif-qoldirish'];
+export const PROFILE_PATHS = ['/profil', '/obuna', '/dokonlar', '/boshqaruv', '/boglanish', '/taklif-qoldirish'];
 
 /** Ism bosh harfi — avatar uchun. */
 export function initialOf(name: string): string {
@@ -56,7 +57,14 @@ export function ProfileMenu({ anchor, onClose }: { anchor: RefObject<HTMLElement
       {owner && (
         <ul role="list">
           {row('/obuna', 'coins', tr`Obuna`, data?.tariff && <em>{tariffTitle(data.tariff)}</em>)}
-          {row('/xodimlar', 'team', tr`Xodimlar`)}
+          {data?.topUpUrl && (
+            <li>
+              <a href={data.topUpUrl} target="_blank" rel="noopener noreferrer" className="pm-row" title={tr`Telegram botda to'ldiriladi`} onClick={onClose}>
+                <Icon name="wallet" size={20} /><span>{tr`Balansni to'ldirish`}</span><em>{tr`${money(data.balance)} so'm`}</em>
+              </a>
+            </li>
+          )}
+          {supply && row('/dokonlar', 'store', tr`Do'kon ulash`)}
           {row('/profil#uzum', 'link', tr`Uzum API kaliti`)}
           {row('/profil#notify', 'telegram', tr`Telegram hisoboti`)}
           {data?.admin && row('/boshqaruv', 'sliders', tr`Boshqaruv`)}

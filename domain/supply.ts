@@ -71,6 +71,12 @@ export function searchRoom(s: Pick<Supply, 'hasTime' | 'slot' | 'updatesLeft'> |
 }
 
 /** Slotbox do'konda ishlay oladimi va taymslot qidirish narxi (botdagi bilan bitta). */
+/** "Do'kon ulash": Sellerbox raqami qaysi do'konlarda xodim. */
+export interface ShopAccess {
+  phone: string | null;
+  shops: { shopId: string; uzumShopId: number; name: string; connected: boolean }[];
+}
+
 export interface SupplyAccess {
   connected: boolean;
   /** Birinchi taymslot tekin. */

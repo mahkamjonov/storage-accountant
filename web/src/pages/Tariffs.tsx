@@ -265,7 +265,13 @@ function Mine({ t, p }: { t: Tariff; p: Packages }) {
         {t.next && <p className="mine__next">{tr`Keyingisi: «${TARIFF_NAME[t.next.id]}», ${dateOf(t.next.from)} kunidan ${dateOf(t.next.until)} kunigacha`}</p>}
         {t.refund && <button type="button" className="text-link" onClick={() => setCanceling(true)}>{tr`Obunani bekor qilish`}</button>}
       </div>
-      {t.shops !== null && locked.length > 0 && <Choose key={linked.map((s) => s.id).join()} limit={t.shops} open={linked} locked={locked} />}
+      {t.shops !== null && locked.length > 0 && (
+        <dl className="mine__shops">
+          <div><dt>{tr`Ochiq`}</dt><dd>{linked.map((s) => s.name).join(', ')}</dd></div>
+          <div><dt>{tr`Yopiq`}</dt><dd>{locked.map((s) => s.name).join(', ')}</dd></div>
+          <p>{tr`Obunangizga ${num(t.shops)} ta do'kon sig'adi, birinchi ulangani ochiq turadi. Yopiq do'kon ma'lumoti o'chmaydi, kattaroq obunada yana ochiladi.`}</p>
+        </dl>
+      )}
       {t.refund && (
         <ConfirmDialog
           open={canceling}
@@ -284,38 +290,6 @@ function Mine({ t, p }: { t: Tariff; p: Packages }) {
         </ConfirmDialog>
       )}
     </section>
-  );
-}
-
-function Choose({ limit, open, locked }: { limit: number; open: { id: string; name: string }[]; locked: { id: string; name: string }[] }) {
-  const toast = useToast();
-  const before = open.map((s) => s.id);
-  const [chosen, setChosen] = useState(before);
-  const [busy, setBusy] = useState(false);
-  const same = chosen.length === before.length && chosen.every((x) => before.includes(x));
-  const press = (id: string) => setChosen((c) => (limit === 1 ? [id] : c.includes(id) ? c.filter((x) => x !== id) : [...c, id].slice(-limit)));
-  async function save() {
-    setBusy(true);
-    try {
-      await api.chooseShops(chosen);
-      toast.show({ tone: 'ok', message: tr`Ochiq do'konlar almashtirildi` });
-    } catch (e) {
-      toast.show({ tone: 'error', message: e instanceof Error ? e.message : String(e) });
-    }
-    setBusy(false);
-  }
-  return (
-    <div className="mine__shops">
-      <p>{tr`Obunangizga ${num(limit)} ta do'kon sig'adi. Qaysilari ochiq tursin? Qolganlarining ma'lumoti o'chmaydi.`}</p>
-      <div>
-        {[...open, ...locked].map((s) => (
-          <button key={s.id} type="button" role={limit === 1 ? 'radio' : 'checkbox'} aria-checked={chosen.includes(s.id)} onClick={() => press(s.id)}>
-            {chosen.includes(s.id) && <Icon name="check" size={16} />}{s.name}
-          </button>
-        ))}
-      </div>
-      {!same && <button type="button" className="btn btn--primary btn--sm" disabled={busy || !chosen.length} onClick={() => void save()}>{tr`Saqlash`}</button>}
-    </div>
   );
 }
 

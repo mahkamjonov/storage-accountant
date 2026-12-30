@@ -34,10 +34,10 @@ class FakeBot implements SlotboxBot {
   }
 }
 
-async function setup() {
+async function setup(uzumShops: { id: number; name: string }[] = []) {
   const repo = new MemoryRepository();
   const inventory = new InventoryService(repo);
-  const uzum = new UzumSyncService(repo, inventory, { apiFor: () => ({}) as never, box: testBox() });
+  const uzum = new UzumSyncService(repo, inventory, { apiFor: () => ({ shops: async () => uzumShops }) as never, box: testBox() });
   const bot = new FakeBot();
   const appFor = (telegramId: number) => createApp({ repo, inventory, uzum, auth: new RepositoryAuthProvider(repo), sessions: new SessionSigner('test-session-secret'), telegram: new TelegramLogin(repo, { botUsername: 'bot', linkSecret: 'test-secret-not-real' }), tariffs: new TariffService(repo, bot, 'bot'), devLogin: { telegramId } });
   const guest = appFor(5001);
@@ -68,7 +68,7 @@ describe('obuna', () => {
     expect(await t.names()).toEqual(['Mira', 'Lola', 'Nur']);
   });
 
-  it("sig'magan do'kon yopiladi, ma'lumoti turadi, tanlansa ochiladi", async () => {
+  it("sig'magan do'kon yopiladi, ma'lumoti turadi, odam o'zi almashtira olmaydi", async () => {
     const t = await setup();
     const nur = await t.inventory.createProduct(t.shops[2]!.id, { name: 'Gilam', lowStockThreshold: 0, variants: [{ code: 'G-1', attributes: [], initialOwn: 3 }] });
     const view = await t.owner('GET', '/tariff');
@@ -80,12 +80,24 @@ describe('obuna', () => {
     expect((await t.owner('GET', '/products?all=1')).json.products).toEqual([]);
     expect((await openShopsOf(t.repo, t.me.id)).map((s) => s.name)).toEqual(['Mira']);
 
-    // Tanlash: yopiq do'kon ham tanlanadi, begonasi emas.
-    expect((await t.owner('PUT', '/tariff/shops', { shopIds: ['begona'] })).status).toBe(400);
-    expect((await t.owner('PUT', '/tariff/shops', { shopIds: [t.shops[2]!.id] })).json.changed).toBe(true);
-    expect(t.bot.calls.at(-1)).toMatchObject({ action: 'plan_shops', body: { shops: [9], owned: [7, 8, 9] } });
-    expect(await t.names()).toEqual(['Nur', 'Mira (yopiq)', 'Lola (yopiq)']);
+    // Qaysi do'kon ochiq qolishini tanlab bo'lmaydi; obuna kattalashsa, yopig'i o'zi ochiladi.
+    expect((await t.owner('PUT', '/tariff/shops', { shopIds: [t.shops[2]!.id] })).status).toBe(404);
+    expect(await t.names()).toEqual(['Mira', 'Lola (yopiq)', 'Nur (yopiq)']);
+    t.bot.plan = PRO;
+    await t.owner('GET', '/tariff');
     expect((await t.owner('GET', `/products/${nur.id}`)).status).toBe(200);
+  });
+
+  it("Uzum kaliti ulanishi bilan chegara qo'yiladi, bot javob bermasa ham ulanadi", async () => {
+    const t = await setup([{ id: 7, name: 'Mira' }, { id: 8, name: 'Lola' }, { id: 9, name: 'Nur' }]);
+    const r = await t.owner('PUT', '/uzum/key', { apiKey: 'sinov-kalit' });
+    expect(r.status).toBe(200);
+    expect(r.json.shops.map((s: any) => s.name)).toEqual(['Mira']);
+    expect(await t.names()).toEqual(['Mira', 'Lola (yopiq)', 'Nur (yopiq)']);
+    t.bot.fail = new SlotboxBotError('offline');
+    const again = await t.owner('PUT', '/uzum/key', { apiKey: 'yangi-kalit' });
+    expect(again.status).toBe(200);
+    expect(again.json.shops).toHaveLength(1);
   });
 
   it("sotib olish: summa va so'rov raqami botga boradi, hamma do'kon ochiladi", async () => {

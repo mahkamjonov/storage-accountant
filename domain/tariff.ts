@@ -177,7 +177,7 @@ export interface TariffView {
   admin: boolean;
 }
 
-/** Ochiq qoladigan do'konlar: tanlanganlari oldin, keyin tartib bilan (bot ham shunday hisoblaydi). */
+/** Ochiq qoladigan do'konlar: oldindan ochiq turganlari (`chosen`, botda saqlanadi), keyin ulangan tartibida. Odam o'zi tanlamaydi. */
 export function openShops(order: readonly number[], chosen: readonly number[], limit: number | null): number[] {
   if (limit === null) return [...order];
   const first = chosen.filter((x) => order.includes(x));

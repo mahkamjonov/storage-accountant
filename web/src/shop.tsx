@@ -94,6 +94,8 @@ interface ShopValue {
   account: string | null;
   /** Nakladnoyni saytda yaratsa bo'ladi (bot serveri ulangan). Aks holda — Excel fayl. */
   supply: boolean;
+  /** Egasi Uzum kalitini hali kiritmagan: avval shu so'raladi. */
+  needsKey: boolean;
   /** Egasining obunasida yopiq sahifalar. */
   closed: TariffPage[];
 }
@@ -108,6 +110,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<Error | null>(null);
   const [supply, setSupply] = useState(false);
+  const [needsKey, setNeedsKey] = useState(false);
   const [closed, setClosed] = useState<TariffPage[]>([]);
   const [allShops, setAllShopsState] = useState(() => readAll());
   const [tick, setTick] = useState(0);
@@ -151,6 +154,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         setLocked(r.shops.filter((s) => s.locked));
         setShops(visible);
         setSupply(r.supply);
+        setNeedsKey(r.needsKey);
         setClosed(r.closed);
         setCurrentAccount(r.account.id);
         setAccount(r.account);
@@ -207,6 +211,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setAllShops,
       reload: () => setTick((t) => t + 1),
       supply,
+      needsKey,
       closed,
       owner: !account?.sections,
       can: (section: StaffSection) => !account?.sections || account.sections.includes(section),
@@ -214,7 +219,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       accounts,
       account: account?.id ?? null,
     }),
-    [shops, locked, shop, select, allShops, setAllShops, supply, closed, account, accounts],
+    [shops, locked, shop, select, allShops, setAllShops, supply, needsKey, closed, account, accounts],
   );
 
   if (user && !ready) {

@@ -29,6 +29,10 @@
   --color-accent: oklch(45.7% 0.241 297);
   --color-accent-soft: oklch(91.8% 0.043 307);
   --color-accent-ink: oklch(39.4% 0.208 296);
+  --color-up: oklch(91.8% 0.043 307); /* yon paneldagi obuna taklifi: ikkala ko'rinishda bir xil */
+  --color-up-ink: oklch(22.2% 0.096 302);
+  --color-up-ink-2: oklch(38% 0.11 300);
+  --color-up-box: oklch(45.7% 0.241 297);
   --color-brand-yellow: oklch(90.3% 0.182 98); /* logotip, nakladnoy va ariza hisoboti tugmalari */
 
   /* Holatlar — yumshoq, "badge" uchun */

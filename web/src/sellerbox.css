@@ -38,17 +38,19 @@
   :root { --sidebar-w: 256px; }
   .topbar { display: none; }
 
-  /* Tugma balandligi ekranga qarab; --n — nechta bo'lim: hammasi aylantirishsiz sig'adi (258px — logotip, chiziqlar, balans, profil) */
-  .sidebar.sb-night { --row: clamp(28px, min((100dvh - 330px) / 13, (100dvh - 258px) / var(--n)), var(--tap)); padding: 20px 14px 14px; border-right: 0; }
+  /* Qator balandligi ekranga qarab, siqilmaydi: 30 px dan past tushmaydi (undan keyin menyu aylanadi). --fix — logotip, taklif, balans, ism va oraliqlar. */
+  .sidebar.sb-night { --fix: 262px; --row: clamp(30px, (100dvh - var(--fix)) / var(--n) - 4px, 44px); gap: 14px; padding: 20px 14px 14px; border-right: 0; }
+  .sidebar.sb-night.has-offer { --fix: 520px; }
   .sidebar .brand { padding: 0 10px var(--space-2xs); }
   .sidebar__link { padding: 0 var(--space-sm); color: var(--color-ink-2); }
   .sidebar__link svg { width: 21px; height: 21px; }
   .sidebar__link:hover { color: var(--color-ink); }
   .sidebar__link.active { background: var(--color-active); color: var(--color-ink); }
   .sidebar__link.active svg { color: var(--color-brand-yellow); }
-  .sidebar__group { gap: 0; }
-  .sidebar__group + .sidebar__group { padding-top: 4px; border-top: 1px solid var(--color-rule); }
-  .sidebar__nav { gap: 4px; scrollbar-width: none; }
+  .sidebar__group { gap: 4px; }
+  .sidebar__group + .sidebar__group { padding-top: 0; border-top: 0; }
+  .sidebar__nav { gap: 14px; scrollbar-width: none; }
+  .sidebar__link { gap: 14px; }
   .sidebar .wallet { padding: 10px 10px 10px 14px; border: 0; border-radius: var(--radius-lg); background: var(--color-hover); }
   .sidebar .wallet:hover { background: var(--color-sunken); }
   .sidebar .wallet__sum { font-size: var(--text-base); }
@@ -59,10 +61,50 @@
 
 /* Past ekranda (noutbuk) ham hamma bo'lim aylantirishsiz sig'adi */
 @media (min-width: 960px) and (max-height: 760px) {
-  .sidebar.sb-night { --row: clamp(28px, min((100dvh - 262px) / 13, (100dvh - 204px) / var(--n)), var(--tap)); padding-block: var(--space-sm) var(--space-xs); }
+  .sidebar.sb-night { --fix: 232px; gap: 10px; padding-block: var(--space-sm) var(--space-xs); }
   .sidebar .wallet { padding-block: 6px; }
   .sidebar__account { padding-block: var(--space-2xs); }
 }
+
+/* ========== Yon paneldagi obuna taklifi ========== */
+.up { position: relative; display: grid; flex: none; gap: 10px; padding: 16px 14px 12px; border-radius: 20px; background: var(--color-up); color: var(--color-up-ink); text-decoration: none; }
+.up .box-mark { position: absolute; top: -32px; right: 10px; fill: var(--color-up-box); transition: transform var(--dur-fast) var(--ease-out); }
+.up .box-mark__flaps { fill: var(--color-brand-yellow); stroke: var(--color-brand-yellow); }
+.up strong { padding-right: 66px; font-size: 1.0625rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
+.up ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.up li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 7px; font-size: var(--text-sm); line-height: 1.35; }
+.up li svg { margin-top: 1px; color: var(--color-up-box); }
+.up__go { display: grid; place-items: center; min-height: 40px; padding: 4px 10px; border-radius: 12px; background: var(--color-brand-yellow); color: var(--color-on-yellow); font-weight: 650; line-height: 1.2; text-align: center; }
+.up small { margin-top: -4px; color: var(--color-up-ink-2); font-size: var(--text-xs); text-align: center; }
+@media (hover: hover) { .up:hover .box-mark { transform: translateY(-4px); } }
+.up:active .up__go { transform: translateY(1px); }
+.up:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.more-sheet .up { margin-top: 32px; }
+@media (min-width: 960px) {
+  /* Sariq tugma bitta bo'lsin: taklif turganda balansniki sokin. */
+  .has-offer .wallet .wallet__add { background: var(--color-sunken); color: var(--color-ink); }
+}
+/* Menyu har doim to'liq ko'rinsin: ekran pasaygani sari taklif qisqaradi. Avval balans ism ostiga o'tadi, keyin ro'yxat, izoh va sarlavha. */
+.sidebar__balance { display: none; }
+@media (min-width: 960px) and (max-height: 1059.98px) {
+  .has-offer .wallet { display: none; }
+  .sidebar__balance { display: block; }
+  .has-offer .sidebar__account-plan { display: none; }
+  .sidebar.sb-night.has-offer { --fix: 450px; }
+}
+@media (min-width: 960px) and (max-height: 979.98px) { .sidebar .up ul { display: none; } .sidebar.sb-night.has-offer { --fix: 376px; } }
+/* Noutbuk (oyna 700 px atrofida): sarlavha bir qatorda, quti tugma yonida. */
+@media (min-width: 960px) and (max-height: 879.98px) {
+  .sidebar .up { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 8px; padding: 8px; border-radius: 16px; }
+  .sidebar .up strong { grid-column: 1 / -1; padding: 0 4px; font-size: var(--text-sm); letter-spacing: -0.015em; }
+  .sidebar .up .box-mark { position: static; order: 1; width: 30px; height: 30px; margin-left: 4px; }
+  .sidebar .up__go { order: 2; min-height: 34px; }
+  .sidebar .up small { display: none; }
+  .sidebar.sb-night.has-offer { --fix: 270px; }
+}
+@media (min-width: 960px) and (max-height: 760px) { .sidebar__nav { gap: 11px; } .sidebar.sb-night { gap: 8px; } .sidebar.sb-night.has-offer { --fix: 218px; } }
+@media (min-width: 960px) and (max-height: 639.98px) { .sidebar .up strong { display: none; } .sidebar.sb-night.has-offer { --fix: 210px; } }
+@media (prefers-reduced-motion: reduce) { .up .box-mark { transition: none; } }
 
 
 /* ========== Ombor ========== */

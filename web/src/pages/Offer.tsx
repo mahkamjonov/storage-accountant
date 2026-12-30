@@ -69,7 +69,7 @@ function sections(p: Packages): [string, string[]][] {
     ]],
     [tr`Obuna tugaganda`, [
       `${tr`Ijrochi obuna tugashidan 3 kun oldin Telegramda xabar yuboradi, uzaytirilmasa, obuna tugaydi.`} ${fall}`,
-      tr`Obunaga sig'magan do'konlar yopiladi, ma'lumoti o'chirilmaydi. Qaysi do'kon ochiq qolishini buyurtmachi tanlaydi.`,
+      tr`Obunaga sig'magan do'konlar yopiladi, ma'lumoti o'chirilmaydi. Birinchi ulangan do'konlar ochiq qoladi.`,
       tr`Pullik obunada ishlatilmagan taymslotlar keyingi oyga bir marta o'tadi, obuna tugasa yonib ketadi.`,
     ]],
     [tr`Buyurtmachining majburiyatlari`, [

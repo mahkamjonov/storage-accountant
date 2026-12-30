@@ -38,17 +38,17 @@
   :root { --sidebar-w: 256px; }
   .topbar { display: none; }
 
-  /* Hamma bo'lim aylantirishsiz sig'adi: --n — nechta bo'lim, qolgani logotip, guruh nomlari, balans va profil */
-  .sidebar.sb-night { --row: clamp(26px, (100dvh - 420px) / var(--n), var(--tap)); padding: 20px 14px 14px; border-right: 0; }
+  /* Tugma balandligi ekranga qarab; --n — nechta bo'lim: hammasi aylantirishsiz sig'adi (258px — logotip, chiziqlar, balans, profil) */
+  .sidebar.sb-night { --row: clamp(28px, min((100dvh - 330px) / 13, (100dvh - 258px) / var(--n)), var(--tap)); padding: 20px 14px 14px; border-right: 0; }
   .sidebar .brand { padding: 0 10px var(--space-2xs); }
   .sidebar__link { padding: 0 var(--space-sm); color: var(--color-ink-2); }
   .sidebar__link svg { width: 21px; height: 21px; }
   .sidebar__link:hover { color: var(--color-ink); }
   .sidebar__link.active { background: var(--color-active); color: var(--color-ink); }
   .sidebar__link.active svg { color: var(--color-brand-yellow); }
-  .sidebar__group + .sidebar__group { padding-top: var(--space-sm); border-top: 1px solid var(--color-rule); }
-  .sidebar__nav { gap: var(--space-sm); scrollbar-width: none; }
-  .sidebar .nav-name { padding: 0 var(--space-sm) 2px; }
+  .sidebar__group { gap: 0; }
+  .sidebar__group + .sidebar__group { padding-top: 4px; border-top: 1px solid var(--color-rule); }
+  .sidebar__nav { gap: 4px; scrollbar-width: none; }
   .sidebar .wallet { padding: 10px 10px 10px 14px; border: 0; border-radius: var(--radius-lg); background: var(--color-hover); }
   .sidebar .wallet:hover { background: var(--color-sunken); }
   .sidebar .wallet__sum { font-size: var(--text-base); }
@@ -58,10 +58,8 @@
 }
 
 /* Past ekranda (noutbuk) ham hamma bo'lim aylantirishsiz sig'adi */
-@media (min-width: 960px) and (max-height: 840px) {
-  .sidebar.sb-night { --row: clamp(24px, (100dvh - 290px) / var(--n), var(--tap)); padding-block: var(--space-sm) var(--space-xs); }
-  .sidebar__group + .sidebar__group { padding-top: var(--space-xs); }
-  .sidebar .nav-name { display: none; }
+@media (min-width: 960px) and (max-height: 760px) {
+  .sidebar.sb-night { --row: clamp(28px, min((100dvh - 262px) / 13, (100dvh - 204px) / var(--n)), var(--tap)); padding-block: var(--space-sm) var(--space-xs); }
   .sidebar .wallet { padding-block: 6px; }
   .sidebar__account { padding-block: var(--space-2xs); }
 }
@@ -328,6 +326,3 @@
 .slot-elsewhere .text-link { flex: none; min-height: var(--tap); }
 .scope-list .row__meta { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 359.98px) { .stock-page--new .stock-nums--stock { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr); } }
-
-/* Menyu guruhining nomi */
-.nav-name { margin: 0; color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.35; }

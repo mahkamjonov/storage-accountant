@@ -134,7 +134,7 @@ Dizayn: `identity/tovarlar-tahlili`. Uch savol: qaysi tovar foyda beryapti, foyd
 - So'rov har 20 soniyada, faqat Taymslotlar va Ta'minlashlarda, qidiruv ketayotganda, oyna ochiq va odam 10 daqiqa ichida nimadir qilgan bo'lsa (`searches.tsx`). Boshqa sahifalarda ochilganda va oynaga qaytilganda. Uzumga so'rov ketmaydi.
 
 ## Menyu
-- To'rt guruh, ustida mayda sokin nomi bilan, ko'p ochiladigani tepada: Tovar (Ombor, Ta'minlashlar, Taymslotlar — tartibi o'zgarmaydi) · Pul va foyda (Moliya, Tovarlar tahlili, Haqiqiy tannarx, To'lovlar kalendari) · Savdo (Aksiyalar, Sharhlar, Yo'qolgan tovarlar) · Sozlash va yordam (Xodimlar, Obuna yangilash, Bog'lanish, Taklif qoldirish). Past ekranda (840px gacha) guruh nomlari yashirinadi, chiziqlar qoladi.
+- To'rt guruh, nomi yozilmaydi (kerak emas deyilgan), orasida ingichka chiziq; ko'p ochiladigani tepada: Tovar (Ombor, Ta'minlashlar, Taymslotlar — tartibi o'zgarmaydi) · Pul va foyda (Moliya, Tovarlar tahlili, Haqiqiy tannarx, To'lovlar kalendari) · Savdo (Aksiyalar, Sharhlar, Yo'qolgan tovarlar) · Sozlash va yordam (Xodimlar, Obuna yangilash, Bog'lanish, Taklif qoldirish).
 - "Tun" fonida, guruhlar orasida ingichka chiziq. Nomlar Inter 400; faol band ham qalin emas: binafsha fon, oq yozuv, sariq ikonka. Menyuda yagona sariq tugma — "To'ldirish". Qator balandligi ekranga qarab (`--row`), aylantirish chiqmaydi. "Yana" oynasida ham shu guruhlar.
 
 ## Tillar

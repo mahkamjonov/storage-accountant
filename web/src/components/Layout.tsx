@@ -131,7 +131,6 @@ function Shell() {
         <nav className="sidebar__nav">
           {groups.map((g) => (
             <div key={g.name} className="sidebar__group" role="group" aria-label={g.name}>
-              <p className="nav-name" aria-hidden="true">{g.name}</p>
               {g.items.map((n) => (
                 <NavLink key={n.to} to={n.to} className="sidebar__link">
                   <Icon name={n.icon} />
@@ -223,9 +222,7 @@ function MoreTab({ groups, active }: { groups: typeof GROUPS; active: boolean })
           </button>
         </div>
         {groups.map((g) => (
-          <div key={g.name} className="more-sheet__group">
-          <p id={`more-${g.items[0]!.to}`} className="nav-name">{g.name}</p>
-          <ul role="list" aria-labelledby={`more-${g.items[0]!.to}`}>
+          <ul key={g.name} role="list" aria-label={g.name} className="more-sheet__group">
             {g.items.map((n) => (
               <li key={n.to}>
                 <NavLink to={n.to} className="more-sheet__link" onClick={() => setOpen(false)}>
@@ -235,7 +232,6 @@ function MoreTab({ groups, active }: { groups: typeof GROUPS; active: boolean })
               </li>
             ))}
           </ul>
-          </div>
         ))}
       </dialog>
     </>

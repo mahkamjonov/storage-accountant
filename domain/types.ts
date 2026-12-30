@@ -85,6 +85,10 @@ export interface Variant {
 /** Harakat qayerdan kelgan: qo'lda kiritilgan yoki Uzumdan avtomatik. */
 export type MovementSource = 'manual' | 'uzum';
 
+/** Uzumdan tashqari sotuv qayerda bo'lgan. */
+export const SALE_CHANNELS = ['instagram', 'telegram', 'market', 'friend', 'other'] as const;
+export type SaleChannel = (typeof SALE_CHANNELS)[number];
+
 export interface Movement {
   id: string;
   variantId: string;
@@ -110,6 +114,9 @@ export interface Movement {
   /** Eski (olib tashlangan bir nechta ombor funksiyasi) — bazada saqlanadi, hisobda ishlatilmaydi. */
   warehouseId: string | null;
   toWarehouseId: string | null;
+  /** Faqat Uzumdan tashqari sotuvda: qayerda va 1 donasi necha so'mdan. */
+  channel: SaleChannel | null;
+  price: number | null;
 }
 
 export interface Stock {

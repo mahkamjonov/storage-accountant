@@ -26,6 +26,7 @@ export const CHANGES: Record<ChangeId, [string, string]> = {
   ads: [tr`Reklama xarajati kamaydi`, tr`Reklama xarajati oshdi`],
   withdrawal: [tr`Pul yechish haqi kamaydi`, tr`Pul yechish haqi oshdi`],
   other: [tr`Boshqa Uzum xizmatlari kamaydi`, tr`Boshqa Uzum xizmatlari oshdi`],
+  outside: [tr`Uzumdan tashqari sotuvdan foyda oshdi`, tr`Uzumdan tashqari sotuvdan foyda kamaydi`],
   own: [tr`O'z xarajatlaringiz kamaydi`, tr`O'z xarajatlaringiz oshdi`],
 };
 

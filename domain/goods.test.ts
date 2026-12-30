@@ -46,7 +46,7 @@ describe('Tovarlar tahlili: kartochka', () => {
 });
 
 describe("Foyda nega o'zgardi", () => {
-  const report = (skus: ReportSkuRow[], p: Partial<MoneyReport> = {}): MoneyReport => ({ from: '2026-12-01', to: '2026-12-10', firstDate: null, collecting: null, skus, days: [], charges: [], previous: null, orders: [], taken: [], year: null, payouts: { payouts: [], waiting: { sum: 0, units: 0 }, ready: true } as unknown as MoneyReport['payouts'], own: [], whole: true, ...p });
+  const report = (skus: ReportSkuRow[], p: Partial<MoneyReport> = {}): MoneyReport => ({ from: '2026-12-01', to: '2026-12-10', firstDate: null, collecting: null, skus, days: [], charges: [], previous: null, orders: [], taken: [], year: null, payouts: { payouts: [], waiting: { sum: 0, units: 0 }, ready: true } as unknown as MoneyReport['payouts'], own: [], outside: [], whole: true, ...p });
   const charge = (kind: 'ads' | 'returns' | 'goods' | 'withdrawal', amount: number, shopId: string | null = 's') => ({ date: '2026-12-02', shopId, kind, ref: null, amount });
   const before = report([sku('A', 7, 1000, 500), sku('B', 3, 333, 101), sku('ketgan', 4, 1000, 100)], { charges: [charge('ads', 50), charge('goods', 30), charge('withdrawal', 20, null)] });
   const after = report([sku('A', 3, 1100, 510), sku('B', 11, 331, 107), sku('yangi', 2, 900, 100)], { charges: [charge('ads', 90), charge('returns', 400), charge('withdrawal', 25, null)], own: [{ id: 'i', category: 'rent', amount: 77, every: 'once', shopId: null, from: '2026-12-03', until: null }] });
@@ -74,6 +74,15 @@ describe("Foyda nega o'zgardi", () => {
     expect(by.own!.sum).toBe(-77);
     // Bitta do'kon ko'rilganda umumiy haq va xarajat kirmaydi.
     expect(profitChange(before, after, 's', null).changes.map((x) => x.id)).not.toEqual(expect.arrayContaining(['withdrawal']));
+  });
+
+  it("Uzumdan tashqari sotuv alohida sabab, yig'indi baribir aniq", () => {
+    const outside = [{ id: 'x', date: '2026-12-04', shopId: 's', title: 'A', channel: 'instagram' as const, units: 2, revenue: 1999, cost: 1000, guess: false }];
+    const c = profitChange(before, { ...after, outside }, null, 4);
+    expect(c.changes.find((x) => x.id === 'outside')!.sum).toBe(1999 - 1000 - 80);
+    expect(c.changes.reduce((n, x) => n + x.sum, 0)).toBe(c.now - c.was);
+    // "Ko'proq sotildi" faqat Uzumdagi sonni bildiradi.
+    expect(c.units).toEqual(profitChange(before, after, null, 4).units);
   });
 
   it("o'zgarmagan bo'lsa sabab ham yo'q", () => {

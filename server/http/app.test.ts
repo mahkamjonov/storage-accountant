@@ -569,6 +569,35 @@ describe("Foydalanuvchilar bir-birining ma'lumotini ko'rmaydi va o'zgartira olma
     expect((await t.b.call('GET', '/movements', undefined, asA)).json.movements).toEqual([]);
   });
 
+  it("Uzumdan tashqari sotuv: ombordan ayiriladi, Moliyaga qo'shiladi, Uzum sotuv tezligiga ta'sir qilmaydi", async () => {
+    const t = await twoUsers();
+    await t.env.repo.updateShop(t.aShop.id, { uzumShopId: 77 });
+    const own = async () => (await t.a.call('GET', '/products')).json.products.find((p: { id: string }) => p.id === t.product.id).variants.find((v: { id: string }) => v.id === t.variantId);
+    const before = await own();
+    const sell = (body: object, who = t.a) => who.call('POST', '/movements/batch', { type: 'sold', channel: 'instagram', items: [{ variantId: t.variantId, quantity: 2, price: 150_000 }], ...body });
+    expect((await sell({ channel: 'bozor' })).status).toBe(400);
+    expect((await sell({ date: '2999-01-01' })).status).toBe(400);
+    for (const price of [undefined, 0, -1, 1.5]) expect((await sell({ items: [{ variantId: t.variantId, quantity: 2, price }] })).status).toBe(400);
+    expect((await sell({ items: [{ variantId: t.variantId, quantity: before.stock.own + 1, price: 1 }] })).status).toBe(409);
+    expect((await sell({}, t.b)).status).toBe(404);
+    expect((await own()).stock).toEqual(before.stock);
+
+    const { movements } = (await sell({})).json;
+    expect(movements).toMatchObject([{ type: 'sold', location: 'own', channel: 'instagram', price: 150_000, source: 'manual' }]);
+    const after = await own();
+    expect(after.stock).toMatchObject({ own: before.stock.own - 2, uzum: before.stock.uzum });
+    expect(after.forecast).toEqual(before.forecast);
+    const day = movements[0].date;
+    const report = async (q: string, who = t.a) => (await who.call('GET', q)).json.report;
+    expect((await report(`/reports/sales?from=${day}&to=${day}`)).units).toBe(0);
+    for (const q of [`from=${day}&to=${day}`, `to=${day}`]) expect((await report(`/reports/money?${q}`)).outside).toMatchObject([{ units: 2, revenue: 300_000, channel: 'instagram', title: t.product.name }]);
+    expect((await report(`/reports/money?from=${day}&to=${day}`, t.b)).outside).toEqual([]);
+    expect((await t.a.call('GET', `/movements?variantId=${t.variantId}&limit=200`)).json.movements[0]).toMatchObject({ channel: 'instagram', price: 150_000 });
+    await t.a.call('POST', '/movements/void', { ids: [movements[0].id] });
+    expect((await own()).stock).toEqual(before.stock);
+    expect((await report(`/reports/money?from=${day}&to=${day}`)).outside).toEqual([]);
+  });
+
   it("hisobot: qo'lda kiritilgan sotuv ko'rinadi, boshqaga ko'rinmaydi; noto'g'ri sana — 400", async () => {
     const t = await twoUsers();
     const sold = (await t.a.call('POST', '/movements', { variantId: t.variantId, type: 'sold', quantity: 4, location: 'own' })).json.movement;

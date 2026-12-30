@@ -127,7 +127,7 @@ function Board({ report: r, shop, tax, today, term, setTerm, onOwn, onMonth }: {
 
   function excel() {
     const rows: [string, number | null][] = [
-      [TERMS.revenue.name, v.revenue], [tr`Sotildi, dona`, v.units], [TERMS.cost.name, v.cost],
+      [TERMS.revenue.name, v.revenue], ...(v.outside.revenue > 0 ? [[tr`Shundan Uzumdan tashqari sotuv`, v.outside.revenue] as [string, number]] : []), [tr`Sotildi, dona`, v.units], [TERMS.cost.name, v.cost],
       ...(v.feesMerged ? [[tr`Komissiya va logistika`, v.commission] as [string, number]] : [[TERMS.commission.name, v.commission] as [string, number], [TERMS.logistics.name, v.logistics] as [string, number]]),
       ...(Object.keys(CHARGES) as (keyof typeof CHARGES)[]).filter((k) => v.services?.[k]).map((k): [string, number] => [CHARGES[k].name, v.services![k]]),
       [TERMS.own.name, v.own], [TERMS.tax.name, tax.rate === null ? null : v.tax],
@@ -140,7 +140,7 @@ function Board({ report: r, shop, tax, today, term, setTerm, onOwn, onMonth }: {
       writeXlsx([
         { name: TITLE, columns: [{ header: `${r.from} – ${r.to}`, width: 34 }, sum], rows },
         { name: tr`Kunlar`, columns: [{ header: tr`Sana`, width: 14 }, { header: TERMS.revenue.name, width: 16 }, { header: TERMS.net.name, width: 16 }], rows: days.map((d) => { const x = moneyBetween(r, shop, tax.rate, d, d); return [d, x.revenue, v.known ? x.net : null]; }) },
-        { name: TERMS.ops.name, columns: [{ header: tr`Sana`, width: 14 }, { header: tr`Nima`, width: 48 }, { header: tr`Do'kon`, width: 20 }, sum], rows: ops.map((o) => [o.date, o.kind === 'sale' ? o.title : o.kind === 'charge' ? CHARGES[o.charge].name : o.kind === 'own' ? CATEGORY[o.category] : tr`Uzum pul o'tkazdi`, shops.find((s) => s.id === o.shopId)?.name ?? null, o.amount]) },
+        { name: TERMS.ops.name, columns: [{ header: tr`Sana`, width: 14 }, { header: tr`Nima`, width: 48 }, { header: tr`Do'kon`, width: 20 }, sum], rows: ops.map((o) => [o.date, o.kind === 'sale' || o.kind === 'outside' ? o.title : o.kind === 'charge' ? CHARGES[o.charge].name : o.kind === 'own' ? CATEGORY[o.category] : tr`Uzum pul o'tkazdi`, shops.find((s) => s.id === o.shopId)?.name ?? null, o.amount]) },
       ]),
       `sellerbox-moliya-${r.from}-${r.to}.xlsx`,
     );
@@ -178,7 +178,7 @@ function Board({ report: r, shop, tax, today, term, setTerm, onOwn, onMonth }: {
           <span className="mb-hd"><Tile icon="sold" part="revenue" />{TERMS.revenue.name}<Icon name="chevron" size={18} /></span>
           <span className="mb-xl">{money(v.revenue)} <small>{tr`so'm`}</small></span>
           <Than now={v.revenue} was={before?.revenue ?? null} label={was} />
-          <span className="mb-sub">{tr`Xaridorlar shu davrda to'lagan pul, xarajatlar ayrilmagan.`} {tr`${num(v.units)} dona`}</span>
+          <span className="mb-sub">{tr`Xaridorlar shu davrda to'lagan pul, xarajatlar ayrilmagan.`} {tr`${num(v.units)} dona`}{v.outside.revenue > 0 && <>. {tr`Shundan Uzumdan tashqari ${money(v.outside.revenue)} so'm`}</>}</span>
         </button>
       </div>
 
@@ -509,7 +509,7 @@ function Goods({ report: r, shop, tax }: { report: MoneyReport; shop: string | n
   return (
     <section className="mb-card">
       <h2>{tr`Eng ko'p foyda keltirgan tovarlar`}</h2>
-      <p className="mb-sub">{tr`Saqlash, reklama va o'z xarajatlaringizdan oldingi foyda`}</p>
+      <p className="mb-sub">{tr`Uzumdagi sotuvlardan, saqlash, reklama va o'z xarajatlaringizdan oldingi foyda`}</p>
       <ul className="mb-goods" role="list">
         {list.map((g) => <li key={g.key}><Thumb src={g.image} size="lg" /><b className="mb-num">{g.guess ? '≈ ' : ''}{tr`${money(g.gain)} so'm`}</b><span>{g.name}</span><small>{tr`${num(g.units)} dona`}</small></li>)}
       </ul>

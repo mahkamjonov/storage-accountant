@@ -22,12 +22,14 @@ import { useTax } from '../tax.ts';
 import { useUzumSync } from '../uzumSync.ts';
 import { downloadBlob } from '../xlsx.ts';
 import { exportProducts } from './products/excel.ts';
+import { History } from './products/History.tsx';
 import { ImportDialog } from './products/ImportDialog.tsx';
 import { MoneyField } from './products/MoneyField.tsx';
 import { PriceDialog } from './products/PriceDialog.tsx';
 import { ProfitSlip } from './products/ProfitSlip.tsx';
 import { TaxLine } from './products/TaxLine.tsx';
 import { useDraft } from './receive/draft.ts';
+import { OutsideDialog } from './outside/OutsideDialog.tsx';
 import { ReceiveDialog } from './receive/ReceiveDialog.tsx';
 import {
   activeVariants,
@@ -68,6 +70,8 @@ export function ProductsPage({ view }: { view: View }) {
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const [receiving, setReceiving] = useState(from?.receive === true);
+  /** Uzumdan tashqari sotuv oynasi; `first` — tarixdan ochilgan SKU. */
+  const [selling, setSelling] = useState<{ first?: string } | null>(null);
   const draft = useDraft();
   const state = useAsync(() => api.products({ all: allShops }), [allShops]);
   const uzum = useAsync(() => (uzumLinked || allShops ? api.uzumStatus() : Promise.resolve(null)), [shop?.id, uzumLinked, allShops]);
@@ -219,6 +223,8 @@ export function ProductsPage({ view }: { view: View }) {
                   <Link to="/taminot/yangi" className="btn btn--secondary">
                     <Icon name="truck" size={18} />{tr`Nakladnoy yaratish`}</Link>
                 )}
+                <button type="button" className="btn btn--secondary" onClick={() => setSelling({})}>
+                  <Icon name="sold" size={18} />{tr`Uzumdan tashqari sotuv`}</button>
                 <button type="button" className="btn btn--primary" onClick={() => setReceiving(true)} title={waiting ? tr`Saqlanmagan kirim bor — davom ettirish` : undefined}>
                   <Icon name="plus" size={18} />{tr`Omborga qo'shish`}{waiting > 0 && <span className="btn__badge">{num(waiting)}</span>}
                 </button>
@@ -269,6 +275,7 @@ export function ProductsPage({ view }: { view: View }) {
                   {visible.some((p) => activeVariants(p).some(isGuess)) && <p>{tr`Sariq: tannarx Uzumdan olingan. Haqiqiysini yozing yoki "To'g'ri"ni bosing.`}</p>}
                 </div>
               )}
+              {view === 'stock' && <p className="stock-tip">{tr`SKU'ni bossangiz, uning tarixi chiqadi: nima, qachon va nega o'zgargani.`}</p>}
               <ul className="stock-list" role="list">
                 {visible.map((p) => {
                   const multi = activeVariants(p).length > 1;
@@ -284,6 +291,7 @@ export function ProductsPage({ view }: { view: View }) {
                       taxRate={tax.rate}
                       uzum={isUzum(p)}
                       transit={anyUzum}
+                      onSell={(id) => setSelling({ first: id })}
                       onHold={(ids) => setHeld((prev) => new Set([...prev, ...ids]))}
                       onToggle={() =>
                         setToggled((prev) => {
@@ -304,6 +312,7 @@ export function ProductsPage({ view }: { view: View }) {
 
       <ImportDialog open={importing} products={products} onClose={() => setImporting(false)} />
       {view === 'stock' && <ReceiveDialog open={receiving && loaded} products={products} shopName={allShops ? (id) => shopName.get(id) : undefined} onClose={() => setReceiving(false)} />}
+      {selling && <OutsideDialog products={products} first={selling.first} shopName={allShops ? (id) => shopName.get(id) : undefined} onClose={() => setSelling(null)} />}
     </div>
   );
 }
@@ -363,6 +372,7 @@ function ProductCard({
   taxRate,
   uzum,
   transit,
+  onSell,
   onHold,
   onToggle,
 }: {
@@ -376,6 +386,7 @@ function ProductCard({
   uzum: boolean;
   /** "Yo'lda" soni ko'rsatiladi. */
   transit: boolean;
+  onSell: (variantId: string) => void;
   /** Yozilayotgan SKU'lar filtrdan tushib qolmasin. */
   onHold: (ids: string[]) => void;
   onToggle: () => void;
@@ -387,6 +398,8 @@ function ProductCard({
   const [why, setWhy] = useState<string | null>(null);
   /** Uzumdagi narxi o'zgartirilayotgan SKU. */
   const [pricing, setPricing] = useState<VariantWithStock | null>(null);
+  /** Tarixi ochilgan SKU. */
+  const [past, setPast] = useState<string | null>(null);
   /** Yozilayotgan sonlar ("cost:<id>"): foyda darrov ko'rinadi, serverdan yangisi kelgach o'chadi. */
   const [typed, setTyped] = useState<Record<string, number | null>>({});
   /** Yozish boshlangandagi qiymatlar — "Qaytarish" uchun. */
@@ -655,6 +668,8 @@ function ProductCard({
     );
   }
 
+  const opened = past ? active.find((v) => v.id === past) : undefined;
+  const historyButton = (v: VariantWithStock) => stock && <button type="button" className="stock-row__toggle" aria-haspopup="dialog" aria-label={tr`${single ? p.name : variantName(v)}: tarixi`} onClick={() => setPast(v.id)} />;
   const chevron = (
     <span className={`stock-row__chevron${shown ? ' is-open' : ''}`} aria-hidden="true">
       {!single && <Icon name="expand" size={18} />}
@@ -682,9 +697,11 @@ function ProductCard({
   return (
     <li className="stock-card">
       {pricing && <PriceDialog product={p} variant={pricing} variants={active} taxRate={taxRate} onClose={() => setPricing(null)} />}
-      {/* Kartochka bosilsa — SKU'lari ochiladi yoki yopiladi. Bitta SKU'li kartochkada ochiladigan narsa yo'q. */}
+      {opened && <History product={p} variant={opened} uzum={uzum} onSell={() => { setPast(null); onSell(opened.id); }} onClose={() => setPast(null)} />}
+      {/* Kartochka bosilsa — SKU'lari ochiladi yoki yopiladi. SKU (bitta SKU'li kartochka ham) bosilsa — tarixi. */}
       {single ? (
-        <div className="stock-row">
+        <div className={`stock-row${stock ? ' stock-row--button' : ''}`}>
+          {only && historyButton(only)}
           {head}
           {slip(only)}
         </div>
@@ -697,7 +714,8 @@ function ProductCard({
       {shown && (
         <ul className="stock-skus" role="list">
           {list.map((v) => (
-            <li key={v.id} className="stock-row stock-row--sku">
+            <li key={v.id} className={`stock-row stock-row--sku${stock ? ' stock-row--button' : ''}`}>
+              {historyButton(v)}
               <Thumb src={v.image} />
               <span className="stock-row__text">
                 <span className="stock-row__name clamp-2" title={variantName(v)}>

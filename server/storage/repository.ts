@@ -9,6 +9,7 @@ import type {
   MovementType,
   OrderCount,
   Product,
+  SaleChannel,
   SaleScheme,
   SaleStats,
   Shop,
@@ -59,6 +60,9 @@ export interface NewMovement {
   warehouseId?: string | null;
   /** Faqat ko'chirishda. */
   toWarehouseId?: string | null;
+  /** Faqat Uzumdan tashqari sotuvda. */
+  channel?: SaleChannel | null;
+  price?: number | null;
 }
 
 export interface MovementFilter {

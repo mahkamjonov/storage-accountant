@@ -46,7 +46,7 @@ Brend ranglari (binafsha, sariq) bezak emas: sariq faqat logotipda, "To'ldirish"
 ## Ombor sahifasi (`/mahsulotlar`)
 Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi kerak: belgi o'rniga so'z, har bir sonning ustida nomi.
 1. Sarlavha: "Ombor", do'kon tanlash, "N daqiqa oldin yangilandi" (bosilsa — hozir yangilaydi); o'ngda Excel menyusi.
-2. Doim tepada turadigan qator (`.stock-bar`, surilganda ham qoladi): qidiruv, "Nakladnoy yaratish" (Ta'minlashlar sahifasiga o'tadi) va asosiy tugma "Omborga qo'shish". Tor ekranda tugmalar qidiruv ostida yonma-yon.
+2. Doim tepada turadigan qator (`.stock-bar`, surilganda ham qoladi): qidiruv, "Nakladnoy yaratish" (Ta'minlashlar sahifasiga o'tadi), "Uzumdan tashqari sotuv" va asosiy tugma "Omborga qo'shish". Tor ekranda tugmalar qidiruv ostida yonma-yon.
 3. **Jami** (`.stock-total`): katta son, "dona, jami tovaringiz", yonida ulushlar chizig'i va izohi: Omborimda · Uzumda · Yo'lda. Filtr yoki qidiruvda "dona, ko'rinib turgani". Kartochkadagi sonlar yig'indisiga doim teng.
 4. **Ro'yxat bitta oq yuzada** (`.stock-body`). Tepasida filtrlar: Hammasi · Uzumda tugagan · Tez tugaydi · Uzumga yo'lda (ulanmagan do'konda "Tugagan", yo'lda yo'q). 1300 px dan keng ekranda yorliq, undan torda to'rtta tugma (telefonda 2×2). O'ngda yoki ostida "Tartibi".
 5. Qatorlar (rasm 52×66, SKU'da 42×54, **SKU rasmi doim ko'rinadi**): rasm, nom, "do'kon · N ta SKU", holat belgisi (faqat muammo bo'lsa; tugagani qizil, tez tugaydigani sariq, ikkalasi bo'lsa ikkita belgi) va uchta son: Omborimda · Uzumda · Yo'lda. Nol — "0".
@@ -55,6 +55,10 @@ Asosiy sahifa. Kompyuterni yaxshi bilmaydigan sotuvchi ham izohsiz tushunishi ke
    - "Omborimda" soni joyida yoziladi va o'zi saqlanadi (`.money-field`, `count`), xuddi tannarxdek: "Saqlash" ham, "Bekor qilish" ham yo'q. Bo'sh qoldirilsa avvalgi son turadi, Enter — keyingi maydon, Esc — saqlanmagani bekor. Maydondan chiqilgach xabarda "Qaytarish".
 6. "Uzumda" — Uzumning o'z soni (`uzumReported`), Tovarlar tahlili va Ta'minlashlardagi bilan bir xil. "Tez tugaydi" — Uzumdagi son 14 kun ichida tugasa (7 kungacha qizil).
 7. **Excel'dan yuklash** — oyna: 3 qadamli izoh va fayl tashlash joyi (.xlsx, .csv). Fayl o'qilgach — oldindan ko'rish: nima o'zgaradi (eski qiymat chizilgan, yangisi qalin), tannarx/narx/son soni chiplarda; omborimdagi son faqat belgilansa yoziladi ("sanab tuzatish" sifatida). Mos kelmagan va noto'g'ri qatorlar yig'iladigan ro'yxatda. Qo'llangach — "Bekor qilish" bilan xabar.
+
+## Uzumdan tashqari sotuv (oyna) va Tovar tarixi
+- Nomi doim **"Uzumdan tashqari sotuv"** ("Boshqa joyda sotdim" rad etilgan). Oynasi "Omborga qo'shish" bilan bir xil (`.receive-dialog.outside`): faqat omborda bor SKU'lar, soni, 1 dona narxi (shart), qayerda sotildi, kuni. Ombordan ayiriladi, puli va foydasi Moliyaga qo'shiladi (soliq va YATT limiti ham shu tushumdan); Uzum sotuv tezligi, jo'natish tavsiyasi, komissiya va buyurtmalarga ta'sir qilmaydi.
+- **Tovar tarixi** SKU bosilganda chiqadi (son bosilganda emas: u joyida yoziladi). Yon oyna, telefonda pastdan. Ikki bo'lim: Omborimda · Uzumda. Har yozuvda nima bo'lgani, sababi (nakladnoy, buyurtma, qayerda va necha pulga), + yoki − va shundan keyin nechta bo'lgani. Hisob aniq chiqmasa bu son aytilmaydi. Faqat qo'lda yozilgani bekor qilinadi, avval nechta bo'lishi aytiladi.
 
 ## Omborga qo'shish (oyna)
 - Ombor sahifasi ustida ochiladigan oyna (`.receive-dialog`), telefonda butun ekran. Alohida sahifa yo'q; eski `/mahsulotlar/kirim` havolasi shu oynani ochadi.

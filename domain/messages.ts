@@ -1,7 +1,8 @@
 // Foydalanuvchiga ko'rinadigan matnlar (o'zbekcha). Server ham, interfeys ham shu yerdan oladi.
 import { tr } from './i18n.ts';
 import type { RuleError } from './rules.ts';
-import type { Location, Movement, MovementType } from './types.ts';
+import { isOutside } from './stock.ts';
+import type { Location, Movement, MovementType, SaleChannel } from './types.ts';
 
 export const TYPE_LABEL: Record<MovementType, string> = {
   received: tr`Mahsulot keldi`,
@@ -11,16 +12,6 @@ export const TYPE_LABEL: Record<MovementType, string> = {
   written_off: tr`Brak / yo'qolgan`,
   adjustment: tr`Sanab tuzatish`,
   transfer: tr`Ombordan omborga ko'chirildi (eski)`,
-};
-
-export const TYPE_HINT: Record<MovementType, string> = {
-  received: tr`Yetkazib beruvchidan omborimga`,
-  to_uzum: tr`Omborimdan Uzum omboriga`,
-  sold: tr`Uzumda xaridorga sotildi`,
-  returned: tr`Uzumdan omborimga qaytdi`,
-  written_off: tr`Buzilgan yoki topilmadi`,
-  adjustment: tr`Sanab, haqiqiy sonni yozaman`,
-  transfer: tr`Omborlarim orasida`,
 };
 
 export const LOCATION_LABEL: Record<Location, string> = {
@@ -70,19 +61,31 @@ export function formatSigned(n: number, withPlus = false): string {
   return withPlus && n > 0 ? `+${n}` : String(n);
 }
 
-/** Harakat nomi joy bilan: FBS sotuv/qaytarish alohida ko'rinadi. */
-export function movementTitle(m: Pick<Movement, 'type' | 'location'>): string {
-  if ((m.type === 'sold' || m.type === 'returned') && m.location === 'own') return `${TYPE_LABEL[m.type]} (FBS)`;
-  return TYPE_LABEL[m.type];
-}
+export const CHANNEL_LABEL: Record<SaleChannel, string> = {
+  instagram: 'Instagram',
+  telegram: 'Telegram',
+  market: tr`Bozor yoki do'kon`,
+  friend: tr`Tanishlar`,
+  other: tr`Boshqa joy`,
+};
 
-/** Tarixda ko'rsatish uchun qisqa tavsif, masalan: "Omborim −5" yoki "Sanaldi: 45 ta". */
-export function describeMovement(m: Movement): string {
-  if (m.type === 'adjustment' && m.countedQuantity !== null && m.location) {
-    return tr`${LOCATION_LABEL[m.location]}: sanaldi ${m.countedQuantity} ta`;
+/** Tovar tarixidagi nomi: nima bo'lgani, sotuvchi tilida. */
+export function movementTitle(m: Pick<Movement, 'type' | 'location' | 'source' | 'channel'>): string {
+  const fbs = m.location === 'own';
+  switch (m.type) {
+    case 'received':
+      return tr`Omborga qo'shildi`;
+    case 'to_uzum':
+      return tr`Uzumga jo'natildi`;
+    case 'sold':
+      return isOutside(m) ? tr`Uzumdan tashqari sotuv` : fbs ? tr`FBS sotuv` : tr`Uzumda sotildi`;
+    case 'returned':
+      return fbs ? tr`FBS buyurtma qaytdi` : tr`Uzumdan qaytdi`;
+    case 'adjustment':
+      return m.source === 'uzum' ? tr`Uzumdagi songa tenglashtirildi` : tr`Soni qo'lda o'zgartirildi`;
+    default:
+      return TYPE_LABEL[m.type];
   }
-  if (m.type === 'written_off' && m.location) return LOCATION_LABEL[m.location];
-  return TYPE_HINT[m.type];
 }
 
 // ---------- Kirish (Telegram orqali) va foydalanuvchi ----------

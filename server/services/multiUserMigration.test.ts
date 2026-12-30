@@ -190,7 +190,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(1);
       const owner = (await c.findUserByTelegramId(OWNER))!;
       expect(await c.listShops({ userId: owner.id })).toHaveLength(2);
-      expect(await c.getSetting('schema.version')).toBe('10');
+      expect(await c.getSetting('schema.version')).toBe('11');
     } finally {
       await driver.close?.();
     }
@@ -229,7 +229,7 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       const sale = { net: 0, issued: 1, returned: 1, revenue: 0, payout: 0, commission: 0, logistics: 0, causes: { 'Брак': 1 } };
       await b.saveUzumEvent({ externalRef: 'order:9:X', kind: 'sold', uzumShopId: 7, location: null, uzumSkuId: null, skuTitle: 'X', sellerSkuCode: 'X', productTitle: 'X', quantity: 0, date: '2026-12-01', label: 'x', status: 'cancelled', reason: null, variantId: null, movementId: null, sale });
       expect((await b.getUzumEvent('order:9:X'))!.sale).toEqual(sale);
-      expect(await b.getSetting('schema.version')).toBe('10');
+      expect(await b.getSetting('schema.version')).toBe('11');
     } finally {
       await driver.close?.();
     }
@@ -243,6 +243,8 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       for (const sql of [
         'ALTER TABLE uzum_expenses DROP COLUMN name',
         'ALTER TABLE uzum_events DROP COLUMN scheme',
+        'ALTER TABLE movements DROP COLUMN channel',
+        'ALTER TABLE movements DROP COLUMN price',
         "INSERT INTO uzum_events (id, external_ref, kind, quantity, date, label, status, created_at, updated_at) VALUES ('e1', 'order:1:A', 'sold', 3, '2026-12-01', 'Buyurtma', 'applied', 'x', 'x')",
       ]) await driver.query(sql);
       const count = async (t: string) => Number(((await driver.query(`SELECT COUNT(*) AS n FROM ${t}`)) as { rows: { n: unknown }[] }).rows[0]!.n);
@@ -254,9 +256,11 @@ describe('Bazani yangilash: faqat qo\'shiladi', () => {
       const event = (await b.getUzumEvent('order:1:A'))!;
       expect(event).toMatchObject({ quantity: 3, status: 'applied', date: '2026-12-01' });
       expect(event.scheme).toBeUndefined();
-      expect(await b.listMovements({ variantIds: [old.variant.id] })).toHaveLength(1);
+      const moves = await b.listMovements({ variantIds: [old.variant.id] });
+      expect(moves).toHaveLength(1);
+      expect(moves[0]).toMatchObject({ channel: null, price: null });
       expect(await Promise.all(tables.map(count))).toEqual(before);
-      expect(await b.getSetting('schema.version')).toBe('10');
+      expect(await b.getSetting('schema.version')).toBe('11');
     } finally {
       await driver.close?.();
     }

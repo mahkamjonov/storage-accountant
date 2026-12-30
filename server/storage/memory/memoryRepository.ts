@@ -287,6 +287,8 @@ export class MemoryRepository implements Repository {
       sourceLabel: input.sourceLabel ?? null,
       warehouseId: input.warehouseId ?? null,
       toWarehouseId: input.toWarehouseId ?? null,
+      channel: input.channel ?? null,
+      price: input.price ?? null,
       createdAt: this.now(),
       voidedAt: null,
     };

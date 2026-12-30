@@ -64,6 +64,10 @@ import {
   type Variant,
   type VariantWithStock,
   isIncludedInCount,
+  isOutside,
+  SALE_CHANNELS,
+  type OutsideSale,
+  type SaleChannel,
 } from '../../domain/index.ts';
 import { lockOf, type MovementFilter, type NewMovement, type OwnedKind, type Repository, type SaleRow } from '../storage/repository.ts';
 import { PAST_START, readPastMark } from './past.ts';
@@ -135,6 +139,8 @@ export interface BatchInput {
   items?: unknown;
   date?: unknown;
   note?: unknown;
+  /** Uzumdan tashqari sotuv: qayerda. Unda har qatorda `price` (1 donasi necha so'mdan) ham bo'lishi shart. */
+  channel?: unknown;
 }
 
 export interface BatchResult {
@@ -320,7 +326,7 @@ export class InventoryService {
       this.repo.listUzumSkus({ uzumShopIds }),
       transitBySku(this.repo, uzumShopIds),
       this.repo.stockSummaries(variantIds),
-      this.repo.listMovements({ variantIds, types: ['sold'], includeVoided: false, dateFrom: recentSince }),
+      this.repo.listMovements({ variantIds, types: ['sold'], includeVoided: false, dateFrom: recentSince }).then((list) => list.filter((m) => !isOutside(m))),
       this.repo.listSales({ variantIds, dateFrom: recentSince }),
       this.repo.earlierSales(variantIds, addDays(today, -EVENT_DAYS), recentSince),
     ]);
@@ -706,7 +712,7 @@ export class InventoryService {
   /** Moliya: do'konlar va kunlar bo'yicha. Yig'indilarni sahifaning o'zi chiqaradi (domain/money.ts), do'kon almashsa so'rov ketmaydi. */
   async moneyReport(shopIds: string[], period: Period, opts: { wholeAccount: boolean; payouts: Promise<PayoutPlan>; ownerId: string }): Promise<MoneyReport> {
     const today = todayIso(this.now());
-    const { report: r, lines, shops, shopOfSku } = await this.readSales(shopIds, period, { wholeAccount: opts.wholeAccount });
+    const { report: r, lines, outside, shops, shopOfSku } = await this.readSales(shopIds, period, { wholeAccount: opts.wholeAccount });
     const ids = shops.map((s) => s.uzumShopId).filter((x): x is number => x !== null);
     const shopOf = (id: number) => shops.find((s) => s.uzumShopId === id)?.id ?? null;
     const year = `${today.slice(0, 4)}-01-01`;
@@ -739,9 +745,10 @@ export class InventoryService {
       },
       orders: mine(orders),
       taken: mine(taken),
-      year: revenue === null ? null : { from: year, to: today, revenue },
+      year: revenue === null ? null : { from: year, to: today, revenue: outside.reduce((n, s) => (s.date >= year ? n + s.revenue : n), revenue) },
       payouts,
       own,
+      outside: outside.filter((s) => (s.date >= r.from && s.date <= r.to) || (p && s.date >= p.from && s.date <= p.to)),
       whole: opts.wholeAccount,
     };
   }
@@ -762,7 +769,7 @@ export class InventoryService {
     return list;
   }
 
-  private async readSales(shopIds: string[], period: Period, opts: { wholeAccount?: boolean }): Promise<{ report: SalesReport; lines: SaleLine[]; shops: Shop[]; shopOfSku: (sku: string) => string | undefined }> {
+  private async readSales(shopIds: string[], period: Period, opts: { wholeAccount?: boolean }): Promise<{ report: SalesReport; lines: SaleLine[]; outside: OutsideSale[]; shops: Shop[]; shopOfSku: (sku: string) => string | undefined }> {
     const shops = (await Promise.all(shopIds.map((id) => this.repo.getShop(id)))).filter((s): s is Shop => s !== null);
     const uzumShopIds = shops.map((s) => s.uzumShopId).filter((x): x is number => x !== null);
     const today = todayIso(this.now());
@@ -810,9 +817,20 @@ export class InventoryService {
       }
       lines.push({ date: e.date, sku, units: saleUnits(e), sale: e.sale, cost: costOn(sku, e.date), manual: false });
     }
-    for (const m of moves) lines.push({ date: m.date, sku: m.variantId, units: m.quantity, sale: null, manual: true });
+    const outside: OutsideSale[] = [];
+    for (const m of moves) {
+      if (!isOutside(m)) {
+        lines.push({ date: m.date, sku: m.variantId, units: m.quantity, sale: null, manual: true });
+        continue;
+      }
+      const s = info.get(m.variantId);
+      const one = costOn(m.variantId, m.date);
+      if (s) outside.push({ id: m.id, date: m.date, shopId: s.shopId, title: s.name, channel: m.channel!, units: m.quantity, revenue: (m.price ?? 0) * m.quantity, cost: one === null ? null : one * m.quantity, guess: s.uzumCost });
+    }
 
-    const report = periodReport(lines, period, today, firstSale);
+    // Butun davr tanlansa, Uzumdagi birinchi sotuvdan oldingi tashqi sotuvlar ham kiradi.
+    const first = [firstSale, ...(period.from === null ? outside.map((s) => s.date) : [])].filter((d) => d !== null).sort()[0] ?? null;
+    const report = periodReport(lines, period, today, first);
     const totals = new Map(report.skus.map((s) => [s.sku, s]));
     const skus: ReportSkuRow[] = [];
     for (const s of info.values()) {
@@ -823,13 +841,13 @@ export class InventoryService {
     }
     const whole = opts.wholeAccount ?? false;
     // Birinchi sotuvdan oldingi kunlar uchun xarajat yig'ilgan-yig'ilmagani ahamiyatsiz.
-    const start = report.late ? report.firstDate! : report.from;
+    const start = report.late ? report.firstDate! : firstSale !== null && firstSale > report.from ? firstSale : report.from;
     const [expenses, before] = await Promise.all([
       this.expensesIn(uzumShopIds, start, report.to, whole),
       report.previous && this.expensesIn(uzumShopIds, report.previous.from, report.previous.to, whole),
     ]);
     const collecting = past.some((x) => !x.sales) ? 'sales' : past.some((x) => x.expenses === null || x.expenses > PAST_START) ? 'expenses' : null;
-    return { report: { ...report, skus, expenses, collecting, previous: report.previous && { ...report.previous, expenses: before } }, lines, shops, shopOfSku: (sku) => info.get(sku)?.shopId };
+    return { report: { ...report, skus, expenses, collecting, previous: report.previous && { ...report.previous, expenses: before } }, lines, outside, shops, shopOfSku: (sku) => info.get(sku)?.shopId };
   }
 
   /**
@@ -932,14 +950,18 @@ export class InventoryService {
       throw bad('INVALID_TYPE', 'Harakat turini tanlang.');
     }
     const type = input.type as MovementType;
-    const location = allowsLocation(type) ? parseLocation(input.location) : null;
+    const channel = type === 'sold' && input.channel != null ? (input.channel as SaleChannel) : null;
+    if (channel !== null && !SALE_CHANNELS.includes(channel)) throw bad('INVALID_CHANNEL', 'Qayerda sotganingizni tanlang.');
+    // Uzumdan tashqari sotuv doim o'z omboridan.
+    const location = channel !== null ? 'own' : allowsLocation(type) ? parseLocation(input.location) : null;
     if (needsLocation(type) && !location) throw AppError.rule({ code: 'LOCATION_REQUIRED' });
     const note = optionalText(input.note, MAX_NOTE, 'Izoh');
     const date = input.date === undefined || input.date === null || input.date === '' ? todayIso(this.now()) : input.date;
     if (!isIsoDate(date)) throw bad('INVALID_DATE', "Sanani to'g'ri tanlang.");
+    if (channel !== null && date > todayIso(this.now())) throw bad('INVALID_DATE', "Sotilgan kun bugundan keyin bo'lmaydi.");
     if (!Array.isArray(input.items)) throw bad('ITEMS_REQUIRED', 'Kamida bitta mahsulot sonini kiriting.');
 
-    const rows = (input.items as { variantId?: unknown; quantity?: unknown; counted?: unknown; cost?: unknown }[])
+    const rows = (input.items as { variantId?: unknown; quantity?: unknown; counted?: unknown; cost?: unknown; price?: unknown }[])
       .filter((r) => r && typeof r.variantId === 'string')
       .filter((r) => (type === 'adjustment' ? r.counted : r.quantity) !== undefined && (type === 'adjustment' ? r.counted : r.quantity) !== null);
     if (rows.length > MAX_VARIANTS) throw bad('TOO_MANY_ITEMS', `Bir martada ${MAX_VARIANTS} tadan ko'p qator kiritib bo'lmaydi.`);
@@ -952,6 +974,8 @@ export class InventoryService {
         const name = describeVariant(product.name, variant);
         const before = computeStock(await tx.listMovements({ variantIds: [variantId] }));
         const cost = type === 'received' ? parsePrice(row.cost, `${name}: tannarx`) : null;
+        const price = channel === null ? null : parsePrice(row.price, `${name}: narxi`);
+        if (channel !== null && !price) throw bad('INVALID_PRICE', `${name}: necha pulga sotganingizni yozing.`);
 
         let draft: Omit<NewMovement, 'variantId' | 'note' | 'date'>;
         if (type === 'adjustment') {
@@ -963,7 +987,7 @@ export class InventoryService {
           draft = { type, quantity: adj.quantity, direction: adj.direction, location, countedQuantity: row.counted as number };
         } else {
           if (!isValidQuantity(row.quantity)) throw new AppError(409, 'INVALID_QUANTITY', `${name}: ${formatRuleError({ code: 'INVALID_QUANTITY' })}`);
-          draft = { type, quantity: row.quantity, direction: null, location, countedQuantity: null };
+          draft = { type, quantity: row.quantity, direction: null, location, countedQuantity: null, channel, price };
         }
         const preview = previewMovement(before, draft);
         if (!preview.ok) throw new AppError(409, preview.error.code, `${name}: ${formatRuleError(preview.error)}`);

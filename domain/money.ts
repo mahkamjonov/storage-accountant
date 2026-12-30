@@ -2,6 +2,7 @@
 // Asosiy tenglik doim aniq chiqadi: tushum = tannarx + komissiya + logistika + Uzum xizmatlari + o'z xarajatlari + soliq
 // + tannarxi yo'q sotuvlardan qolgani + sof foyda. Noma'lum son o'ylab topilmaydi (domain/profit.ts dagi qoida bilan bir xil).
 import { addDays, isIsoDate } from './dates.ts';
+import type { SaleChannel } from './types.ts';
 import type { PayoutPlan } from './payouts.ts';
 import { periodProfit, type UzumExpense } from './profit.ts';
 import { chartBars, daysBetween, monthLength, type ReportSkuRow, type SaleLine, type SalesReport } from './report.ts';
@@ -163,6 +164,21 @@ export function ownCost(e: OwnExpense, from: string, to: string, shop: string | 
 
 // ---------- Hisobot ----------
 
+/** Uzumdan tashqari sotuv: komissiya ham, logistika ham yo'q. */
+export interface OutsideSale {
+  id: string;
+  date: string;
+  shopId: string;
+  title: string;
+  channel: SaleChannel;
+  units: number;
+  revenue: number;
+  /** Hamma donasining o'sha kundagi tannarxi; noma'lum bo'lsa — null. */
+  cost: number | null;
+  /** Tannarxi Uzumdan olingan. */
+  guess: boolean;
+}
+
 /** Do'konning kunlik sonlari, davr boshidan. */
 export interface ShopDays {
   shopId: string;
@@ -211,6 +227,8 @@ export interface MoneyReport {
   year: { from: string; to: string; revenue: number } | null;
   payouts: PayoutPlan;
   own: OwnExpense[];
+  /** Uzumdan tashqari sotuvlar: shu va solishtiriladigan davrniki. */
+  outside: OutsideSale[];
   /** Hisobning hamma do'koni ko'rinyapti: umumiy xarajatlar ayiriladi. */
   whole: boolean;
 }
@@ -237,6 +255,8 @@ export interface MoneyView {
   noCost: { skus: number; units: number; left: number };
   /** Hisobga kirgan, lekin tannarxi Uzumdan olingan dona: foyda taxminiy. */
   guessUnits: number;
+  /** Shundan Uzumdan tashqari sotilgani (yuqoridagi sonlarga kirgan). `gain` — tannarx va soliqdan keyin, tannarxi ma'lumlaridan. */
+  outside: { units: number; revenue: number; gain: number };
   /** Tannarxi ma'lum sotuv bor yoki sotuvning o'zi yo'q: `net`ni foyda deb ko'rsatsa bo'ladi. */
   known: boolean;
 }
@@ -253,8 +273,12 @@ function sumDays(days: readonly ShopDays[], start: string, key: 'units' | 'reven
 
 const inShop = (shop: string | null, whole: boolean) => (c: { shopId: string | null }) => (c.shopId === null ? shop === null && whole : shop === null || c.shopId === shop);
 
-function ownSum(r: Pick<MoneyReport, 'whole'>, own: readonly OwnExpense[], days: readonly ShopDays[], start: string, from: string, to: string, shop: string | null): number {
-  const units = (s: string | null, a: string, b: string) => sumDays(days, start, 'units', s, a, b);
+/** Shu kunlardagi Uzumdan tashqari sotuvlar. */
+export const outsideIn = (r: Pick<MoneyReport, 'outside'>, shop: string | null, from: string, to: string): OutsideSale[] =>
+  r.outside.filter((s) => s.date >= from && s.date <= to && (shop === null || s.shopId === shop));
+
+function ownSum(r: Pick<MoneyReport, 'whole' | 'outside'>, own: readonly OwnExpense[], days: readonly ShopDays[], start: string, from: string, to: string, shop: string | null): number {
+  const units = (s: string | null, a: string, b: string) => sumDays(days, start, 'units', s, a, b) + total(outsideIn(r, s, a, b).map((x) => x.units));
   return own.reduce((n, e) => (shop === null && e.shopId === null && !r.whole && e.every !== 'unit' ? n : n + ownCost(e, from, to, shop, units)), 0);
 }
 
@@ -282,6 +306,28 @@ export function moneyView(r: MoneyReport, shop: string | null, taxRate: number |
     if (s.unsplit > 0) feesMerged = true;
     if (s.cost === null) left += s.payout - t;
   }
+  const outside = { units: 0, revenue: 0, gain: 0 };
+  const bare = { skus: 0, units: 0 };
+  let cost = 0;
+  let guessUnits = 0;
+  const sales = outsideIn(r, shop, r.from, r.to);
+  for (const s of sales) {
+    const t = taxOf(s.revenue, taxRate);
+    outside.units += s.units;
+    outside.revenue += s.revenue;
+    tax += t;
+    if (s.cost === null) {
+      left += s.revenue - t;
+      bare.skus += 1;
+      bare.units += s.units;
+      continue;
+    }
+    cost += s.cost;
+    outside.gain += s.revenue - s.cost - t;
+    if (s.guess) guessUnits += s.units;
+  }
+  revenue += outside.revenue;
+  units += outside.units;
   let services: MoneyView['services'] = null;
   let shared = 0;
   if (r.charges) {
@@ -298,7 +344,7 @@ export function moneyView(r: MoneyReport, shop: string | null, taxRate: number |
   return {
     revenue,
     units,
-    cost: p.cost,
+    cost: p.cost + cost,
     commission: feesMerged ? fees : commission,
     logistics: feesMerged ? 0 : fees - commission,
     feesMerged,
@@ -308,10 +354,11 @@ export function moneyView(r: MoneyReport, shop: string | null, taxRate: number |
     own: ownTotal,
     ownShared,
     tax,
-    net: p.net - servicesSum - ownTotal,
-    noCost: { skus: p.noCostSkus, units: p.noCostUnits, left },
-    guessUnits: p.uzumCostUnits,
-    known: p.units > 0 || revenue === 0,
+    net: p.net + outside.gain - servicesSum - ownTotal,
+    noCost: { skus: p.noCostSkus + bare.skus, units: p.noCostUnits + bare.units, left },
+    guessUnits: p.uzumCostUnits + guessUnits,
+    outside,
+    known: p.units > 0 || sales.some((s) => s.cost !== null) || revenue === 0,
   };
 }
 
@@ -320,7 +367,14 @@ export function moneyBetween(r: MoneyReport, shop: string | null, taxRate: numbe
   const mine = inShop(shop, r.whole);
   const of = (key: 'revenue' | 'costed' | 'gain') => sumDays(r.days, r.from, key, shop, from, to);
   const charges = (r.charges ?? []).reduce((n, c) => (c.date >= from && c.date <= to && mine(c) ? n + c.amount : n), 0);
-  return { revenue: of('revenue'), net: of('gain') - taxOf(of('costed'), taxRate) - charges - ownSum(r, r.own, r.days, r.from, from, to, shop) };
+  let [revenue, costed, gain] = [of('revenue'), of('costed'), of('gain')];
+  for (const s of outsideIn(r, shop, from, to)) {
+    revenue += s.revenue;
+    if (s.cost === null) continue;
+    costed += s.revenue;
+    gain += s.revenue - s.cost;
+  }
+  return { revenue, net: gain - taxOf(costed, taxRate) - charges - ownSum(r, r.own, r.days, r.from, from, to, shop) };
 }
 
 export function moneyBars(r: MoneyReport, shop: string | null, taxRate: number | null) {
@@ -361,6 +415,7 @@ export function yattUse(year: { from: string; to: string; revenue: number }): { 
 
 export type MoneyOp = { date: string; shopId: string | null; amount: number } & (
   | { kind: 'sale'; title: string; units: number }
+  | { kind: 'outside'; title: string; units: number; channel: SaleChannel }
   | { kind: 'charge'; charge: ChargeKind; ref: string | null }
   | { kind: 'payout'; from: string; to: string; exact: boolean }
   | { kind: 'own'; category: OwnCategory }
@@ -373,6 +428,7 @@ export function moneyOps(r: MoneyReport, shop: string | null, today: string): Mo
     ...r.payouts.payouts.flatMap((p): MoneyOp[] => (shop === null && p.date < today && p.date >= r.from && p.date <= r.to ? [{ kind: 'payout', date: p.date, shopId: null, amount: -p.net, from: p.from, to: p.to, exact: p.exact }] : [])),
     ...(r.charges ?? []).filter(mine).map((c): MoneyOp => ({ kind: 'charge', date: c.date, shopId: c.shopId, amount: -c.amount, charge: c.kind, ref: c.ref })),
     ...r.own.flatMap((e): MoneyOp[] => (e.every === 'once' && mine(e) && e.from >= r.from && e.from <= r.to ? [{ kind: 'own', date: e.from, shopId: e.shopId, amount: -e.amount, category: e.category }] : [])),
+    ...outsideIn(r, shop, r.from, r.to).map((s): MoneyOp => ({ kind: 'outside', date: s.date, shopId: s.shopId, amount: s.revenue, title: s.title, units: s.units, channel: s.channel })),
     ...r.taken.filter(mine).map((t): MoneyOp => ({ kind: 'sale', date: t.date, shopId: t.shopId, amount: t.amount, title: t.title, units: t.units })),
   ];
   return list.sort((a, b) => b.date.localeCompare(a.date));

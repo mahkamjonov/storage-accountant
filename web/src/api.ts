@@ -2,6 +2,7 @@
 import { tr, translate } from '../../domain/i18n.ts';
 import { takeBoot } from './boot.ts';
 import type {
+  SaleChannel,
   Attribute,
   Contacts,
   Lang,
@@ -185,7 +186,10 @@ export interface BatchInput {
   type: MovementType;
   location?: Location | null;
   /** `cost` — omborga qo'shishda bitta dona tannarxi (SKU tannarxi yangilanadi). */
-  items: { variantId: string; quantity?: number; counted?: number; cost?: number }[];
+  /** `price` — Uzumdan tashqari sotuvda bitta donasi necha so'mdan. */
+  items: { variantId: string; quantity?: number; counted?: number; cost?: number; price?: number }[];
+  /** Uzumdan tashqari sotuv: qayerda. */
+  channel?: SaleChannel;
   date?: string;
   note?: string;
 }

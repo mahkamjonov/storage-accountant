@@ -138,7 +138,7 @@ export function Drawer({ term, onClose, report: r, view: v, shop, tax, label, to
       case 'logistics':
         return <>{big(v.logistics)}{byShop((x) => x.logistics)}</>;
       default:
-        return <>{big(v.revenue)}{byShop((x) => x.revenue)}</>;
+        return <>{big(v.revenue)}{v.outside.revenue > 0 && <dl className="mb-rows">{row(tr`Uzumda`, tr`${money(v.revenue - v.outside.revenue)} so'm`)}{row(tr`Uzumdan tashqari sotuv`, tr`${money(v.outside.revenue)} so'm`, tr`${num(v.outside.units)} dona`)}</dl>}{byShop((x) => x.revenue)}</>;
     }
   }
 

@@ -10,6 +10,8 @@ Uzum Market sotuvchisi uchun ombor hisobi. Har bir harakat alohida yozuv bo'lib 
 - **Ko'rinish**: Profilda Avto / Yorug' / Qorong'i. Dizayn — Slotbox brendi: binafsha va sariq, sahifa nomlari Outfit, qolgan hamma matn Inter shriftida. Ranglar va o'lchamlar `web/src/tokens.css` da, qoidalar — `design.md` da. Ilova ikonkalari `web/public/icon.svg` dan `node scripts/make-icons.mjs` bilan yasaladi.
 - **Tillar**: o'zbekcha (lotin va kirill) va ruscha, kirishda yoki Profilda tanlanadi. Qanday ishlashi — pastda, "Tillar".
 - **Qulaylik**: Ombor ro'yxati surilganda qidiruv tepada qoladi. Kompyuterda chapda menyu, pastida hisob (Profil); telefonda pastki tablar, Profil yuqori o'ng burchakda.
+- **Uzumdan tashqari sotuv**: Instagram, bozor yoki tanishlarga sotilgani shu tugma bilan yoziladi (`POST /api/movements/batch`, `type: sold`, `channel`, har qatorda `price`). Omborimdan ayiriladi, Moliyada tushum va foydaga qo'shiladi (`MoneyReport.outside`).
+- **Tovar tarixi**: Omborda SKU bosilsa, soni nima, qachon va nega o'zgargani chiqadi (`web/src/pages/products/History.tsx`).
 - **Yo'lda**: Uzumda ta'minlash yaratilib nakladnoy yozilganda, undagi sonlar Uzum nakladnoyni qabul qilguncha "Yo'lda" turadi; qabul qilingach "Uzumda"ga o'tadi. Ombor sahifasida ko'rinadi.
 - **Qolganini Uzum o'zi beradi**: Uzumga jo'natish (nakladnoy), sotuvlar (FBO — Uzum omboridan, **FBS — omborimdan**) va qaytarishlar avtomatik yoziladi.
 - **Har bir do'kon alohida**: Uzumdagi har bir do'kon ilovada alohida; kartochkalar, qoldiq va tarix aralashmaydi. Do'kon Ombor sarlavhasi ostida almashtiriladi.

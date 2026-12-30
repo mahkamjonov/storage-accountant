@@ -354,6 +354,12 @@ const MIGRATIONS: Migration[] = [
     if (!have('uzum_expenses', 'name')) db.exec('ALTER TABLE uzum_expenses ADD COLUMN name TEXT');
     if (!have('uzum_events', 'scheme')) db.exec('ALTER TABLE uzum_events ADD COLUMN scheme TEXT');
   },
+  // 13 — Uzumdan tashqari sotuv (qayerda va necha pulga). Faqat yangi, bo'sh ustunlar.
+  (db) => {
+    const have = new Set((db.prepare('PRAGMA table_info(movements)').all() as Row[]).map((r) => String(r.name)));
+    if (!have.has('channel')) db.exec('ALTER TABLE movements ADD COLUMN channel TEXT');
+    if (!have.has('price')) db.exec('ALTER TABLE movements ADD COLUMN price INTEGER');
+  },
 ];
 
 const nullableString = (v: SQLInputValue | undefined) => (v === null || v === undefined ? null : String(v));
@@ -428,6 +434,8 @@ function toMovement(r: Row): Movement {
     sourceLabel: nullableString(r.source_label),
     warehouseId: nullableString(r.warehouse_id),
     toWarehouseId: nullableString(r.to_warehouse_id),
+    channel: nullableString(r.channel) as Movement['channel'],
+    price: nullableNumber(r.price),
   };
 }
 
@@ -818,8 +826,8 @@ export class SqliteRepository implements Repository {
     const id = randomUUID();
     this.db
       .prepare(
-        `INSERT INTO movements (id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label, warehouse_id, to_warehouse_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+        `INSERT INTO movements (id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label, warehouse_id, to_warehouse_id, channel, price)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -836,6 +844,8 @@ export class SqliteRepository implements Repository {
         input.sourceLabel ?? null,
         input.warehouseId ?? null,
         input.toWarehouseId ?? null,
+        input.channel ?? null,
+        input.price ?? null,
       );
     return (await this.getMovement(id))!;
   }

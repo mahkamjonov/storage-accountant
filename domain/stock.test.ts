@@ -14,6 +14,7 @@ import {
   makeStock,
   movementEffect,
   previewMovement,
+  runningStock,
   type Movement,
   type MovementDraft,
   type Stock,
@@ -33,6 +34,8 @@ function mv(draft: MovementDraft & { variantId?: string; voidedAt?: string | nul
     note: null,
     warehouseId: null,
     toWarehouseId: null,
+    channel: null,
+    price: null,
     date: '2026-10-01',
     createdAt: new Date(2026, 9, 1, 0, 0, seq).toISOString(),
     voidedAt: draft.voidedAt ?? null,
@@ -272,5 +275,17 @@ describe('variantlar (Uzumdagi kabi kartochka ichida)', () => {
   it('artikul taklif qilinadi va solishtirishda harf katta-kichikligi farq qilmaydi', () => {
     expect(suggestCode('hoodie', [{ name: 'Rang', value: 'Och kulrang' }, { name: "O'lcham", value: 'L' }])).toBe('HOODIE-OCH-KULRANG-L');
     expect(normalizeCode(' dinamuz-jordan-бежев-l ')).toBe('DINAMUZ-JORDAN-БЕЖЕВ-L');
+  });
+});
+
+describe('tarixda har yozuvdan keyin nechta qolgani', () => {
+  it("bekor qilingani hisobga kirmaydi, manfiy yoki sanalganiga to'g'ri kelmaganidan boshlab aytilmaydi", () => {
+    const list = [mv({ type: 'sold', quantity: 2, location: 'own' }), mv({ type: 'received', quantity: 9, voidedAt: 'x' }), mv({ type: 'received', quantity: 5 }), mv({ type: 'received', quantity: 4 })];
+    expect([...runningStock(list, 7, 'own').values()]).toEqual([7, 9, 4]);
+    expect([...runningStock(list, 0, 'own').values()]).toEqual([0]);
+    expect(runningStock(list, 7, 'uzum').size).toBe(0);
+    const counted = { ...mv({ type: 'adjustment', quantity: 1, location: 'own', direction: 'increase' }), countedQuantity: 6 };
+    expect([...runningStock([list[0]!, counted, list[3]!], 7, 'own').values()]).toEqual([7]);
+    expect([...runningStock([list[0]!, counted, list[3]!], 4, 'own').values()]).toEqual([4, 6, 5]);
   });
 });

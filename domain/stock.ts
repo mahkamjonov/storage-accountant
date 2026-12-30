@@ -44,8 +44,32 @@ export function applyEffect(stock: Stock, effect: Effect, sign: 1 | -1 = 1): Sto
   return makeStock(stock.own + sign * effect.own, stock.uzum + sign * effect.uzum);
 }
 
+/** Sotuvchi o'zi, Uzumdan tashqarida sotgani: omborimdan ayiriladi, lekin Uzumdagi sotuv tezligi va buyurtmalarga kirmaydi. */
+export function isOutside(m: Pick<Movement, 'type' | 'channel'>): boolean {
+  return m.type === 'sold' && m.channel != null;
+}
+
 export function isVoided(m: Pick<Movement, 'voidedAt'>): boolean {
   return m.voidedAt !== null;
+}
+
+/**
+ * Tarixdagi har bir yozuvdan keyin nechta bo'lgani. `moves` — yangisidan eskisiga, `now` — hozirgi qoldiq.
+ * Orqa sana bilan yozilganlar tufayli hisob sanalgan songa to'g'ri kelmasa yoki manfiy chiqsa, undan eskilari aytilmaydi:
+ * noto'g'ri sondan ko'ra son yo'qligi yaxshi.
+ */
+export function runningStock(moves: readonly Movement[], now: number, place: 'own' | 'uzum'): Map<string, number> {
+  const after = new Map<string, number>();
+  let left = now;
+  for (const m of moves) {
+    if (isVoided(m)) continue;
+    const n = movementEffect(m)[place];
+    if (n === 0) continue;
+    if (left < 0 || left - n < 0 || (m.type === 'adjustment' && m.countedQuantity !== null && m.countedQuantity !== left)) break;
+    after.set(m.id, left);
+    left -= n;
+  }
+  return after;
 }
 
 /** Bitta mahsulot harakatlaridan qoldiq. Bekor qilinganlar hisobga olinmaydi. */

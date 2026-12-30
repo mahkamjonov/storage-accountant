@@ -183,6 +183,46 @@
 
 .toast__action { color: var(--color-toast-action); }
 
+.stock-tip { padding: var(--space-sm) var(--space-md) var(--space-2xs); color: var(--color-ink-2); font-size: var(--text-md); }
+@media (min-width: 760px) { .stock-tip { padding-inline: 20px; } }
+
+/* ========== Uzumdan tashqari sotuv (oyna) ========== */
+.outside__about { color: var(--color-ink-2); line-height: 1.45; }
+.outside__cut { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outside__sku { font-size: var(--text-md); font-weight: 500; line-height: 1.35; }
+.outside__rest { padding: var(--space-sm) var(--space-md); color: var(--color-ink-2); }
+.outside .receive-dialog__foot { flex-direction: column; align-items: stretch; gap: var(--space-sm); }
+.outside__where { min-width: 0; margin: 0; padding: 0; border: 0; }
+.outside__where legend { margin-bottom: var(--space-2xs); padding: 0; font-weight: 600; }
+.outside .receive-save { width: 100%; }
+
+/* ========== Tovar tarixi (yon oyna) ========== */
+.hist-sku { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 14px; }
+.hist-sku .thumb { width: 52px; height: 66px; border-radius: 10px; }
+.hist-sku b { display: block; font-size: var(--text-lg); font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.hist-sku small { display: block; margin-top: 2px; color: var(--color-ink-2); font-size: var(--text-md); overflow-wrap: anywhere; }
+.hist-places { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.hist-places button { display: grid; gap: 2px; padding: 12px 16px; border: 1.5px solid transparent; border-radius: 16px; background: var(--color-sunken); color: inherit; text-align: left; }
+.hist-places button[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.hist-places button:active { transform: translateY(1px); }
+.hist-places span { color: var(--color-ink-2); font-size: var(--text-md); }
+.hist-places b { font-size: var(--text-xl); font-weight: 650; }
+.hist-list h3 { margin: 18px 0 2px; color: var(--color-ink-2); font-size: var(--text-md); font-weight: 600; }
+.hist-list li:first-child h3 { margin-top: 0; }
+.hist-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px 0; }
+.hist-row .mb-tile { width: 42px; height: 42px; border-radius: 13px; background: var(--color-sunken); color: var(--color-ink-2); }
+.hist-row__text b { display: block; font-weight: 600; line-height: 1.35; }
+.hist-row small { display: block; color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.hist-row__n { text-align: right; white-space: nowrap; }
+.hist-row__n b { font-size: var(--text-lg); font-weight: 650; }
+.hist-row__n .is-in { color: var(--color-ok-ink); }
+.hist-undo { min-height: 32px; margin: 2px 0 -6px; padding: 0; border: 0; background: none; color: var(--color-accent-ink, var(--color-accent)); font-size: var(--text-sm); font-weight: 600; }
+.hist-undo:hover { text-decoration: underline; }
+.hist-list .is-off { color: var(--color-ink-3); }
+.hist-list .is-off b { font-weight: 500; text-decoration: line-through; }
+.hist-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px 54px; }
+.hist-ask span { flex: 1 0 100%; color: var(--color-ink-2); font-size: var(--text-md); }
+
 /* ========== Narx va foyda ========== */
 .cost-lead { max-width: 68ch; }
 .cost-lead h2 { font-size: var(--text-lg); font-weight: 600; line-height: 1.35; text-wrap: balance; }

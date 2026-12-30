@@ -1,7 +1,7 @@
 // Foyda nega o'zgardi: ikki davr foydasi, sabablari (yig'indisi farqqa aniq teng) va tanlangan sabab qaysi tovar yoki xarajatdan ekani.
 import { tr } from '../../../../domain/i18n.ts';
 import { useState } from 'react';
-import type { Change, ChangeId, ChangePart, Good, MoneyReport, ProfitChange } from '../../../../domain/index.ts';
+import { outsideIn, type Change, type ChangeId, type ChangePart, type Good, type MoneyReport, type ProfitChange } from '../../../../domain/index.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { Thumb } from '../../components/ui.tsx';
 import { compactMoney, money, num } from '../../format.ts';
@@ -31,7 +31,8 @@ export function ChangeCard({ change: c, pair, shop, label, was, stock }: { chang
   const [picked, setPicked] = useState<ChangeId | 'small' | null>(null);
   const more = useMore(5);
   const { now, before } = pair;
-  const has = (r: MoneyReport) => r.skus.some((s) => (shop === null || s.shopId === shop) && s.pricedUnits > 0) || (r.charges ?? []).some((x) => shop === null || x.shopId === shop);
+  const outside = (r: MoneyReport) => outsideIn(r, shop, r.from, r.to);
+  const has = (r: MoneyReport) => r.skus.some((s) => (shop === null || s.shopId === shop) && s.pricedUnits > 0) || outside(r).length > 0 || (r.charges ?? []).some((x) => shop === null || x.shopId === shop);
   // Ikkala davr ham to'liq bo'lsagina solishtiriladi: aks holda yo'q ma'lumot "foyda kamaydi" bo'lib ko'rinardi.
   const ready = now.previous !== null && now.charges !== null && before.charges !== null;
   if (!has(now) && !has(before)) return <section className="mb-card"><h2>{tr`Foyda nega o'zgardi`}</h2><p className="mb-sub">{tr`Bu ikki davrda sotuv ham, xarajat ham bo'lmagan.`}</p></section>;
@@ -44,8 +45,8 @@ export function ChangeCard({ change: c, pair, shop, label, was, stock }: { chang
     );
 
   const mine = (r: MoneyReport) => r.skus.filter((s) => shop === null || s.shopId === shop);
-  const guess = [...mine(now), ...mine(before)].some((s) => s.uzumCost && s.pricedUnits > 0);
-  const without = mine(now).filter((s) => s.cost === null).reduce((n, s) => n + s.units, 0);
+  const guess = [...mine(now), ...mine(before)].some((s) => s.uzumCost && s.pricedUnits > 0) || [...outside(now), ...outside(before)].some((s) => s.guess);
+  const without = mine(now).filter((s) => s.cost === null).reduce((n, s) => n + s.units, 0) + outside(now).filter((s) => s.cost === null).reduce((n, s) => n + s.units, 0);
   const about = guess ? '≈ ' : '';
   const diff = c.now - c.was;
   // Eng kattasining 3 foizidan kichiklari bitta qatorda.
@@ -84,6 +85,8 @@ export function ChangeCard({ change: c, pair, shop, label, was, stock }: { chang
           <ul className="gd-list" role="list">
             {id === 'small'
               ? small.map((x) => <li key={x.id} className="is-plain"><span><b>{nameOf(x, c)}</b></span><b className={tone(x.sum, guess)}>{signed(x.sum)}</b></li>)
+              : id === 'outside'
+                ? <li className="is-plain"><span><b>{tr`Uzumdan tashqari sotuv`}</b><small>{tr`${money(outside(before).reduce((n, s) => n + s.revenue, 0))} so'mlik savdo edi, ${money(outside(now).reduce((n, s) => n + s.revenue, 0))} so'm bo'ldi`}</small></span><b className={tone(at!.sum, guess)}>{signed(at!.sum)}</b></li>
               : id === 'own'
                 ? <li className="is-plain"><span><b>{tr`Mening xarajatlarim`}</b><small>{tr`Moliya sahifasida o'zingiz yozgansiz`}</small></span><b className={tone(at!.sum, guess)}>{signed(at!.sum)}</b></li>
                 : parts.slice(0, more.limit).map((p) => <Part key={'good' in p ? p.good.key : `${p.kind}${p.shopId}`} id={at!.id} part={p} guess={guess} stock={stock} />)}

@@ -15,6 +15,8 @@ function mv(type: MovementType, quantity: number, date: string, extra: Partial<M
     note: null,
     warehouseId: null,
     toWarehouseId: null,
+    channel: null,
+    price: null,
     date,
     createdAt: `${date}T10:00:00.000Z`,
     voidedAt: null,

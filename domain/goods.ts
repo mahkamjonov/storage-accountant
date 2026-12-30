@@ -110,7 +110,7 @@ export function goodState(g: Good): GoodState {
 
 // ---------- Foyda nega o'zgardi ----------
 
-export type ChangeId = 'units' | 'price' | 'fees' | 'cost' | 'storage' | 'ads' | 'withdrawal' | 'other' | 'own';
+export type ChangeId = 'units' | 'price' | 'fees' | 'cost' | 'storage' | 'ads' | 'withdrawal' | 'other' | 'own' | 'outside';
 
 export type ChangePart =
   /** `was`, `now`: `units` da — dona, qolganlarida — 1 donaga to'g'ri kelgani. Bir davrda sotilmagan bo'lsa ham faqat `units` da. */
@@ -129,7 +129,7 @@ export interface ProfitChange {
   now: number;
   /** Ta'siri kattasi oldin; yig'indisi aniq `now − was`. */
   changes: Change[];
-  /** Sotilgan dona, ikkala davrda. */
+  /** Uzumda sotilgan dona, ikkala davrda. */
   units: { was: number; now: number };
 }
 
@@ -176,13 +176,14 @@ export function profitChange(before: MoneyReport, after: MoneyReport, shop: stri
   }
 
   const changes: Change[] = [...found].map(([id, parts]) => ({ id, sum: Math.round(parts.reduce((n, p) => n + p.sum, 0)), parts: parts.sort((p, q) => Math.abs(q.sum) - Math.abs(p.sum)) }));
+  if (a.view.outside.gain !== b.view.outside.gain) changes.push({ id: 'outside', sum: b.view.outside.gain - a.view.outside.gain, parts: [] });
   if (a.view.own !== b.view.own) changes.push({ id: 'own', sum: a.view.own - b.view.own, parts: [] });
   changes.sort((p, q) => Math.abs(q.sum) - Math.abs(p.sum));
   const was = a.view.net;
   const now = b.view.net;
   // Yaxlitlash qoldig'i (bir-ikki so'm) eng katta sababga qo'shiladi.
   if (changes.length) changes[0]!.sum += now - was - changes.reduce((n, c) => n + c.sum, 0);
-  return { was, now, changes: changes.filter((c) => c.sum !== 0), units: { was: a.view.units, now: b.view.units } };
+  return { was, now, changes: changes.filter((c) => c.sum !== 0), units: { was: a.view.units - a.view.outside.units, now: b.view.units - b.view.outside.units } };
 }
 
 interface Side {

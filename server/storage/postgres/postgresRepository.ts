@@ -59,7 +59,7 @@ export interface PgDriver extends SqlClient {
 
 type Row = Record<string, unknown>;
 
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS shops (
@@ -245,6 +245,9 @@ const UPGRADE_9 = ['ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS issued_on T
 /** 10-versiya: xarajat nomi va FBS/DBS belgisi (Moliya). Faqat yangi, bo'sh ustunlar. */
 const UPGRADE_10 = ['ALTER TABLE uzum_expenses ADD COLUMN IF NOT EXISTS name TEXT', 'ALTER TABLE uzum_events ADD COLUMN IF NOT EXISTS scheme TEXT'];
 
+/** 11-versiya: Uzumdan tashqari sotuv (qayerda va necha pulga). Faqat yangi, bo'sh ustunlar. */
+const UPGRADE_11 = ['ALTER TABLE movements ADD COLUMN IF NOT EXISTS channel TEXT', 'ALTER TABLE movements ADD COLUMN IF NOT EXISTS price BIGINT'];
+
 /** 7-versiya: xodimlar. Faqat yangi jadval. */
 const UPGRADE_7 = [
   `CREATE TABLE IF NOT EXISTS staff (
@@ -345,6 +348,8 @@ function toMovement(r: Row): Movement {
     sourceLabel: str(r.source_label),
     warehouseId: str(r.warehouse_id),
     toWarehouseId: str(r.to_warehouse_id),
+    channel: str(r.channel) as Movement['channel'],
+    price: numOrNull(r.price),
   };
 }
 
@@ -541,6 +546,7 @@ export class PostgresRepository implements Repository {
         if (version < 8) for (const stmt of UPGRADE_8) await c.query(stmt);
         if (version < 9) for (const stmt of UPGRADE_9) await c.query(stmt);
         if (version < 10) for (const stmt of UPGRADE_10) await c.query(stmt);
+        if (version < 11) for (const stmt of UPGRADE_11) await c.query(stmt);
         await c.query(`INSERT INTO settings (key, value) VALUES ('schema.version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [
           String(Math.max(version, SCHEMA_VERSION)),
         ]);
@@ -743,8 +749,8 @@ export class PostgresRepository implements Repository {
   async insertMovement(input: NewMovement): Promise<Movement> {
     const id = randomUUID();
     await this.q(
-      `INSERT INTO movements (id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label, warehouse_id, to_warehouse_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, $11, $12, $13, $14)`,
+      `INSERT INTO movements (id, variant_id, type, quantity, location, direction, counted_quantity, note, date, created_at, voided_at, source, source_label, warehouse_id, to_warehouse_id, channel, price)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, $11, $12, $13, $14, $15, $16)`,
       [
         id,
         input.variantId,
@@ -760,6 +766,8 @@ export class PostgresRepository implements Repository {
         input.sourceLabel ?? null,
         input.warehouseId ?? null,
         input.toWarehouseId ?? null,
+        input.channel ?? null,
+        input.price ?? null,
       ],
     );
     return (await this.getMovement(id))!;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balanceOf, chargeDays, chargeKind, moneyBars, moneyBefore, moneyOps, moneyView, ownCost, parseOwnExpenses, returnHolds, shopDays, YATT_LIMIT, yattUse, type MoneyReport, type OwnExpense } from './money.ts';
+import { balanceOf, chargeDays, chargeKind, moneyBars, moneyBefore, moneyBetween, moneyOps, moneyView, ownCost, parseOwnExpenses, returnHolds, shopDays, YATT_LIMIT, yattUse, type MoneyReport, type OutsideSale, type OwnExpense } from './money.ts';
 import type { UzumExpense } from './profit.ts';
 import { emptySales, periodReport, type SaleLine } from './report.ts';
 
@@ -67,6 +67,7 @@ function report(): MoneyReport {
     orders: [], taken: [{ shopId: 'A', date: '2026-12-03', title: 'Parda', units: 1, amount: 75 }], year: null,
     payouts: { schedule: 'week', source: 'default', payouts: [], waiting: { sum: 50, units: 1 }, ready: true },
     own: [own({ amount: 3_100 }), own({ id: 'u', every: 'unit', amount: 2, category: 'packing' })],
+    outside: [],
     whole: true,
   };
 }
@@ -118,6 +119,24 @@ describe("Moliya hisobi", () => {
   it("balans — hali o'tmagan to'lovlar va yo'ldagi buyurtmalar", () => {
     const pay = (date: string, net: number, exact = false) => ({ from: '', to: '', due: date, date, sales: 0, units: 0, charges: null, fee: 1, net, exact, open: false });
     expect(balanceOf({ ...r.payouts, payouts: [pay('2026-12-07', 900), pay('2026-12-10', 100), pay('2026-12-10', 30, true), pay('2026-12-21', 10)] }, '2026-12-10').sum).toBe(101 + 11 + 50);
+  });
+
+  it("Uzumdan tashqari sotuv tushum va foydaga qo'shiladi, tenglik buzilmaydi", () => {
+    const sale = (p: Partial<OutsideSale>): OutsideSale => ({ id: 'x', date: '2026-12-02', shopId: 'A', title: 'Parda', channel: 'instagram', units: 2, revenue: 500, cost: 180, guess: false, ...p });
+    const more = { ...r, outside: [sale({}), sale({ shopId: 'B', units: 1, revenue: 70, cost: null }), sale({ date: '2026-11-05', revenue: 1_000 })] };
+    for (const shop of [null, 'A', 'B']) for (const tax of [null, 1, 4]) expect(sumUp(moneyView(more, shop, tax))).toBe(moneyView(more, shop, tax).revenue);
+    const [was, now] = [moneyView(r, 'A', null), moneyView(more, 'A', null)];
+    // Donaga yozilgan xarajat (2 so'mdan) tashqi sotuvga ham tegishli.
+    expect([now.revenue - was.revenue, now.units - was.units, now.net - was.net]).toEqual([500, 2, 500 - 180 - 4]);
+    expect([now.commission, now.logistics]).toEqual([was.commission, was.logistics]);
+    expect(now.outside).toEqual({ units: 2, revenue: 500, gain: 320 });
+    const b = moneyView(more, 'B', null);
+    expect(b.noCost).toMatchObject({ units: moneyView(r, 'B', null).noCost.units + 1, left: moneyView(r, 'B', null).noCost.left + 70 });
+    expect(moneyBetween(more, null, null, r.from, r.to)).toEqual({ revenue: moneyView(more, null, null).revenue, net: moneyView(more, null, null).net });
+    expect(moneyBars(more, null, null).reduce((n, x) => n + x.revenue, 0)).toBe(moneyView(more, null, null).revenue);
+    // Oldingi davr sotuvi faqat solishtirishda.
+    expect(moneyBefore(more, null, null)!.revenue - moneyBefore(r, null, null)!.revenue).toBe(1_000);
+    expect(moneyOps(more, 'A', '2026-12-10').filter((o) => o.kind === 'outside')).toMatchObject([{ amount: 500, channel: 'instagram' }]);
   });
 
   it('YATT limiti', () => {
